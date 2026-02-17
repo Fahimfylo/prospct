@@ -58,28 +58,12 @@ const searchController = {
 
       // 2. BUILD MATCH STAGE
       
-      const matchStage = {};
+      /*const matchStage = {};
       // 1. CRITICAL: Convert lastId to ObjectId or comparison fails on 60M docs
       if (lastId && mongoose.Types.ObjectId.isValid(lastId)) {
         matchStage._id = { $gt: new mongoose.Types.ObjectId(lastId) };
       }
       
-     /* // Keyset Pagination
-      if (lastId) {
-        matchStage._id = { $gt: lastId };
-      }
-
-      // 3. INDEX-DRIVEN FILTERS (Matches idx_prospecting_main)
-      
-      // Rule: Always put Country first if available (Highest Selectivity)
-      if (filters.countries?.length) {
-        matchStage["_source.person_location_country"] = { $in: filters.countries };
-      }
-
-      // Rule: Title is the second part of our index
-      if (filters.jobTitle?.length) {
-        matchStage["_source.person_title"] = { $in: filters.jobTitle };
-      }*/
      const getValidArray = (arr) => Array.isArray(arr) ? arr.filter(i => i && i.trim() !== "") : [];
      const validCountries = getValidArray(filters.countries);
      const validTitles = getValidArray(filters.jobTitle);
@@ -107,7 +91,80 @@ const searchController = {
 
      if (validSeniority.length > 0) matchStage["_source.person_seniority"] = { $in: validSeniority };
      
-     if (lastId) matchStage._id = { $gt: new mongoose.Types.ObjectId(lastId) };
+     if (lastId) matchStage._id = { $gt: new mongoose.Types.ObjectId(lastId) };*/
+// 2. BUILD MATCH STAGE
+const matchStage = {};
+
+// 1. Pagination (Strict ObjectId casting)
+if (lastId && mongoose.Types.ObjectId.isValid(lastId)) {
+  matchStage._id = { $gt: new mongoose.Types.ObjectId(lastId) };
+}
+
+const getValidArray = (arr) => Array.isArray(arr) ? arr.filter(i => i && i.trim() !== "") : [];
+const validCountries = getValidArray(filters.countries);
+const validTitles = getValidArray(filters.jobTitle);
+const validSeniority = getValidArray(filters.seniority);
+const validIndustries = getValidArray(filters.industry); // ✅ Added Industry
+
+// 2. Country (Equality)
+if (validCountries.length > 0) {
+  matchStage["_source.person_location_country"] = { $in: validCountries };
+}
+
+// 3. JOB TITLE VARIATION LOGIC
+if (validTitles.length > 0) {
+  const variations = new Set();
+  validTitles.forEach(t => {
+    variations.add(t);                    // "IT Support Specialist"
+    variations.add(t.toUpperCase());      // "IT SUPPORT SPECIALIST"
+    variations.add(t.toLowerCase());      // "it support specialist"
+    // Catch Title Case (e.g., if user types "it support")
+    variations.add(t.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' '));
+  });
+  matchStage["_source.person_title"] = { $in: [...variations] };
+}
+
+// 4. SENIORITY VARIATION LOGIC
+if (validSeniority.length > 0) {
+  const variations = new Set();
+  validSeniority.forEach(s => {
+    variations.add(s);                    // "manager"
+    variations.add(s.toLowerCase());      // "manager"
+    variations.add(s.toUpperCase());      // "MANAGER"
+    variations.add(s.charAt(0).toUpperCase() + s.slice(1).toLowerCase()); // "Manager"
+  });
+  matchStage["_source.person_seniority"] = { $in: [...variations] };
+}
+
+// 5. INDUSTRY VARIATION LOGIC (Fixes your previous "Accounting" null issue)
+if (validIndustries.length > 0) {
+  const variations = new Set();
+  validIndustries.forEach(i => {
+    variations.add(i);
+    variations.add(i.toLowerCase());
+    variations.add(i.toUpperCase());
+    variations.add(i.charAt(0).toUpperCase() + i.slice(1).toLowerCase());
+  });
+  matchStage["_source.organization_industries"] = { $in: [...variations] };
+}
+
+// 6. Organization & Person Name (Using Indexed Downcase fields)
+if (filters.organizationName && filters.organizationName.length > 2) {
+  const orgName = String(filters.organizationName).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  matchStage["_source.sanitized_organization_name_unanalyzed"] = new RegExp(`^${orgName}`);
+}
+
+if (filters.personName && filters.personName.length > 2) {
+  const pName = String(filters.personName).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+  matchStage["_source.person_name_unanalyzed_downcase"] = new RegExp(`^${pName}`);
+}
+
+// 7. Additional Filters (Email Status)
+if (filters.emailStatus?.length) {
+  matchStage["_source.person_email_status_cd"] = { $in: filters.emailStatus };
+}
+
+
 
       // 4. NON-INDEXED FILTERS (These will "filter" the results found by the index)
       
@@ -147,7 +204,7 @@ const searchController = {
 
       // Additional Filters
       // Additional Filters
-      if (filters.industry?.length) {
+     /* if (filters.industry?.length) {
         const validIndustries = Array.isArray(filters.industry) 
           ? filters.industry.filter(i => i && i.trim() !== "") 
           : [];
@@ -159,7 +216,29 @@ const searchController = {
           });
           matchStage["_source.organization_industries"] = { $in: industryRegexes };
         }
-      }
+      }*/
+     // --- 4. INDUSTRY FILTER (REFINED FOR 60M) ---
+    if (filters.industry?.length > 0) {
+      const validIndustries = getValidArray(filters.industry);
+      
+      if (validIndustries.length > 0) {
+        const industryVariations = [];
+        validIndustries.forEach(ind => {
+          industryVariations.push(ind); // "Accounting"
+          industryVariations.push(ind.toLowerCase()); // "accounting"
+          industryVariations.push(ind.toUpperCase()); // "ACCOUNTING"
+          
+          // Handle Title Case if input is lowercase
+          const titleCase = ind.charAt(0).toUpperCase() + ind.slice(1).toLowerCase();
+          if (!industryVariations.includes(titleCase)) industryVariations.push(titleCase);
+             });
+     
+         // We use $in with exact strings. This allows MongoDB to hit the index 
+         // for 'organization_industries' much faster than a regex.
+         matchStage["_source.organization_industries"] = { $in: [...new Set(industryVariations)] };
+       }
+     }
+
       
       if (filters.seniority?.length) {
         matchStage["_source.person_seniority"] = { $in: filters.seniority };
@@ -197,37 +276,6 @@ const searchController = {
         }
       ];
 
-      // --- 6. EXECUTE QUERY WITH SMART HINTING (UPDATED) ---
-
-    /* let indexHint = null;
-
-      // Priority 1: Global Search (Requires Country + Title/Seniority)
-      if (filters.countries?.length && (filters.jobTitle?.length || filters.seniority?.length)) {
-        indexHint = "idx_global_search_v1";
-      }
-      // Priority 2: Country Anchor (Country is present, but maybe not title)
-      else if (filters.countries?.length) {
-        indexHint = "idx_anchor_country_v1";
-      }
-      // Priority 3: Role Anchor (No Country, but has Title)
-      else if (filters.jobTitle?.length) {
-        indexHint = "idx_anchor_role_v1";
-      }
-      // Default: Fallback to ID index for pure pagination
-      else {
-        indexHint = "_id_";
-      }
-
-      // Query Options
-      const queryOptions = {
-        maxTimeMS: 20000, // Reduced to 20s for better UX on 60M scale
-        allowDiskUse: false,
-        hint: indexHint // Force the calculated index
-      };
-
-      const contacts = await contacts_v5.aggregate(pipeline)
-        .option(queryOptions);*/
-      // --- 6. EXECUTE QUERY WITH SMART HINTING (REFINED) ---
      let indexHint = "_id_"; // Default fallback
      
      // Priority Logic based on your specific Indexes
@@ -244,7 +292,7 @@ const searchController = {
      }
      
      const queryOptions = {
-       maxTimeMS: 25000, 
+       maxTimeMS: 35000, 
        allowDiskUse: false,
        hint: indexHint 
      };

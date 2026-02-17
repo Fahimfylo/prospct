@@ -32,7 +32,7 @@ const fetchData = async (filters, excludedFilters, viewType) => {
   if (!response.status === 200) {
     throw new Error("Failed to fetch data");
   }
-  console.log("",response.data);
+  //console.log("",response.data);
   // Adapter: Handle case where server returns old format (flat total) instead of counts object
   if (response.data.total !== undefined && !response.data.counts) {
     console.warn("Received stale API response (Server restart required for 'Saved' counts). Adapting...");
