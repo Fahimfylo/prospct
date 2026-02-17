@@ -180,12 +180,12 @@ const useStore = create((set) => ({
   toggleCheckedItems: (item) =>
     set((state) => {
       const isChecked = state.checkedItems.some(
-        (checkedItem) => checkedItem._id === item._id
+        (checkedItem) => checkedItem._id === item._id,
       );
       return {
         checkedItems: isChecked
           ? state.checkedItems.filter(
-              (checkedItem) => checkedItem._id !== item._id
+              (checkedItem) => checkedItem._id !== item._id,
             ) // Uncheck
           : [...state.checkedItems, item], // Check
       };

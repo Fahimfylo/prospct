@@ -7,12 +7,14 @@ const recentSearchSchema = new mongoose.Schema({
     required: true,
   },
   searchParams: {
-    type: Object,
-    required: true,
-  },
-  createdAt: {
-    type: Date,
-    default: Date.now,
+    filters: {
+      type: mongoose.Schema.Types.Mixed,
+      required: true,
+    },
+    excludedFilters: {
+      type: mongoose.Schema.Types.Mixed,
+      required: true,
+    },
   },
 });
 
@@ -20,4 +22,3 @@ const recentSearchSchema = new mongoose.Schema({
 recentSearchSchema.index({ userId: 1, createdAt: -1 });
 
 module.exports = mongoose.model("RecentSearch", recentSearchSchema);
-
