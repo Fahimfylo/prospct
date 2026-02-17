@@ -37,7 +37,7 @@ const generateCacheKey = (userId, filters, excludedFilters) => {
 
 const searchController = {
   // --- Main search ---
-  search: async (req, res) => {
+  /*search: async (req, res) => {
     try {
       const { userId } = req.user;
       const { filters = {}, excludedFilters = {} } = req.body;
@@ -56,42 +56,6 @@ const searchController = {
       const cached = await redisClient.get(cacheKey).catch(() => null);
       if (cached) return res.status(200).json(JSON.parse(cached));
 
-      // 2. BUILD MATCH STAGE
-      
-      /*const matchStage = {};
-      // 1. CRITICAL: Convert lastId to ObjectId or comparison fails on 60M docs
-      if (lastId && mongoose.Types.ObjectId.isValid(lastId)) {
-        matchStage._id = { $gt: new mongoose.Types.ObjectId(lastId) };
-      }
-      
-     const getValidArray = (arr) => Array.isArray(arr) ? arr.filter(i => i && i.trim() !== "") : [];
-     const validCountries = getValidArray(filters.countries);
-     const validTitles = getValidArray(filters.jobTitle);
-     const validSeniority = getValidArray(filters.seniority);
-
-     //if (validCountries.length > 0) matchStage["_source.person_location_country"] = { $in: validCountries };
-     if (validSeniority.length > 0) {
-     // Use the same regex approach as Title to catch 'manager', 'Manager', or 'MANAGER'
-     const seniorityRegexes = validSeniority.map(level => {
-       const escaped = level.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-       return new RegExp(`^${escaped}`, 'i'); // 'i' flag for case-insensitivity
-     });
-
-      // This hits the 'person_seniority' part of your compound indexes
-      matchStage["_source.person_seniority"] = { $in: seniorityRegexes };
-    }
-     
-     if (validTitles.length > 0) {
-       const titleRegexes = validTitles.map(title => {
-         const escaped = title.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-         return new RegExp(`^${escaped}`, 'i'); 
-       });
-       matchStage["_source.person_title"] = { $in: titleRegexes };
-     }
-
-     if (validSeniority.length > 0) matchStage["_source.person_seniority"] = { $in: validSeniority };
-     
-     if (lastId) matchStage._id = { $gt: new mongoose.Types.ObjectId(lastId) };*/
 // 2. BUILD MATCH STAGE
 const matchStage = {};
 
@@ -216,7 +180,7 @@ if (filters.emailStatus?.length) {
           });
           matchStage["_source.organization_industries"] = { $in: industryRegexes };
         }
-      }*/
+      }
      // --- 4. INDUSTRY FILTER (REFINED FOR 60M) ---
     if (filters.industry?.length > 0) {
       const validIndustries = getValidArray(filters.industry);
@@ -276,31 +240,44 @@ if (filters.emailStatus?.length) {
         }
       ];
 
+     // --- 6. EXECUTE QUERY WITH SMART HINTING (UPDATED FOR SENIORITY INDEX) ---
      let indexHint = "_id_"; // Default fallback
      
-     // Priority Logic based on your specific Indexes
-     if (validCountries.length > 0) {
-       if (validTitles.length > 0 || validSeniority.length > 0) {
-         indexHint = "idx_global_search_v1";
-       } else {
-         // Uses { country, _id, title } - Perfect for country-only search + pagination
-         indexHint = "idx_anchor_country_v1";
-       }
-     } else if (validTitles.length > 0) {
-       // Uses { title, seniority, _id } - Perfect for title-only search
+     const hasCountry = validCountries.length > 0;
+     const hasTitle = validTitles.length > 0;
+     const hasSeniority = validSeniority.length > 0;
+     
+     // 1. Priority: Global (All 3 or Country + Title/Seniority)
+     if (hasCountry && (hasTitle || hasSeniority)) {
+       indexHint = "idx_global_search_v1";
+     } 
+     // 2. Priority: Country Only
+     else if (hasCountry) {
+       indexHint = "idx_anchor_country_v1";
+     } 
+     // 3. Priority: Title Only
+     else if (hasTitle) {
        indexHint = "idx_anchor_role_v1";
+     }
+     // 4. NEW Priority: Seniority Only (Uses your new idx_anchor_seniority_v1)
+     else if (hasSeniority) {
+       indexHint = "idx_anchor_seniority_v1"; 
+     }
+     // 5. Fallback: Pagination only
+     else {
+       indexHint = "_id_";
      }
      
      const queryOptions = {
-       maxTimeMS: 35000, 
-       allowDiskUse: false,
+       maxTimeMS: 45000, 
+       allowDiskUse: true,
        hint: indexHint 
      };
      
-     // Log the hint for debugging in your VPS console
-     console.log(`🔎 Querying 60M docs using Index: ${indexHint}`);
+     console.log(`🚀 Routing 60M query to Index: ${indexHint}`);
      
      const contacts = await contacts_v5.aggregate(pipeline).option(queryOptions);
+
 
 
       // --- 7. RESPONSE & CACHE ---
@@ -317,6 +294,157 @@ if (filters.emailStatus?.length) {
     } catch (error) {
       console.error("❌ Search Error:", error);
       res.status(500).json({ error: "Query Timeout", message: "Please select a Country or Title to narrow results." });
+    }
+  },*/
+    // --- Main search ---
+  search: async (req, res) => {
+    try {
+      const { userId } = req.user;
+      const { filters = {}, excludedFilters = {} } = req.body;
+      
+      const limit = Math.min(filters.limit || 25, 50); 
+      const lastId = filters.lastId || null;
+      
+      const getValidArray = (arr) => Array.isArray(arr) ? arr.filter(i => i && i.trim() !== "") : [];
+      const validCountries = getValidArray(filters.countries);
+      const validTitles = getValidArray(filters.jobTitle);
+      const validSeniority = getValidArray(filters.seniority);
+      const validIndustries = getValidArray(filters.industry);
+
+      // 1. REDIS CACHE CHECK
+      const cacheKey = generateCacheKey(userId, filters, excludedFilters);
+      const cached = await redisClient.get(cacheKey).catch(() => null);
+      if (cached) return res.status(200).json(JSON.parse(cached));
+
+      // 2. BUILD MATCH STAGE
+      const matchStage = {};
+
+      // Keyset Pagination
+      if (lastId && mongoose.Types.ObjectId.isValid(lastId)) {
+        matchStage._id = { $gt: new mongoose.Types.ObjectId(lastId) };
+      }
+
+      // Index-Driven Filters (Variation Logic to avoid slow Regex /i)
+      if (validCountries.length > 0) {
+        matchStage["_source.person_location_country"] = { $in: validCountries };
+      }
+
+      if (validTitles.length > 0) {
+        const variations = new Set();
+        validTitles.forEach(t => {
+          variations.add(t);
+          variations.add(t.toUpperCase());
+          variations.add(t.toLowerCase());
+          variations.add(t.split(' ').map(w => w.charAt(0).toUpperCase() + w.slice(1).toLowerCase()).join(' '));
+        });
+        matchStage["_source.person_title"] = { $in: [...variations] };
+      }
+
+      if (validSeniority.length > 0) {
+        const variations = new Set();
+        validSeniority.forEach(s => {
+          variations.add(s);
+          variations.add(s.toLowerCase());
+          variations.add(s.toUpperCase());
+          variations.add(s.charAt(0).toUpperCase() + s.slice(1).toLowerCase());
+        });
+        matchStage["_source.person_seniority"] = { $in: [...variations] };
+      }
+
+      if (validIndustries.length > 0) {
+        const variations = new Set();
+        validIndustries.forEach(i => {
+          variations.add(i);
+          variations.add(i.toLowerCase());
+          variations.add(i.toUpperCase());
+          variations.add(i.charAt(0).toUpperCase() + i.slice(1).toLowerCase());
+        });
+        matchStage["_source.organization_industries"] = { $in: [...variations] };
+      }
+
+      // Name & Org Search (Prefix Search is faster than partial)
+      if (filters.organizationName && filters.organizationName.length > 2) {
+        const orgName = String(filters.organizationName).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        matchStage["_source.sanitized_organization_name_unanalyzed"] = new RegExp(`^${orgName}`);
+      }
+
+      if (filters.personName && filters.personName.length > 2) {
+        const pName = String(filters.personName).toLowerCase().replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+        matchStage["_source.person_name_unanalyzed_downcase"] = new RegExp(`^${pName}`);
+      }
+
+      if (filters.emailStatus?.length) {
+        matchStage["_source.person_email_status_cd"] = { $in: filters.emailStatus };
+      }
+
+      // 3. PIPELINE
+      const pipeline = [
+        { $match: matchStage },
+        { $sort: { _id: 1 } },
+        { $limit: limit },
+        {
+          $lookup: {
+            from: "saveditems",
+            let: { contactId: "$_id" },
+            pipeline: [
+              { $match: { $expr: { $and: [ 
+                { $eq: ["$itemId", "$$contactId"] }, 
+                { $eq: ["$userId", userId] } 
+              ] } } },
+              { $limit: 1 },
+              { $project: { _id: 1 } }
+            ],
+            as: "saved_data"
+          }
+        },
+        {
+          $project: {
+            _source: 1, 
+            is_saved: { $gt: [{ $size: "$saved_data" }, 0] }
+          }
+        }
+      ];
+
+      // 4. SMART HINTING LOGIC
+      let indexHint = "_id_";
+      const hasCountry = validCountries.length > 0;
+      const hasTitle = validTitles.length > 0;
+      const hasSeniority = validSeniority.length > 0;
+
+      if (hasCountry && (hasTitle || hasSeniority)) indexHint = "idx_global_search_v1";
+      else if (hasCountry) indexHint = "idx_anchor_country_v1";
+      else if (hasTitle) indexHint = "idx_anchor_role_v1";
+      else if (hasSeniority) indexHint = "idx_anchor_seniority_v1"; // Uses your new index
+
+      // 5. EXECUTION WITH TIMEOUT HANDLER
+      const queryOptions = {
+        maxTimeMS: 45000, 
+        allowDiskUse: true,
+        hint: indexHint 
+      };
+
+      console.log(`🔎 Querying 60M docs using Index: ${indexHint}`);
+      const contacts = await contacts_v5.aggregate(pipeline).option(queryOptions);
+
+      const lastDoc = contacts.length > 0 ? contacts[contacts.length - 1] : null;
+      const finalResponse = {
+        results: contacts,
+        counts: { total: 61400000, onPage: contacts.length },
+        lastId: lastDoc ? lastDoc._id : null
+      };
+
+      await redisClient.set(cacheKey, JSON.stringify(finalResponse), { EX: 300 });
+      res.status(200).json(finalResponse);
+
+    } catch (error) {
+      if (error.code === 50 || error.name === "MaxTimeMSExpired") {
+        return res.status(408).json({ 
+          error: "Timeout", 
+          message: "Search is too broad. Please add a Country or Title." 
+        });
+      }
+      console.error("❌ Search Error:", error);
+      res.status(500).json({ error: "Server Error" });
     }
   },
 
