@@ -1,0 +1,148 @@
+import { BrowserRouter as Router, Routes, Route } from "react-router-dom";
+import { QueryClient, QueryClientProvider } from "@tanstack/react-query";
+import useStore from "./store/store";
+import { useEffect } from "react";
+import { Navigate } from "react-router-dom";
+import { GoogleOAuthProvider } from "@react-oauth/google";
+const clientId =
+  "904226919226-fsv2trnoq9lv8me0uampgnsdk7p7a51a.apps.googleusercontent.com";
+
+import { Bounce, ToastContainer } from "react-toastify";
+import "react-toastify/dist/ReactToastify.css";
+
+// middlewares
+import checkLoginStatus from "./utils/checkLoginStatus";
+import checkAdminLoginStatus from "./utils/checkAdminLoginStatus";
+import AuthorizedRoute from "./components/layout/AuthorizedRoute";
+import RequiredAuth from "./components/layout/RequiredAuth";
+
+// pages
+import Register from "./pages/auth/Register";
+import Login from "./pages/auth/Login";
+import LinkedinAuthSuccess from "./pages/auth/LinkedinAuthSuccess";
+import Dashboard from "./pages/dashboard/Dashboard";
+import SearchPage from "./pages/dashboard/SearchPage";
+import ContactPage from "./pages/dashboard/ContactPage";
+import ImportPage from "./pages/dashboard/ImportPage";
+import SettingsPage from "./pages/dashboard/SettingsPage";
+import ListsPage from "./pages/dashboard/ListsPage";
+import CompanyPage from "./pages/dashboard/CompanyPage";
+import EnrichPage from "./pages/dashboard/EnrichPage";
+import VerifyPage from "./pages/dashboard/VerifyPage";
+import BillingPage from "./pages/dashboard/BillingPage";
+import StripeProvider from "./payment/provider/StripeProvider";
+import AdminAuth from "./components/layout/AdminAuth";
+import AdminDashboard from "./components/admin/dashboard/AdminDashboard";
+import AdminLogin from "./pages/auth/AdminLogin";
+import AdminUsers from "./components/admin/users/AdminUsers";
+import ViewUsers from "./components/admin/users/ViewUsers";
+import UpdateUser from "./components/admin/users/UpdateUser";
+import AddUser from "./components/admin/users/AddUser";
+import ViewAdmins from "./components/admin/admin/ViewAdmins";
+import AddAdmin from "./components/admin/admin/AddAdmin";
+import UpdateAdmin from "./components/admin/admin/UpdateAdmin";
+
+import ViewPlans from "./components/admin/plan/ViewPlans";
+import AddPlan from "./components/admin/plan/AddPlan";
+import UpdatePlan from "./components/admin/plan/UpdatePlan";
+import ViewCoupons from "./components/admin/coupon/ViewCoupons";
+import AddCoupon from "./components/admin/coupon/AddCoupon";
+import UpdateCoupon from "./components/admin/coupon/UpdateCoupon";
+import ViewSubscriptions from "./components/admin/subscription/ViewSubscriptions";
+import AddSubscription from "./components/admin/subscription/AddSubscription";
+import UpdateSubscription from "./components/admin/subscription/UpdateSubscription";
+import ViewTransactions from "./components/admin/transactions/ViewTransactions";
+import AddTransaction from "./components/admin/transactions/AddTransaction";
+import UpdateTransaction from "./components/admin/transactions/UpdateTransaction";
+import AdminSettings from "./components/admin/settings/settings";
+
+
+// Create a client
+const queryClient = new QueryClient();
+
+function App() {
+  const { isLoggedIn, isAdminLoggedIn } = useStore();
+
+  useEffect(() => {
+    checkLoginStatus();
+    checkAdminLoginStatus()
+  }, [isLoggedIn, isAdminLoggedIn]);
+
+  return (
+    <GoogleOAuthProvider clientId={clientId}>
+      <QueryClientProvider client={queryClient}>
+        <StripeProvider>
+          <Router>
+            <ToastContainer
+              position="top-right"
+              autoClose={5000}
+              hideProgressBar={false}
+              newestOnTop={false}
+              closeOnClick
+              rtl={false}
+              pauseOnFocusLoss
+              draggable
+              pauseOnHover
+              theme="colored"
+              transition={Bounce}
+            />
+            <Routes>
+              <Route element={<AuthorizedRoute />}>
+                <Route path="/register" element={<Register />} />
+                <Route path="/login" element={<Login />} />
+                <Route path="/admin-login" element={<AdminLogin />} />
+                <Route
+                  path="/linkedin-auth-success"
+                  element={<LinkedinAuthSuccess />}
+                />
+              </Route>
+
+              <Route element={<RequiredAuth />}>
+                <Route index element={<Navigate to="/dashboard" replace />} />
+                <Route path="/dashboard" element={<Dashboard />} />
+                <Route path="/search" element={<SearchPage />} />
+                <Route path="/contacts" element={<ContactPage />} />
+                <Route path="/lists" element={<ListsPage />} />
+                <Route path="/companies" element={<CompanyPage />} />
+                <Route path="/enrich" element={<EnrichPage />} />
+                <Route path="/import" element={<ImportPage />} />
+                <Route path="/verify" element={<VerifyPage />} />
+                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/plans-and-billings" element={<BillingPage />} />
+              </Route>
+
+              <Route element={<AdminAuth />}>
+                <Route index element={<Navigate to="/admin/dashboard" replace />} />
+                <Route path="/admin/dashboard" element={<AdminDashboard />} />
+                <Route path="/admin/users" element={<ViewUsers />} />
+                <Route path="/admin/users/add" element={<AddUser />} />
+                <Route path="/admin/update-user/:userId" element={<UpdateUser />} />
+                <Route path="/admin/admins" element={<ViewAdmins />} />
+                <Route path="/admin/admins/add" element={<AddAdmin />} />
+                <Route path="/admin/settings" element={<AdminSettings />} />
+
+                <Route path="/admin/update-admin/:userId" element={<UpdateAdmin />} />
+                <Route path="/admin/plans" element={<ViewPlans />} />
+                <Route path="/admin/plans/add" element={<AddPlan />} />
+                <Route path="/admin/update-plan/:planId" element={<UpdatePlan />} />
+                <Route path="/admin/coupons" element={<ViewCoupons />} />
+                <Route path="/admin/coupons/add" element={<AddCoupon />} />
+                <Route path="/admin/update-coupon/:couponId" element={<UpdateCoupon />} />
+                <Route path="/admin/subscriptions" element={<ViewSubscriptions />} />
+                <Route path="/admin/subscriptions/add" element={<AddSubscription />} />
+                <Route path="/admin/update-subscription/:subscriptionId" element={<UpdateSubscription />} />
+                <Route path="/admin/transactions" element={<ViewTransactions />} />
+                <Route path="/admin/transactions/add" element={<AddTransaction />} />
+                <Route path="/admin/update-transaction/:transactionId" element={<UpdateTransaction />} />
+              </Route>
+
+
+            </Routes>
+          </Router>
+        </StripeProvider>
+      </QueryClientProvider>
+    </GoogleOAuthProvider>
+  );
+}
+
+export default App;

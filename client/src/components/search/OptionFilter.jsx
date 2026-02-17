@@ -1,0 +1,281 @@
+import { ChevronDown, ChevronUp, CircleOff, X, Plus } from "lucide-react";
+import { useState, useEffect, useRef } from "react";
+import FoundedYearFilter from "./FoundedYearFilter";
+
+const OptionFilter = ({
+  includedOptions,
+  excludedOptions,
+  visibleSection,
+  hasSearch,
+  searchInput,
+  onSearchInputChange,
+  onSearchInputKeyPress,
+  onToggleVisibility,
+  onClearAllOptions,
+  onHandleCheckboxChange,
+  onSelectExcludeOptions,
+  optionsList,
+  icon: Icon,
+  label,
+  optionType,
+  hasYearFilter = false,
+}) => {
+  const getCount = () => {
+    if (optionType === "foundedYear") {
+      return includedOptions[optionType]?.minYear ||
+        includedOptions[optionType]?.maxYear
+        ? 1
+        : 0;
+    }
+    return includedOptions[optionType]?.length;
+  };
+
+  const filterItems = optionsList
+    .filter((item) => item.toLowerCase().startsWith(searchInput.toLowerCase()))
+    .filter(
+      (item) =>
+        !includedOptions[optionType].includes(item) &&
+        !excludedOptions[optionType].includes(item)
+    );
+
+  const handleItemSelect = (item) => {
+    console.log(optionType, item);
+    onHandleCheckboxChange(optionType, item);
+  };
+
+  const handleExcludeItemSelect = (item) => {
+    handleItemSelect(item);
+    onSelectExcludeOptions(optionType, item);
+  };
+
+  const handleRemoveExcludeItem = (item) => {
+    onSelectExcludeOptions(optionType, item);
+  };
+
+  const [isActive, setIsActive] = useState(false);
+  const divRef = useRef(null);
+
+  const handleClick = () => {
+    setIsActive(!isActive);
+    onToggleVisibility(optionType);
+  };
+
+  const handleClickOutside = (event) => {
+    if (divRef.current && !divRef.current.contains(event.target)) {
+      setIsActive(false);
+    }
+  };
+
+  useEffect(() => {
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  const renderFoundedYearFilter = () => {
+    if (
+      optionType !== "foundedYear" ||
+      (!includedOptions[optionType]?.minYear &&
+        !includedOptions[optionType]?.maxYear)
+    ) {
+      return null;
+    }
+
+    const minYear = includedOptions[optionType].minYear;
+    const maxYear = includedOptions[optionType].maxYear;
+    let displayText = "";
+
+    if (minYear && maxYear) {
+      displayText = `${minYear} - ${maxYear}`;
+    } else if (minYear) {
+      displayText = `> ${minYear}`;
+    } else if (maxYear) {
+      displayText = `< ${maxYear}`;
+    }
+
+    return (
+      <div className="pb-4 pl-4 text-xs font-normal bg-white included">
+        <div className="mb-2">Included:</div>
+        <div className="flex flex-wrap">
+          <div className="flex items-center p-1 mb-2 mr-2 font-medium text-white bg-blue-400 rounded-sm">
+            <span>{displayText}</span>
+            <X
+              size={13}
+              className="ml-1 cursor-pointer"
+              onClick={() => {
+                handleItemSelect({
+                  minYear: null,
+                  maxYear: null,
+                });
+                onToggleVisibility(optionType);
+              }}
+            />
+          </div>
+        </div>
+      </div>
+    );
+  };
+
+  return (
+    <div className="group">
+      <div className="border border-gray-100">
+        <div
+          ref={divRef}
+          className={`filter-option flex justify-between items-center p-3 text-[14px] group-hover:text-blue-500 transition-colors delay-75 bg-white rounded cursor-pointer ${
+            isActive ? "text-blue-500" : " text-gray-800"
+          }`}
+          onClick={handleClick}
+        >
+          <span className="flex items-center">
+            <Icon
+              size={17}
+              className={`mr-4  group-hover:text-blue-500 transition-colors delay-75 ${
+                isActive ? "text-blue-500" : " text-gray-500"
+              }`}
+            />
+            {label}
+          </span>
+          <div className="flex">
+            {getCount() > 0 && (
+              <span className="h-5 mr-2 text-gray-500 border border-gray-300 rounded-sm counter-country">
+                <span className="flex items-center ml-1">
+                  <span className="text-[12px]">{getCount()}</span>
+                  <X
+                    size={14}
+                    className="ml-1 cursor-pointer"
+                    onClick={() => onClearAllOptions(optionType)}
+                  />
+                </span>
+              </span>
+            )}
+            {visibleSection === optionType ? (
+              <ChevronUp
+                size={18}
+                className="transition duration-200 rounded-full group-hover:bg-blue-50 group-hover:text-blue-600"
+              />
+            ) : (
+              <ChevronDown
+                size={18}
+                className="transition duration-200 rounded-full group-hover:bg-blue-50 group-hover:text-blue-600"
+              />
+            )}
+          </div>
+        </div>
+
+        {/* Render founded year filter */}
+        {renderFoundedYearFilter()}
+
+        {/* Render regular filters */}
+        {includedOptions[optionType]?.length > 0 &&
+          optionType !== "foundedYear" && (
+            <div className="pb-4 pl-4 text-xs font-normal bg-white included">
+              <div className="mb-2">Included:</div>
+              <div className="flex flex-wrap">
+                {includedOptions[optionType].map((option) => (
+                  <div
+                    key={option}
+                    className="flex items-center p-1 mb-2 mr-2 font-medium text-white bg-blue-400 rounded-sm"
+                  >
+                    <span>{option}</span>
+                    <CircleOff
+                      size={13}
+                      className="ml-1 cursor-pointer"
+                      onClick={() => handleExcludeItemSelect(option)}
+                    />
+                    <X
+                      size={13}
+                      className="ml-1 cursor-pointer"
+                      onClick={() => {
+                        handleItemSelect(option);
+                        onToggleVisibility(optionType);
+                      }}
+                    />
+                  </div>
+                ))}
+              </div>
+            </div>
+          )}
+
+        {excludedOptions[optionType]?.length > 0 && (
+          <div className="pb-4 pl-4 text-xs font-normal bg-white excluded">
+            <div className="mb-2">Excluded:</div>
+            <div className="flex flex-wrap">
+              {excludedOptions[optionType].map((option) => (
+                <div
+                  key={option}
+                  className="flex items-center p-1 mb-2 mr-2 font-medium text-white bg-red-400 rounded-sm"
+                >
+                  <span>{option}</span>
+                  <Plus
+                    size={13}
+                    className="ml-1 cursor-pointer"
+                    onClick={() => handleExcludeItemSelect(option)}
+                  />
+                  <X
+                    size={13}
+                    className="ml-1 cursor-pointer"
+                    onClick={() => {
+                      handleRemoveExcludeItem(option);
+                      onToggleVisibility(optionType);
+                    }}
+                  />
+                </div>
+              ))}
+            </div>
+          </div>
+        )}
+
+        {visibleSection === optionType && (
+          <div
+            id={`lead-${optionType}-results`}
+            className="p-4 bg-white border shadow-md search-results left-7"
+          >
+            {hasSearch && (
+              <div className="mb-2 search-bar">
+                <input
+                  className="w-full p-1 text-sm font-normal border border-gray-300 rounded shadow-sm search-bar-input focus:outline-1 focus:outline-blue-300"
+                  type="text"
+                  placeholder={`Add ${label}`}
+                  value={searchInput}
+                  onChange={(e) => onSearchInputChange(e)}
+                  onKeyDown={(e) => onSearchInputKeyPress(e, optionType)}
+                />
+              </div>
+            )}
+
+            {hasYearFilter && (
+              <FoundedYearFilter handleItemSelect={handleItemSelect} />
+            )}
+
+            {!hasYearFilter && (
+              <ul className="ml-1 overflow-y-scroll font-normal max-h-44">
+                {filterItems.map((option, index) => (
+                  <li
+                    className="flex items-center py-2 pr-1 text-xs border-b cursor-pointer checkbox-container-div hover:bg-blue-50"
+                    key={index}
+                  >
+                    <label className="flex items-center w-full cursor-pointer">
+                      <input
+                        className={`${optionType}-checkbox mr-2 cursor-pointer`}
+                        type="checkbox"
+                        value={option}
+                        checked={includedOptions[optionType]?.includes(option)}
+                        onChange={(e) => handleItemSelect(e.target.value)}
+                      />
+                      <span className="font-semibold text-gray-700 checkmark">
+                        {option}
+                      </span>
+                    </label>
+                  </li>
+                ))}
+              </ul>
+            )}
+          </div>
+        )}
+      </div>
+    </div>
+  );
+};
+
+export default OptionFilter;

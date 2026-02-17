@@ -1,0 +1,157 @@
+import { useState, useRef, useEffect } from "react";
+import { AlignJustify, Search, Bell, Settings, CircleUser } from "lucide-react";
+import HeaderProfile from "./HeaderProfile";
+import NotificationBar from "./NotificationBar";
+import { Link, useLocation } from "react-router-dom";
+
+function Header() {
+  const [isMenuOpen, setIsMenuOpen] = useState(false);
+  const [isVisible, setIsVisible] = useState(false);
+  const [isProfileVisible, setProfileVisible] = useState(false);
+  const [isNotificationVisible, setNotificationVisible] = useState(false);
+
+  const handleToggleProfile = () => {
+    setProfileVisible(!isProfileVisible);
+  };
+
+  const handleSearchClick = () => {
+    setIsVisible(!isVisible);
+  };
+
+  const handleMenuClick = (event) => {
+    event.stopPropagation();
+    setIsMenuOpen(!isMenuOpen);
+  };
+
+  const menuRef = useRef(null);
+  const menuButtonRef = useRef(null);
+
+  const handleClickOutside = (event) => {
+    if (
+      menuRef.current &&
+      !menuRef.current.contains(event.target) &&
+      !menuButtonRef.current.contains(event.target)
+    ) {
+      setIsMenuOpen(false);
+    }
+  };
+
+  useEffect(() => {
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
+  const menuData = [
+    { href: "/dashboard", label: "Dashboard" },
+    { href: "/search", label: "Search" },
+    { href: "/contacts", label: "Contacts" },
+    { href: "/lists", label: "Lists" },
+    { href: "/companies", label: "Companies" },
+    { href: "/enrich", label: "Enrich" },
+    { href: "/verify", label: "Verify" },
+  ];
+
+  const location = useLocation();
+  const pathname = location.pathname;
+
+  return (
+    <>
+      <nav className="w-full h-12 flex justify-between items-center py-0 px-4 bg-[#1c2548] text-blue-400 fixed top-0 z-10 sm:z-50">
+        <div className="flex items-center">
+          <div className="mr-2 text-xl font-bold cursor-pointer xl:ml-4 lg:mr-4">
+            <Link to="/dashboard">
+              <img src="/logo/logo-3.png" alt="logo" className="w-28" />
+            </Link>
+          </div>
+          <div
+            ref={menuRef}
+            className={`fixed top-0 w-60 md:w-80 p-4 lg:p-0 right-0 h-full bg-[#1c2548] transition-transform ${
+              isMenuOpen ? "translate-x-0" : "translate-x-full"
+            } lg:-translate-x-0 lg:static lg:flex lg:w-0`}
+          >
+            <ul className="flex flex-col lg:flex-row">
+              {menuData.map(({ href, label }) => (
+                <li key={href} className="my-2 lg:my-0 text-[13px]">
+                  <Link
+                    to={href}
+                    className={`block px-4 py-3 rounded-sm transition-colors duration-300 ${
+                      pathname === href
+                        ? "text-white bg-[#243759] lg:border-b-4 lg:border-b-blue-500"
+                        : "text-slate-300"
+                    }`}
+                  >
+                    {label}
+                  </Link>
+                </li>
+              ))}
+            </ul>
+          </div>
+          <button
+            ref={menuButtonRef}
+            className="text-gray-100 lg:hidden"
+            onClick={handleMenuClick}
+          >
+            <AlignJustify size={25} className="cursor-pointer" />
+          </button>
+        </div>
+
+        <div className="flex items-center gap-4">
+          <span
+            className={`${
+              isVisible ? "flex" : "hidden"
+            } w-60 bg-white rounded-sm py-1 px-2 border border-blue-500`}
+          >
+            <span>
+              <Search
+                size={14}
+                className="flex items-center mt-1 text-blue-700 cursor-pointer"
+              />
+            </span>
+            <input
+              type="text"
+              className="pl-4 text-sm placeholder-opacity-50 focus:outline-none focus:border-none"
+              placeholder="Type your query"
+            />
+          </span>
+          <Search
+            size={23}
+            className="text-white cursor-pointer"
+            onClick={handleSearchClick}
+          />
+          <Bell
+            size={23}
+            className="text-white cursor-pointer"
+            onClick={() => setNotificationVisible(!isNotificationVisible)}
+          />
+          <Link to="/settings">
+            <Settings
+              size={23}
+              className={`cursor-pointer text-white ${
+                pathname === "/settings" ? "text-sky-500" : ""
+              }`}
+            />
+          </Link>
+
+          <CircleUser
+            id="profileButton"
+            size={23}
+            className="text-white cursor-pointer"
+            onClick={handleToggleProfile}
+          />
+        </div>
+      </nav>
+      {isProfileVisible && (
+        <HeaderProfile setProfileVisible={setProfileVisible} />
+      )}
+
+      <NotificationBar
+        toggleNotificationBar={setNotificationVisible}
+        isNotificationVisible={isNotificationVisible}
+      />
+    </>
+  );
+}
+
+export default Header;

@@ -1,0 +1,43 @@
+const mongoose = require("mongoose");
+const SystemSetting = require("../models/SystemSetting");
+require("dotenv").config();
+
+const MONGODB_URI = process.env.MONGODB_URI;
+
+mongoose
+  .connect(MONGODB_URI)
+  .then(async () => {
+    console.log("MongoDB connected");
+
+    let settings = await SystemSetting.findOne({});
+    if (settings) {
+      console.log("System settings already exist");
+    } else {
+      settings = new SystemSetting({
+        stripeSecretKey: "",
+        stripePublishableKey: "",
+        stripeWebhookSecret: "",
+        coinPaymentsPublicKey: "",
+        coinPaymentsPrivateKey: "",
+        googleClientId: "",
+        googleClientSecret: "",
+        linkedinClientId: "",
+        linkedinClientSecret: "",
+        debounceApi: "",
+        telegramBotUsername: "",
+        telegramBotToken: "",
+        maintenanceMode: false,
+        payProGlobalEncryptionKey: "",
+        payProGlobalIV: "",
+        heleketMerchantId: "",
+        heleketPaymentApiUrl: "",
+      });
+      await settings.save();
+      console.log("System settings seeded ✅");
+    }
+    process.exit(0);
+  })
+  .catch((err) => {
+    console.error(err);
+    process.exit(1);
+  });

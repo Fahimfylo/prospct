@@ -1,0 +1,11 @@
+const express = require("express");
+const authMiddleware = require("../middleware/authMiddleware");
+const searchController = require("../controllers/searchController");
+
+const router = express.Router();
+
+router.post("/", authMiddleware, searchController.search);
+router.post("/ids", authMiddleware, searchController.getItemDetailsByIds);
+router.get("/enrich/findleads", authMiddleware, searchController.findLeads);
+
+module.exports = router;

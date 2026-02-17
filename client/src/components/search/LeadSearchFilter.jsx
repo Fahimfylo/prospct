@@ -1,0 +1,110 @@
+import OptionFilter from "./OptionFilter";
+import { toast } from "react-toastify";
+import useFetchLists from "../../hooks/useFetchList";
+import useFilterLogic from "../../hooks/useFilterLogic";
+import { saveSearch } from "../../services/searchServices";
+import filterList from "./filterList";
+
+const LeadSearchFilter = () => {
+  const { lists } = useFetchLists();
+  const {
+    filters,
+    excludedFilters,
+    visibleSection,
+    searchInputs,
+    handleItemSelect,
+    handleExcludeItemSelect,
+    clearFilter,
+    toggleVisibility,
+    handleSearchInputChange,
+    handleSearchInputKeyPress,
+    filterRef,
+    resetFilters,
+    totalFiltersApplied,
+  } = useFilterLogic();
+
+  const handleSaveSearch = async () => {
+    try {
+      const success = await saveSearch(filters, excludedFilters);
+      if (success) toast.success("Search saved successfully");
+    } catch (error) {
+      console.log(error);
+      toast.error("Failed to save search");
+    }
+  };
+
+  return (
+    <section
+      id="lead-section"
+      className="mt-3 ml-3 lead-section sm:w-auto"
+      ref={filterRef}
+    >
+      <div id="lead-section-div" className="lead-section-div">
+        <div className="left-lead-section  w-[94vw] sm:w-72 md:h-[80vh] overflow-y-scroll">
+          <div className="filter-title flex justify-between items-baseline p-4 bg-white border-b border-gray-100 text-gray-700 font-medium text-[14px]">
+            <span className="text-xl">Filter</span>
+
+            <div>
+              <span
+                className="text-xs font-medium cursor-pointer clear-filters hover:text-blue-500 hover:underline"
+                onClick={resetFilters}
+              >
+                <span>Clear all</span>
+                {totalFiltersApplied > 0 && (
+                  <span className="ml-1 filter-count">
+                    ({totalFiltersApplied})
+                  </span>
+                )}
+              </span>
+              <span
+                className="ml-3 text-xs font-medium cursor-pointer clear-filters hover:text-blue-500 hover:underline"
+                onClick={handleSaveSearch}
+              >
+                Save all
+              </span>
+            </div>
+          </div>
+          <div className="mb-5 font-medium filter-options">
+            {/* Country Option */}
+            {filterList(lists).map(
+              ({
+                label,
+                optionsList,
+                optionType,
+                icon,
+                hasSearch,
+                hasYearFilter,
+              }) => (
+                <OptionFilter
+                  key={optionType}
+                  includedOptions={filters}
+                  excludedOptions={excludedFilters}
+                  visibleSection={visibleSection}
+                  hasSearch={hasSearch}
+                  searchInput={searchInputs[optionType] || ""}
+                  onSearchInputChange={(e) =>
+                    handleSearchInputChange(e, optionType)
+                  }
+                  onSearchInputKeyPress={(e) =>
+                    handleSearchInputKeyPress(e, optionType)
+                  }
+                  onToggleVisibility={toggleVisibility}
+                  onClearAllOptions={clearFilter}
+                  onHandleCheckboxChange={handleItemSelect}
+                  onSelectExcludeOptions={handleExcludeItemSelect}
+                  optionsList={optionsList}
+                  icon={icon}
+                  label={label}
+                  optionType={optionType}
+                  hasYearFilter={hasYearFilter}
+                />
+              )
+            )}
+          </div>
+        </div>
+      </div>
+    </section>
+  );
+};
+
+export default LeadSearchFilter;

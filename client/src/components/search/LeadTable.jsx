@@ -1,0 +1,463 @@
+import { MailCheck, PhoneOutgoing, ChevronsUpDown } from "lucide-react";
+//import myImage from "../../../public/vite.svg";
+import { FaLinkedin, FaLinkedinIn, FaLink, FaFacebookF } from "react-icons/fa";
+import { FaXTwitter } from "react-icons/fa6";
+import useStore from "../../store/store";
+import LeadTableSkeleton from "./LeadTableSkeleton";
+import { useState, memo } from "react";
+
+const LeadTable = memo(function LeadTable({
+  handleMouseEnter,
+  handleMouseLeave,
+  data,
+  error,
+  isLoading,
+  isEmailVisible,
+  onEmailClick,
+  isPhoneVisible,
+  onPhoneClick,
+  viewType,
+  loadingItemId,
+  setDataItem,
+}) {
+  const { checkedItems, toggleCheckedItems, setLeadProfileVisible } =
+    useStore();
+
+  const handleCheckboxChange = (item) => {
+    toggleCheckedItems(item);
+  };
+
+  const [copiedId, setCopiedId] = useState(null);
+  const [hoveredId, setHoveredId] = useState(null);
+  const handleCopy = (data, id) => {
+    navigator.clipboard.writeText(data);
+    setCopiedId(id); // Set the copied email ID to the item
+    setTimeout(() => {
+      setCopiedId(null); // Reset after some time
+    }, 1000);
+  };
+
+  if (isLoading) {
+    return <LeadTableSkeleton />; // Customize loading indicator as needed
+  }
+
+  if (error) {
+    return <div className="error-message">Error: {error}</div>; // Display the error message
+  }
+
+  // Function to generate a deeper shade of a color
+  const shadeColor = (color, percent) => {
+    let R = parseInt(color.substring(1, 3), 16);
+    let G = parseInt(color.substring(3, 5), 16);
+    let B = parseInt(color.substring(5, 7), 16);
+
+    R = parseInt((R * (100 + percent)) / 100);
+    G = parseInt((G * (100 + percent)) / 100);
+    B = parseInt((B * (100 + percent)) / 100);
+
+    R = R < 255 ? R : 255;
+    G = G < 255 ? G : 255;
+    B = B < 255 ? B : 255;
+
+    const RR =
+      R.toString(16).length === 1 ? "0" + R.toString(16) : R.toString(16);
+    const GG =
+      G.toString(16).length === 1 ? "0" + G.toString(16) : G.toString(16);
+    const BB =
+      B.toString(16).length === 1 ? "0" + B.toString(16) : B.toString(16);
+
+    return `#${RR}${GG}${BB}`;
+  };
+
+  // Array of colors
+  const colors = [
+    "#EEDEBE",
+    "#D8BEEE",
+    "#EEC4BE",
+    "#BED1EE",
+    "#BEEEC6",
+    "#EEBECC",
+  ];
+
+  let index = 0;
+
+  return (
+    <div>
+      <table className="w-full text-left text-gray-800 bg-white table-fixed lead-table">
+        <thead
+          className="text-xs bg-white border-b"
+          style={{ position: "sticky", top: 0, zIndex: 20 }}
+        >
+          <tr>
+            <th className="pl-4 py-2  w-[300px] lg:sticky left-0 bg-white z-10">
+              <div className="flex items-center">
+                <span>Name</span>
+                <ChevronsUpDown size={14} className="ml-1 text-gray-500 " />
+              </div>
+            </th>
+            <th className="pl-4 py-2 font-normal w-[190px]">
+              <div className="flex items-center">
+                <span>Company</span>
+                <ChevronsUpDown size={14} className="ml-1 text-gray-500 " />
+              </div>
+            </th>
+            <th className="pl-4 py-2 font-normal w-[180px]">
+              <div className="flex items-center">
+                <span>Email</span>
+                <ChevronsUpDown
+                  size={14}
+                  className="ml-1 text-gray-500 cursor-pointer"
+                />
+              </div>
+            </th>
+            <th className="pl-4 py-2 font-normal w-[180px]">
+              <div className="flex items-center">
+                <span>Phone</span>
+                <ChevronsUpDown
+                  size={14}
+                  className="ml-1 text-gray-500 cursor-pointer"
+                />
+              </div>
+            </th>
+            <th className="pl-4 py-2 font-normal w-[180px]">
+              <div className="flex items-center">
+                <span>Location</span>
+                <ChevronsUpDown
+                  size={14}
+                  className="ml-1 text-gray-500 cursor-pointer"
+                />
+              </div>
+            </th>
+            <th className="pl-4 py-2 font-normal w-[180px]">
+              <div className="flex items-center">
+                <span>Employees</span>
+                <ChevronsUpDown
+                  size={14}
+                  className="ml-1 text-gray-500 cursor-pointer"
+                />
+              </div>
+            </th>
+            <th className="pl-4 py-2 font-normal w-[180px]">
+              <div className="flex items-center">
+                <span>Industry</span>
+                <ChevronsUpDown
+                  size={14}
+                  className="ml-1 text-gray-500 cursor-pointer"
+                />
+              </div>
+            </th>
+            <th className="pl-4 py-2 font-normal w-[280px]">
+              <div className="flex items-center">
+                <span>Keywords</span>
+                <ChevronsUpDown
+                  size={14}
+                  className="ml-1 text-gray-500 cursor-pointer"
+                />
+              </div>
+            </th>
+          </tr>
+        </thead>
+        <tbody className="">
+          {data && data.length > 0 ? (
+            data.map((item) => {
+              const randomColor = colors[index];
+              if (index < 5) {
+                index++;
+              } else {
+                index = 0;
+              }
+              const textColor = shadeColor(randomColor, -90);
+              // Use formatted fields from the mapping layer
+              const initials = item.initials || "??";
+              const initials2 = item.companyInitials || "??";
+
+              return (
+                <tr
+                  key={item._id}
+                  className="text-sm hover:bg-gray-50 group"
+                  onClick={() => {
+                    setLeadProfileVisible(true);
+                    setDataItem(item);
+                  }}
+                >
+                  <td className="left-0 z-10 w-16 py-3 pr-8 overflow-hidden bg-white shadow lg:sticky border-y whitespace-nowrap group-hover:bg-gray-50 text-ellipsis">
+                    <div className="flex items-center contact-row">
+                      <div className="flex items-center">
+                        <input
+                        onClick={(e) => {
+                                  e.stopPropagation();
+                                }}
+                          type="checkbox"
+                          className="ml-2 mr-4 lead-checkbox"
+                          checked={checkedItems.some(
+                            (checkedItem) => checkedItem._id === item._id
+                          )}
+                          onChange={() => handleCheckboxChange(item)}
+                        />
+                        <div className="flex items-center gap-5 contact-info">
+                          <div
+                            className="flex items-center justify-center w-8 h-8 text-xs text-white rounded-full name-color"
+                            style={{
+                              backgroundColor: randomColor,
+                              color: textColor,
+                            }}
+                          >
+                            {initials}
+                          </div>
+                          <div className="flex flex-col gap-1 contact-name">
+                            <div className="relative flex items-center gap-5 font-semibold item-name-lead">
+                              <h2
+                                onMouseEnter={handleMouseEnter}
+                                onMouseLeave={handleMouseLeave}
+                                className="cursor-pointer group-hover:text-blue-500"
+                              >
+                                {item.name}
+                              </h2>
+                              <a
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                }}
+                                href={item.linkedinUrl}
+                                className="text-gray-600 transition-colors delay-75 hover:text-blue-700"
+                              >
+                                <FaLinkedin size={16} />
+                              </a>
+                            </div>
+
+                            <div
+                              className="mr-2 overflow-hidden text-sm truncate w-36 item-name-lead"
+                              onMouseEnter={handleMouseEnter}
+                              onMouseLeave={handleMouseLeave}
+                            >
+                              {item.title}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+
+                  <td className="py-3 font-semibold text-gray-800 border-b whitespace-nowrap">
+                    <div className="flex ">
+                      <div
+                        className="flex items-center justify-center w-8 h-8 text-xs text-white rounded-md name-color"
+                        style={{
+                          backgroundColor: randomColor,
+                          color: textColor,
+                        }}
+                      >
+                        {initials2}
+                      </div>
+                      <div className="ml-2">
+                        <div
+                          className="truncate w-36"
+                          onMouseEnter={handleMouseEnter}
+                          onMouseLeave={handleMouseLeave}
+                        >
+                          {item.company}
+                        </div>
+                        <div className="flex">
+                          <a
+                            href={item.organizationWebsite}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                            }}
+                          >
+                            <FaLink
+                              size={17}
+                              className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+                            />
+                          </a>
+                          <a
+                            href={item.organizationLinkedin}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                            }}
+                          >
+                            <FaLinkedinIn
+                              size={19}
+                              className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+                            />
+                          </a>
+                          <a
+                            href={item.organizationFacebook}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                            }}
+                          >
+                            <FaFacebookF
+                              size={17}
+                              className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+                            />
+                          </a>
+                          <a
+                            href={item.organizationTwitter}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                            }}
+                          >
+                            <FaXTwitter
+                              size={17}
+                              className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+                            />
+                          </a>
+                        </div>
+                      </div>
+                    </div>
+                  </td>
+                  <td className="py-3 border-b whitespace-nowrap">
+                    <div
+                      className="pr-5 show-email"
+                      onMouseEnter={() =>
+                        setHoveredId(item.person_email)
+                      }
+                      onMouseLeave={() => setHoveredId(null)}
+                    >
+                      {viewType === "saved" || isEmailVisible[item._id] ? (
+                        <>
+                          <p
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopy(
+                                item.person_email,
+                                item.person_email
+                              ); // Pass email ID
+                            }}
+                            className="relative truncate"
+                            onMouseEnter={handleMouseEnter}
+                            onMouseLeave={handleMouseLeave}
+                          >
+                            {item.person_email
+                              ? item.person_email
+                              : "Not Found"}
+                          </p>
+                          {hoveredId === item.person_email &&
+                            hoveredId !== null && (
+                              <div className="absolute mt-[7px] ml-[-60px] bg-slate-900 border border-gray-800 text-sm shadow-md py-[4px] px-2 rounded-sm text-white copy-text">
+                                {copiedId === item._source.person_email
+                                  ? "Copied"
+                                  : "Copy"}
+                              </div>
+                            )}
+                        </>
+                      ) : (
+                        <button
+                          type="button"
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            onEmailClick(item._id);
+                          }}
+                          className="flex items-center px-2 py-1 text-sm font-medium text-gray-700 border border-gray-300 rounded-sm show-email-btn"
+                        >
+                          <MailCheck
+                            size={16}
+                            className="mr-[7px] text-blue-600 text-[14px]"
+                          />
+                          <span>Show email</span>
+                        </button>
+                      )}
+                    </div>
+                  </td>
+                  <td className="py-3 border-b whitespace-nowrap">
+                    {viewType === "saved" || isPhoneVisible?.[item._id] ? (
+                      <div
+                        onMouseEnter={() =>
+                          setHoveredId(item.person_phone)
+                        }
+                        onMouseLeave={() => setHoveredId(null)}
+                      >
+                        <p
+                          className="truncate"
+                          onMouseEnter={handleMouseEnter}
+                          onMouseLeave={handleMouseLeave}
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleCopy(
+                              item.person_phone,
+                              item.person_phone
+                            );
+                          }}
+                        >
+                          {item.person_phone
+                            ? item.person_phone
+                            : "Not Found"}
+                        </p>
+                        {hoveredId === item.person_phone &&
+                          hoveredId !== null && (
+                            <div className="absolute mt-[7px] ml-[-60px] bg-slate-900 border border-gray-800 text-sm shadow-md py-[4px] px-2 rounded-sm text-white copy-text">
+                              {copiedId === item.person_phone
+                                ? "Copied"
+                                : "Copy"}
+                            </div>
+                          )}
+                      </div>
+                    ) : (
+                      <button
+                        type="button"
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          onPhoneClick(item._id);
+                        }}
+                        className="flex items-center px-2 py-1 text-sm font-medium text-gray-700 border border-gray-300 rounded-sm show-email-btn"
+                      >
+                        <PhoneOutgoing
+                          size={16}
+                          className="mr-[7px] text-blue-600 text-[14px]"
+                        />
+                        <span>Show phone</span>
+                      </button>
+                    )}
+                  </td>
+                  <td className="py-3 pr-5 border-b">
+                    <p
+                      className="truncate whitespace-nowrap"
+                      onMouseEnter={handleMouseEnter}
+                      onMouseLeave={handleMouseLeave}
+                    >
+                      {item.location}
+                    </p>
+                  </td>
+                  <td className="px-5 py-3 border-b">
+                    <p
+                      className="truncate whitespace-nowrap"
+                      onMouseEnter={handleMouseEnter}
+                      onMouseLeave={handleMouseLeave}
+                    >
+                      {item.employees || 'N/A'}
+                    </p>
+                  </td>
+                  <td className="py-3 pr-5 border-b">
+                    <p
+                      className="truncate whitespace-nowrap"
+                      onMouseEnter={handleMouseEnter}
+                      onMouseLeave={handleMouseLeave}
+                    >
+                      {item.industry}
+                    </p>
+                  </td>
+                  <td className="px-8 py-3 border-b">
+                    <p
+                      className="truncate whitespace-nowrap"
+                      onMouseEnter={handleMouseEnter}
+                      onMouseLeave={handleMouseLeave}
+                    >
+                      {item.keywords}
+                    </p>
+                  </td>
+                </tr>
+              );
+            })
+          ) : (
+            <tr>
+              <td className="px-4 py-3 border-y" colSpan="6">
+                No leads found.
+              </td>
+            </tr>
+          )}
+        </tbody>
+      </table>
+    </div>
+  );
+});
+
+export default LeadTable;

@@ -1,0 +1,230 @@
+const stripeService = require("../services/stripeService");
+const payProGlobalService = require("../services/payProGlobalService");
+const coinPaymentService = require("../services/coinPaymentService");
+const heleketService = require("../services/heleketService");
+const perfectMoneyService = require("../services/perfectMoneyService");
+const transactionService = require("../services/transactionService");
+
+const paymentController = {
+  // ---------------------- STRIPE ----------------------
+  stripeCreateCheckoutSession: async (req, res) => {
+    try {
+      const productData = req.body;
+
+      const items = productData.map((item) => ({
+        name: item.name,
+        price: Number(item.price),
+        quantity: 1,
+      }));
+
+      const session = await stripeService.createCheckoutSession(items);
+      res.json({ id: session.id });
+    } catch (error) {
+      console.error("Stripe Checkout Error:", error);
+      res.status(500).json({ error: "Stripe payment processing error" });
+    }
+  },
+
+  stripeWebhook: async (req, res) => {
+    try {
+      await stripeService.handleWebhook(
+        req.headers["stripe-signature"],
+        req.body,
+      );
+      res.status(200).send({ received: true });
+    } catch (error) {
+      res.status(400).send({ error: `Webhook Error: ${error.message}` });
+    }
+  },
+
+  // ---------------------- FASTSPRING ----------------------
+  fastSpringWebhook: async (req, res) => {
+    try {
+      console.log("FastSpring Webhook:", req.body);
+      res.json({ received: true });
+    } catch (error) {
+      console.error("FastSpring Webhook Error:", error);
+      res.status(500).json({ error: "FastSpring webhook failed" });
+    }
+  },
+
+  // ---------------------- PERFECT MONEY ----------------------
+  perfectMoneyCheckout: async (req, res) => {
+    try {
+      const { amount, paymentId } = req.body;
+
+      const formHTML = perfectMoneyService.generatePerfectMoneyForm({
+        amount,
+        paymentId,
+      });
+
+      res.send(formHTML);
+    } catch (error) {
+      console.error("PerfectMoney Error:", error);
+      res.status(500).json({ error: "PerfectMoney checkout failed" });
+    }
+  },
+
+  // ---------------------- COINPAYMENTS ----------------------
+  createCoinPaymentsPayment: async (req, res) => {
+    try {
+      const { amount, currency, email, item_name } = req.body;
+
+      const payment = await coinPaymentService.createCoinPayment({
+        amount,
+        currency,
+        email,
+        item_name,
+      });
+
+      res.json(payment);
+    } catch (err) {
+      console.error("CoinPayments Error:", err);
+      res.status(500).json({ error: "Error creating CoinPayments payment" });
+    }
+  },
+
+  coinpaymentsIPN: async (req, res) => {
+    console.log("CoinPayments IPN:", req.body);
+    res.json({ received: true });
+  },
+
+  // ---------------------- HELEKET (FIXED) ----------------------
+  heleketCheckout: async (req, res) => {
+    try {
+      const { productData } = req.body;
+      const userId = req.user.userId;
+
+      const totalAmount = productData.reduce(
+        (acc, item) => acc + Number(item.price),
+        0,
+      );
+
+      const transaction = await transactionService.createTransaction({
+        userId,
+        totalAmount,
+        paymentGateway: "HELEKET",
+        status: "PENDING",
+        items: productData,
+      });
+
+      const paymentUrl = await heleketService.createHeleketPayment({
+        amount: totalAmount,
+        orderId: transaction._id.toString(),
+        email: req.user.email,
+        successUrl: `${process.env.FRONTEND_URL}/billing/success`,
+        failUrl: `${process.env.FRONTEND_URL}/billing/cancel`,
+        callbackUrl: `${process.env.BACKEND_URL}/api/payment/heleket/ipn`,
+      });
+
+      res.json({ url: paymentUrl }); // ✅ JSON response
+    } catch (err) {
+      console.error("Heleket Checkout Error:", err.message);
+      res.status(500).json({ error: err.message });
+    }
+  },
+
+  heleketIPN: async (req, res) => {
+    try {
+      const signature = req.headers["x-heleket-signature"];
+      const bodyData = req.body;
+
+      const isValid = heleketService.validateHeleketSignature(
+        signature,
+        bodyData,
+      );
+
+      if (!isValid) {
+        return res.status(400).json({ error: "Invalid Heleket signature" });
+      }
+
+      const transactionId = bodyData.transactionId;
+      const status = bodyData.status;
+
+      if (status === "COMPLETED") {
+        const transaction = await transactionService.updateTransactionStatus(
+          transactionId,
+          "COMPLETED",
+          bodyData,
+        );
+
+        await transactionService.applyTransactionBenefits(
+          transaction.userId,
+          transaction,
+        );
+      }
+
+      res.json({ received: true });
+    } catch (error) {
+      console.error("Heleket IPN Error:", error);
+      res.status(500).json({ error: "Error processing Heleket IPN" });
+    }
+  },
+
+  // ---------------------- PAYPROGLOBAL ----------------------
+  payProGlobalCheckout: async (req, res) => {
+    try {
+      const { productData, totalAmount, coupon } = req.body;
+      const userId = req.user.userId;
+
+      const transaction = await transactionService.createTransaction({
+        userId,
+        totalAmount: Number(totalAmount),
+        paymentGateway: "PayProGlobal",
+        status: "PENDING",
+        items: productData,
+        coupon: coupon?.code || null,
+      });
+
+      const formattedProductsData = productData.map((product) => ({
+        Name: product.name,
+        "Price[USD][amount]": product.price,
+        "x-transaction-id": transaction._id,
+        discountpercentage: coupon?.discountAmount || 0,
+      }));
+
+      const dynamicProductUrl = payProGlobalService.createDynamicProductUrl(
+        formattedProductsData,
+        process.env.PAYPROGLOBAL_ENCRYPTION_KEY,
+        process.env.PAYPROGLOBAL_IV,
+        "https://store.payproglobal.com/checkout?",
+        100072,
+        false,
+      );
+
+      res.json({ url: dynamicProductUrl });
+    } catch (error) {
+      console.error("PayProGlobal Error:", error);
+      res.status(500).json({ error: "PayProGlobal checkout failed" });
+    }
+  },
+
+  PayProGlobalIPN: async (req, res) => {
+    try {
+      const { ORDER_STATUS, ORDER_CUSTOM_FIELDS } = req.body;
+
+      const match = ORDER_CUSTOM_FIELDS.match(/x-transaction-id=(.+)/);
+      const transactionId = match ? match[1] : null;
+
+      if (ORDER_STATUS === "Processed" && transactionId) {
+        const transaction = await transactionService.updateTransactionStatus(
+          transactionId,
+          "COMPLETED",
+          req.body,
+        );
+
+        await transactionService.applyTransactionBenefits(
+          transaction.userId,
+          transaction,
+        );
+      }
+
+      res.json({ received: true });
+    } catch (error) {
+      console.error("PayProGlobal IPN Error:", error);
+      res.status(500).json({ error: "Error processing PayProGlobal IPN" });
+    }
+  },
+};
+
+module.exports = paymentController;
