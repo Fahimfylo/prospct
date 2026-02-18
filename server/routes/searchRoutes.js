@@ -7,5 +7,6 @@ const router = express.Router();
 router.post("/", authMiddleware, searchController.search);
 router.post("/ids", authMiddleware, searchController.getItemDetailsByIds);
 router.get("/enrich/findleads", authMiddleware, searchController.findLeads);
+router.get("/filter-counts", authMiddleware, searchController.getFilterCounts);
 
 module.exports = router;

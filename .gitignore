@@ -1,1 +1,4 @@
+server/scripts/aggregateFilterCounts.js
+server/scripts/generateEmbeddings.js
+server/scripts/testPhase1.js
 server/debug.js
