@@ -6,32 +6,38 @@ const initialFilters = {
   limit: 25,
   viewType: "new",
   countries: [],
+  city: [],
+  zip: [],
   jobTitle: [],
   seniority: [],
   industry: [],
   gender: [],
   emailStatus: [],
   employeeRange: [],
-  personName: [],
+  personName: [], // already আছে (keep it)
   revenueRange: [],
   stage: [],
   emailType: [],
   list: [],
+  organizationName: [], // Added Company Name
 };
 
 const initialExcludedFilters = {
   countries: [],
+  city: [],
+  zip: [],
   jobTitle: [],
   seniority: [],
   industry: [],
   gender: [],
   emailStatus: [],
   employeeRange: [],
-  personName: [],
+  personName: [], // already আছে (keep it)
   revenueRange: [],
   stage: [],
   emailType: [],
   list: [],
+  organizationName: [], // Added Company Name
 };
 
 const useStore = create((set) => ({
