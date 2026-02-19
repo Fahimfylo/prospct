@@ -11,7 +11,6 @@ import {
   Calendar,
   MapPinHouse,
   MapPinned,
-  MarsStroke,
   List as ListIcon,
 } from "lucide-react";
 
@@ -96,7 +95,7 @@ const filterList = (lists) => [
     label: "Gender",
     optionsList: ["Male", "Female", "Other"],
     optionType: "gender",
-    icon: MarsStroke,
+    icon: Users,
     hasSearch: true,
   },
   {
