@@ -60,7 +60,7 @@ const searchController = {
       const { filters = {}, excludedFilters = {} } = req.body;
 
       const limit = Math.min(filters.limit || 25, 50);
-      const page = parseInt(filters.page) || 1;
+      const page = parseInt(filters.currentPage) || parseInt(filters.page) || 1;
 
       // 🔍 DEBUG 1: What did the frontend actually send?
       //console.log("🔍 [1] RAW FILTERS RECEIVED:", JSON.stringify(filters, null, 2));

@@ -45,6 +45,7 @@ const LeadTable = memo(function LeadTable({
   viewType,
   loadingItemId,
   setDataItem,
+  showEmailStatus,
 }) {
   const { checkedItems, toggleCheckedItems, setLeadProfileVisible } =
     useStore();
@@ -369,7 +370,7 @@ const LeadTable = memo(function LeadTable({
                             >
                               {item.email ? item.email : "Not Found"}
                             </p>
-                            <EmailStatusBadge status={item.emailStatus} />
+                            {showEmailStatus && <EmailStatusBadge status={item.emailStatus} />}
                           </div>
                           {hoveredId === item.email && hoveredId !== null && (
                             <div className="absolute mt-[7px] ml-[-60px] bg-slate-900 border border-gray-800 text-sm shadow-md py-[4px] px-2 rounded-sm text-white copy-text">
@@ -393,7 +394,7 @@ const LeadTable = memo(function LeadTable({
                             />
                             <span>Show email</span>
                           </span>
-                          <EmailStatusBadge status={item.emailStatus} />
+                          {showEmailStatus && <EmailStatusBadge status={item.emailStatus} />}
                         </button>
                       )}
                     </div>

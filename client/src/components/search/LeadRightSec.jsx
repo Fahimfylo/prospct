@@ -135,6 +135,7 @@ const LeadRightSec = ({
           viewType={filters.viewType}
           loadingItemId={loadingItemId || isCreditDeducting}
           setDataItem={setDataItem}
+          showEmailStatus={filters.emailStatus?.length > 0}
         />
       </div>
 
