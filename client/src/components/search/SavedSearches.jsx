@@ -2,7 +2,7 @@ import { Bookmark, EllipsisVertical, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
 
-const RecentSearches = ({ searches = [] }) => {
+const SavedSearches = ({ searches = [] }) => {
   console.log(searches);
   const [openMenuId, setOpenMenuId] = useState(null);
 
@@ -86,4 +86,4 @@ const RecentSearches = ({ searches = [] }) => {
   );
 };
 
-export default RecentSearches;
+export default SavedSearches;
