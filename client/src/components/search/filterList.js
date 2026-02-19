@@ -9,6 +9,8 @@ import {
   MailQuestion,
   MailSearch,
   Calendar,
+  MapPinHouse,
+  MapPinned,
   List as ListIcon,
 } from "lucide-react";
 
@@ -34,6 +36,22 @@ const filterList = (lists) => [
   },
   {
     id: 2,
+    label: "City",
+    optionsList: [], // dynamically fetch from DB
+    optionType: "city",
+    icon: MapPinHouse,
+    hasSearch: true,
+  },
+  {
+    id: 3,
+    label: "ZIP / Postal Code",
+    optionsList: [], // dynamically fetch from DB
+    optionType: "zip",
+    icon: MapPinned,
+    hasSearch: true,
+  },
+  {
+    id: 4,
     label: "Job Title",
     optionsList: jobTitle,
     optionType: "jobTitle",
@@ -41,7 +59,7 @@ const filterList = (lists) => [
     hasSearch: true,
   },
   {
-    id: 3,
+    id: 5,
     label: "List",
     optionsList: lists,
     optionType: "list",
@@ -49,7 +67,7 @@ const filterList = (lists) => [
     hasSearch: true,
   },
   {
-    id: 4,
+    id: 6,
     label: "Industry",
     optionsList: industryList,
     optionType: "industry",
@@ -57,7 +75,7 @@ const filterList = (lists) => [
     hasSearch: true,
   },
   {
-    id: 5,
+    id: 7,
     label: "Seniority",
     optionsList: seniorityList,
     optionType: "seniority",
@@ -65,7 +83,7 @@ const filterList = (lists) => [
     hasSearch: false,
   },
   {
-    id: 6,
+    id: 8,
     label: "Name",
     optionsList: [],
     optionType: "personName",
@@ -73,7 +91,15 @@ const filterList = (lists) => [
     hasSearch: true,
   },
   {
-    id: 7,
+    id: 9,
+    label: "Gender",
+    optionsList: ["Male", "Female", "Other"],
+    optionType: "gender",
+    icon: Users,
+    hasSearch: true,
+  },
+  {
+    id: 10,
     label: "Employees",
     optionsList: employeeRange,
     optionType: "employeeRange",
@@ -81,7 +107,7 @@ const filterList = (lists) => [
     hasSearch: false,
   },
   {
-    id: 8,
+    id: 11,
     label: "Annual Revenue",
     optionsList: revenueRange,
     optionType: "revenueRange",
@@ -89,7 +115,7 @@ const filterList = (lists) => [
     hasSearch: false,
   },
   {
-    id: 9,
+    id: 12,
     label: "Email Status",
     optionsList: emailStatusList,
     optionType: "emailStatus",
@@ -97,7 +123,7 @@ const filterList = (lists) => [
     hasSearch: false,
   },
   {
-    id: 10,
+    id: 13,
     label: "Email Type",
     optionsList: emailTypeList,
     optionType: "emailType",
@@ -105,7 +131,7 @@ const filterList = (lists) => [
     hasSearch: false,
   },
   {
-    id: 11,
+    id: 14,
     label: "Founded Year",
     optionsList: [],
     optionType: "foundedYear",
@@ -114,7 +140,7 @@ const filterList = (lists) => [
     hasYearFilter: true,
   },
   {
-    id: 12,
+    id: 15,
     label: "Company Name",
     optionsList: [],
     optionType: "organizationName",

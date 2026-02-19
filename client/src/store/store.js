@@ -5,6 +5,7 @@ const initialFilters = {
   currentPage: 1,
   limit: 25,
   viewType: "new",
+  location: "",
   countries: [],
   jobTitle: [],
   seniority: [],
@@ -20,6 +21,7 @@ const initialFilters = {
 };
 
 const initialExcludedFilters = {
+  location: "",
   countries: [],
   jobTitle: [],
   seniority: [],
@@ -82,10 +84,9 @@ const useStore = create((set) => ({
 
   setFilters: (key, item) =>
     set((state) => {
-      // Handle specific case for foundedYear
+      // Founded Year logic stays the same
       if (key === "foundedYear") {
         const { minYear, maxYear } = item;
-
         return {
           filters: {
             ...state.filters,
@@ -98,7 +99,7 @@ const useStore = create((set) => ({
         };
       }
 
-      // Handle array-based filter updates
+      // Array-based filters
       if (Array.isArray(state.filters[key])) {
         const currentArray = state.filters[key];
         const itemExists = currentArray.includes(item);
@@ -113,7 +114,18 @@ const useStore = create((set) => ({
         };
       }
 
-      // Handle non-array filters (e.g., currentPage)
+      // NEW: Location or any string-based filter
+      if (key === "location") {
+        return {
+          filters: {
+            ...state.filters,
+            location: item, // directly set the string input
+            currentPage: 1,
+          },
+        };
+      }
+
+      // Other non-array filters
       return {
         filters: {
           ...state.filters,
@@ -124,7 +136,6 @@ const useStore = create((set) => ({
 
   setExcludeFilters: (key, item) =>
     set((state) => {
-      // Handle array-based filter updates
       if (Array.isArray(state.excludedFilters[key])) {
         const currentArray = state.excludedFilters[key];
         const itemExists = currentArray.includes(item);
@@ -139,9 +150,19 @@ const useStore = create((set) => ({
         };
       }
 
-      // Handle non-array filters (e.g., currentPage)
+      // NEW: string filters like Location
+      if (key === "location") {
+        return {
+          excludedFilters: {
+            ...state.excludedFilters,
+            location: item,
+            currentPage: 1,
+          },
+        };
+      }
+
       return {
-        excludeFilters: {
+        excludedFilters: {
           ...state.excludedFilters,
           [key]: item,
         },
@@ -180,12 +201,12 @@ const useStore = create((set) => ({
   toggleCheckedItems: (item) =>
     set((state) => {
       const isChecked = state.checkedItems.some(
-        (checkedItem) => checkedItem._id === item._id
+        (checkedItem) => checkedItem._id === item._id,
       );
       return {
         checkedItems: isChecked
           ? state.checkedItems.filter(
-              (checkedItem) => checkedItem._id !== item._id
+              (checkedItem) => checkedItem._id !== item._id,
             ) // Uncheck
           : [...state.checkedItems, item], // Check
       };

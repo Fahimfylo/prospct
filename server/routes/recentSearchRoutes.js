@@ -1,6 +1,6 @@
 const express = require("express");
 const authMiddleware = require("../middleware/authMiddleware");
-const recentSearchController = require("../controllers/recentSearchController");
+const recentSearchController = require("../controllers/recentSearchControllers");
 
 const router = express.Router();
 

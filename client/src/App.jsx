@@ -36,7 +36,9 @@ import AdminDashboard from "./components/admin/dashboard/AdminDashboard";
 import AdminLogin from "./pages/auth/AdminLogin";
 import AdminUsers from "./components/admin/users/AdminUsers";
 import ViewUsers from "./components/admin/users/ViewUsers";
-import UpdateUser from "./components/admin/users/UpdateUser";
+import JoinTeam from "../src/pages/dashboard/JoinTeam";
+
+import UpdateUser from "../src/pages/dashboard/JoinTeam";
 import AddUser from "./components/admin/users/AddUser";
 import ViewAdmins from "./components/admin/admin/ViewAdmins";
 import AddAdmin from "./components/admin/admin/AddAdmin";
@@ -56,6 +58,8 @@ import AddTransaction from "./components/admin/transactions/AddTransaction";
 import UpdateTransaction from "./components/admin/transactions/UpdateTransaction";
 import AdminSettings from "./components/admin/settings/settings";
 
+import RecentSearchesPage from "./pages/dashboard/RecentSearchesPage";
+import SavedSearchesPage from "./pages/dashboard/SavedSearchesPage";
 
 // Create a client
 const queryClient = new QueryClient();
@@ -65,7 +69,7 @@ function App() {
 
   useEffect(() => {
     checkLoginStatus();
-    checkAdminLoginStatus()
+    checkAdminLoginStatus();
   }, [isLoggedIn, isAdminLoggedIn]);
 
   return (
@@ -101,6 +105,11 @@ function App() {
                 <Route index element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/search" element={<SearchPage />} />
+                <Route
+                  path="/recent-searches"
+                  element={<RecentSearchesPage />}
+                />
+                <Route path="/saved-searches" element={<SavedSearchesPage />} />
                 <Route path="/contacts" element={<ContactPage />} />
                 <Route path="/lists" element={<ListsPage />} />
                 <Route path="/companies" element={<CompanyPage />} />
@@ -112,31 +121,63 @@ function App() {
               </Route>
 
               <Route element={<AdminAuth />}>
-                <Route index element={<Navigate to="/admin/dashboard" replace />} />
+                <Route
+                  index
+                  element={<Navigate to="/admin/dashboard" replace />}
+                />
                 <Route path="/admin/dashboard" element={<AdminDashboard />} />
                 <Route path="/admin/users" element={<ViewUsers />} />
                 <Route path="/admin/users/add" element={<AddUser />} />
-                <Route path="/admin/update-user/:userId" element={<UpdateUser />} />
+                <Route
+                  path="/admin/update-user/:userId"
+                  element={<UpdateUser />}
+                />
+                <Route path="/team/join/:token" element={<JoinTeam />} />
                 <Route path="/admin/admins" element={<ViewAdmins />} />
                 <Route path="/admin/admins/add" element={<AddAdmin />} />
                 <Route path="/admin/settings" element={<AdminSettings />} />
 
-                <Route path="/admin/update-admin/:userId" element={<UpdateAdmin />} />
+                <Route
+                  path="/admin/update-admin/:userId"
+                  element={<UpdateAdmin />}
+                />
                 <Route path="/admin/plans" element={<ViewPlans />} />
                 <Route path="/admin/plans/add" element={<AddPlan />} />
-                <Route path="/admin/update-plan/:planId" element={<UpdatePlan />} />
+                <Route
+                  path="/admin/update-plan/:planId"
+                  element={<UpdatePlan />}
+                />
                 <Route path="/admin/coupons" element={<ViewCoupons />} />
                 <Route path="/admin/coupons/add" element={<AddCoupon />} />
-                <Route path="/admin/update-coupon/:couponId" element={<UpdateCoupon />} />
-                <Route path="/admin/subscriptions" element={<ViewSubscriptions />} />
-                <Route path="/admin/subscriptions/add" element={<AddSubscription />} />
-                <Route path="/admin/update-subscription/:subscriptionId" element={<UpdateSubscription />} />
-                <Route path="/admin/transactions" element={<ViewTransactions />} />
-                <Route path="/admin/transactions/add" element={<AddTransaction />} />
-                <Route path="/admin/update-transaction/:transactionId" element={<UpdateTransaction />} />
+                <Route
+                  path="/admin/update-coupon/:couponId"
+                  element={<UpdateCoupon />}
+                />
+                <Route
+                  path="/admin/subscriptions"
+                  element={<ViewSubscriptions />}
+                />
+                <Route
+                  path="/admin/subscriptions/add"
+                  element={<AddSubscription />}
+                />
+                <Route
+                  path="/admin/update-subscription/:subscriptionId"
+                  element={<UpdateSubscription />}
+                />
+                <Route
+                  path="/admin/transactions"
+                  element={<ViewTransactions />}
+                />
+                <Route
+                  path="/admin/transactions/add"
+                  element={<AddTransaction />}
+                />
+                <Route
+                  path="/admin/update-transaction/:transactionId"
+                  element={<UpdateTransaction />}
+                />
               </Route>
-
-
             </Routes>
           </Router>
         </StripeProvider>

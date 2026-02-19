@@ -8,9 +8,11 @@ const bodyParser = require("body-parser");
 
 const connectDB = require("./config/db");
 
+// Routes
 const authRoutes = require("./routes/authRoutes");
 const searchRoutes = require("./routes/searchRoutes");
 const savedRoutes = require("./routes/savedRoutes");
+const recentSearchRoutes = require("./routes/recentSearchRoutes");
 const creditRoutes = require("./routes/creditRoutes");
 const listRoutes = require("./routes/listRoutes");
 const savedSearchRoutes = require("./routes/savedSearchRoutes");
@@ -25,12 +27,12 @@ const subscriptionRoutes = require("./routes/subscriptionRoutes");
 const transactionRoutes = require("./routes/transactionRoutes");
 const dataRoutes = require("./routes/dataRoutes");
 const apiHealthRoutes = require("./routes/apiHealthRoutes");
-
+const teamRoutes = require("./routes/teamRoutes"); // ✅ NEW
 
 const app = express();
 const PORT = 4000;
 
-// Connect to DB and then load settings
+/* -------------------- DB & System Settings -------------------- */
 connectDB().then(() => {
   console.log("MongoDB connected ✅");
   loadSettingsToCache()
@@ -38,17 +40,17 @@ connectDB().then(() => {
     .catch((err) => console.error("Failed to load system settings:", err));
 });
 
-// Middleware
+/* -------------------- Middleware -------------------- */
 app.use("/payment/stripe/webhook", express.raw({ type: "application/json" }));
 app.use(express.json());
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(express.static("public"));
 
-// Server & Socket.IO
+/* -------------------- Server & Socket -------------------- */
 const server = http.createServer(app);
 initSocket(server);
 
-// CORS
+/* -------------------- CORS -------------------- */
 const corsOptions = {
   origin: [
     "https://app.prospct.io",
@@ -60,15 +62,17 @@ const corsOptions = {
   credentials: true,
   optionsSuccessStatus: 204,
 };
+
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
 
-// Routes
+/* -------------------- Routes -------------------- */
 app.use("/api/auth", authRoutes);
 app.use("/api/search", searchRoutes);
 app.use("/api/saved", savedRoutes);
 app.use("/api/credits", creditRoutes);
 app.use("/api/list", listRoutes);
+app.use("/api/recent-searches", recentSearchRoutes);
 app.use("/api/saved-search", savedSearchRoutes);
 app.use("/api/email-verify", emailVerificationRoute);
 app.use("/api/plans", planRoutes);
@@ -81,14 +85,15 @@ app.use("/api/admin/api-health", apiHealthRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/data", dataRoutes);
+app.use("/api/team", teamRoutes); // ✅ NEW
 
-// Root
+/* -------------------- Root -------------------- */
 app.get("/", (req, res) => res.send("Server is working fine."));
 
-// Serve uploads
+/* -------------------- Static Uploads -------------------- */
 app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
-// Start server
+/* -------------------- Start Server -------------------- */
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
 });
