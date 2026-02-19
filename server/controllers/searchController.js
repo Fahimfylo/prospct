@@ -146,6 +146,7 @@ const searchController = {
         index: 'contacts_search',
         from: (page - 1) * limit,
         size: limit,
+        track_total_hits: true,   // ← bypass 10,000 cap, return exact count
         query: esQuery,
         _source: false
       });

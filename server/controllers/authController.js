@@ -145,7 +145,7 @@ const authController = {
       const token = jwt.sign(
         { userId: existingUser._id, role: existingUser.role },
         process.env.JWT_SECRET,
-        { expiresIn: "3h" },
+        { expiresIn: "7d" },
       );
 
       // Update user token
@@ -253,7 +253,7 @@ const authController = {
       const token = jwt.sign(
         { userId: existingAdmin._id, role: existingAdmin.role },
         process.env.JWT_SECRET,
-        { expiresIn: "3h" },
+        { expiresIn: "7d" },
       );
 
       // Save token to admin
@@ -407,7 +407,7 @@ const authController = {
       const jwtToken = jwt.sign(
         { userId: user._id, role: user.role },
         process.env.JWT_SECRET,
-        { expiresIn: "3h" },
+        { expiresIn: "7d" },
       );
 
       // Update user token
@@ -520,7 +520,7 @@ const authController = {
       const jwtToken = jwt.sign(
         { userId: user._id, role: user.role },
         process.env.JWT_SECRET,
-        { expiresIn: "3h" },
+        { expiresIn: "7d" },
       );
 
       // Send response with the token
@@ -640,7 +640,7 @@ const authController = {
       const jwtToken = jwt.sign(
         { userId: user._id, role: user.role },
         process.env.JWT_SECRET,
-        { expiresIn: "3h" },
+        { expiresIn: "7d" },
       );
 
       // Update user token
