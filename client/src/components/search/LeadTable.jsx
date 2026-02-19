@@ -5,6 +5,7 @@ import { FaXTwitter } from "react-icons/fa6";
 import useStore from "../../store/store";
 import LeadTableSkeleton from "./LeadTableSkeleton";
 import { useState, memo } from "react";
+import { getCompanyLogo } from "../../utils/logoHelper";
 
 const LeadTable = memo(function LeadTable({
   handleMouseEnter,
@@ -171,6 +172,9 @@ const LeadTable = memo(function LeadTable({
               const initials = item.initials || "??";
               const initials2 = item.companyInitials || "??";
 
+              // NEW: Get logo URL
+              const logoUrl = getCompanyLogo(item.organizationWebsite);
+
               return (
                 <tr
                   key={item._id}
@@ -238,17 +242,32 @@ const LeadTable = memo(function LeadTable({
                   </td>
 
                   <td className="py-3 font-semibold text-gray-800 border-b whitespace-nowrap">
-                    <div className="flex ">
-                      <div
-                        className="flex items-center justify-center w-8 h-8 text-xs text-white rounded-md name-color"
-                        style={{
-                          backgroundColor: randomColor,
-                          color: textColor,
-                        }}
-                      >
-                        {initials2}
+                    <div className="flex items-center">
+                      <div className="relative w-8 h-8 flex-shrink-0">
+                         {logoUrl && (
+                          <img
+                            src={logoUrl}
+                            alt={`${item.company} logo`}
+                            className="absolute inset-0 w-full h-full object-contain rounded-md bg-white"
+                            onError={(e) => {
+                              console.warn(`[Logo Error] Failed to load logo for ${item.company} (${item.organizationWebsite}). URL: ${logoUrl}`);
+                              e.currentTarget.style.display = "none";
+                              e.currentTarget.nextElementSibling.style.display = "flex";
+                            }}
+                          />
+                        )}
+                        <div
+                          className="flex items-center justify-center w-full h-full text-xs text-white rounded-md name-color"
+                          style={{
+                            backgroundColor: randomColor,
+                            color: textColor,
+                            display: logoUrl ? "none" : "flex",
+                          }}
+                        >
+                          {initials2}
+                        </div>
                       </div>
-                      <div className="ml-2">
+                      <div className="ml-2 overflow-hidden">
                         <div
                           className="truncate w-36"
                           onMouseEnter={handleMouseEnter}

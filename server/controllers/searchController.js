@@ -232,7 +232,6 @@ const searchController = {
     }
   },
 
-
   // --- Other endpoints (kept as is) ---
   getTotalContacts: async (req, res) => {
     try {
