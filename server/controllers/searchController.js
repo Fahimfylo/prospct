@@ -59,7 +59,7 @@ const searchController = {
       const { userId } = req.user;
       const { filters = {}, excludedFilters = {} } = req.body;
 
-      const limit = Math.min(filters.limit || 25, 50);
+      const limit = Math.min(filters.limit || 25, 100);
       const page = parseInt(filters.currentPage) || parseInt(filters.page) || 1;
 
       // 🔍 DEBUG 1: What did the frontend actually send?
@@ -69,7 +69,7 @@ const searchController = {
       const cacheKey = generateCacheKey(userId, filters, excludedFilters);
       const cached = await redisClient.get(cacheKey).catch(() => null);
       if (cached) {
-        //console.log("⚡ [CACHE HIT] Returning cached result for key:", cacheKey);
+        //console.log(`⚡ [CACHE HIT] page=${page} | key=${cacheKey.slice(0, 60)}...`);
         return res.status(200).json(JSON.parse(cached));
       }
 
@@ -137,9 +137,10 @@ const searchController = {
           filter
         }
       };
-      //console.log("🔍 [2] ES QUERY BUILT:");
-      //console.log("   must clauses:", must.length, JSON.stringify(must, null, 2));
-      //console.log("   filter clauses:", filter.length, JSON.stringify(filter, null, 2));
+      // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
+      //console.log(`📄 [PAGINATION] currentPage=${filters.currentPage} → page=${page} | limit=${limit} | from=${(page - 1) * limit}`);
+      //console.log(`🔍 [FILTERS]    viewType=${filters.viewType} | filterClauses=${filter.length} | mustClauses=${must.length}`);
+      // ───────────────────────────────────────────────────────────────────────
 
       // 3. EXECUTE ELASTICSEARCH SEARCH
       const esResponse = await esClient.search({
@@ -151,19 +152,16 @@ const searchController = {
         _source: false
       });
 
-      // 🔍 DEBUG 3: What did ES return?
-      //console.log("🔍 [3] ES RESPONSE:");
-      //console.log("   Total hits:", esResponse.hits.total.value);
-      //console.log("   Hits on this page:", esResponse.hits.hits.length);
-      if (esResponse.hits.hits.length > 0) {
-        //console.log("   Sample IDs:", esResponse.hits.hits.slice(0, 3).map(h => h._id));
-      }
+      const totalHits = esResponse.hits.total.value;
+      const esHits    = esResponse.hits.hits;
 
-      const esHits = esResponse.hits.hits;
+      // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
+      console.log(`✅ [ES RESULT]  totalHits=${totalHits} | hitsOnPage=${esHits.length} | page=${page}`);
+      // ───────────────────────────────────────────────────────────────────────
 
       if (esHits.length === 0) {
-        console.log("⚠️  [3] ES returned 0 hits — check field names & index mapping!");
-        return res.status(200).json({ results: [], counts: { total: 0, onPage: 0 }, page });
+        console.log("⚠️  [ES] 0 hits — filters may be too narrow or field mapping mismatch.");
+        return res.status(200).json({ results: [], counts: { total: 0, new: 0, saved: 0, onPage: 0 }, page });
       }
 
       const esIds = esHits.map(hit => hit._id);
@@ -204,25 +202,24 @@ const searchController = {
         { $sort: { __order: 1 } }
       ]);
 
-      // 🔍 DEBUG 5: What did MongoDB return?
-      //console.log("🔍 [5] MongoDB returned:", contacts.length, "docs");
-      if (contacts.length === 0 && esIds.length > 0) {
-        //console.log("⚠️  [5] ES found IDs but MongoDB returned 0 docs!");
-        //console.log("   This means the IDs from ES don't exist in contacts_v5 collection.");
-        //console.log("   Sample ES IDs:", esIds.slice(0, 3));
-      }
+      // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
+      console.log(`📦 [MONGO]      returned ${contacts.length} docs for page ${page}`);
+      // ───────────────────────────────────────────────────────────────────────
 
       const finalResponse = {
         results: contacts,
         counts: {
-          total: esResponse.hits.total.value,
+          total:  totalHits,  // all ES matching records  → used by viewType 'total'
+          new:    totalHits,  // net-new pool = ES hits   → used by viewType 'new'
+          saved:  0,          // saved count not tracked in ES → Pagination compat
           onPage: contacts.length
         },
         page
       };
 
-      // 🔍 DEBUG 6: Final response summary
-      //console.log("✅ [6] FINAL RESPONSE: total =", finalResponse.counts.total, "| onPage =", finalResponse.counts.onPage);
+      // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
+      console.log(`🚀 [RESPONSE]   page=${page} | total=${finalResponse.counts.total} | new=${finalResponse.counts.new} | onPage=${finalResponse.counts.onPage}`);
+      // ───────────────────────────────────────────────────────────────────────
 
       await redisClient.set(cacheKey, JSON.stringify(finalResponse), { EX: 300 });
       res.status(200).json(finalResponse);

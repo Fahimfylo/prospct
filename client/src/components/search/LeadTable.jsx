@@ -276,7 +276,7 @@ const LeadTable = memo(function LeadTable({
                             alt={`${item.company} logo`}
                             className="absolute inset-0 w-full h-full object-contain rounded-md bg-white"
                             onError={(e) => {
-                              console.warn(`[Logo Error] Failed to load logo for ${item.company} (${item.organizationWebsite}). URL: ${logoUrl}`);
+                              //console.warn(`[Logo Error] Failed to load logo for ${item.company} (${item.organizationWebsite}). URL: ${logoUrl}`);
                               e.currentTarget.style.display = "none";
                               e.currentTarget.nextElementSibling.style.display = "flex";
                             }}
