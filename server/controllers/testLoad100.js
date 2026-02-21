@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const Contacts_V5 = require("../../server/models/Contacts");
 
-mongoose.connect("mongodb://RafshanAdmin:1234@75.119.131.143:27017/prospct?authSource=admin", {
+mongoose.connect("00", {
   useNewUrlParser: true,
   useUnifiedTopology: true,
 });

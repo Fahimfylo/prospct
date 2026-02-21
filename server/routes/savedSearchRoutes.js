@@ -8,7 +8,7 @@ router.post("/", authMiddleware, savedSearchController.addSaveSearch);
 router.get(
   "/:searchId",
   authMiddleware,
-  savedSearchController.getSavedSearchById
+  savedSearchController.getSavedSearchById,
 );
 
 module.exports = router;
