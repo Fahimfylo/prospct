@@ -10,6 +10,7 @@ import LoadingSpinner from "../../components/plans-and-billings/LoadingSpinner";
 import useFetchPackages from "../../hooks/useFetchPackages";
 import useCheckout from "../../hooks/useCheckout";
 import PayProCheckoutModal from "../../components/plans-and-billings/PayProCheckoutModal";
+import PricingCard from "../../components/plans-and-billings/PricingCard";
 import axios from "axios";
 import Cookies from "js-cookie";
 
@@ -171,6 +172,7 @@ export default function BillingPage() {
                 isAnnually={isAnnually}
                 setIsAnnually={handleBillingCycleChange}
               />
+              <PricingCard cl/>
 
               <CreditsSlider
                 basePlanPrice={
@@ -193,7 +195,7 @@ export default function BillingPage() {
                 additionalCredits={additionalCredits}
               />
               <CustomPlanCard />
-              
+
               <PackageFeatures price={payableAmount} />
             </>
           )}
