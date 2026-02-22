@@ -1,5 +1,5 @@
 import MainLayout from "../../components/layout/MainLayout";
-import RecentSearches from "../../components/search/RecentSearches";
+import SavedSearches from "../../components/search/SavedSearches";
 import { useEffect, useState } from "react";
 import api from "../../utils/apiConstant";
 
@@ -7,19 +7,19 @@ const SavedSearchesPage = () => {
   const [searches, setSearches] = useState([]);
   const [loading, setLoading] = useState(true);
 
-  const fetchAllRecentSearches = async () => {
-    try {
-      const { data } = await api.get("/api/saved-searches");
-      setSearches(data);
-    } catch (err) {
-      console.error("Failed to fetch recent searches", err);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchAllRecentSearches();
+    const fetchSaved = async () => {
+      try {
+        const { data } = await api.get("/api/saved-searches");
+        setSearches(data);
+      } catch (err) {
+        console.error("Failed to fetch saved searches", err);
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchSaved();
   }, []);
 
   return (
@@ -33,7 +33,7 @@ const SavedSearchesPage = () => {
           {loading ? (
             <div className="text-gray-400">Loading...</div>
           ) : (
-            <RecentSearches searches={searches} />
+            <SavedSearches searches={searches} />
           )}
         </div>
       </section>

@@ -6,35 +6,23 @@ const List = require("../models/List");
 const redisClient = require("../redisClient.js");
 const { Client } = require('@elastic/elasticsearch');
 
-const esClient = new Client({ 
-  node: 'https://75.119.131.143:9200', 
-  auth: { 
-    username: 'elastic', 
-    password: 'kxz97GRgvI6a55f5QjmZ' 
+const esClient = new Client({
+  node: 'https://75.119.131.143:9200',
+  auth: {
+    username: 'elastic',
+    password: 'kxz97GRgvI6a55f5QjmZ'
   },
-  tls: { 
+  tls: {
     rejectUnauthorized: false // MUST be false for self-signed VPS certs
   },
   // CRITICAL: Disable sniffing. It causes a 10s timeout on single-node VPS.
-  sniffOnStart: false, 
+  sniffOnStart: false,
   sniffOnConnectionFault: false,
   maxRetries: 5,
   requestTimeout: 60000 // 60 seconds
 });
 
-// Helper: Build range queries for numeric fields
-const buildRangeQueries = (ranges) =>
-  (ranges || []).map((range) => {
-    const [minStr, maxStr] = range
-      .replace(/and/g, "-")
-      .split("-")
-      .map((s) => s.trim());
-    const rangeQuery = {};
-    if (minStr) rangeQuery.$gte = parseNumber(minStr);
-    if (maxStr) rangeQuery.$lte = parseNumber(maxStr);
-    return rangeQuery;
-  });
-
+// Removed old mongo buildRangeQueries since we use ElasticSearch ranges now
 // Helper: Generate deterministic cache key
 const generateCacheKey = (userId, filters, excludedFilters) => {
   const normalizeObj = (obj) => {
@@ -59,17 +47,17 @@ const searchController = {
       const { userId } = req.user;
       const { filters = {}, excludedFilters = {} } = req.body;
 
-      const limit = Math.min(filters.limit || 25, 50);
-      const page = parseInt(filters.page) || 1;
+      const limit = Math.min(filters.limit || 25, 100);
+      const page = parseInt(filters.currentPage) || parseInt(filters.page) || 1;
 
       // 🔍 DEBUG 1: What did the frontend actually send?
-      //console.log("🔍 [1] RAW FILTERS RECEIVED:", JSON.stringify(filters, null, 2));
+      console.log("🛠️ [DEBUG] Incoming filters:", JSON.stringify(filters, null, 2));
 
       // 1. REDIS CACHE CHECK
       const cacheKey = generateCacheKey(userId, filters, excludedFilters);
       const cached = await redisClient.get(cacheKey).catch(() => null);
       if (cached) {
-        //console.log("⚡ [CACHE HIT] Returning cached result for key:", cacheKey);
+        //console.log(`⚡ [CACHE HIT] page=${page} | key=${cacheKey.slice(0, 60)}...`);
         return res.status(200).json(JSON.parse(cached));
       }
 
@@ -77,58 +65,124 @@ const searchController = {
       const must = [];
       const filter = [];
 
-      const toArray = (val) => {
-        if (!val) return [];
-        const arr = Array.isArray(val) ? val : [val];
-        return arr.filter(v => v && String(v).trim() !== "");
+      const toProperCase = v => String(v).replace(/\b\w/g, c => c.toUpperCase());
+      const toLower = v => String(v).toLowerCase();
+
+      // DYNAMIC FILTER CONFIGURATION
+      const fieldConfig = {
+        countries: { type: 'keyword', transform: toProperCase },
+        emailStatus: { type: 'keyword', transform: toProperCase },
+        gender: { type: 'keyword', transform: toProperCase },
+        city: { type: 'wildcard' }, // Partial match
+        zip: { type: 'wildcard' }, // Partial match
+        seniority: { type: 'keyword', transform: toLower },
+        industry: { type: 'keyword', transform: toLower },
+        jobTitle: { type: 'match_phrase', arrayMode: 'should' },
+        organizationName: { type: 'match_phrase_prefix' },
+        personName: { type: 'match_phrase_prefix' },
+        revenueThousands: { type: 'range' },
+        revenueRange: { type: 'range', esField: 'revenueThousands', divider: 1000 }
       };
 
-      const addTermsFilter = (esField, values) => {
-        const valid = toArray(values);
-        if (valid.length > 0) {
-          filter.push({ terms: { [esField]: valid } });
-        }
-      };
+      Object.entries(filters).forEach(([key, values]) => {
+        const config = fieldConfig[key];
+        if (!config || !values) return;
 
-      // ✅ Use terms on .keyword — exact match, fastest for enum values
-      // Per-field case normalization to match actual stored casing in ES:
-      //   countries, emailStatus, gender → Title Case ("Sweden", "Verified", "Unknown")
-      //   industry, seniority           → lowercase  ("telecommunications", "c_suite")
-      const addKeywordFilter = (esField, values, normalize = v => v) => {
-        const valid = toArray(values).map(normalize);
-        if (valid.length > 0) {
-          filter.push({ terms: { [`${esField}.keyword`]: valid } });
-        }
-      };
+        const validValues = (Array.isArray(values) ? values : [values]).filter(
+          v => v !== undefined && v !== null && String(v).trim() !== ""
+        );
+        if (validValues.length === 0) return;
 
-      const toProperCase = v => v.replace(/\b\w/g, c => c.toUpperCase());
-      const toLower      = v => v.toLowerCase();
-
-      addKeywordFilter("countries",   filters.countries,   toProperCase);
-      addKeywordFilter("emailStatus", filters.emailStatus, toProperCase);
-      addKeywordFilter("gender",      filters.gender,      toProperCase);
-      addKeywordFilter("seniority",   filters.seniority,   toLower);
-      addKeywordFilter("industry",    filters.industry,    toLower);
-
-      // jobTitle: match_phrase on text field for partial/case-insensitive matching
-      const validTitles = toArray(filters.jobTitle);
-      if (validTitles.length > 0) {
-        must.push({
-          bool: {
-            should: validTitles.map(t => ({ match_phrase: { "jobTitle": t } })),
-            minimum_should_match: 1
+        switch (config.type) {
+          case 'keyword': {
+            const processed = config.transform ? validValues.map(config.transform) : validValues;
+            filter.push({ terms: { [`${key}.keyword`]: processed } });
+            break;
           }
-        });
-      }
+          case 'match_phrase': {
+            if (config.arrayMode === 'should') {
+              must.push({
+                bool: {
+                  should: validValues.map(v => ({ match_phrase: { [key]: v } })),
+                  minimum_should_match: 1
+                }
+              });
+            }
+            break;
+          }
+          case 'match_phrase_prefix': {
+            if (validValues[0].length > 2) {
+              must.push({ match_phrase_prefix: { [key]: validValues[0] } });
+            }
+            break;
+          }
+          case 'range': {
+            const esFieldName = config.esField || key;
+            const divider = config.divider || 1;
+            const rangeQueries = validValues.map(range => {
+              if (typeof range === 'object') {
+                const rParams = {};
+                if (range.gte != null) rParams.gte = Number(range.gte) / divider;
+                if (range.lte != null) rParams.lte = Number(range.lte) / divider;
+                if (range.gt != null) rParams.gt = Number(range.gt) / divider;
+                if (range.lt != null) rParams.lt = Number(range.lt) / divider;
+                return { range: { [esFieldName]: rParams } };
+              } else {
+                const cleanStr = String(range).replace(/[\$,€£\s]/g, '').trim();
 
-      if (filters.organizationName && filters.organizationName.length > 2) {
-        must.push({ match_phrase_prefix: { "organizationName": filters.organizationName } });
-      }
+                if (cleanStr.toUpperCase() === 'UNKNOWN') {
+                  // Direct keyword match since the data stores revenueRange string 'Unknown'
+                  return { term: { [`${key}.keyword`]: 'Unknown' } };
+                }
 
-      const validPersonNames = toArray(filters.personName);
-      if (validPersonNames.length > 0 && validPersonNames[0].length > 2) {
-        must.push({ match_phrase_prefix: { "personName": validPersonNames[0] } });
-      }
+                const rParams = {};
+                if (cleanStr.includes('-')) {
+                  const [minStr, maxStr] = cleanStr.split('-');
+                  if (minStr) rParams.gte = parseNumber(minStr) / divider;
+                  if (maxStr) rParams.lte = parseNumber(maxStr) / divider;
+                } else if (cleanStr.startsWith('>=')) {
+                  rParams.gte = parseNumber(cleanStr.slice(2)) / divider;
+                } else if (cleanStr.startsWith('<=')) {
+                  rParams.lte = parseNumber(cleanStr.slice(2)) / divider;
+                } else if (cleanStr.startsWith('>')) {
+                  rParams.gt = parseNumber(cleanStr.slice(1)) / divider;
+                } else if (cleanStr.startsWith('<')) {
+                  rParams.lt = parseNumber(cleanStr.slice(1)) / divider;
+                }
+
+                // Filter out any NaN values that might have squeaked by
+                Object.keys(rParams).forEach(k => {
+                  if (Number.isNaN(rParams[k])) {
+                    delete rParams[k];
+                  }
+                });
+
+                if (Object.keys(rParams).length > 0) {
+                  return { range: { [esFieldName]: rParams } };
+                }
+                return null;
+              }
+            }).filter(Boolean); // Remove null queries
+
+            if (rangeQueries.length > 0) {
+              filter.push({ bool: { should: rangeQueries, minimum_should_match: 1 } });
+            }
+            break;
+          }
+          case 'wildcard': {
+            const wildcardQueries = validValues.map(v => ({
+              wildcard: {
+                [`${key}.keyword`]: {
+                  value: `*${v}*`,
+                  case_insensitive: true
+                }
+              }
+            }));
+            filter.push({ bool: { should: wildcardQueries, minimum_should_match: 1 } });
+            break;
+          }
+        }
+      });
 
       // 🔍 DEBUG 2: What ES query are we actually sending?
       const esQuery = {
@@ -137,32 +191,38 @@ const searchController = {
           filter
         }
       };
-      //console.log("🔍 [2] ES QUERY BUILT:");
-      //console.log("   must clauses:", must.length, JSON.stringify(must, null, 2));
-      //console.log("   filter clauses:", filter.length, JSON.stringify(filter, null, 2));
+
+      // 🔍 DEBUG 2: Outgoing ES Query Body
+      console.log("🛠️ [DEBUG] Constructed ES Query:", JSON.stringify({ query: esQuery }, null, 2));
+
+      // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
+      //console.log(`📄 [PAGINATION] currentPage=${filters.currentPage} → page=${page} | limit=${limit} | from=${(page - 1) * limit}`);
+      //console.log(`🔍 [FILTERS]    viewType=${filters.viewType} | filterClauses=${filter.length} | mustClauses=${must.length}`);
+      // ───────────────────────────────────────────────────────────────────────
 
       // 3. EXECUTE ELASTICSEARCH SEARCH
       const esResponse = await esClient.search({
         index: 'contacts_search',
         from: (page - 1) * limit,
         size: limit,
+        track_total_hits: true,   // ← bypass 10,000 cap, return exact count
         query: esQuery,
         _source: false
       });
 
-      // 🔍 DEBUG 3: What did ES return?
-      //console.log("🔍 [3] ES RESPONSE:");
-      //console.log("   Total hits:", esResponse.hits.total.value);
-      //console.log("   Hits on this page:", esResponse.hits.hits.length);
-      if (esResponse.hits.hits.length > 0) {
-        //console.log("   Sample IDs:", esResponse.hits.hits.slice(0, 3).map(h => h._id));
-      }
-
+      const totalHits = esResponse.hits.total.value;
       const esHits = esResponse.hits.hits;
 
+      // 🔍 DEBUG 3: Intercept Incoming ES Response
+      console.log(`🛠️ [DEBUG] ES Hits Found: ${totalHits}`);
+
+      // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
+      console.log(`✅ [ES RESULT]  totalHits=${totalHits} | hitsOnPage=${esHits.length} | page=${page}`);
+      // ───────────────────────────────────────────────────────────────────────
+
       if (esHits.length === 0) {
-        console.log("⚠️  [3] ES returned 0 hits — check field names & index mapping!");
-        return res.status(200).json({ results: [], counts: { total: 0, onPage: 0 }, page });
+        console.log("⚠️  [ES] 0 hits — filters may be too narrow or field mapping mismatch.");
+        return res.status(200).json({ results: [], counts: { total: 0, new: 0, saved: 0, onPage: 0 }, page });
       }
 
       const esIds = esHits.map(hit => hit._id);
@@ -203,35 +263,36 @@ const searchController = {
         { $sort: { __order: 1 } }
       ]);
 
-      // 🔍 DEBUG 5: What did MongoDB return?
-      //console.log("🔍 [5] MongoDB returned:", contacts.length, "docs");
-      if (contacts.length === 0 && esIds.length > 0) {
-        //console.log("⚠️  [5] ES found IDs but MongoDB returned 0 docs!");
-        //console.log("   This means the IDs from ES don't exist in contacts_v5 collection.");
-        //console.log("   Sample ES IDs:", esIds.slice(0, 3));
-      }
+      // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
+      console.log(`📦 [MONGO]      returned ${contacts.length} docs for page ${page}`);
+      // ───────────────────────────────────────────────────────────────────────
 
       const finalResponse = {
         results: contacts,
         counts: {
-          total: esResponse.hits.total.value,
+          total: totalHits,  // all ES matching records  → used by viewType 'total'
+          new: totalHits,  // net-new pool = ES hits   → used by viewType 'new'
+          saved: 0,          // saved count not tracked in ES → Pagination compat
           onPage: contacts.length
         },
         page
       };
 
-      // 🔍 DEBUG 6: Final response summary
-      //console.log("✅ [6] FINAL RESPONSE: total =", finalResponse.counts.total, "| onPage =", finalResponse.counts.onPage);
+      // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
+      console.log(`🚀 [RESPONSE]   page=${page} | total=${finalResponse.counts.total} | new=${finalResponse.counts.new} | onPage=${finalResponse.counts.onPage}`);
+      // ───────────────────────────────────────────────────────────────────────
 
       await redisClient.set(cacheKey, JSON.stringify(finalResponse), { EX: 300 });
       res.status(200).json(finalResponse);
 
     } catch (error) {
       console.error("❌ Search Error:", error);
+      if (error.meta && error.meta.body && error.meta.body.error) {
+        console.error("🔥 [ES_CLIENT_ERROR] Detailed:", JSON.stringify(error.meta.body.error, null, 2));
+      }
       res.status(500).json({ error: "Search failed", message: error.message });
     }
   },
-
 
   // --- Other endpoints (kept as is) ---
   getTotalContacts: async (req, res) => {
@@ -250,7 +311,7 @@ const searchController = {
       if (!ids || !Array.isArray(ids)) {
         return res.status(400).json({ error: "IDs array is required" });
       }
-      
+
       const contacts = await contacts_v5.find({ _id: { $in: ids } });
       res.status(200).json(contacts);
     } catch (error) {
@@ -265,37 +326,37 @@ const searchController = {
       console.log("findLeads called with query:", req.query);
       res.status(200).json({ message: "Find leads endpoint (placeholder)", results: [] });
     } catch (error) {
-       console.error("Error in findLeads:", error);
-       res.status(500).json({ error: "Internal Server Error" });
+      console.error("Error in findLeads:", error);
+      res.status(500).json({ error: "Internal Server Error" });
     }
   },
 
   getFilterCounts: async (req, res) => {
-      try {
-          const { filterType } = req.query; // optional: ?filterType=jobTitle
-          
-          let query = {};
-          if (filterType) {
-              query.filterType = filterType;
-          }
+    try {
+      const { filterType } = req.query; // optional: ?filterType=jobTitle
 
-          const counts = await require("../models/FilterMetadata").find(query)
-            .sort({ count: -1 })
-            .limit(100) // Return top 100 for each or total? Logic depends on UI usage.
-            .lean();
-          
-          // Group by filterType for easier frontend consumption
-          const grouped = counts.reduce((acc, curr) => {
-              if (!acc[curr.filterType]) acc[curr.filterType] = [];
-              acc[curr.filterType].push({ value: curr.value, count: curr.count });
-              return acc;
-          }, {});
-
-          res.status(200).json(grouped);
-      } catch (error) {
-          console.error("Error fetching filter counts:", error);
-          res.status(500).json({ error: "Internal Server Error" });
+      let query = {};
+      if (filterType) {
+        query.filterType = filterType;
       }
+
+      const counts = await require("../models/FilterMetadata").find(query)
+        .sort({ count: -1 })
+        .limit(100) // Return top 100 for each or total? Logic depends on UI usage.
+        .lean();
+
+      // Group by filterType for easier frontend consumption
+      const grouped = counts.reduce((acc, curr) => {
+        if (!acc[curr.filterType]) acc[curr.filterType] = [];
+        acc[curr.filterType].push({ value: curr.value, count: curr.count });
+        return acc;
+      }, {});
+
+      res.status(200).json(grouped);
+    } catch (error) {
+      console.error("Error fetching filter counts:", error);
+      res.status(500).json({ error: "Internal Server Error" });
+    }
   },
 };
 

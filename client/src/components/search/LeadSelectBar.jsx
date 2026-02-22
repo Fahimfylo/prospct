@@ -137,7 +137,7 @@ function LeadSelectBar({ data }) {
       <div
         onClick={(e) => handleSelectClick(e)}
         ref={toggleRef}
-        className="toggle-button flex relative cursor-pointer items-center h-[25px] justify-center bg-gray-100 ml-1 mr-4 rounded-sm"
+        className="toggle-button relative flex cursor-pointer items-center h-[25px] justify-center bg-gray-100 ml-1 mr-4 rounded-sm"
       >
         <input
           type="checkbox"
@@ -167,21 +167,22 @@ function LeadSelectBar({ data }) {
           size={18}
           className="ml-[2px] mr-[1px] text-gray-600 hover:text-blue-500"
         />
-      </div>
 
-      <div className="absolute z-30 top-[200px] left-[210px]">
+        {/* Dropdown anchored to button */}
         {isSelectVisible && (
-          <SelectOptions
-            dropdownRef={dropdownRef}
-            isAdvanceVisible={isAdvanceVisible}
-            handleAdvanceClick={handleAdvanceClick}
-            numberPeopleValue={numberPeopleValue}
-            handlePeopleChange={handlePeopleChange}
-            numberCompanyValue={numberCompanyValue}
-            handleCompanyChange={handleCompanyChange}
-            onSelectAllCheckBox={handleSelectAllCheckBox}
-            onClearCheckedItems={handleClearAllCheckBox}
-          />
+          <div className="absolute z-30 top-full left-0 mt-1">
+            <SelectOptions
+              dropdownRef={dropdownRef}
+              isAdvanceVisible={isAdvanceVisible}
+              handleAdvanceClick={handleAdvanceClick}
+              numberPeopleValue={numberPeopleValue}
+              handlePeopleChange={handlePeopleChange}
+              numberCompanyValue={numberCompanyValue}
+              handleCompanyChange={handleCompanyChange}
+              onSelectAllCheckBox={handleSelectAllCheckBox}
+              onClearCheckedItems={handleClearAllCheckBox}
+            />
+          </div>
         )}
       </div>
 
@@ -199,7 +200,9 @@ function LeadSelectBar({ data }) {
           <span>
             <Save size={17} className="mr-2" />
           </span>
-          <span>Save leads</span>
+          <span>
+            Save leads{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+          </span>
         </button>
       )}
       <button

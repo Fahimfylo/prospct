@@ -7,33 +7,39 @@ const initialFilters = {
   viewType: "new",
   location: "",
   countries: [],
+  city: [],
+  zip: [],
   jobTitle: [],
   seniority: [],
   industry: [],
   gender: [],
   emailStatus: [],
   employeeRange: [],
-  personName: [],
+  personName: [], // already আছে (keep it)
   revenueRange: [],
   stage: [],
   emailType: [],
   list: [],
+  organizationName: [], // Added Company Name
 };
 
 const initialExcludedFilters = {
   location: "",
   countries: [],
+  city: [],
+  zip: [],
   jobTitle: [],
   seniority: [],
   industry: [],
   gender: [],
   emailStatus: [],
   employeeRange: [],
-  personName: [],
+  personName: [], // already আছে (keep it)
   revenueRange: [],
   stage: [],
   emailType: [],
   list: [],
+  organizationName: [], // Added Company Name
 };
 
 const useStore = create((set) => ({
@@ -68,6 +74,12 @@ const useStore = create((set) => ({
   setLeadProfileVisible: (value) =>
     set({
       isLeadProfileVisible: value,
+    }),
+
+  isDataLoading: false,
+  setIsDataLoading: (value) =>
+    set({
+      isDataLoading: value,
     }),
 
   totalFiltersApplied: 0,
@@ -206,8 +218,8 @@ const useStore = create((set) => ({
       return {
         checkedItems: isChecked
           ? state.checkedItems.filter(
-              (checkedItem) => checkedItem._id !== item._id,
-            ) // Uncheck
+            (checkedItem) => checkedItem._id !== item._id,
+          ) // Uncheck
           : [...state.checkedItems, item], // Check
       };
     }),

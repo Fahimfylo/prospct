@@ -5,6 +5,32 @@ import { FaXTwitter } from "react-icons/fa6";
 import useStore from "../../store/store";
 import LeadTableSkeleton from "./LeadTableSkeleton";
 import { useState, memo } from "react";
+import { getCompanyLogo } from "../../utils/logoHelper";
+
+// ─── Email Status Badge Helper ────────────────────────────────────────────────
+const EMAIL_STATUS_CONFIG = {
+  verified:     { label: "Verified",     bg: "bg-green-100",  text: "text-green-800",  dot: "bg-green-500"  },
+  unavailable:  { label: "Unavailable",  bg: "bg-red-100",    text: "text-red-800",    dot: "bg-red-500"    },
+  extrapolated: { label: "Extrapolated", bg: "bg-amber-100",  text: "text-amber-800",  dot: "bg-amber-500"  },
+};
+
+const EmailStatusBadge = ({ status }) => {
+  if (!status) return null;
+  const key = status.toLowerCase();
+  const cfg = EMAIL_STATUS_CONFIG[key];
+  if (!cfg) return null;
+  return (
+    <span
+      className={`inline-flex items-center gap-1 px-2 py-0.5 rounded-full text-[11px] font-medium leading-tight ${
+        cfg.bg
+      } ${cfg.text}`}
+    >
+      <span className={`w-1.5 h-1.5 rounded-full ${cfg.dot}`} />
+      {cfg.label}
+    </span>
+  );
+};
+// ─────────────────────────────────────────────────────────────────────────────
 
 const LeadTable = memo(function LeadTable({
   handleMouseEnter,
@@ -19,6 +45,7 @@ const LeadTable = memo(function LeadTable({
   viewType,
   loadingItemId,
   setDataItem,
+  showEmailStatus,
 }) {
   const { checkedItems, toggleCheckedItems, setLeadProfileVisible } =
     useStore();
@@ -171,6 +198,9 @@ const LeadTable = memo(function LeadTable({
               const initials = item.initials || "??";
               const initials2 = item.companyInitials || "??";
 
+              // NEW: Get logo URL
+              const logoUrl = getCompanyLogo(item.organizationWebsite);
+
               return (
                 <tr
                   key={item._id}
@@ -238,17 +268,32 @@ const LeadTable = memo(function LeadTable({
                   </td>
 
                   <td className="py-3 font-semibold text-gray-800 border-b whitespace-nowrap">
-                    <div className="flex ">
-                      <div
-                        className="flex items-center justify-center w-8 h-8 text-xs text-white rounded-md name-color"
-                        style={{
-                          backgroundColor: randomColor,
-                          color: textColor,
-                        }}
-                      >
-                        {initials2}
+                    <div className="flex items-center">
+                      <div className="relative w-8 h-8 flex-shrink-0">
+                         {logoUrl && (
+                          <img
+                            src={logoUrl}
+                            alt={`${item.company} logo`}
+                            className="absolute inset-0 w-full h-full object-contain rounded-md bg-white"
+                            onError={(e) => {
+                              //console.warn(`[Logo Error] Failed to load logo for ${item.company} (${item.organizationWebsite}). URL: ${logoUrl}`);
+                              e.currentTarget.style.display = "none";
+                              e.currentTarget.nextElementSibling.style.display = "flex";
+                            }}
+                          />
+                        )}
+                        <div
+                          className="flex items-center justify-center w-full h-full text-xs text-white rounded-md name-color"
+                          style={{
+                            backgroundColor: randomColor,
+                            color: textColor,
+                            display: logoUrl ? "none" : "flex",
+                          }}
+                        >
+                          {initials2}
+                        </div>
                       </div>
-                      <div className="ml-2">
+                      <div className="ml-2 overflow-hidden">
                         <div
                           className="truncate w-36"
                           onMouseEnter={handleMouseEnter}
@@ -308,37 +353,30 @@ const LeadTable = memo(function LeadTable({
                   <td className="py-3 border-b whitespace-nowrap">
                     <div
                       className="pr-5 show-email"
-                      onMouseEnter={() =>
-                        setHoveredId(item.person_email)
-                      }
+                      onMouseEnter={() => setHoveredId(item.email)}
                       onMouseLeave={() => setHoveredId(null)}
                     >
                       {viewType === "saved" || isEmailVisible[item._id] ? (
                         <>
-                          <p
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleCopy(
-                                item.person_email,
-                                item.person_email
-                              ); // Pass email ID
-                            }}
-                            className="relative truncate"
-                            onMouseEnter={handleMouseEnter}
-                            onMouseLeave={handleMouseLeave}
-                          >
-                            {item.person_email
-                              ? item.person_email
-                              : "Not Found"}
-                          </p>
-                          {hoveredId === item.person_email &&
-                            hoveredId !== null && (
-                              <div className="absolute mt-[7px] ml-[-60px] bg-slate-900 border border-gray-800 text-sm shadow-md py-[4px] px-2 rounded-sm text-white copy-text">
-                                {copiedId === item._source.person_email
-                                  ? "Copied"
-                                  : "Copy"}
-                              </div>
-                            )}
+                          <div className="flex flex-col gap-0.5">
+                            <p
+                              onClick={(e) => {
+                                e.stopPropagation();
+                                handleCopy(item.email, item.email);
+                              }}
+                              className="relative truncate"
+                              onMouseEnter={handleMouseEnter}
+                              onMouseLeave={handleMouseLeave}
+                            >
+                              {item.email ? item.email : "Not Found"}
+                            </p>
+                            {showEmailStatus && <EmailStatusBadge status={item.emailStatus} />}
+                          </div>
+                          {hoveredId === item.email && hoveredId !== null && (
+                            <div className="absolute mt-[7px] ml-[-60px] bg-slate-900 border border-gray-800 text-sm shadow-md py-[4px] px-2 rounded-sm text-white copy-text">
+                              {copiedId === item.email ? "Copied" : "Copy"}
+                            </div>
+                          )}
                         </>
                       ) : (
                         <button
@@ -347,13 +385,16 @@ const LeadTable = memo(function LeadTable({
                             e.stopPropagation();
                             onEmailClick(item._id);
                           }}
-                          className="flex items-center px-2 py-1 text-sm font-medium text-gray-700 border border-gray-300 rounded-sm show-email-btn"
+                          className="flex flex-col items-start gap-0.5"
                         >
-                          <MailCheck
-                            size={16}
-                            className="mr-[7px] text-blue-600 text-[14px]"
-                          />
-                          <span>Show email</span>
+                          <span className="flex items-center px-2 py-1 text-sm font-medium text-gray-700 border border-gray-300 rounded-sm show-email-btn">
+                            <MailCheck
+                              size={16}
+                              className="mr-[7px] text-blue-600 text-[14px]"
+                            />
+                            <span>Show email</span>
+                          </span>
+                          {showEmailStatus && <EmailStatusBadge status={item.emailStatus} />}
                         </button>
                       )}
                     </div>
@@ -361,9 +402,7 @@ const LeadTable = memo(function LeadTable({
                   <td className="py-3 border-b whitespace-nowrap">
                     {viewType === "saved" || isPhoneVisible?.[item._id] ? (
                       <div
-                        onMouseEnter={() =>
-                          setHoveredId(item.person_phone)
-                        }
+                        onMouseEnter={() => setHoveredId(item.phone)}
                         onMouseLeave={() => setHoveredId(null)}
                       >
                         <p
@@ -372,24 +411,16 @@ const LeadTable = memo(function LeadTable({
                           onMouseLeave={handleMouseLeave}
                           onClick={(e) => {
                             e.stopPropagation();
-                            handleCopy(
-                              item.person_phone,
-                              item.person_phone
-                            );
+                            handleCopy(item.phone, item.phone);
                           }}
                         >
-                          {item.person_phone
-                            ? item.person_phone
-                            : "Not Found"}
+                          {item.phone ? item.phone : "Not Found"}
                         </p>
-                        {hoveredId === item.person_phone &&
-                          hoveredId !== null && (
-                            <div className="absolute mt-[7px] ml-[-60px] bg-slate-900 border border-gray-800 text-sm shadow-md py-[4px] px-2 rounded-sm text-white copy-text">
-                              {copiedId === item.person_phone
-                                ? "Copied"
-                                : "Copy"}
-                            </div>
-                          )}
+                        {hoveredId === item.phone && hoveredId !== null && (
+                          <div className="absolute mt-[7px] ml-[-60px] bg-slate-900 border border-gray-800 text-sm shadow-md py-[4px] px-2 rounded-sm text-white copy-text">
+                            {copiedId === item.phone ? "Copied" : "Copy"}
+                          </div>
+                        )}
                       </div>
                     ) : (
                       <button
