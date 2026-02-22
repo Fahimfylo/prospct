@@ -45,6 +45,7 @@ const LeadTable = memo(function LeadTable({
   viewType,
   loadingItemId,
   setDataItem,
+  showEmailStatus,
 }) {
   const { checkedItems, toggleCheckedItems, setLeadProfileVisible } =
     useStore();
@@ -275,7 +276,7 @@ const LeadTable = memo(function LeadTable({
                             alt={`${item.company} logo`}
                             className="absolute inset-0 w-full h-full object-contain rounded-md bg-white"
                             onError={(e) => {
-                              console.warn(`[Logo Error] Failed to load logo for ${item.company} (${item.organizationWebsite}). URL: ${logoUrl}`);
+                              //console.warn(`[Logo Error] Failed to load logo for ${item.company} (${item.organizationWebsite}). URL: ${logoUrl}`);
                               e.currentTarget.style.display = "none";
                               e.currentTarget.nextElementSibling.style.display = "flex";
                             }}
@@ -369,7 +370,7 @@ const LeadTable = memo(function LeadTable({
                             >
                               {item.email ? item.email : "Not Found"}
                             </p>
-                            <EmailStatusBadge status={item.emailStatus} />
+                            {showEmailStatus && <EmailStatusBadge status={item.emailStatus} />}
                           </div>
                           {hoveredId === item.email && hoveredId !== null && (
                             <div className="absolute mt-[7px] ml-[-60px] bg-slate-900 border border-gray-800 text-sm shadow-md py-[4px] px-2 rounded-sm text-white copy-text">
@@ -393,7 +394,7 @@ const LeadTable = memo(function LeadTable({
                             />
                             <span>Show email</span>
                           </span>
-                          <EmailStatusBadge status={item.emailStatus} />
+                          {showEmailStatus && <EmailStatusBadge status={item.emailStatus} />}
                         </button>
                       )}
                     </div>

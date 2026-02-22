@@ -10,6 +10,7 @@ const useFilterLogic = () => {
     clearSpecificFilter,
     resetFilters,
     setTotalFiltersApplied,
+    isDataLoading,
   } = useStore();
   const [visibleSection, setVisibleSection] = useState(null);
   const [searchInputs, setSearchInputs] = useState({});
@@ -21,14 +22,21 @@ const useFilterLogic = () => {
   const toggleVisibility = (section) =>
     setVisibleSection((prev) => (prev === section ? null : section));
 
+  const handleSearchTrigger = (filterType) => {
+    if (searchInputs[filterType]?.trim()) {
+      setFilters(filterType, searchInputs[filterType].trim());
+      setSearchInputs((prev) => ({ ...prev, [filterType]: "" }));
+    }
+  };
+
   const handleSearchInputChange = (event, filterType) => {
     setSearchInputs((prev) => ({ ...prev, [filterType]: event.target.value }));
   };
 
   const handleSearchInputKeyPress = (event, filterType) => {
-    if (event.key === "Enter" && searchInputs[filterType]?.trim()) {
-      setFilters(filterType, searchInputs[filterType].trim());
-      setSearchInputs((prev) => ({ ...prev, [filterType]: "" }));
+    if (event.key === "Enter") {
+      event.preventDefault();
+      handleSearchTrigger(filterType);
     }
   };
 
@@ -75,9 +83,11 @@ const useFilterLogic = () => {
     toggleVisibility,
     handleSearchInputChange,
     handleSearchInputKeyPress,
+    handleSearchTrigger,
     filterRef,
     totalFiltersApplied,
     resetFilters,
+    isDataLoading,
   };
 };
 

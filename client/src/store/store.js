@@ -74,6 +74,12 @@ const useStore = create((set) => ({
       isLeadProfileVisible: value,
     }),
 
+  isDataLoading: false,
+  setIsDataLoading: (value) =>
+    set({
+      isDataLoading: value,
+    }),
+
   totalFiltersApplied: 0,
   setTotalFiltersApplied: (value) =>
     set({
@@ -191,8 +197,8 @@ const useStore = create((set) => ({
       return {
         checkedItems: isChecked
           ? state.checkedItems.filter(
-              (checkedItem) => checkedItem._id !== item._id,
-            ) // Uncheck
+            (checkedItem) => checkedItem._id !== item._id,
+          ) // Uncheck
           : [...state.checkedItems, item], // Check
       };
     }),
