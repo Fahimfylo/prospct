@@ -10,6 +10,8 @@ const OptionFilter = ({
   searchInput,
   onSearchInputChange,
   onSearchInputKeyPress,
+  onSearchTrigger,
+  isDataLoading,
   onToggleVisibility,
   onClearAllOptions,
   onHandleCheckboxChange,
@@ -122,17 +124,15 @@ const OptionFilter = ({
       <div className="border border-gray-100">
         <div
           ref={divRef}
-          className={`filter-option flex justify-between items-center p-3 text-[14px] group-hover:text-blue-500 transition-colors delay-75 bg-white rounded cursor-pointer ${
-            isActive ? "text-blue-500" : " text-gray-800"
-          }`}
+          className={`filter-option flex justify-between items-center p-3 text-[14px] group-hover:text-blue-500 transition-colors delay-75 bg-white rounded cursor-pointer ${isActive ? "text-blue-500" : " text-gray-800"
+            }`}
           onClick={handleClick}
         >
           <span className="flex items-center">
             <Icon
               size={17}
-              className={`mr-4  group-hover:text-blue-500 transition-colors delay-75 ${
-                isActive ? "text-blue-500" : " text-gray-500"
-              }`}
+              className={`mr-4  group-hover:text-blue-500 transition-colors delay-75 ${isActive ? "text-blue-500" : " text-gray-500"
+                }`}
             />
             {label}
           </span>
@@ -232,7 +232,7 @@ const OptionFilter = ({
             className="p-4 bg-white border shadow-md search-results left-7"
           >
             {hasSearch && (
-              <div className="mb-2 search-bar">
+              <div className="mb-2 search-bar flex items-center gap-2">
                 <input
                   className="w-full p-1 text-sm font-normal border border-gray-300 rounded shadow-sm search-bar-input focus:outline-1 focus:outline-blue-300"
                   type="text"
@@ -241,6 +241,18 @@ const OptionFilter = ({
                   onChange={(e) => onSearchInputChange(e)}
                   onKeyDown={(e) => onSearchInputKeyPress(e, optionType)}
                 />
+                {(optionType === "city" || optionType === "zip") && (
+                  <button
+                    onClick={onSearchTrigger}
+                    disabled={isDataLoading}
+                    className="px-3 py-[5px] text-[13px] text-white bg-blue-500 rounded hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed flex flex-shrink-0 items-center transition-colors"
+                  >
+                    {isDataLoading && visibleSection === optionType ? (
+                      <span className="w-3.5 h-3.5 mr-1.5 border-2 border-white rounded-full border-t-transparent animate-spin inline-block"></span>
+                    ) : null}
+                    Process
+                  </button>
+                )}
               </div>
             )}
 

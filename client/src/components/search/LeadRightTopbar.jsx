@@ -176,9 +176,9 @@ function LeadRightTopbar({ data, isLoading }) {
           </div>
 
           <div className="flex mr-2 share">
-            <span className={`btn cursor-pointer py-1 pl-2 pr-3 flex items-center border rounded-sm font-medium text-[14px] transition-colors ${checkedItems.length > 0 ? "border-gray-300 hover:border-blue-500 hover:text-blue-500" : "border-gray-200 text-gray-400 cursor-not-allowed"}`}>
+            <span className={`btn cursor-pointer py-1 pl-2 pr-3 flex items-center border rounded-sm font-medium text-[14px] transition-colors ${data?.counts?.total > 0 || checkedItems.length > 0 ? "border-gray-300 hover:border-blue-500 hover:text-blue-500" : "border-gray-200 text-gray-400 cursor-not-allowed"}`}>
               <Forward size={17} className="mr-1" />
-              <span className="">Share {checkedItems.length > 0 ? `(${checkedItems.length})` : ""}</span>
+              <span className="">Share ({checkedItems.length > 0 ? checkedItems.length : (data?.counts?.total || 0)})</span>
             </span>
           </div>
 

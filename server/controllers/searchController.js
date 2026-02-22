@@ -51,7 +51,7 @@ const searchController = {
       const page = parseInt(filters.currentPage) || parseInt(filters.page) || 1;
 
       // 🔍 DEBUG 1: What did the frontend actually send?
-      //console.log("🔍 [1] RAW FILTERS RECEIVED:", JSON.stringify(filters, null, 2));
+      console.log("🛠️ [DEBUG] Incoming filters:", JSON.stringify(filters, null, 2));
 
       // 1. REDIS CACHE CHECK
       const cacheKey = generateCacheKey(userId, filters, excludedFilters);
@@ -80,7 +80,8 @@ const searchController = {
         jobTitle: { type: 'match_phrase', arrayMode: 'should' },
         organizationName: { type: 'match_phrase_prefix' },
         personName: { type: 'match_phrase_prefix' },
-        revenueThousands: { type: 'range' }
+        revenueThousands: { type: 'range' },
+        revenueRange: { type: 'range', esField: 'revenueThousands', divider: 1000 }
       };
 
       Object.entries(filters).forEach(([key, values]) => {
@@ -116,33 +117,53 @@ const searchController = {
             break;
           }
           case 'range': {
+            const esFieldName = config.esField || key;
+            const divider = config.divider || 1;
             const rangeQueries = validValues.map(range => {
               if (typeof range === 'object') {
                 const rParams = {};
-                if (range.gte != null) rParams.gte = Number(range.gte);
-                if (range.lte != null) rParams.lte = Number(range.lte);
-                if (range.gt != null) rParams.gt = Number(range.gt);
-                if (range.lt != null) rParams.lt = Number(range.lt);
-                return { range: { [key]: rParams } };
+                if (range.gte != null) rParams.gte = Number(range.gte) / divider;
+                if (range.lte != null) rParams.lte = Number(range.lte) / divider;
+                if (range.gt != null) rParams.gt = Number(range.gt) / divider;
+                if (range.lt != null) rParams.lt = Number(range.lt) / divider;
+                return { range: { [esFieldName]: rParams } };
               } else {
-                const str = String(range).trim();
-                const rParams = {};
-                if (str.includes('-')) {
-                  const [minStr, maxStr] = str.split('-');
-                  if (minStr) rParams.gte = Number(minStr);
-                  if (maxStr) rParams.lte = Number(maxStr);
-                } else if (str.startsWith('>=')) {
-                  rParams.gte = Number(str.slice(2));
-                } else if (str.startsWith('<=')) {
-                  rParams.lte = Number(str.slice(2));
-                } else if (str.startsWith('>')) {
-                  rParams.gt = Number(str.slice(1));
-                } else if (str.startsWith('<')) {
-                  rParams.lt = Number(str.slice(1));
+                const cleanStr = String(range).replace(/[\$,€£\s]/g, '').trim();
+
+                if (cleanStr.toUpperCase() === 'UNKNOWN') {
+                  // Direct keyword match since the data stores revenueRange string 'Unknown'
+                  return { term: { [`${key}.keyword`]: 'Unknown' } };
                 }
-                return { range: { [key]: rParams } };
+
+                const rParams = {};
+                if (cleanStr.includes('-')) {
+                  const [minStr, maxStr] = cleanStr.split('-');
+                  if (minStr) rParams.gte = parseNumber(minStr) / divider;
+                  if (maxStr) rParams.lte = parseNumber(maxStr) / divider;
+                } else if (cleanStr.startsWith('>=')) {
+                  rParams.gte = parseNumber(cleanStr.slice(2)) / divider;
+                } else if (cleanStr.startsWith('<=')) {
+                  rParams.lte = parseNumber(cleanStr.slice(2)) / divider;
+                } else if (cleanStr.startsWith('>')) {
+                  rParams.gt = parseNumber(cleanStr.slice(1)) / divider;
+                } else if (cleanStr.startsWith('<')) {
+                  rParams.lt = parseNumber(cleanStr.slice(1)) / divider;
+                }
+
+                // Filter out any NaN values that might have squeaked by
+                Object.keys(rParams).forEach(k => {
+                  if (Number.isNaN(rParams[k])) {
+                    delete rParams[k];
+                  }
+                });
+
+                if (Object.keys(rParams).length > 0) {
+                  return { range: { [esFieldName]: rParams } };
+                }
+                return null;
               }
-            });
+            }).filter(Boolean); // Remove null queries
+
             if (rangeQueries.length > 0) {
               filter.push({ bool: { should: rangeQueries, minimum_should_match: 1 } });
             }
@@ -171,7 +192,8 @@ const searchController = {
         }
       };
 
-      console.log("🔍 [ES_QUERY_DEBUG] Exact Body:", JSON.stringify({ query: esQuery }, null, 2));
+      // 🔍 DEBUG 2: Outgoing ES Query Body
+      console.log("🛠️ [DEBUG] Constructed ES Query:", JSON.stringify({ query: esQuery }, null, 2));
 
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
       //console.log(`📄 [PAGINATION] currentPage=${filters.currentPage} → page=${page} | limit=${limit} | from=${(page - 1) * limit}`);
@@ -190,6 +212,9 @@ const searchController = {
 
       const totalHits = esResponse.hits.total.value;
       const esHits = esResponse.hits.hits;
+
+      // 🔍 DEBUG 3: Intercept Incoming ES Response
+      console.log(`🛠️ [DEBUG] ES Hits Found: ${totalHits}`);
 
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
       console.log(`✅ [ES RESULT]  totalHits=${totalHits} | hitsOnPage=${esHits.length} | page=${page}`);

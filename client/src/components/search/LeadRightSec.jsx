@@ -52,7 +52,7 @@ const LeadRightSec = ({
   setHoveredProfile,
   setDataItem,
 }) => {
-  const { filters, excludedFilters, totalFiltersApplied } = useStore();
+  const { filters, excludedFilters, totalFiltersApplied, setIsDataLoading } = useStore();
   const [visibleEmails, setVisibleEmails] = useState({});
   const [visiblePhoneNumber, setVisiblePhoneNumber] = useState({});
   const [loadingItemId, setLoadingItemId] = useState(null);
@@ -68,6 +68,10 @@ const LeadRightSec = ({
     queryFn: () => fetchData(filters, excludedFilters),
     keepPreviousData: true,
   });
+
+  useEffect(() => {
+    setIsDataLoading(isLoading);
+  }, [isLoading, setIsDataLoading]);
 
   // Format contacts using the data mapping layer
   const formattedContacts = data?.results ? formatContacts(data.results) : [];
