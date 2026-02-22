@@ -172,8 +172,7 @@ export default function BillingPage() {
                 isAnnually={isAnnually}
                 setIsAnnually={handleBillingCycleChange}
               />
-              <PricingCard cl/>
-
+              <PricingCard/>
               <CreditsSlider
                 basePlanPrice={
                   isAnnually

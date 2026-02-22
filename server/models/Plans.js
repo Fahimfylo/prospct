@@ -83,3 +83,5 @@ const planSchema = new mongoose.Schema(
 
 const Plan = mongoose.model("Plan", planSchema);
 module.exports = Plan;
+
+

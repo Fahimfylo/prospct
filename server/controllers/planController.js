@@ -433,23 +433,19 @@ const planControllers = {
       // Find plans based on query parameters
       const plans = await Plans.find(query);
       if (plans.length === 0) {
-        return res
-          .status(404)
-          .json({
-            success: false,
-            message: "No plans found matching the query",
-          });
+        return res.status(404).json({
+          success: false,
+          message: "No plans found matching the query",
+        });
       }
 
       res.status(200).json({ success: true, data: plans });
     } catch (error) {
-      res
-        .status(500)
-        .json({
-          success: false,
-          message: "Error searching plans",
-          error: error.message,
-        });
+      res.status(500).json({
+        success: false,
+        message: "Error searching plans",
+        error: error.message,
+      });
     }
   },
 
@@ -466,21 +462,17 @@ const planControllers = {
           .json({ success: false, message: "Plan not found" });
       }
 
-      res
-        .status(200)
-        .json({
-          success: true,
-          message: "Plan deleted successfully",
-          plan: deletedPlan,
-        });
+      res.status(200).json({
+        success: true,
+        message: "Plan deleted successfully",
+        plan: deletedPlan,
+      });
     } catch (error) {
-      res
-        .status(500)
-        .json({
-          success: false,
-          message: "Error deleting plan",
-          error: error.message,
-        });
+      res.status(500).json({
+        success: false,
+        message: "Error deleting plan",
+        error: error.message,
+      });
     }
   },
 };
