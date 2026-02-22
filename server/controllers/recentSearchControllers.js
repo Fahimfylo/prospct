@@ -1,36 +1,40 @@
+const mongoose = require("mongoose");
 const RecentSearch = require("../models/RecentSearch");
 
 // Called from MAIN search controller after successful search
 exports.saveRecentSearch = async (userId, filters, excludedFilters) => {
   try {
-    // remove duplicate
+    if (!filters || typeof filters !== "object" || Array.isArray(filters)) {
+      console.log("Invalid filters format");
+      return;
+    }
+
+    if (Object.keys(filters).length === 0) return;
+
     await RecentSearch.deleteOne({
       userId,
       "searchParams.filters": filters,
       "searchParams.excludedFilters": excludedFilters,
     });
 
-    // create fresh (goes to top)
     await RecentSearch.create({
       userId,
       searchParams: { filters, excludedFilters },
     });
-
-    // keep only last 50
-    const searches = await RecentSearch.find({ userId }).sort({
-      createdAt: -1,
-    });
+    const searches = await RecentSearch.find({ userId })
+      .sort({ createdAt: -1 })
+      .select("_id");
 
     if (searches.length > 50) {
       const extraIds = searches.slice(50).map((s) => s._id);
       await RecentSearch.deleteMany({ _id: { $in: extraIds } });
     }
   } catch (err) {
-    console.log("Recent search save error:", err);
+    console.error("Recent search save error:", err);
   }
 };
 
-// For your UI
+// Fetch recent searches for UI
 exports.getRecentSearches = async (req, res) => {
   try {
     const searches = await RecentSearch.find({ userId: req.user.userId })
@@ -39,6 +43,7 @@ exports.getRecentSearches = async (req, res) => {
 
     res.json(searches);
   } catch (error) {
+    console.error("Get recent searches error:", error);
     res.status(500).json({ message: "Failed to fetch recent searches" });
   }
 };

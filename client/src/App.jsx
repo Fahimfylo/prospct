@@ -36,7 +36,9 @@ import AdminDashboard from "./components/admin/dashboard/AdminDashboard";
 import AdminLogin from "./pages/auth/AdminLogin";
 import AdminUsers from "./components/admin/users/AdminUsers";
 import ViewUsers from "./components/admin/users/ViewUsers";
-import UpdateUser from "./components/admin/users/UpdateUser";
+import JoinTeam from "../src/pages/dashboard/JoinTeam";
+
+import UpdateUser from "../src/pages/dashboard/JoinTeam";
 import AddUser from "./components/admin/users/AddUser";
 import ViewAdmins from "./components/admin/admin/ViewAdmins";
 import AddAdmin from "./components/admin/admin/AddAdmin";
