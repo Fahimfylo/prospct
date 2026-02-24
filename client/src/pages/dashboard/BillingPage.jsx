@@ -1,6 +1,5 @@
 import MainLayout from "../../components/layout/MainLayout";
 import CreditsSlider from "../../components/plans-and-billings/CreditsSlider";
-import PackageFeatures from "../../components/plans-and-billings/PackageFeatures";
 import PackageSection from "../../components/plans-and-billings/PackageSection";
 import CreditSummary from "../../components/plans-and-billings/CreditSummary";
 import { useState } from "react";
@@ -10,7 +9,6 @@ import LoadingSpinner from "../../components/plans-and-billings/LoadingSpinner";
 import useFetchPackages from "../../hooks/useFetchPackages";
 import useCheckout from "../../hooks/useCheckout";
 import PayProCheckoutModal from "../../components/plans-and-billings/PayProCheckoutModal";
-import PricingCard from "../../components/plans-and-billings/PricingCard";
 import axios from "axios";
 import Cookies from "js-cookie";
 
@@ -165,14 +163,17 @@ export default function BillingPage() {
             <LoadingSpinner isLoading={isLoading} />
           ) : (
             <>
-              <PackageSection
-                plans={plans}
-                selectedPlan={selectedPlan}
-                setSelectedPlan={handlePlanSelection}
-                isAnnually={isAnnually}
-                setIsAnnually={handleBillingCycleChange}
-              />
-              <PricingCard/>
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6 p-6">
+                {plans?.slice(0, 4).map((plan) => (
+                  <PackageSection
+                    key={plan._id}
+                    packageData={plan}
+                    annually={isAnnually}
+                    isSelected={selectedPlan?._id === plan._id}
+                    onClick={() => handlePlanSelection(plan)}
+                  />
+                ))}
+              </div>
               <CreditsSlider
                 basePlanPrice={
                   isAnnually
@@ -194,8 +195,6 @@ export default function BillingPage() {
                 additionalCredits={additionalCredits}
               />
               <CustomPlanCard />
-
-              <PackageFeatures price={payableAmount} />
             </>
           )}
         </div>

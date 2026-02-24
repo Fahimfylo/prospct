@@ -1,3 +1,4 @@
+// models/Plan.js
 const mongoose = require("mongoose");
 
 const planSchema = new mongoose.Schema(
@@ -6,82 +7,82 @@ const planSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      default: "Free",
+      unique: true,
     },
+
     description: {
       type: String,
-      default: "Free Plan",
+      required: true,
+      trim: true,
     },
+
     pricing: {
       monthly: {
         price: {
           type: Number,
-          default: 0,
           min: [0, "Price cannot be negative"],
+          required: true,
         },
         discount: {
           type: Number,
+          min: 0,
+          max: 100,
           default: 0,
-          min: [0, "Discount cannot be negative"],
-          max: [100, "Discount cannot exceed 100%"],
         },
       },
       yearly: {
         price: {
           type: Number,
-          default: 0,
           min: [0, "Price cannot be negative"],
+          required: true,
         },
         discount: {
           type: Number,
+          min: 0,
+          max: 100,
           default: 0,
-          min: [0, "Discount cannot be negative"],
-          max: [100, "Discount cannot exceed 100%"],
         },
       },
     },
-    duration: {
-      type: String,
-      enum: ["monthly", "yearly", "lifetime"],
-      default: "lifetime",
-    },
+
+    // 🔥 FEATURE SECTION UPDATED
     features: {
-      emailCredits: {
-        max: { type: Number, default: 100 },
-      },
-      phoneCredits: {
-        max: { type: Number, default: 30 },
-      },
-      verificationCredits: {
-        max: { type: Number, default: 50 },
-      },
-      exportCredits: {
-        max: { type: Number },
-      },
+      // numeric limits
+      emailCredits: { max: { type: Number, default: 0 } },
+      phoneCredits: { max: { type: Number, default: 0 } },
+      verificationCredits: { max: { type: Number, default: 0 } },
+      exportCredits: { max: { type: Number, default: 0 } },
+
+      // toggles
       apiAccess: { type: Boolean, default: false },
       prioritySupport: { type: Boolean, default: false },
+
+      // 🔥 NEW: dynamic custom features
+      customFeatures: [
+        {
+          type: String,
+          trim: true,
+        },
+      ],
     },
+
     status: {
       type: String,
       enum: ["active", "inactive"],
       default: "active",
-      required: true,
     },
+
+    recommended: { type: Boolean, default: false },
+
     type: {
       type: String,
-      enum: ["official", "custom"],
-      default: "custom",
-      required: true,
+      enum: ["official", "custom", "free"],
+      default: "official",
     },
-    userId: {
-      type: String,
-    },
-    recommended: { type: Boolean, default: false },
   },
-  { timestamps: true }
+  { timestamps: true },
 );
 
 const Plan = mongoose.model("Plan", planSchema);
+
 module.exports = Plan;
-
-

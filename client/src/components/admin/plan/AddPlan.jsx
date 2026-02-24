@@ -26,10 +26,11 @@ export default function AddPlan() {
       apiAccess: false,
       prioritySupport: false,
     },
+    customFeatures: [], // NEW: custom features array
     recommended: false,
     duration: "yearly",
     status: "active",
-    type: "custom",
+    type: "official", // schema requires this
   });
 
   useEffect(() => {
@@ -57,18 +58,27 @@ export default function AddPlan() {
   const handleSubmit = async (e) => {
     e.preventDefault();
     const token = Cookies.get("adminAccessToken");
+
+    // Clamp discounts between 0 and 100
     const validatedData = {
       ...formData,
       pricing: {
         monthly: {
           price: +formData.pricing.monthly.price || 0,
-          discount: +formData.pricing.monthly.discount || 0,
+          discount: Math.min(
+            Math.max(+formData.pricing.monthly.discount || 0, 0),
+            100,
+          ),
         },
         yearly: {
           price: +formData.pricing.yearly.price || 0,
-          discount: +formData.pricing.yearly.discount || 0,
+          discount: Math.min(
+            Math.max(+formData.pricing.yearly.discount || 0, 0),
+            100,
+          ),
         },
       },
+      type: "official", // ensure schema match
     };
 
     try {
@@ -89,6 +99,7 @@ export default function AddPlan() {
 
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
+
     if (name.includes(".")) {
       const keys = name.split(".");
       setFormData((prevData) => {
@@ -98,8 +109,13 @@ export default function AddPlan() {
           current[keys[i]] = { ...current[keys[i]] };
           current = current[keys[i]];
         }
-        current[keys[keys.length - 1]] =
+        let val =
           type === "checkbox" ? checked : type === "number" ? +value : value;
+
+        // Clamp discount fields automatically
+        if (keys.includes("discount")) val = Math.min(Math.max(val, 0), 100);
+
+        current[keys[keys.length - 1]] = val;
         return newData;
       });
     } else {
@@ -109,6 +125,30 @@ export default function AddPlan() {
           type === "checkbox" ? checked : type === "number" ? +value : value,
       }));
     }
+  };
+
+  // Handler for custom features
+  const handleCustomFeatureChange = (index, value) => {
+    setFormData((prevData) => {
+      const newCustomFeatures = [...prevData.customFeatures];
+      newCustomFeatures[index] = value;
+      return { ...prevData, customFeatures: newCustomFeatures };
+    });
+  };
+
+  const addCustomFeature = () => {
+    setFormData((prevData) => ({
+      ...prevData,
+      customFeatures: [...prevData.customFeatures, ""],
+    }));
+  };
+
+  const removeCustomFeature = (index) => {
+    setFormData((prevData) => {
+      const newCustomFeatures = [...prevData.customFeatures];
+      newCustomFeatures.splice(index, 1);
+      return { ...prevData, customFeatures: newCustomFeatures };
+    });
   };
 
   return (
@@ -288,6 +328,44 @@ export default function AddPlan() {
                 </div>
               </section>
             </div>
+
+            <hr className="border-gray-100" />
+
+            {/* Custom Features Section */}
+            <section className="space-y-4">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-blue-600">
+                Custom Features
+              </h3>
+              <div className="space-y-2">
+                {formData.customFeatures.map((feature, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={feature}
+                      onChange={(e) =>
+                        handleCustomFeatureChange(index, e.target.value)
+                      }
+                      placeholder={`Custom Feature #${index + 1}`}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeCustomFeature(index)}
+                      className="px-3 py-2 bg-red-500 text-white rounded-md hover:bg-red-600"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={addCustomFeature}
+                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                >
+                  Add Custom Feature
+                </button>
+              </div>
+            </section>
 
             <hr className="border-gray-100" />
 
