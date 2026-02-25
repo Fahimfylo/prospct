@@ -57,7 +57,7 @@ const planSchema = new mongoose.Schema(
       apiAccess: { type: Boolean, default: false },
       prioritySupport: { type: Boolean, default: false },
 
-      // 🔥 NEW: dynamic custom features
+      // NEW: dynamic custom features
       customFeatures: [
         {
           type: String,

@@ -25,8 +25,8 @@ export default function AddPlan() {
       exportCredits: { max: 0 },
       apiAccess: false,
       prioritySupport: false,
+      customFeatures: [], // NEW: custom features array
     },
-    customFeatures: [], // NEW: custom features array
     recommended: false,
     duration: "yearly",
     status: "active",
@@ -130,24 +130,39 @@ export default function AddPlan() {
   // Handler for custom features
   const handleCustomFeatureChange = (index, value) => {
     setFormData((prevData) => {
-      const newCustomFeatures = [...prevData.customFeatures];
-      newCustomFeatures[index] = value;
-      return { ...prevData, customFeatures: newCustomFeatures };
+      const updated = [...prevData.features.customFeatures];
+      updated[index] = value;
+      return {
+        ...prevData,
+        features: {
+          ...prevData.features,
+          customFeatures: updated,
+        },
+      };
     });
   };
 
   const addCustomFeature = () => {
     setFormData((prevData) => ({
       ...prevData,
-      customFeatures: [...prevData.customFeatures, ""],
+      features: {
+        ...prevData.features,
+        customFeatures: [...prevData.features.customFeatures, ""],
+      },
     }));
   };
 
   const removeCustomFeature = (index) => {
     setFormData((prevData) => {
-      const newCustomFeatures = [...prevData.customFeatures];
-      newCustomFeatures.splice(index, 1);
-      return { ...prevData, customFeatures: newCustomFeatures };
+      const updated = [...prevData.features.customFeatures];
+      updated.splice(index, 1);
+      return {
+        ...prevData,
+        features: {
+          ...prevData.features,
+          customFeatures: updated,
+        },
+      };
     });
   };
 
@@ -337,7 +352,7 @@ export default function AddPlan() {
                 Custom Features
               </h3>
               <div className="space-y-2">
-                {formData.customFeatures.map((feature, index) => (
+                {formData.features.customFeatures.map((feature, index) => (
                   <div key={index} className="flex items-center gap-2">
                     <input
                       type="text"
@@ -360,7 +375,7 @@ export default function AddPlan() {
                 <button
                   type="button"
                   onClick={addCustomFeature}
-                  className="px-4 py-2 bg-blue-600 text-white rounded-md hover:bg-blue-700"
+                 className="px-8 py-2 bg-blue-600 text-white text-sm font-bold rounded-lg shadow-md hover:bg-blue-700 transform active:scale-95 transition-all"
                 >
                   Add Custom Feature
                 </button>
@@ -458,7 +473,7 @@ export default function AddPlan() {
             <button
               type="button"
               onClick={handleCancel}
-              className="px-6 py-2 text-sm font-semibold text-gray-600 hover:text-gray-800 transition-colors"
+              className="px-8 py-2 bg-red-500 text-white text-sm font-bold rounded-lg shadow-md hover:bg-red-600 transform active:scale-95 transition-all"
             >
               Discard Changes
             </button>

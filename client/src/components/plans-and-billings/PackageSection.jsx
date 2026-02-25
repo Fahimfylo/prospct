@@ -16,52 +16,94 @@ export default function PackageSection({
 
   const billingCycle = annually ? "/year" : "/month";
 
-  // 🔥 Dynamic Features From DB
-  const featureList = [
-    `Email verification credit: ${features?.verificationCredits?.max || 0}`,
-    `Phone number credit: ${features?.phoneCredits?.max || 0}`,
-    `Export credit: ${features?.exportCredits?.max || 0}`,
-    `Max emails: ${features?.emailCredits?.max || 0}`,
-    "Export files CSV & XLSX",
-    features?.apiAccess && "API Access",
-    features?.prioritySupport && "Priority live support",
-    "Custom domain tracking",
-  ].filter(Boolean); // removes false values
+  // Build a clean, formatted feature list based on your DB structure
+  const featureList = [];
+
+  if (features) {
+    // 1. Add formatted Core Credits
+    if (features.emailCredits?.max > 0) {
+      featureList.push(
+        `${features.emailCredits.max.toLocaleString()} Valid Emails`,
+      );
+    }
+    if (features.verificationCredits?.max > 0) {
+      featureList.push(
+        `${features.verificationCredits.max.toLocaleString()} Verifications`,
+      );
+    }
+    if (features.phoneCredits?.max > 0) {
+      featureList.push(
+        `${features.phoneCredits.max.toLocaleString()} Phone Credits`,
+      );
+    }
+
+    // 2. Add Boolean features with clean labels
+    if (features.apiAccess) featureList.push("Full API Access");
+    if (features.prioritySupport) featureList.push("Priority Support");
+
+    // 3. Add Custom Features from the Array (This solves your specific requirement)
+    if (Array.isArray(features.customFeatures)) {
+      features.customFeatures.forEach((item) => {
+        if (item && item.trim() !== "") {
+          featureList.push(item);
+        }
+      });
+    }
+  }
 
   return (
     <div
       onClick={onClick}
-      className={`max-w-sm mx-auto p-6 text-center cursor-pointer transition-all border rounded-lg shadow-md ${
-        isSelected ? "border-blue-500 ring-2 ring-blue-100" : "border-blue-400"
+      className={`flex flex-col h-full mx-auto p-8 cursor-pointer transition-all duration-200 border rounded-md shadow-sm hover:shadow-md ${
+        isSelected
+          ? "border-blue-400 ring-1 ring-blue-600 bg-blue-50/30"
+          : "border-gray-200 bg-white"
       }`}
     >
-      <h2 className="text-blue-600 font-semibold text-xl mb-4">{name}</h2>
+      {/* Name & Pricing */}
+      <h2 className="text-blue-600 font-semibold text-xl mb-2 text-left uppercase tracking-tight">
+        {name}
+      </h2>
 
-      <p className="text-3xl font-bold mb-2">
-        ${displayPrice}
-        <span className="text-base font-normal"> {billingCycle}</span>
-      </p>
+      <div className="flex items-baseline gap-1 mb-4 text-left">
+        <span className="text-4xl font-bold text-gray-900">
+          ${displayPrice}
+        </span>
+        <span className="text-gray-500 font-medium text-sm">
+          {billingCycle}
+        </span>
+      </div>
 
-      <p className="mb-6">
-        {features?.emailCredits?.max?.toLocaleString() || 0} valid emails
-        <br />
-        {features?.verificationCredits?.max?.toLocaleString() || 0}{" "}
-        verifications
-      </p>
+      {/* Action Button */}
+      <div className="flex justify-center mb-8">
+        <button
+          className={`w-full py-3 px-6 rounded-lg font-semibold transition-colors text-sm ${
+            isSelected
+              ? "bg-blue-600 text-white hover:bg-blue-700"
+              : "bg-gray-100 text-gray-800 hover:bg-gray-200"
+          }`}
+        >
+          {isSelected ? "Current Selection" : "Subscribe"}
+        </button>
+      </div>
 
-      <button className="bg-blue-600 text-white px-6 py-2 rounded mb-6 hover:bg-blue-700 transition">
-        Subscribe
-      </button>
-
-      {/* 🔥 Dynamic Feature List */}
-      <ul className="text-left text-gray-700 space-y-3">
-        {featureList.map((feature, index) => (
-          <li key={index} className="flex items-start">
-            <IoCheckmark className="w-5 h-5 mr-2 text-blue-600 mt-1" />
-            <span>{feature}</span>
-          </li>
-        ))}
-      </ul>
+      {/* Dynamic Feature List */}
+      <div className="space-y-4 text-left mt-auto">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+          What's included:
+        </p>
+        <ul className="space-y-3">
+          {featureList.map((feature, index) => (
+            <li
+              key={index}
+              className="flex items-start text-gray-700 font-medium"
+            >
+              <IoCheckmark className="w-4 h-4 mr-3 text-blue-600 flex-shrink-0 mt-0.5" />
+              <span className="text-sm leading-tight">{feature}</span>
+            </li>
+          ))}
+        </ul>
+      </div>
     </div>
   );
 }

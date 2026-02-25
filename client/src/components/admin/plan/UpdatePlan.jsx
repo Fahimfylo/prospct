@@ -1,5 +1,5 @@
 import { useState, useEffect } from "react";
-import { useLocation, useNavigate, useParams } from "react-router-dom";
+import { useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
 import AdminComponent from "../AdminComponent";
@@ -8,31 +8,30 @@ import API_CONFIG from "../../../utils/apiConstant";
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function UpdatePlan() {
-  const { planId } = useParams(); // To get the plan ID from the URL
-  const location = useLocation();
+  const { planId } = useParams();
   const navigate = useNavigate();
-  const plan = location.state?.plan || {};
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
   const [formData, setFormData] = useState({
-    name: plan.name, // Plan name
-    description: plan.description, // Plan description
+    name: "",
+    description: "",
     pricing: {
-      monthly: { price: plan.pricing.monthly.price, discount: plan.pricing.monthly.price },
-      yearly: { price: plan.pricing.yearly.price, discount: plan.pricing.yearly.price },
+      monthly: { price: 0, discount: 0 },
+      yearly: { price: 0, discount: 0 },
     },
     features: {
-      emailCredits: { max: plan.features.emailCredits?.max },
-      phoneCredits: { max: plan.features.phoneCredits?.max },
-      verificationCredits: { max: plan.features.verificationCredits?.max },
-      exportCredits: { max: plan.features.exportCredits?.max },
-      apiAccess: plan.features.apiAccess,
-      prioritySupport: plan.features.prioritySupport,
+      emailCredits: { max: 0 },
+      phoneCredits: { max: 0 },
+      verificationCredits: { max: 0 },
+      exportCredits: { max: 0 },
+      apiAccess: false,
+      prioritySupport: false,
+      customFeatures: [],
     },
-    recommended: plan.recommended, // Is the plan recommended?
-    duration: plan.duration, // Plan duration (monthly/yearly/lifetime)
-    status: plan.status, // Plan status (active/inactive)
-    type: plan.custom,
+    recommended: false,
+    duration: "yearly",
+    status: "active",
+    type: "official",
   });
 
   useEffect(() => {
@@ -43,19 +42,22 @@ export default function UpdatePlan() {
         setLoading(false);
         return;
       }
-
       try {
         const response = await axios.get(`${BASE_URL}/api/plans/${planId}`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        setFormData(response.data.plan || {});
+        const plan = response.data.plan;
+        // Ensure customFeatures exists even if not in DB
+        if (plan.features && !plan.features.customFeatures) {
+          plan.features.customFeatures = [];
+        }
+        setFormData(plan);
       } catch (err) {
         setError(err?.response?.data?.message || "Error fetching plan.");
       } finally {
         setLoading(false);
       }
     };
-
     fetchPlanData();
   }, [planId]);
 
@@ -63,13 +65,28 @@ export default function UpdatePlan() {
     e.preventDefault();
     const token = Cookies.get("adminAccessToken");
 
-    if (!formData.name || !formData.description) {
-      alert("Please fill in the plan name and description.");
-      return;
-    }
+    const validatedData = {
+      ...formData,
+      pricing: {
+        monthly: {
+          price: +formData.pricing.monthly.price || 0,
+          discount: Math.min(
+            Math.max(+formData.pricing.monthly.discount || 0, 0),
+            100,
+          ),
+        },
+        yearly: {
+          price: +formData.pricing.yearly.price || 0,
+          discount: Math.min(
+            Math.max(+formData.pricing.yearly.discount || 0, 0),
+            100,
+          ),
+        },
+      },
+    };
 
     try {
-      await axios.put(`${BASE_URL}/api/plans/${planId}`, formData, {
+      await axios.put(`${BASE_URL}/api/plans/${planId}`, validatedData, {
         headers: { Authorization: `Bearer ${token}` },
       });
       alert("Plan updated successfully!");
@@ -87,243 +104,333 @@ export default function UpdatePlan() {
   const handleChange = (e) => {
     const { name, value, type, checked } = e.target;
 
-    // Check if the name contains a dot, indicating a nested object
     if (name.includes(".")) {
-      const [parentKey, childKey] = name.split(".");
-
-      setFormData((prevData) => ({
-        ...prevData,
-        [parentKey]: {
-          ...prevData[parentKey],
-          [childKey]: type === "checkbox" ? checked : value,
-        },
-      }));
+      const keys = name.split(".");
+      setFormData((prevData) => {
+        let newData = { ...prevData };
+        let current = newData;
+        for (let i = 0; i < keys.length - 1; i++) {
+          current[keys[i]] = { ...current[keys[i]] };
+          current = current[keys[i]];
+        }
+        let val =
+          type === "checkbox" ? checked : type === "number" ? +value : value;
+        if (keys.includes("discount")) val = Math.min(Math.max(val, 0), 100);
+        current[keys[keys.length - 1]] = val;
+        return newData;
+      });
     } else {
       setFormData((prevData) => ({
         ...prevData,
-        [name]: type === "checkbox" ? checked : value,
+        [name]:
+          type === "checkbox" ? checked : type === "number" ? +value : value,
       }));
     }
   };
 
-  if (loading) {
-    return <div>Loading...</div>;
-  }
+  const handleCustomFeatureChange = (index, value) => {
+    setFormData((prevData) => {
+      const updated = [...prevData.features.customFeatures];
+      updated[index] = value;
+      return {
+        ...prevData,
+        features: { ...prevData.features, customFeatures: updated },
+      };
+    });
+  };
+
+  const addCustomFeature = () => {
+    setFormData((prevData) => ({
+      ...prevData,
+      features: {
+        ...prevData.features,
+        customFeatures: [...(prevData.features.customFeatures || []), ""],
+      },
+    }));
+  };
+
+  const removeCustomFeature = (index) => {
+    setFormData((prevData) => {
+      const updated = [...prevData.features.customFeatures];
+      updated.splice(index, 1);
+      return {
+        ...prevData,
+        features: { ...prevData.features, customFeatures: updated },
+      };
+    });
+  };
+
+  if (loading)
+    return (
+      <AdminComponent>
+        <div className="p-10 text-center">Loading plan details...</div>
+      </AdminComponent>
+    );
 
   return (
     <AdminComponent>
-      <div className="max-w-2xl mx-auto p-4">
+      <div className="max-w-4xl mx-auto p-6">
         <form
           onSubmit={handleSubmit}
-          className="space-y-4 px-6 py-8 border border-gray-300 rounded bg-white shadow-lg"
+          className="bg-white shadow-xl rounded-xl border border-gray-100 overflow-hidden"
         >
-          <h2 className="text-2xl font-bold mb-4">Update Plan</h2>
-
-          {/* Plan Name */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Plan Name:</label>
-            <input
-              type="text"
-              name="name"
-              value={formData.name}
-              onChange={handleChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              required
-            />
+          {/* Header */}
+          <div className="px-8 py-6 border-b border-gray-100 bg-gray-50/50">
+            <h2 className="text-2xl font-bold text-gray-800">Update Plan</h2>
+            <p className="text-sm text-gray-500 mt-1">
+              Modify pricing and features for the "{formData.name}" tier.
+            </p>
           </div>
 
-          {/* Plan Description */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Plan Description:</label>
-            <input
-              type="text"
-              name="description"
-              value={formData.description}
-              onChange={handleChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              required
-            />
+          <div className="px-8 py-2 space-y-4">
+            {/* Basic Info */}
+            <section>
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-blue-600 mb-4">
+                Basic Details
+              </h3>
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Plan Name
+                  </label>
+                  <input
+                    type="text"
+                    name="name"
+                    value={formData.name}
+                    onChange={handleChange}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                    required
+                  />
+                </div>
+                <div className="md:col-span-2">
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Description
+                  </label>
+                  <textarea
+                    name="description"
+                    rows="2"
+                    value={formData.description}
+                    onChange={handleChange}
+                    className="w-full px-4 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 outline-none transition-all"
+                    required
+                  />
+                </div>
+              </div>
+            </section>
+
+            <hr className="border-gray-100" />
+
+            {/* Pricing and Configuration */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-12">
+              <section className="space-y-4">
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-blue-600">
+                  Pricing Strategy
+                </h3>
+                <div className="space-y-4">
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">
+                        Monthly Price
+                      </label>
+                      <input
+                        type="number"
+                        name="pricing.monthly.price"
+                        value={formData.pricing.monthly.price}
+                        onChange={handleChange}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">
+                        Monthly Disc.
+                      </label>
+                      <input
+                        type="number"
+                        name="pricing.monthly.discount"
+                        value={formData.pricing.monthly.discount}
+                        onChange={handleChange}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                      />
+                    </div>
+                  </div>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div>
+                      <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">
+                        Yearly Price
+                      </label>
+                      <input
+                        type="number"
+                        name="pricing.yearly.price"
+                        value={formData.pricing.yearly.price}
+                        onChange={handleChange}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                      />
+                    </div>
+                    <div>
+                      <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">
+                        Yearly Disc.
+                      </label>
+                      <input
+                        type="number"
+                        name="pricing.yearly.discount"
+                        value={formData.pricing.yearly.discount}
+                        onChange={handleChange}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                      />
+                    </div>
+                  </div>
+                </div>
+              </section>
+
+              <section className="space-y-4">
+                <h3 className="text-sm font-semibold uppercase tracking-wider text-blue-600">
+                  Resource Limits
+                </h3>
+                <div className="grid grid-cols-2 gap-4">
+                  {[
+                    "emailCredits",
+                    "phoneCredits",
+                    "verificationCredits",
+                    "exportCredits",
+                  ].map((credit) => (
+                    <div key={credit}>
+                      <label className="block text-xs font-bold text-gray-500 mb-1 uppercase">
+                        {credit.replace("Credits", "")}
+                      </label>
+                      <input
+                        type="number"
+                        name={`features.${credit}.max`}
+                        value={formData.features[credit]?.max}
+                        onChange={handleChange}
+                        className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                      />
+                    </div>
+                  ))}
+                </div>
+              </section>
+            </div>
+
+            <hr className="border-gray-100" />
+
+            {/* Custom Features */}
+            <section className="space-y-4">
+              <h3 className="text-sm font-semibold uppercase tracking-wider text-blue-600">
+                Custom Features
+              </h3>
+              <div className="space-y-2">
+                {formData.features.customFeatures?.map((feature, index) => (
+                  <div key={index} className="flex items-center gap-2">
+                    <input
+                      type="text"
+                      value={feature}
+                      onChange={(e) =>
+                        handleCustomFeatureChange(index, e.target.value)
+                      }
+                      placeholder={`Custom Feature #${index + 1}`}
+                      className="w-full px-3 py-2 border border-gray-300 rounded-md"
+                    />
+                    <button
+                      type="button"
+                      onClick={() => removeCustomFeature(index)}
+                      className="px-3 py-2 bg-red-500 text-white text-sm font-bold rounded-lg shadow-md hover:bg-red-600 transform active:scale-95 transition-all"
+                    >
+                      Remove
+                    </button>
+                  </div>
+                ))}
+                <button
+                  type="button"
+                  onClick={addCustomFeature}
+                  className="px-8 py-2 bg-blue-600 text-white text-sm font-bold rounded-lg shadow-md hover:bg-blue-700 transform active:scale-95 transition-all"
+                >
+                  Add Custom Feature
+                </button>
+              </div>
+            </section>
+
+            <hr className="border-gray-100" />
+
+            {/* Status and Toggles */}
+            <section className="space-y-6">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Plan Duration
+                  </label>
+                  <select
+                    name="duration"
+                    value={formData.duration}
+                    onChange={handleChange}
+                    className="w-full p-2 border border-gray-300 rounded-lg bg-white outline-none"
+                  >
+                    <option value="monthly">Monthly</option>
+                    <option value="yearly">Yearly</option>
+                    <option value="lifetime">Lifetime</option>
+                  </select>
+                </div>
+                <div>
+                  <label className="block text-sm font-semibold text-gray-700 mb-2">
+                    Status
+                  </label>
+                  <select
+                    name="status"
+                    value={formData.status}
+                    onChange={handleChange}
+                    className={`w-full p-2 border rounded-lg font-medium outline-none ${formData.status === "active" ? "bg-green-50 text-green-700 border-green-200" : "bg-red-50 text-red-700 border-red-200"}`}
+                  >
+                    <option value="active">Active</option>
+                    <option value="inactive">Inactive</option>
+                  </select>
+                </div>
+              </div>
+
+              <div className="bg-gray-50/50 p-4 rounded-lg border border-gray-100 flex flex-wrap gap-x-8 gap-y-3">
+                {[
+                  { label: "Enable API Access", name: "features.apiAccess" },
+                  {
+                    label: "Priority Support",
+                    name: "features.prioritySupport",
+                  },
+                  { label: "Mark as Recommended", name: "recommended" },
+                ].map((toggle) => (
+                  <label
+                    key={toggle.name}
+                    className="flex items-center space-x-3 cursor-pointer group"
+                  >
+                    <input
+                      type="checkbox"
+                      name={toggle.name}
+                      checked={
+                        toggle.name.includes(".")
+                          ? formData.features[toggle.name.split(".")[1]]
+                          : formData[toggle.name]
+                      }
+                      onChange={handleChange}
+                      className="w-4 h-4 text-blue-600 rounded border-gray-300"
+                    />
+                    <span className="text-sm font-medium text-gray-700 group-hover:text-blue-600 transition-colors">
+                      {toggle.label}
+                    </span>
+                  </label>
+                ))}
+              </div>
+            </section>
           </div>
 
-          {/* Pricing */}
-          <div>
-            <h3 className="text-lg font-semibold mb-2">Pricing</h3>
-            <div className="space-y-2">
-              <label className="block text-sm font-medium">Monthly Price:</label>
-              <input
-                type="number"
-                name="pricing.monthly.price"
-                value={formData.pricing.monthly.price}
-                onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="block text-sm font-medium">Monthly Discount:</label>
-              <input
-                type="number"
-                name="pricing.monthly.discount"
-                value={formData.pricing.monthly.discount}
-                onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="block text-sm font-medium">Yearly Price:</label>
-              <input
-                type="number"
-                name="pricing.yearly.price"
-                value={formData.pricing.yearly.price}
-                onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-              />
-            </div>
-            <div className="space-y-2">
-              <label className="block text-sm font-medium">Yearly Discount:</label>
-              <input
-                type="number"
-                name="pricing.yearly.discount"
-                value={formData.pricing.yearly.discount}
-                onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-              />
-            </div>
-          </div>
-
-          {/* Features */}
-          <div>
-            <h3 className="text-lg font-semibold mb-2">Features</h3>
-            <div>
-              <label className="block text-sm font-medium mb-2">Email Credits:</label>
-              <input
-                type="number"
-                name="features.emailCredits.max"
-                value={formData.features.emailCredits.max}
-                onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">Phone Credits:</label>
-              <input
-                type="number"
-                name="features.phoneCredits.max"
-                value={formData.features.phoneCredits.max}
-                onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">Verification Credits:</label>
-              <input
-                type="number"
-                name="features.verificationCredits.max"
-                value={formData.features.verificationCredits.max}
-                onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">Export Credits:</label>
-              <input
-                type="number"
-                name="features.exportCredits.max"
-                value={formData.features.exportCredits.max}
-                onChange={handleChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">API Access:</label>
-              <input
-                type="checkbox"
-                name="features.apiAccess"
-                checked={formData.features.apiAccess}
-                onChange={handleChange}
-                className="mr-2"
-              />
-            </div>
-            <div>
-              <label className="block text-sm font-medium mb-2">Priority Support:</label>
-              <input
-                type="checkbox"
-                name="features.prioritySupport"
-                checked={formData.features.prioritySupport}
-                onChange={handleChange}
-                className="mr-2"
-              />
-            </div>
-          </div>
-
-          {/* Recommended */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Recommended:</label>
-            <input
-              type="checkbox"
-              name="recommended"
-              checked={formData.recommended}
-              onChange={handleChange}
-              className="mr-2"
-            />
-          </div>
-
-          {/* Duration */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Duration:</label>
-            <select
-              name="duration"
-              value={formData.duration}
-              onChange={handleChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-            >
-              <option value="monthly">Monthly</option>
-              <option value="yearly">Yearly</option>
-              <option value="lifetime">Lifetime</option>
-            </select>
-          </div>
-
-          <div>
-  <label className="block text-sm font-medium mb-2">Type:</label>
-  <select
-    name="type"
-    value={formData.type}
-    onChange={handleChange}
-    className="w-full p-2 border border-gray-300 rounded-md"
-  >
-    <option value="official">Official</option>
-    <option value="custom">Custom</option>
-  </select>
-</div>
-
-
-          {/* Status */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Status:</label>
-            <select
-              name="status"
-              value={formData.status}
-              onChange={handleChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-            >
-              <option value="active">Active</option>
-              <option value="inactive">Inactive</option>
-            </select>
-          </div>
-
-          {/* Submit and Cancel Buttons */}
-          <div className="flex">
-            <button
-              type="submit"
-              className="bg-blue-500 text-white px-4 py-1.5 rounded-sm"
-            >
-              Update Plan
-            </button>
+          {/* Footer Actions */}
+          <div className="px-8 py-6 bg-gray-50 border-t border-gray-100 flex justify-end space-x-4">
             <button
               type="button"
               onClick={handleCancel}
-              className="bg-gray-500 text-white px-4 py-1.5 rounded-sm ml-3"
+              className="px-8 py-2 bg-red-500 text-white text-sm font-bold rounded-lg shadow-md hover:bg-red-600 transform active:scale-95 transition-all"
             >
-              Cancel
+              Discard Changes
+            </button>
+            <button
+              type="submit"
+              className="px-8 py-2 bg-blue-600 text-white text-sm font-bold rounded-lg shadow-md hover:bg-blue-700 transform active:scale-95 transition-all"
+            >
+              Update Plan
             </button>
           </div>
         </form>
