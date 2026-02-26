@@ -42,6 +42,17 @@ const initialExcludedFilters = {
   organizationName: [], // Added Company Name
 };
 
+const defaultVisibleColumns = [
+  "Name",
+  "Company",
+  "Email",
+  "Phone",
+  "Location",
+  "Employees",
+  "Industry",
+  "Keywords",
+];
+
 const useStore = create((set) => ({
   // auth state
   isLoggedIn: false,
@@ -218,8 +229,8 @@ const useStore = create((set) => ({
       return {
         checkedItems: isChecked
           ? state.checkedItems.filter(
-            (checkedItem) => checkedItem._id !== item._id,
-          ) // Uncheck
+              (checkedItem) => checkedItem._id !== item._id,
+            ) // Uncheck
           : [...state.checkedItems, item], // Check
       };
     }),
@@ -257,6 +268,22 @@ const useStore = create((set) => ({
   // Plans and Pricing States
   selectedPlan: null,
   setSelectedPlan: (value) => set({ selectedPlans: value }),
+
+  // layout-table
+  // Column Visibility State
+  visibleColumns: defaultVisibleColumns,
+
+  toggleColumn: (column) =>
+    set((state) => ({
+      visibleColumns: state.visibleColumns.includes(column)
+        ? state.visibleColumns.filter((c) => c !== column)
+        : [...state.visibleColumns, column],
+    })),
+
+  resetColumns: () =>
+    set({
+      visibleColumns: defaultVisibleColumns,
+    }),
 }));
 
 export default useStore;

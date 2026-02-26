@@ -122,9 +122,7 @@ const LeadRightSec = ({
   return (
     <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden right-company-section">
       <LeadRightTopbar data={data} isLoading={isLoading} />
-
       <LeadSelectBar data={data} />
-
       <div className="lead-table-div overflow-x-scroll border overflow-y-scroll border-gray-300 relative h-[60vh]">
         <LeadTable
           handleMouseEnter={handleMouseEnter}
