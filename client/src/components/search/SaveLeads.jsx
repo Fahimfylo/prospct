@@ -92,6 +92,11 @@ export default function SaveLeads() {
 
   const handleSaveItems = async () => {
     try {
+      if (filteredCheckedItems.length === 0) {
+        toast.error("No valid items selected for saving.");
+        return;
+      }
+
       const { emailCredits, phoneCredits } = calculateCredits();
       const itemId = getFilteredItemIds();
       // Use credits from the user object directly
@@ -133,8 +138,9 @@ export default function SaveLeads() {
           }
         }
       } catch (error) {
-        // Handle general credit deduction error
-        toast.error(error.response.data.message);
+        // Handle general credit deduction error gracefully
+        const errMsg = error.response?.data?.message || error.response?.data?.error || error.message || "Credit deduction error";
+        toast.error(errMsg);
         console.error("Credit deduction error:", error);
         return; // Stop further processing
       }
@@ -145,7 +151,8 @@ export default function SaveLeads() {
       });
       toast.success(`Saved ${filteredCheckedItems.length} item successfully`);
     } catch (error) {
-      toast.error(error.response.data.message);
+      const errMsg = error.response?.data?.message || error.response?.data?.error || error.message || "Failed to save items";
+      toast.error(errMsg);
       console.error("Error:", error);
     }
   };
