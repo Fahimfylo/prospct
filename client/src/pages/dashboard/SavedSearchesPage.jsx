@@ -1,7 +1,9 @@
 import MainLayout from "../../components/layout/MainLayout";
 import SavedSearches from "../../components/search/SavedSearches";
 import { useEffect, useState } from "react";
-import api from "../../utils/apiConstant";
+import axios from "axios";
+import Cookies from "js-cookie";
+import API_CONFIG from "../../utils/apiConstant";
 
 const SavedSearchesPage = () => {
   const [searches, setSearches] = useState([]);
@@ -10,7 +12,10 @@ const SavedSearchesPage = () => {
   useEffect(() => {
     const fetchSaved = async () => {
       try {
-        const { data } = await api.get("/api/saved-searches");
+        const token = Cookies.get("accessToken");
+        const { data } = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/saved-searches`, {
+          headers: { Authorization: `Bearer ${token}` }
+        });
         setSearches(data);
       } catch (err) {
         console.error("Failed to fetch saved searches", err);

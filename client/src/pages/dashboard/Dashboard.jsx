@@ -10,7 +10,9 @@ import { Link } from "react-router-dom";
 import Usage from "../../components/common/header/Usage";
 import { useState, useEffect } from "react";
 
-import api from "../../utils/apiConstant";
+import axios from "axios";
+import Cookies from "js-cookie";
+import API_CONFIG from "../../utils/apiConstant";
 import { toast } from "react-hot-toast";
 import RecentSearches from "../../components/search/RecentSearches";
 import SavedSearches from "../../components/search/SavedSearchers";
@@ -36,8 +38,10 @@ const Dashboard = () => {
     // Replace dummy data with API calls
     const fetchRecentAndSavedSearches = async () => {
       try {
-        const recentRes = await api.get("/api/recent-searches");
-        const savedRes = await api.get("/api/saved-searches");
+        const token = Cookies.get("accessToken");
+        const headers = { Authorization: `Bearer ${token}` };
+        const recentRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/recent-searches`, { headers });
+        const savedRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/saved-searches`, { headers });
 
         setRecentSearches(recentRes.data.slice(0, 3)); // top 3
         setSavedSearches(savedRes.data.slice(0, 3)); // top 3
@@ -65,9 +69,9 @@ const Dashboard = () => {
 
   const handleInviteMember = async () => {
     try {
-      const token = localStorage.getItem("token");
+      const token = Cookies.get("accessToken");
       // Getting team info to ensure teamId is sent
-      const teamsRes = await api.get("/api/team", {
+      const teamsRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/team`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -75,16 +79,16 @@ const Dashboard = () => {
       if (teamsRes.data && teamsRes.data.length > 0) {
         teamId = teamsRes.data[0]._id;
       } else {
-        const createTeamRes = await api.post(
-          "/api/team",
+        const createTeamRes = await axios.post(
+          `${API_CONFIG.API_ENDPOINT}/api/team`,
           { name: `${user?.firstName}'s Team` },
           { headers: { Authorization: `Bearer ${token}` } },
         );
         teamId = createTeamRes.data._id;
       }
 
-      const res = await api.post(
-        "/api/team/invite-link",
+      const res = await axios.post(
+        `${API_CONFIG.API_ENDPOINT}/api/team/invite-link`,
         { teamId },
         { headers: { Authorization: `Bearer ${token}` } },
       );
@@ -198,21 +202,19 @@ const Dashboard = () => {
                 <div className="flex justify-between mb-5">
                   <div className="flex items-center gap-4">
                     <span
-                      className={`pb-2 text-lg font-medium cursor-pointer ${
-                        activeTab === "recent"
-                          ? "text-gray-600 border-b-2 border-b-blue-400"
-                          : "text-gray-400 hover:text-gray-600"
-                      }`}
+                      className={`pb-2 text-lg font-medium cursor-pointer ${activeTab === "recent"
+                        ? "text-gray-600 border-b-2 border-b-blue-400"
+                        : "text-gray-400 hover:text-gray-600"
+                        }`}
                       onClick={() => setActiveTab("recent")}
                     >
                       Recent search
                     </span>
                     <span
-                      className={`pb-2 text-lg font-medium cursor-pointer ${
-                        activeTab === "saved"
-                          ? "text-gray-600 border-b-2 border-b-blue-400"
-                          : "text-gray-400 hover:text-gray-600"
-                      }`}
+                      className={`pb-2 text-lg font-medium cursor-pointer ${activeTab === "saved"
+                        ? "text-gray-600 border-b-2 border-b-blue-400"
+                        : "text-gray-400 hover:text-gray-600"
+                        }`}
                       onClick={() => setActiveTab("saved")}
                     >
                       Saved search
