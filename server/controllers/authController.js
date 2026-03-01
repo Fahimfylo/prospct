@@ -40,7 +40,20 @@ const authController = {
       let freePlan = await Plan.findOne({ name: "Free" });
 
       if (!freePlan) {
-        freePlan = new Plan({});
+        freePlan = new Plan({
+          name: "Free",
+          description: "Default free plan",
+          pricing: {
+            monthly: { price: 0 },
+            yearly: { price: 0 },
+          },
+          features: {
+            emailCredits: { max: 10 },
+            phoneCredits: { max: 5 },
+            verificationCredits: { max: 10 },
+          },
+          type: "free",
+        });
         await freePlan.save();
       }
 
@@ -370,7 +383,20 @@ const authController = {
         let freePlan = await Plan.findOne({ name: "Free" });
 
         if (!freePlan) {
-          freePlan = new Plan({});
+          freePlan = new Plan({
+            name: "Free",
+            description: "Default free plan",
+            pricing: {
+              monthly: { price: 0 },
+              yearly: { price: 0 },
+            },
+            features: {
+              emailCredits: { max: 10 },
+              phoneCredits: { max: 5 },
+              verificationCredits: { max: 10 },
+            },
+            type: "free",
+          });
           await freePlan.save();
         }
 
@@ -480,7 +506,20 @@ const authController = {
         let freePlan = await Plan.findOne({ name: "Free" });
 
         if (!freePlan) {
-          freePlan = new Plan({});
+          freePlan = new Plan({
+            name: "Free",
+            description: "Default free plan",
+            pricing: {
+              monthly: { price: 0 },
+              yearly: { price: 0 },
+            },
+            features: {
+              emailCredits: { max: 10 },
+              phoneCredits: { max: 5 },
+              verificationCredits: { max: 10 },
+            },
+            type: "free",
+          });
           await freePlan.save();
         }
 
@@ -602,7 +641,20 @@ const authController = {
         let freePlan = await Plan.findOne({ name: "Free" });
 
         if (!freePlan) {
-          freePlan = new Plan({});
+          freePlan = new Plan({
+            name: "Free",
+            description: "Default free plan",
+            pricing: {
+              monthly: { price: 0 },
+              yearly: { price: 0 },
+            },
+            features: {
+              emailCredits: { max: 10 },
+              phoneCredits: { max: 5 },
+              verificationCredits: { max: 10 },
+            },
+            type: "free",
+          });
           await freePlan.save();
         }
 
