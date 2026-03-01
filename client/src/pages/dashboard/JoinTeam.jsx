@@ -1,7 +1,9 @@
 // src/pages/JoinTeam/JoinTeam.jsx
 import { useEffect, useState } from "react";
 import { useParams, useNavigate } from "react-router-dom";
-import api from "../../utils/apiConstant";
+import axios from "axios";
+import Cookies from "js-cookie";
+import API_CONFIG from "../../utils/apiConstant";
 import { toast } from "react-hot-toast";
 
 const JoinTeam = () => {
@@ -11,7 +13,7 @@ const JoinTeam = () => {
 
   useEffect(() => {
     const processJoin = async () => {
-      const authToken = localStorage.getItem("token");
+      const authToken = Cookies.get("accessToken");
 
       if (!authToken) {
         toast.error("Please login or create an account to join the team.");
@@ -21,8 +23,8 @@ const JoinTeam = () => {
       }
 
       try {
-        const res = await api.post(
-          `/api/team/join/${token}`,
+        const res = await axios.post(
+          `${API_CONFIG.API_ENDPOINT}/api/team/join/${token}`,
           {},
           {
             headers: { Authorization: `Bearer ${authToken}` },

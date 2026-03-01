@@ -218,6 +218,12 @@ const useStore = create((set) => ({
       excludeFilters: initialExcludedFilters,
     }),
 
+  setInitialFilters: (sharedFilters, sharedExcludedFilters) =>
+    set((state) => ({
+      filters: { ...state.filters, ...sharedFilters },
+      excludedFilters: { ...state.excludedFilters, ...sharedExcludedFilters },
+    })),
+
   // LeadRightSec state
 
   checkedItems: [],
@@ -229,8 +235,8 @@ const useStore = create((set) => ({
       return {
         checkedItems: isChecked
           ? state.checkedItems.filter(
-              (checkedItem) => checkedItem._id !== item._id,
-            ) // Uncheck
+            (checkedItem) => checkedItem._id !== item._id,
+          ) // Uncheck
           : [...state.checkedItems, item], // Check
       };
     }),
