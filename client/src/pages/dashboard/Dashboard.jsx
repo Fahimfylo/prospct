@@ -1,6 +1,5 @@
 import {
   Plus,
-  Bookmark,
   EllipsisVertical,
   ClipboardList,
   ChevronRight,
@@ -8,18 +7,114 @@ import {
 import MainLayout from "../../components/layout/MainLayout";
 import useStore from "../../store/store";
 import { Link } from "react-router-dom";
+import Usage from "../../components/common/header/Usage";
+import { useState, useEffect } from "react";
+
+import axios from "axios";
+import Cookies from "js-cookie";
+import API_CONFIG from "../../utils/apiConstant";
+import { toast } from "react-hot-toast";
+import RecentSearches from "../../components/search/RecentSearches";
+import SavedSearches from "../../components/search/SavedSearchers";
+import InviteModal from "../../components/common/header/InviteModal";
 
 const Dashboard = () => {
+  const [selectedDate, setSelectedDate] = useState(new Date());
   const { user } = useStore();
+  const [recentSearches, setRecentSearches] = useState([]);
+  const [savedSearches, setSavedSearches] = useState([]);
+  const [activeTab, setActiveTab] = useState("recent");
+
+  // New states for the invite system
+  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
+  const [inviteLink, setInviteLink] = useState("");
+
   const emailCredits = user?.credits?.emailCredits || { current: 0, max: 0 };
   const phoneCredits = user?.credits?.phoneCredits || { current: 0, max: 0 };
+
+  // Replace this part in your Dashboard.jsx
+
+  useEffect(() => {
+    // Replace dummy data with API calls
+    const fetchRecentAndSavedSearches = async () => {
+      try {
+        const token = Cookies.get("accessToken");
+        const headers = { Authorization: `Bearer ${token}` };
+        const recentRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/recent-searches`, { headers });
+        const savedRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/saved-searches`, { headers });
+
+        setRecentSearches(recentRes.data.slice(0, 3)); // top 3
+        setSavedSearches(savedRes.data.slice(0, 3)); // top 3
+      } catch (err) {
+        console.error("Failed to fetch searches:", err);
+        toast.error("Failed to load recent or saved searches");
+      }
+    };
+
+    fetchRecentAndSavedSearches();
+  }, []);
+
+  const handleDateChange = (e) => {
+    const pickedDate = new Date(e.target.value);
+    const today = new Date();
+    pickedDate.setHours(0, 0, 0, 0);
+    today.setHours(0, 0, 0, 0);
+    if (pickedDate > today) {
+      toast.error("You cannot select a future date!");
+      setSelectedDate(today);
+    } else {
+      setSelectedDate(pickedDate);
+    }
+  };
+
+  const handleInviteMember = async () => {
+    try {
+      const token = Cookies.get("accessToken");
+      // Getting team info to ensure teamId is sent
+      const teamsRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/team`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      let teamId;
+      if (teamsRes.data && teamsRes.data.length > 0) {
+        teamId = teamsRes.data[0]._id;
+      } else {
+        const createTeamRes = await axios.post(
+          `${API_CONFIG.API_ENDPOINT}/api/team`,
+          { name: `${user?.firstName}'s Team` },
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        teamId = createTeamRes.data._id;
+      }
+
+      const res = await axios.post(
+        `${API_CONFIG.API_ENDPOINT}/api/team/invite-link`,
+        { teamId },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      setInviteLink(res.data.inviteLink);
+      setIsInviteModalOpen(true);
+    } catch (err) {
+      console.error(err);
+      toast.error(
+        err.response?.data?.error || "Failed to generate invite link",
+      );
+    }
+  };
+
+  const hasActiveSearches =
+    activeTab === "recent"
+      ? recentSearches.length > 0
+      : savedSearches.length > 0;
 
   return (
     <MainLayout>
       <section id="dashboard-section" className="bg-gray-100">
         <div className="block px-2 py-8 mx-auto">
-          <div className="flex flex-col">
+          <div className="flex flex-col gap-4">
             <div className="block gap-4 md:flex md:flex-wrap md:justify-center lg:flex lg:justify-center lg:flex-wrap xl:flex xl:justify-center">
+              {/* User Info Card */}
               <div className="w-full md:w-[48%] lg:w-[49%] xl:w-[305px] bg-white border border-gray-300 rounded-md p-6 flex flex-col md:mb-0 lg:mb-0 xl:mb-4 mb-4">
                 <div className="flex items-center pb-5 mb-5 border-b border-gray-300">
                   <img
@@ -48,16 +143,8 @@ const Dashboard = () => {
                     <span className="text-xs font-semibold text-gray-700">
                       {emailCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
+                        {" "}
                         / {emailCredits.max}
-                      </span>
-                    </span>
-                  </div>
-                  <div className="flex justify-between mb-3 text-xs text-gray-400">
-                    <span>Verifications</span>
-                    <span className="text-xs font-semibold text-gray-700">
-                      0{" "}
-                      <span className="text-xs font-semibold text-gray-400">
-                        / 100
                       </span>
                     </span>
                   </div>
@@ -66,6 +153,7 @@ const Dashboard = () => {
                     <span className="text-xs font-semibold text-gray-700">
                       {phoneCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
+                        {" "}
                         / {phoneCredits.max}
                       </span>
                     </span>
@@ -78,13 +166,14 @@ const Dashboard = () => {
                   </div>
                   <Link
                     to="/plans-and-billings"
-                    className="flex items-center justify-center w-full h-8 text-sm text-center text-white transition duration-300 ease-in-out bg-blue-500 border border-transparent rounded-sm tr hover:bg-blue-400"
+                    className="flex items-center justify-center w-full h-8 text-sm text-center text-white transition duration-300 ease-in-out bg-blue-500 border border-transparent rounded-sm hover:bg-blue-400"
                   >
                     See plans
                   </Link>
                 </div>
               </div>
 
+              {/* Lists Card */}
               <div className="w-full md:w-[48%] lg:w-[49%] xl:w-[305px] xl:order-2 bg-white border border-gray-300 rounded-md p-6 flex flex-col md:mb-0 lg:mb-0 xl:mb-4 mb-4">
                 <div className="mb-4 text-lg font-medium text-gray-700">
                   Lists
@@ -101,78 +190,105 @@ const Dashboard = () => {
                       <span className="mr-1 text-sm text-gray-400">2</span>
                       <EllipsisVertical
                         size={18}
-                        className="text-gray-400 fa-solid fa-ellipsis-vertical hover:text-blue-600"
+                        className="text-gray-400 hover:text-blue-600"
                       />
                     </div>
                   </li>
                 </ul>
               </div>
 
-              <div className="w-full md:w-[98%] lg:w-[99%] xl:w-[610px] bg-white border border-gray-300 rounded-md p-6 flex flex-col mb-4">
+              {/* Recent + Saved Searches Card */}
+              <div className="w-full md:w-[98%] lg:w-[99%] xl:w-[610px] bg-white border border-gray-300 rounded-md p-6 flex flex-col mb-4 min-h-[250px]">
                 <div className="flex justify-between mb-5">
-                  <div className="flex items-center">
-                    <span className="pb-2 mr-4 text-lg font-medium text-gray-600 border-b-2 border-b-blue-400">
+                  <div className="flex items-center gap-4">
+                    <span
+                      className={`pb-2 text-lg font-medium cursor-pointer ${activeTab === "recent"
+                        ? "text-gray-600 border-b-2 border-b-blue-400"
+                        : "text-gray-400 hover:text-gray-600"
+                        }`}
+                      onClick={() => setActiveTab("recent")}
+                    >
                       Recent search
                     </span>
-                    <span className="pb-2 text-lg font-medium text-gray-400 cursor-pointer hover:text-gray-600">
+                    <span
+                      className={`pb-2 text-lg font-medium cursor-pointer ${activeTab === "saved"
+                        ? "text-gray-600 border-b-2 border-b-blue-400"
+                        : "text-gray-400 hover:text-gray-600"
+                        }`}
+                      onClick={() => setActiveTab("saved")}
+                    >
                       Saved search
                     </span>
                   </div>
-                  <div className="flex items-center text-sm text-blue-600 cursor-pointer hover:underline">
-                    <a href="#" className="mr-2">
-                      View all
-                    </a>
-                    <ChevronRight size={18} />
+                  <div className="flex items-center text-sm text-blue-600">
+                    {hasActiveSearches ? (
+                      <Link
+                        to={
+                          activeTab === "recent"
+                            ? "/recent-searches"
+                            : "/saved-searches"
+                        }
+                        className="mr-2 hover:underline flex items-center"
+                      >
+                        View all <ChevronRight size={18} className="ml-1" />
+                      </Link>
+                    ) : (
+                      <span className="mr-2 cursor-not-allowed opacity-50 flex items-center">
+                        View all <ChevronRight size={18} className="ml-1" />
+                      </span>
+                    )}
                   </div>
                 </div>
-                <ul className="space-y-2">
-                  <li className="flex items-center justify-between px-1 py-2 border-b border-gray-200 cursor-pointer group hover:bg-gray-100">
-                    <div>
-                      <div className="text-sm font-medium text-gray-900 group-hover:text-blue-400">
-                        With Emails, CEO, Owner
-                      </div>
-                      <div className="text-xs text-gray-600">June 12</div>
+                {activeTab === "recent" ? (
+                  recentSearches.length > 0 ? (
+                    <RecentSearches searches={recentSearches} />
+                  ) : (
+                    <div className="flex items-center justify-center h-[150px] text-gray-400">
+                      No recent searches yet
                     </div>
-                    <div className="flex items-center text-gray-400">
-                      <Bookmark
-                        size={18}
-                        className="mr-2 fa-solid fa-bookmark hover:text-blue-600"
-                      />
-                      <EllipsisVertical
-                        size={18}
-                        className="mr-2 fa-solid fa-bookmark hover:text-blue-600"
-                      />
-                    </div>
-                  </li>
-                </ul>
+                  )
+                ) : savedSearches.length > 0 ? (
+                  <SavedSearches searches={savedSearches} />
+                ) : (
+                  <div className="flex items-center justify-center h-[150px] text-gray-400">
+                    No saved searches yet
+                  </div>
+                )}
               </div>
             </div>
 
-            <div className="block gap-4 md-flex md:flex-wrap md:justify-center lg:flex lg:justify-center lg:flex-wrap xl:flex xl:justify-center">
-              <div className="md:ml-2 lg:ml-0 xl:w-[925px] xl:order-4 bg-white border border-gray-300 rounded-md p-6 lg:mb-0 md:mb-4 mb-4 md:w-[98%] lg:w-[99%] ">
-                <div className="flex items-center justify-between mb-4">
-                  <div className="text-lg font-medium text-gray-700">Usage</div>
-                  <div className="text-gray-600">
-                    <span className="px-2 py-1 bg-gray-100 rounded-sm">-1</span>{" "}
-                    <span className="px-4 py-1 text-sm text-center text-gray-700 border border-gray-300 rounded-sm cursor-pointer w-36 hover:border-blue-400">
-                      {" "}
-                      Contacts Saved
-                    </span>
-                    <input
-                      type="date"
-                      className="px-2 py-1 ml-2 text-sm border border-gray-300 rounded-sm cursor-pointer hover:border-blue-400"
-                    />
+            {/* Usage + Suggested / Team / Integrations Section */}
+            <div className="block gap-4 md:flex md:flex-wrap md:justify-center lg:flex lg:justify-center lg:flex-wrap xl:flex xl:justify-center">
+              <div className="md:ml-2 lg:ml-0 xl:w-[925px] xl:order-4 bg-white border border-gray-300 rounded-md p-6 lg:mb-0 md:mb-4 mb-4 md:w-[98%] lg:w-[99%]">
+                <div className="flex flex-col gap-4">
+                  <div className="flex justify-between">
+                    <div className="pb-2 mr-4 text-lg font-medium text-gray-600">
+                      Usage
+                    </div>
+                    <div className="flex flex-col xl:flex-row items-start gap-4">
+                      <input
+                        type="date"
+                        value={selectedDate.toISOString().split("T")[0]}
+                        onChange={handleDateChange}
+                        max={new Date().toISOString().split("T")[0]}
+                        className="px-2 py-1 text-sm border border-gray-300 rounded-sm cursor-pointer hover:border-blue-400"
+                      />
+                    </div>
+                  </div>
+                  <div className="w-full mt-8">
+                    <Usage selectedDate={selectedDate} />
                   </div>
                 </div>
               </div>
 
-              <div className="w-full md-flex md:flex-wrap md:justify-center lg:flex lg:justify-center lg:flex-wrap  xl:flex-col xl:w-[305px] xl:flex-wrap md:flex gap-4">
+              <div className="w-full md:flex md:flex-wrap md:justify-center lg:flex lg:justify-center lg:flex-wrap xl:flex-col xl:w-[305px] xl:flex-wrap md:flex gap-4">
+                {/* Suggested */}
                 <div className="w-full md:flex md:w-[48%] lg:flex lg:w-[49%] xl:w-[305px] bg-white border border-gray-300 rounded-md p-6 flex flex-col mb-4 md:mb-0 lg:mb-0">
                   <div className="mb-4 text-lg font-medium text-gray-700">
                     Suggested for you
                   </div>
                   <ul className="space-y-2">
-                    <li className="flex items-center justify-between px-1 py-2 cursor-pointer group hover:bg-gray-100 ">
+                    <li className="flex items-center justify-between px-1 py-2 cursor-pointer group hover:bg-gray-100">
                       <div className="flex items-center gap-3">
                         <img
                           src="/images/google-sheet.png"
@@ -196,20 +312,26 @@ const Dashboard = () => {
                   </ul>
                 </div>
 
+                {/* Team */}
                 <div className="w-full md:flex md:w-[48%] lg:w-[49%] xl:w-[305px] bg-white border border-gray-300 rounded-md p-6 flex flex-col mb-4 md:mb-0 lg:mb-0">
                   <div className="mb-4 text-lg font-medium text-gray-700">
                     Team
                   </div>
-                  <div className="w-32 py-1 text-sm text-center text-gray-700 border border-gray-300 rounded-sm cursor-pointer hover:text-blue-400 hover:border-blue-500">
+                  <button
+                    onClick={handleInviteMember}
+                    className="w-32 py-1 text-sm text-center text-gray-700 border border-gray-300 rounded-sm cursor-pointer hover:text-blue-400 hover:border-blue-500"
+                  >
                     Invite members
-                  </div>
+                  </button>
                 </div>
 
+                {/* Integrations */}
                 <div className="w-full md:flex md:w-[48%] lg:w-[49%] xl:w-[305px] bg-white border border-gray-300 rounded-md p-6 flex flex-col mb-4 lg:mb-0">
                   <div className="mb-4 text-lg font-medium text-gray-700">
                     Integrations
                   </div>
                   <ul className="space-y-2">
+                    {/* Salesforce */}
                     <li className="flex items-center justify-between px-1 py-2 border-b border-gray-200 cursor-pointer group hover:bg-gray-100">
                       <div className="flex items-center gap-3">
                         <img
@@ -229,12 +351,13 @@ const Dashboard = () => {
                         className="text-gray-500 group-hover:text-blue-400"
                       />
                     </li>
+                    {/* Pipedrive */}
                     <li className="flex items-center justify-between px-1 py-2 border-b border-gray-200 cursor-pointer group hover:bg-gray-100">
                       <div className="flex items-center gap-3">
                         <img
                           src="/images/pipedrive.png"
                           alt="image"
-                          className="w-8 h-8 "
+                          className="w-8 h-8"
                         />
                         <div>
                           <div className="text-sm font-medium text-gray-900 group-hover:text-blue-400">
@@ -248,6 +371,7 @@ const Dashboard = () => {
                         className="text-gray-500 group-hover:text-blue-400"
                       />
                     </li>
+                    {/* Hubspot */}
                     <li className="flex items-center justify-between px-1 py-2 cursor-pointer group hover:bg-gray-100">
                       <div className="flex items-center gap-3">
                         <img
@@ -276,6 +400,13 @@ const Dashboard = () => {
           </div>
         </div>
       </section>
+
+      {/* Invite Modal */}
+      <InviteModal
+        isOpen={isInviteModalOpen}
+        onClose={() => setIsInviteModalOpen(false)}
+        inviteLink={inviteLink}
+      />
     </MainLayout>
   );
 };

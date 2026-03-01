@@ -4,11 +4,15 @@ const Subscription = require("../models/Subscription");
 const AddOn = require("../models/AddOn");
 
 const planControllers = {
+  /**
+   * --------------------------------
+   * GET ALL PLANS (PAGINATED)
+   * --------------------------------
+   */
   getPlans: async (req, res) => {
     try {
       let { page = 1, limit = 10 } = req.query;
 
-      // Parse pagination values
       page = parseInt(page, 10);
       limit = parseInt(limit, 10);
 
@@ -21,10 +25,11 @@ const planControllers = {
 
       const skip = (page - 1) * limit;
 
-      // Fetch plans
-      const plans = await Plans.find().skip(skip).limit(limit).exec();
+      const plans = await Plans.find()
+        .skip(skip)
+        .limit(limit)
+        .sort({ createdAt: -1 });
 
-      // Count total number of plans
       const totalCount = await Plans.countDocuments();
 
       res.status(200).json({
@@ -35,7 +40,6 @@ const planControllers = {
         currentPage: page,
       });
     } catch (error) {
-      console.error("Error fetching plans:", error);
       res.status(500).json({
         success: false,
         message: "Error fetching plans.",
@@ -44,271 +48,268 @@ const planControllers = {
     }
   },
 
+  /**
+   * --------------------------------
+   * GET ACTIVE OFFICIAL PLANS
+   * --------------------------------
+   */
   getOfficialPlans: async (req, res) => {
     try {
-      // Fetch only plans with type 'official'
-      const plans = await Plans.find({ type: "official" }).exec();
+      const plans = await Plans.find({
+        type: "official",
+        status: "active",
+      }).sort({ createdAt: 1 });
+
+      res.status(200).json({ success: true, plans });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        message: "Error fetching plans.",
+        error: error.message,
+      });
+    }
+  },
+
+  /**
+   * --------------------------------
+   * GET PLAN BY ID (FIXED)
+   * --------------------------------
+   */
+  getPlanById: async (req, res) => {
+    try {
+      const { id } = req.params;
+
+      const plan = await Plans.findById(id);
+      if (!plan) {
+        return res.status(404).json({
+          success: false,
+          message: "Plan not found",
+        });
+      }
 
       res.status(200).json({
         success: true,
-        plans,
+        plan,
       });
-    } catch (error) {
-      console.error("Error fetching plans:", error);
+    } catch (err) {
       res.status(500).json({
         success: false,
-        message: "Error fetching plans.",
-        error: error.message,
+        message: err.message,
       });
     }
   },
 
-  getPlanById: async (req, res) => {
-    try {
-      const id = req.params;
-      const plan = await Plans.findById(id);
-      res.status(200).json(plan);
-    } catch (err) {
-      res.status(500).json({ message: err.message });
-    }
-  },
-
+  /**
+   * --------------------------------
+   * UPGRADE PLAN / BUY ADDON
+   * --------------------------------
+   */
   upgradePlan: async (req, res) => {
     try {
       const { isAnnually, additionalCredits, totalAmount, selectedPlan } =
         req.body;
+
       const userId = req.user.userId;
 
-      // Fetch the user
       const user = await User.findById(userId);
-      if (!user) {
-        return res
-          .status(404)
-          .json({ success: false, message: "User not found" });
-      }
+      if (!user)
+        return res.status(404).json({
+          success: false,
+          message: "User not found",
+        });
 
-      // Update user's credits only if additional credits are purchased and no plan is selected
+      /**
+       * ----------------------------
+       * ADDON ONLY (NO PLAN CHANGE)
+       * ----------------------------
+       */
       if (!selectedPlan && additionalCredits) {
-        // Save additional email verification credits as an addon
-        const addon = new AddOn({
-          userId: userId,
+        const addon = await AddOn.create({
+          userId,
           type: "emailVerificationCredits",
           quantity: additionalCredits,
-          price: totalAmount, // Price for additional credits
+          price: totalAmount,
         });
-        await addon.save();
 
-        // Update user's current verification credits with additional ones
         user.credits.verificationCredits.max += additionalCredits;
         user.credits.verificationCredits.current += additionalCredits;
 
-        // Save the updated user credits
         await user.save();
 
         return res.json({
           success: true,
-          message: "Additional email verification credits added successfully",
+          message: "Additional credits added successfully",
+          addon,
           credits: user.credits,
         });
       }
 
-      // If a plan is selected, proceed with plan upgrade and add credits as well
+      /**
+       * ----------------------------
+       * PLAN UPGRADE
+       * ----------------------------
+       */
       if (selectedPlan) {
-        // Fetch the new plan
         const newPlan = await Plans.findById(selectedPlan._id);
-        if (!newPlan) {
+        if (!newPlan)
           return res
             .status(404)
             .json({ success: false, message: "Plan not found" });
-        }
 
-        // Get the user’s existing subscription (if any)
-        let currentSubscription = await Subscription.findOne({
-          user: userId,
-          status: "active",
-        });
+        // Expire current subscription
+        await Subscription.updateMany(
+          { user: userId, status: "active" },
+          { status: "expired" },
+        );
 
-        // Expire the current subscription if it exists
-        if (currentSubscription) {
-          currentSubscription.status = "expired";
-          await currentSubscription.save();
-        }
-
-        // Calculate subscription end date
         const startDate = new Date();
         const endDate = new Date(startDate);
+
         if (isAnnually) {
           endDate.setFullYear(endDate.getFullYear() + 1);
         } else {
           endDate.setMonth(endDate.getMonth() + 1);
         }
 
-        // Create a new subscription with the selected plan
-        const newSubscription = new Subscription({
+        const subscription = await Subscription.create({
           user: userId,
-          plan: selectedPlan._id,
+          plan: newPlan._id,
           startDate,
           endDate,
+          status: "active",
+          billingCycle: isAnnually ? "yearly" : "monthly",
         });
 
-        // Save the new subscription to the database
-        const subscription = await newSubscription.save();
-
-        // Update user's plan and credits (including additional credits)
-        const updatedCredits = {
+        /**
+         * 🔥 IMPORTANT FIX:
+         * Replace credits instead of stacking them
+         */
+        user.credits = {
           emailCredits: {
-            max:
-              user.credits.emailCredits.max +
-              (newPlan.features.emailCredits.max || 0),
-            current:
-              user.credits.emailCredits.current +
-              (newPlan.features.emailCredits.max || 0),
+            max: newPlan.features.emailCredits?.max || 0,
+            current: newPlan.features.emailCredits?.max || 0,
           },
           phoneCredits: {
-            max:
-              user.credits.phoneCredits.max +
-              (newPlan.features.phoneCredits.max || 0),
-            current:
-              user.credits.phoneCredits.current +
-              (newPlan.features.phoneCredits.max || 0),
+            max: newPlan.features.phoneCredits?.max || 0,
+            current: newPlan.features.phoneCredits?.max || 0,
           },
           verificationCredits: {
             max:
-              user.credits.verificationCredits.max +
-              (newPlan.features.verificationCredits.max || 0) +
-              (additionalCredits || 0), // Add any additional credits to max
+              (newPlan.features.verificationCredits?.max || 0) +
+              (additionalCredits || 0),
             current:
-              user.credits.verificationCredits.current +
-              (newPlan.features.verificationCredits.max || 0) +
-              (additionalCredits || 0), // Add any additional credits to current
+              (newPlan.features.verificationCredits?.max || 0) +
+              (additionalCredits || 0),
+          },
+          exportCredits: {
+            max: newPlan.features.exportCredits?.max || 0,
+            current: newPlan.features.exportCredits?.max || 0,
           },
         };
 
-        // Save updated plan and credits
-        await User.findByIdAndUpdate(userId, {
-          plan: selectedPlan._id,
-          credits: updatedCredits,
-        });
+        user.plan = newPlan._id;
+        await user.save();
 
         return res.json({
           success: true,
           message: "Plan upgraded successfully",
-          subscription: {
-            startDate: subscription.startDate,
-            endDate: subscription.endDate,
-            status: subscription.status,
-          },
+          subscription,
         });
       }
 
-      // If neither plan nor additional credits were provided
       return res.status(400).json({
         success: false,
         message: "No plan selected or credits purchased",
       });
     } catch (error) {
-      console.error("Error upgrading plan:", error);
       res.status(500).json({
         success: false,
-        message: "An error occurred while upgrading the plan",
+        message: "Error upgrading plan",
+        error: error.message,
       });
     }
   },
 
+  /**
+   * --------------------------------
+   * INITIALIZE FREE PLAN (DYNAMIC)
+   * --------------------------------
+   */
   initializeFreePlanSubscription: async (req, res) => {
     try {
-      const { userId } = req.user; // assuming userId is available in the request from middleware or token
-      const user = await User.findById(userId);
+      const { userId } = req.user;
 
-      if (!user) {
+      const user = await User.findById(userId);
+      if (!user)
         return res
           .status(404)
           .json({ success: false, message: "User not found" });
-      }
 
-      // Free plan details (static as per the provided data)
-      const freePlan = {
-        _id: "66fbd79299399c32a527b59f",
-        name: "Free",
-        description: "Free Plan",
-        pricing: {
-          duration: "lifetime",
-        },
-        features: {
-          emailCredits: {
-            max: 100,
-          },
-          phoneCredits: {
-            max: 30,
-          },
-          verificationCredits: {
-            max: 50,
-          },
-        },
+      const freePlan = await Plans.findOne({
+        type: "free",
         status: "active",
-      };
+      });
 
-      // Set the user's credits based on the free plan
+      if (!freePlan)
+        return res.status(404).json({
+          success: false,
+          message: "Free plan not configured in database",
+        });
+
       user.credits = {
         emailCredits: {
-          current: freePlan.features.emailCredits.max,
-          max: freePlan.features.emailCredits.max,
+          max: freePlan.features.emailCredits?.max || 0,
+          current: freePlan.features.emailCredits?.max || 0,
         },
         phoneCredits: {
-          current: freePlan.features.phoneCredits.max,
-          max: freePlan.features.phoneCredits.max,
+          max: freePlan.features.phoneCredits?.max || 0,
+          current: freePlan.features.phoneCredits?.max || 0,
         },
         verificationCredits: {
-          current: freePlan.features.verificationCredits.max,
-          max: freePlan.features.verificationCredits.max,
+          max: freePlan.features.verificationCredits?.max || 0,
+          current: freePlan.features.verificationCredits?.max || 0,
+        },
+        exportCredits: {
+          max: freePlan.features.exportCredits?.max || 0,
+          current: freePlan.features.exportCredits?.max || 0,
         },
       };
 
-      // Create a subscription for the user with the free plan
       const startDate = new Date();
-      const endDate = new Date(startDate); // Free plan duration is "lifetime", so we don't set an end date
-      endDate.setFullYear(endDate.getFullYear() + 100); // Arbitrary long duration to simulate a lifetime plan
+      const endDate = new Date();
+      endDate.setFullYear(endDate.getFullYear() + 100);
 
-      const newSubscription = new Subscription({
+      const subscription = await Subscription.create({
         user: userId,
         plan: freePlan._id,
         startDate,
         endDate,
         status: "active",
-        billingCycle: "lifetime", // "lifetime" since it's a free plan
+        billingCycle: "lifetime",
       });
 
-      // Save the new subscription
-      const subscription = await newSubscription.save();
-
-      // Update the user to associate with the free plan
-      user.plan = freePlan._id; // Assign free plan to the user
+      user.plan = freePlan._id;
       await user.save();
 
-      return res.json({
+      res.json({
         success: true,
-        message: "User successfully subscribed to the Free Plan",
-        subscription: {
-          startDate: subscription.startDate,
-          endDate: subscription.endDate,
-          status: subscription.status,
-        },
-        user: {
-          id: user._id,
-          plan: freePlan.name,
-          credits: user.credits,
-        },
+        message: "Free plan activated successfully",
+        subscription,
       });
     } catch (error) {
-      console.error("Error initializing free plan subscription:", error);
-      return res.status(500).json({
+      res.status(500).json({
         success: false,
-        message:
-          "An error occurred while initializing the free plan subscription",
+        message: "Error initializing free plan",
+        error: error.message,
       });
     }
   },
 
+  /**
+   * --------------------------------
+   * ADD PLAN
+   * --------------------------------
+   */
   addPlan: async (req, res) => {
     try {
       const {
@@ -318,40 +319,48 @@ const planControllers = {
         features,
         status,
         type,
-        userId,
         recommended,
         duration,
       } = req.body;
 
-      // Validate required fields
-      if (!name || !pricing || !features || !status) {
+      if (!name || !pricing || !features) {
         return res.status(400).json({
           success: false,
-          message:
-            "Missing required fields: name, pricing, features, or status",
+          message: "Missing required fields",
         });
       }
 
-      // Create a new plan object
-      const newPlan = new Plans({
+      if (type === "official") {
+        const officialCount = await Plans.countDocuments({
+          type: "official",
+        });
+
+        if (officialCount >= 4) {
+          return res.status(400).json({
+            success: false,
+            message: "Maximum 4 official plans allowed",
+          });
+        }
+      }
+
+      const newPlan = await Plans.create({
         name,
         description,
         pricing,
-        features,
-        status,
-        type,
-        userId,
-        recommended,
+        features: {
+          ...features,
+          customFeatures: features.customFeatures || [],
+        },
+        status: status || "active",
+        type: type || "official",
+        recommended: recommended || false,
         duration,
       });
-
-      // Save the new plan to the database
-      const savedPlan = await newPlan.save();
 
       res.status(201).json({
         success: true,
         message: "Plan added successfully",
-        plan: savedPlan,
+        plan: newPlan,
       });
     } catch (error) {
       res.status(500).json({
@@ -362,56 +371,25 @@ const planControllers = {
     }
   },
 
+  /**
+   * --------------------------------
+   * UPDATE PLAN
+   * --------------------------------
+   */
   updatePlan: async (req, res) => {
     try {
       const { id } = req.params;
-      const {
-        name,
-        description,
-        pricing,
-        features,
-        status,
-        type,
-        userId,
-        recommended,
-        duration,
-      } = req.body;
 
-      console.log("Received request body:", req.body);
+      const updatedPlan = await Plans.findByIdAndUpdate(id, req.body, {
+        new: true,
+      });
 
-      // Validate required fields
-      if (!pricing || !features || !status) {
-        return res.status(400).json({
-          success: false,
-          message: "Missing required fields: pricing, features, or status",
-        });
-      }
+      if (!updatedPlan)
+        return res
+          .status(404)
+          .json({ success: false, message: "Plan not found" });
 
-      // Update the plan by ID
-      const updatedPlan = await Plans.findByIdAndUpdate(
-        id,
-        {
-          name,
-          description,
-          pricing,
-          features,
-          status,
-          type,
-          userId,
-          recommended,
-          duration,
-        },
-        { new: true }, // Return the updated document
-      );
-
-      if (!updatedPlan) {
-        return res.status(404).json({
-          success: false,
-          message: "Plan not found",
-        });
-      }
-
-      res.status(200).json({
+      res.json({
         success: true,
         message: "Plan updated successfully",
         plan: updatedPlan,
@@ -425,62 +403,57 @@ const planControllers = {
     }
   },
 
-  // Search plans with a query
+  /**
+   * --------------------------------
+   * SEARCH PLANS
+   * --------------------------------
+   */
   searchPlans: async (req, res) => {
     try {
-      const query = req.query;
+      const plans = await Plans.find(req.query);
 
-      // Find plans based on query parameters
-      const plans = await Plans.find(query);
-      if (plans.length === 0) {
-        return res
-          .status(404)
-          .json({
-            success: false,
-            message: "No plans found matching the query",
-          });
-      }
-
-      res.status(200).json({ success: true, data: plans });
-    } catch (error) {
-      res
-        .status(500)
-        .json({
+      if (!plans.length)
+        return res.status(404).json({
           success: false,
-          message: "Error searching plans",
-          error: error.message,
+          message: "No plans found",
         });
+
+      res.json({ success: true, data: plans });
+    } catch (error) {
+      res.status(500).json({
+        success: false,
+        message: "Error searching plans",
+        error: error.message,
+      });
     }
   },
 
-  // Delete a plan by ID
+  /**
+   * --------------------------------
+   * DELETE PLAN
+   * --------------------------------
+   */
   deletePlan: async (req, res) => {
     try {
       const { id } = req.params;
 
-      // Delete the plan
       const deletedPlan = await Plans.findByIdAndDelete(id);
-      if (!deletedPlan) {
+      if (!deletedPlan)
         return res
           .status(404)
           .json({ success: false, message: "Plan not found" });
-      }
 
-      res
-        .status(200)
-        .json({
-          success: true,
-          message: "Plan deleted successfully",
-          plan: deletedPlan,
-        });
+      res.json({
+        success: true,
+        message: "Plan deleted successfully",
+        plan: deletedPlan,
+      });
     } catch (error) {
-      res
-        .status(500)
-        .json({
-          success: false,
-          message: "Error deleting plan",
-          error: error.message,
-        });
+      res.status(500).json({
+        success: false,
+        message: "Error deleting plan",
+        error: error.message,
+      });
     }
   },
 };

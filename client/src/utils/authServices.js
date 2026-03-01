@@ -1,4 +1,4 @@
-import Cookies from "js-cookie";
+
 import axios from "axios";
 import API_CONFIG from "./apiConstant";
 
@@ -7,7 +7,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 const logout = async () => {
   try {
     // Get the access token from cookies
-    const accessToken = Cookies.get("accessToken");
+    const accessToken = localStorage.getItem("accessToken");
 
     // Set the authorization header with the token
     const config = {
@@ -20,7 +20,7 @@ const logout = async () => {
     const response = await axios.post(`${BASE_URL}/api/auth/logout`, null, config);
 
     // Clear token from cookies
-    Cookies.remove("accessToken");
+    localStorage.removeItem("accessToken");
 
     console.log("Successfully logged out");
 

@@ -12,17 +12,40 @@ import LayoutDown from "./LayoutDown";
 import { ImSpinner9 } from "react-icons/im";
 
 import { useEffect, useRef, useState } from "react";
+import { toast } from "react-toastify";
 
 import useStore from "../../store/store";
 
 function LeadRightTopbar({ data, isLoading }) {
-  const { filters, setFilters } = useStore();
+  const { filters, excludedFilters, setFilters, checkedItems, toggleAllCheckedItems } = useStore();
 
   const [isLayoutVisible, setIsLayoutVisible] = useState(false);
   const [isLayoutActive, setIsLayoutActive] = useState(false);
   const [isRelevanceVisible, setIsRelevanceVisible] = useState(false);
   const [isRelevanceActive, setIsRelevanceActive] = useState(false);
   const viewType = filters.viewType;
+
+  const isAllSelected =
+    data?.results?.length > 0 &&
+    data.results.every(item => checkedItems.some(ci => ci._id === item._id));
+
+  const handleSelectPage = () => {
+    if (isAllSelected) {
+      // Remove current page items from checkedItems
+      const currentPageIds = data.results.map(r => r._id);
+      const newCheckedItems = checkedItems.filter(ci => !currentPageIds.includes(ci._id));
+      toggleAllCheckedItems(newCheckedItems);
+    } else {
+      // Add missing current page items to checkedItems
+      const newCheckedItems = [...checkedItems];
+      data?.results?.forEach(item => {
+        if (!newCheckedItems.some(ci => ci._id === item._id)) {
+          newCheckedItems.push(item);
+        }
+      });
+      toggleAllCheckedItems(newCheckedItems);
+    }
+  };
 
   const layoutRef = useRef(null);
   const relevanceRef = useRef(null);
@@ -81,10 +104,9 @@ function LeadRightTopbar({ data, isLoading }) {
             <div className="flex items-center justify-between px-2 lead-head">
               <div className="flex items-center space-x-3 text-sm text-gray-600">
                 <div
-                  className={`total-leads flex justify-center hover:text-blue-500 items-center px-1 pb-[3px] ${
-                    viewType === "new" &&
+                  className={`total-leads flex justify-center hover:text-blue-500 items-center px-1 pb-[3px] ${viewType === "new" &&
                     "text-blue-500 border-b border-blue-500"
-                  }`}
+                    }`}
                   onClick={() => handleViewChange("new")}
                 >
                   <PackagePlus size={18} className="mr-2" />
@@ -100,10 +122,9 @@ function LeadRightTopbar({ data, isLoading }) {
                 </div>
 
                 <div
-                  className={`total-leads font-normal flex hover:text-blue-500 items-center px-1 pb-[3px] ${
-                    viewType === "total" &&
+                  className={`total-leads font-normal flex hover:text-blue-500 items-center px-1 pb-[3px] ${viewType === "total" &&
                     "text-blue-500 border-b border-blue-500"
-                  }`}
+                    }`}
                   onClick={() => handleViewChange("total")}
                 >
                   <Database size={18} className="mr-2" />
@@ -119,10 +140,9 @@ function LeadRightTopbar({ data, isLoading }) {
                 </div>
 
                 <div
-                  className={`total-leads font-normal flex hover:text-blue-500 items-center px-1 pb-[3px] ${
-                    viewType === "saved" &&
+                  className={`total-leads font-normal flex hover:text-blue-500 items-center px-1 pb-[3px] ${viewType === "saved" &&
                     "text-blue-500 border-b border-blue-500"
-                  }`}
+                    }`}
                   onClick={() => handleViewChange("saved")}
                 >
                   <Save size={18} className="mr-2" />
@@ -142,10 +162,44 @@ function LeadRightTopbar({ data, isLoading }) {
         </div>
 
         <div className="flex py-2 text-gray-800">
+          {/* Select Page Toggle Button */}
+          <div className="flex mr-2 select-page">
+            <span
+              onClick={handleSelectPage}
+              className={`btn cursor-pointer py-1 pl-2 pr-2 flex items-center border rounded-sm font-medium text-[14px] transition-colors
+              ${isAllSelected
+                  ? "border-blue-500 text-blue-500 bg-blue-50"
+                  : "border-gray-300 hover:border-blue-500 hover:text-blue-500"
+                }`}
+            >
+              <span className="">{isAllSelected ? "Deselect Page" : "Select Page"}</span>
+            </span>
+          </div>
+
           <div className="flex mr-2 share">
-            <span className="btn cursor-pointer py-1 pl-2 pr-3 flex items-center border border-gray-300 hover:border-blue-500 hover:text-blue-500 rounded-sm font-medium text-[14px]">
+            <span
+              onClick={() => {
+                const canShare = data?.counts?.total > 0 || checkedItems.length > 0;
+                if (canShare) {
+                  try {
+                    const stateToShare = { filters, excludedFilters };
+                    // Use URL-safe encoding for the state
+                    const encodedState = btoa(encodeURIComponent(JSON.stringify(stateToShare)));
+                    const shareUrl = new URL(window.location.href);
+                    shareUrl.searchParams.set("shareState", encodedState);
+                    navigator.clipboard.writeText(shareUrl.toString());
+                    toast.success("Link copied to clipboard!");
+                  } catch (e) {
+                    console.error("Failed to encode share state", e);
+                    navigator.clipboard.writeText(window.location.href);
+                    toast.success("Link copied to clipboard!");
+                  }
+                }
+              }}
+              className={`btn cursor-pointer py-1 pl-2 pr-3 flex items-center border rounded-sm font-medium text-[14px] transition-colors ${data?.counts?.total > 0 || checkedItems.length > 0 ? "border-gray-300 hover:border-blue-500 hover:text-blue-500" : "border-gray-200 text-gray-400 cursor-not-allowed"}`}
+            >
               <Forward size={17} className="mr-1" />
-              <span className="">Share</span>
+              <span className="">Share ({checkedItems.length > 0 ? checkedItems.length : (data?.counts?.total || 0)})</span>
             </span>
           </div>
 
@@ -155,11 +209,10 @@ function LeadRightTopbar({ data, isLoading }) {
               onClick={handleLayoutClick}
               ref={layoutToggleRef}
               className={`btn cursor-pointer py-1 pl-2 pr-3 flex items-center border  hover:border-blue-500 hover:text-blue-500 rounded-sm font-medium text-[14px]
-              ${
-                isLayoutActive
+              ${isLayoutActive
                   ? "border-blue-500 text-blue-500"
                   : "border-gray-300"
-              }`}
+                }`}
             >
               <Eye size={16} className="mr-1 mt-[2px]" />
               <span className="">Layout</span>
@@ -178,11 +231,10 @@ function LeadRightTopbar({ data, isLoading }) {
           >
             <span
               className={`btn relative cursor-pointer py-1 pl-2 pr-3 flex items-center border hover:border-blue-500 hover:text-blue-500 rounded-sm font-medium text-[14px]  
-          ${
-            isRelevanceActive
-              ? "border-blue-500 text-blue-500"
-              : "border-gray-300"
-          }`}
+          ${isRelevanceActive
+                  ? "border-blue-500 text-blue-500"
+                  : "border-gray-300"
+                }`}
             >
               <ArrowDownNarrowWide size={16} className="mr-1 mt-[2px]" />
               <span className="my-auto">Relevance</span>

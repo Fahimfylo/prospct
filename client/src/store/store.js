@@ -5,6 +5,7 @@ const initialFilters = {
   currentPage: 1,
   limit: 25,
   viewType: "new",
+  location: "",
   countries: [],
   city: [],
   zip: [],
@@ -23,6 +24,7 @@ const initialFilters = {
 };
 
 const initialExcludedFilters = {
+  location: "",
   countries: [],
   city: [],
   zip: [],
@@ -39,6 +41,17 @@ const initialExcludedFilters = {
   list: [],
   organizationName: [], // Added Company Name
 };
+
+const defaultVisibleColumns = [
+  "Name",
+  "Company",
+  "Email",
+  "Phone",
+  "Location",
+  "Employees",
+  "Industry",
+  "Keywords",
+];
 
 const useStore = create((set) => ({
   // auth state
@@ -74,6 +87,12 @@ const useStore = create((set) => ({
       isLeadProfileVisible: value,
     }),
 
+  isDataLoading: false,
+  setIsDataLoading: (value) =>
+    set({
+      isDataLoading: value,
+    }),
+
   totalFiltersApplied: 0,
   setTotalFiltersApplied: (value) =>
     set({
@@ -88,10 +107,9 @@ const useStore = create((set) => ({
 
   setFilters: (key, item) =>
     set((state) => {
-      // Handle specific case for foundedYear
+      // Founded Year logic stays the same
       if (key === "foundedYear") {
         const { minYear, maxYear } = item;
-
         return {
           filters: {
             ...state.filters,
@@ -104,7 +122,7 @@ const useStore = create((set) => ({
         };
       }
 
-      // Handle array-based filter updates
+      // Array-based filters
       if (Array.isArray(state.filters[key])) {
         const currentArray = state.filters[key];
         const itemExists = currentArray.includes(item);
@@ -119,7 +137,18 @@ const useStore = create((set) => ({
         };
       }
 
-      // Handle non-array filters (e.g., currentPage)
+      // NEW: Location or any string-based filter
+      if (key === "location") {
+        return {
+          filters: {
+            ...state.filters,
+            location: item, // directly set the string input
+            currentPage: 1,
+          },
+        };
+      }
+
+      // Other non-array filters
       return {
         filters: {
           ...state.filters,
@@ -130,7 +159,6 @@ const useStore = create((set) => ({
 
   setExcludeFilters: (key, item) =>
     set((state) => {
-      // Handle array-based filter updates
       if (Array.isArray(state.excludedFilters[key])) {
         const currentArray = state.excludedFilters[key];
         const itemExists = currentArray.includes(item);
@@ -145,9 +173,19 @@ const useStore = create((set) => ({
         };
       }
 
-      // Handle non-array filters (e.g., currentPage)
+      // NEW: string filters like Location
+      if (key === "location") {
+        return {
+          excludedFilters: {
+            ...state.excludedFilters,
+            location: item,
+            currentPage: 1,
+          },
+        };
+      }
+
       return {
-        excludeFilters: {
+        excludedFilters: {
           ...state.excludedFilters,
           [key]: item,
         },
@@ -180,6 +218,12 @@ const useStore = create((set) => ({
       excludeFilters: initialExcludedFilters,
     }),
 
+  setInitialFilters: (sharedFilters, sharedExcludedFilters) =>
+    set((state) => ({
+      filters: { ...state.filters, ...sharedFilters },
+      excludedFilters: { ...state.excludedFilters, ...sharedExcludedFilters },
+    })),
+
   // LeadRightSec state
 
   checkedItems: [],
@@ -191,8 +235,8 @@ const useStore = create((set) => ({
       return {
         checkedItems: isChecked
           ? state.checkedItems.filter(
-              (checkedItem) => checkedItem._id !== item._id,
-            ) // Uncheck
+            (checkedItem) => checkedItem._id !== item._id,
+          ) // Uncheck
           : [...state.checkedItems, item], // Check
       };
     }),
@@ -230,6 +274,22 @@ const useStore = create((set) => ({
   // Plans and Pricing States
   selectedPlan: null,
   setSelectedPlan: (value) => set({ selectedPlans: value }),
+
+  // layout-table
+  // Column Visibility State
+  visibleColumns: defaultVisibleColumns,
+
+  toggleColumn: (column) =>
+    set((state) => ({
+      visibleColumns: state.visibleColumns.includes(column)
+        ? state.visibleColumns.filter((c) => c !== column)
+        : [...state.visibleColumns, column],
+    })),
+
+  resetColumns: () =>
+    set({
+      visibleColumns: defaultVisibleColumns,
+    }),
 }));
 
 export default useStore;

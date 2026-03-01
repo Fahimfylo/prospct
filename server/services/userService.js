@@ -5,10 +5,10 @@ const Plan = require("../models/Plans");
 const { manageUserSubscription } = require("./subscriptionService");
 
 const CREDIT_TYPES = {
-  EMAIL: "Email Credits",
-  PHONE: "Phone Credits",
+  EMAIL: "emailCredits",
+  PHONE: "phoneCredits",
   VERIFICATION: "verificationCredits",
-  EXPORT: "Export Credits",
+  EXPORT: "exportCredits",
 };
 
 async function upgradeUserPlan(userId, planId, billingCycle) {
@@ -24,10 +24,12 @@ async function upgradeUserPlan(userId, planId, billingCycle) {
     // Update credits based on the plan features
     updateCredits(user.credits.emailCredits, plan.features.emailCredits);
     updateCredits(user.credits.phoneCredits, plan.features.phoneCredits);
-    updateCredits(
-      user.credits.verificationCredits,
-      plan.features.verificationCredits
-    );
+    updateCredits(user.credits.verificationCredits, plan.features.verificationCredits);
+    
+    // Crucial missing logic: Update export credits
+    if (plan.features.exportCredits) {
+      updateCredits(user.credits.exportCredits, plan.features.exportCredits);
+    }
 
     // Update user's additional perks based on the selected plan's features
     user.apiAccess = plan.features.apiAccess;

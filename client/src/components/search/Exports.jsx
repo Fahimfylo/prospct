@@ -2,63 +2,147 @@ import { useState, useRef, useEffect } from "react";
 import useStore from "../../store/store";
 import { useMutation } from "@tanstack/react-query";
 import { deductCredits } from "../../api/mutation";
-import { exportToCSV } from "../../utils/export";
 import { toast } from "react-toastify";
+import API_CONFIG from "../../utils/apiConstant";
+
+const BASE_URL = API_CONFIG.API_ENDPOINT;
+// Allow up to 5 minutes for large CSV streams to complete before the browser aborts
+const EXPORT_TIMEOUT_MS = 5 * 60 * 1000;
 
 const Exports = () => {
   const [isAnimatedVisible, setIsAnimatedVisible] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const containerRef = useRef(null);
+  const abortRef = useRef(null); // holds the AbortController for the in-flight fetch
   const { isExportLeadsVisible, setExportLeadsVisible, filters, checkedItems } =
     useStore();
 
   const deductCreditMutation = useMutation({
     mutationFn: deductCredits,
     onError: (error) => {
-      console.error("Error:", error);
+      console.error("Credit deduction error:", error);
     },
   });
 
+  // Slide-in animation
   useEffect(() => {
     if (isExportLeadsVisible) {
-      const timer = setTimeout(() => {
-        setIsAnimatedVisible(true);
-      }, 100); // Slight delay for smooth transition
-
+      const timer = setTimeout(() => setIsAnimatedVisible(true), 100);
       return () => clearTimeout(timer);
     } else {
       setIsAnimatedVisible(false);
     }
   }, [isExportLeadsVisible]);
 
+  // Click-outside to close
   useEffect(() => {
     const handleClickOutside = (event) => {
-      if (
-        containerRef.current &&
-        !containerRef.current.contains(event.target)
-      ) {
+      if (containerRef.current && !containerRef.current.contains(event.target)) {
         setExportLeadsVisible(false);
       }
     };
-
     document.addEventListener("mousedown", handleClickOutside);
-    return () => {
-      document.removeEventListener("mousedown", handleClickOutside);
-    };
+    return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [setExportLeadsVisible]);
 
+  // If the modal is closed while a stream is in flight, abort the fetch
+  useEffect(() => {
+    if (!isExportLeadsVisible && abortRef.current) {
+      abortRef.current.abort();
+      abortRef.current = null;
+    }
+  }, [isExportLeadsVisible]);
+
   const exportHandler = async () => {
+    if (isExporting) return; // prevent double-clicks
+    setIsExporting(true);
+
+    // 1. Build AbortController so we can timeout or cancel the stream request
+    const controller = new AbortController();
+    abortRef.current = controller;
+
+    // Auto-cancel if the server takes more than EXPORT_TIMEOUT_MS
+    const timeoutId = setTimeout(() => {
+      controller.abort();
+      toast.error("Export timed out. Please try exporting a smaller selection.");
+    }, EXPORT_TIMEOUT_MS);
+
     try {
+      // 2. Deduct credits atomically BEFORE the stream starts
       await deductCreditMutation.mutateAsync({
         type: "export",
         quantity: checkedItems.length,
       });
 
-      exportToCSV(checkedItems);
+      // 3. Read the radio-button export option
+      const exportOptionChecked = document.querySelector(
+        'input[name="exportOption"]:checked'
+      )?.nextElementSibling?.innerText;
+      const exportOption = exportOptionChecked?.includes("verified") ? "verified" : "all";
+
+      const token = localStorage.getItem("accessToken");
+
+      // 4. Fire the streaming fetch — signal lets us cancel/timeout mid-stream
+      const response = await fetch(`${BASE_URL}/api/search/export`, {
+        method: "POST",
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+        body: JSON.stringify({
+          // Always send plain string IDs even if checkedItems contains full objects
+          ids: checkedItems.map((item) =>
+            typeof item === "object" ? item._id : item
+          ),
+          exportOption,
+        }),
+        signal: controller.signal,
+      });
+
+      clearTimeout(timeoutId);
+
+      // 5. Surface server-side errors (sent as JSON before streaming starts)
+      if (!response.ok) {
+        if (response.status === 401) {
+          throw new Error("Session expired or invalid token. Please log in again.");
+        }
+        let serverMsg = response.statusText;
+        try {
+          const errBody = await response.json();
+          serverMsg = errBody.message || errBody.error || serverMsg;
+        } catch (_) {
+          /* body was not JSON — fall back to statusText */
+        }
+        throw new Error(`Export failed: ${serverMsg}`);
+      }
+
+      // 6. Collect the streaming response into a Blob and trigger browser download
+      const blob = await response.blob();
+      const blobUrl = window.URL.createObjectURL(blob);
+      const anchor = document.createElement("a");
+      anchor.href = blobUrl;
+      anchor.download = `prospct_export_${Date.now()}.csv`;
+      document.body.appendChild(anchor);
+      anchor.click();
+      anchor.remove();
+      window.URL.revokeObjectURL(blobUrl);
+
+      toast.success(
+        `Export successful! ${checkedItems.length} record${checkedItems.length !== 1 ? "s" : ""} downloaded.`
+      );
       setExportLeadsVisible(false);
     } catch (error) {
-      toast.error("Failed to deduct export credits. Please try again.");
-      console.error("Export credit deduction error:", error);
-      return;
+      clearTimeout(timeoutId);
+      if (error.name === "AbortError") {
+        // User or timeout triggered abort — toast was already shown by the timeout handler
+        console.warn("Export fetch aborted:", error.message);
+      } else {
+        toast.error(error.message || "Failed to export data. Please try again.");
+        console.error("Export error:", error);
+      }
+    } finally {
+      setIsExporting(false);
+      abortRef.current = null;
     }
   };
 
@@ -90,8 +174,10 @@ const Exports = () => {
         </div>
 
         <p className="mb-4 text-gray-600">
-          Please click the button below to start the export. You are exporting 2
-          records. We will email you once the export is completed.
+          You are exporting{" "}
+          <span className="font-semibold text-blue-600">{checkedItems.length}</span>{" "}
+          record{checkedItems.length !== 1 ? "s" : ""} to CSV. Large exports may
+          take a few minutes — please keep this tab open.
         </p>
 
         <div className="mb-4">
@@ -116,24 +202,47 @@ const Exports = () => {
 
         <div className="p-4 mb-4 rounded bg-blue-50">
           <p className="text-sm text-blue-600">
-            Please note: Exporting existing records does not automatically
-            enrich emails and mobile numbers. To enrich your existing records,
-            visit the Search page, select your records, and then click "Enrich."
+            Please note: Exporting existing records does not automatically enrich
+            emails and mobile numbers. To enrich your existing records, visit the
+            Search page, select your records, and click &quot;Enrich.&quot;
           </p>
         </div>
 
         <div className="flex justify-end space-x-4">
           <button
-            className="px-4 py-2 text-gray-700 border rounded-md shadow-sm hover:bg-gray-300"
+            className="px-4 py-2 text-gray-700 border rounded-md shadow-sm hover:bg-gray-300 disabled:opacity-50"
             onClick={() => setExportLeadsVisible(false)}
+            disabled={isExporting}
           >
             Cancel
           </button>
           <button
-            className="px-4 py-2 text-white bg-blue-600 rounded-md hover:bg-blue-700"
+            className="flex items-center gap-2 px-4 py-2 text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
             onClick={exportHandler}
+            disabled={isExporting || checkedItems.length === 0}
           >
-            Export records
+            {isExporting && (
+              <svg
+                className="w-4 h-4 animate-spin"
+                viewBox="0 0 24 24"
+                fill="none"
+              >
+                <circle
+                  className="opacity-25"
+                  cx="12"
+                  cy="12"
+                  r="10"
+                  stroke="currentColor"
+                  strokeWidth="4"
+                />
+                <path
+                  className="opacity-75"
+                  fill="currentColor"
+                  d="M4 12a8 8 0 018-8v8H4z"
+                />
+              </svg>
+            )}
+            {isExporting ? "Exporting…" : "Export records"}
           </button>
         </div>
       </div>

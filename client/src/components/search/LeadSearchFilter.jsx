@@ -18,9 +18,11 @@ const LeadSearchFilter = () => {
     toggleVisibility,
     handleSearchInputChange,
     handleSearchInputKeyPress,
+    handleSearchTrigger,
     filterRef,
     resetFilters,
     totalFiltersApplied,
+    isDataLoading,
   } = useFilterLogic();
 
   const handleSaveSearch = async () => {
@@ -88,6 +90,8 @@ const LeadSearchFilter = () => {
                   onSearchInputKeyPress={(e) =>
                     handleSearchInputKeyPress(e, optionType)
                   }
+                  onSearchTrigger={() => handleSearchTrigger(optionType)}
+                  isDataLoading={isDataLoading}
                   onToggleVisibility={toggleVisibility}
                   onClearAllOptions={clearFilter}
                   onHandleCheckboxChange={handleItemSelect}

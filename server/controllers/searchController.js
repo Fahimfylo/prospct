@@ -5,36 +5,25 @@ const SavedItem = require("../models/SavedItem");
 const List = require("../models/List");
 const redisClient = require("../redisClient.js");
 const { Client } = require('@elastic/elasticsearch');
+const fastCsv = require('fast-csv');
 
-const esClient = new Client({ 
-  node: 'https://75.119.131.143:9200', 
-  auth: { 
-    username: 'elastic', 
-    password: 'kxz97GRgvI6a55f5QjmZ' 
+const esClient = new Client({
+  node: 'https://75.119.131.143:9200',
+  auth: {
+    username: 'elastic',
+    password: 'kxz97GRgvI6a55f5QjmZ'
   },
-  tls: { 
+  tls: {
     rejectUnauthorized: false // MUST be false for self-signed VPS certs
   },
   // CRITICAL: Disable sniffing. It causes a 10s timeout on single-node VPS.
-  sniffOnStart: false, 
+  sniffOnStart: false,
   sniffOnConnectionFault: false,
   maxRetries: 5,
   requestTimeout: 60000 // 60 seconds
 });
 
-// Helper: Build range queries for numeric fields
-const buildRangeQueries = (ranges) =>
-  (ranges || []).map((range) => {
-    const [minStr, maxStr] = range
-      .replace(/and/g, "-")
-      .split("-")
-      .map((s) => s.trim());
-    const rangeQuery = {};
-    if (minStr) rangeQuery.$gte = parseNumber(minStr);
-    if (maxStr) rangeQuery.$lte = parseNumber(maxStr);
-    return rangeQuery;
-  });
-
+// Removed old mongo buildRangeQueries since we use ElasticSearch ranges now
 // Helper: Generate deterministic cache key
 const generateCacheKey = (userId, filters, excludedFilters) => {
   const normalizeObj = (obj) => {
@@ -63,13 +52,13 @@ const searchController = {
       const page = parseInt(filters.currentPage) || parseInt(filters.page) || 1;
 
       // 🔍 DEBUG 1: What did the frontend actually send?
-      //console.log("🔍 [1] RAW FILTERS RECEIVED:", JSON.stringify(filters, null, 2));
+      ////console.log("🛠️ [DEBUG] Incoming filters:", JSON.stringify(filters, null, 2));
 
       // 1. REDIS CACHE CHECK
       const cacheKey = generateCacheKey(userId, filters, excludedFilters);
       const cached = await redisClient.get(cacheKey).catch(() => null);
       if (cached) {
-        //console.log(`⚡ [CACHE HIT] page=${page} | key=${cacheKey.slice(0, 60)}...`);
+        ////console.log(`⚡ [CACHE HIT] page=${page} | key=${cacheKey.slice(0, 60)}...`);
         return res.status(200).json(JSON.parse(cached));
       }
 
@@ -77,58 +66,124 @@ const searchController = {
       const must = [];
       const filter = [];
 
-      const toArray = (val) => {
-        if (!val) return [];
-        const arr = Array.isArray(val) ? val : [val];
-        return arr.filter(v => v && String(v).trim() !== "");
+      const toProperCase = v => String(v).replace(/\b\w/g, c => c.toUpperCase());
+      const toLower = v => String(v).toLowerCase();
+
+      // DYNAMIC FILTER CONFIGURATION
+      const fieldConfig = {
+        countries: { type: 'keyword', transform: toProperCase },
+        emailStatus: { type: 'keyword', transform: toProperCase },
+        gender: { type: 'keyword', transform: toProperCase },
+        city: { type: 'wildcard' }, // Partial match
+        zip: { type: 'wildcard' }, // Partial match
+        seniority: { type: 'keyword', transform: toLower },
+        industry: { type: 'keyword', transform: toLower },
+        jobTitle: { type: 'match_phrase', arrayMode: 'should' },
+        organizationName: { type: 'match_phrase_prefix' },
+        personName: { type: 'match_phrase_prefix' },
+        revenueThousands: { type: 'range' },
+        revenueRange: { type: 'range', esField: 'revenueThousands', divider: 1000 }
       };
 
-      const addTermsFilter = (esField, values) => {
-        const valid = toArray(values);
-        if (valid.length > 0) {
-          filter.push({ terms: { [esField]: valid } });
-        }
-      };
+      Object.entries(filters).forEach(([key, values]) => {
+        const config = fieldConfig[key];
+        if (!config || !values) return;
 
-      // ✅ Use terms on .keyword — exact match, fastest for enum values
-      // Per-field case normalization to match actual stored casing in ES:
-      //   countries, emailStatus, gender → Title Case ("Sweden", "Verified", "Unknown")
-      //   industry, seniority           → lowercase  ("telecommunications", "c_suite")
-      const addKeywordFilter = (esField, values, normalize = v => v) => {
-        const valid = toArray(values).map(normalize);
-        if (valid.length > 0) {
-          filter.push({ terms: { [`${esField}.keyword`]: valid } });
-        }
-      };
+        const validValues = (Array.isArray(values) ? values : [values]).filter(
+          v => v !== undefined && v !== null && String(v).trim() !== ""
+        );
+        if (validValues.length === 0) return;
 
-      const toProperCase = v => v.replace(/\b\w/g, c => c.toUpperCase());
-      const toLower      = v => v.toLowerCase();
-
-      addKeywordFilter("countries",   filters.countries,   toProperCase);
-      addKeywordFilter("emailStatus", filters.emailStatus, toProperCase);
-      addKeywordFilter("gender",      filters.gender,      toProperCase);
-      addKeywordFilter("seniority",   filters.seniority,   toLower);
-      addKeywordFilter("industry",    filters.industry,    toLower);
-
-      // jobTitle: match_phrase on text field for partial/case-insensitive matching
-      const validTitles = toArray(filters.jobTitle);
-      if (validTitles.length > 0) {
-        must.push({
-          bool: {
-            should: validTitles.map(t => ({ match_phrase: { "jobTitle": t } })),
-            minimum_should_match: 1
+        switch (config.type) {
+          case 'keyword': {
+            const processed = config.transform ? validValues.map(config.transform) : validValues;
+            filter.push({ terms: { [`${key}.keyword`]: processed } });
+            break;
           }
-        });
-      }
+          case 'match_phrase': {
+            if (config.arrayMode === 'should') {
+              must.push({
+                bool: {
+                  should: validValues.map(v => ({ match_phrase: { [key]: v } })),
+                  minimum_should_match: 1
+                }
+              });
+            }
+            break;
+          }
+          case 'match_phrase_prefix': {
+            if (validValues[0].length > 2) {
+              must.push({ match_phrase_prefix: { [key]: validValues[0] } });
+            }
+            break;
+          }
+          case 'range': {
+            const esFieldName = config.esField || key;
+            const divider = config.divider || 1;
+            const rangeQueries = validValues.map(range => {
+              if (typeof range === 'object') {
+                const rParams = {};
+                if (range.gte != null) rParams.gte = Number(range.gte) / divider;
+                if (range.lte != null) rParams.lte = Number(range.lte) / divider;
+                if (range.gt != null) rParams.gt = Number(range.gt) / divider;
+                if (range.lt != null) rParams.lt = Number(range.lt) / divider;
+                return { range: { [esFieldName]: rParams } };
+              } else {
+                const cleanStr = String(range).replace(/[\$,€£\s]/g, '').trim();
 
-      if (filters.organizationName && filters.organizationName.length > 2) {
-        must.push({ match_phrase_prefix: { "organizationName": filters.organizationName } });
-      }
+                if (cleanStr.toUpperCase() === 'UNKNOWN') {
+                  // Direct keyword match since the data stores revenueRange string 'Unknown'
+                  return { term: { [`${key}.keyword`]: 'Unknown' } };
+                }
 
-      const validPersonNames = toArray(filters.personName);
-      if (validPersonNames.length > 0 && validPersonNames[0].length > 2) {
-        must.push({ match_phrase_prefix: { "personName": validPersonNames[0] } });
-      }
+                const rParams = {};
+                if (cleanStr.includes('-')) {
+                  const [minStr, maxStr] = cleanStr.split('-');
+                  if (minStr) rParams.gte = parseNumber(minStr) / divider;
+                  if (maxStr) rParams.lte = parseNumber(maxStr) / divider;
+                } else if (cleanStr.startsWith('>=')) {
+                  rParams.gte = parseNumber(cleanStr.slice(2)) / divider;
+                } else if (cleanStr.startsWith('<=')) {
+                  rParams.lte = parseNumber(cleanStr.slice(2)) / divider;
+                } else if (cleanStr.startsWith('>')) {
+                  rParams.gt = parseNumber(cleanStr.slice(1)) / divider;
+                } else if (cleanStr.startsWith('<')) {
+                  rParams.lt = parseNumber(cleanStr.slice(1)) / divider;
+                }
+
+                // Filter out any NaN values that might have squeaked by
+                Object.keys(rParams).forEach(k => {
+                  if (Number.isNaN(rParams[k])) {
+                    delete rParams[k];
+                  }
+                });
+
+                if (Object.keys(rParams).length > 0) {
+                  return { range: { [esFieldName]: rParams } };
+                }
+                return null;
+              }
+            }).filter(Boolean); // Remove null queries
+
+            if (rangeQueries.length > 0) {
+              filter.push({ bool: { should: rangeQueries, minimum_should_match: 1 } });
+            }
+            break;
+          }
+          case 'wildcard': {
+            const wildcardQueries = validValues.map(v => ({
+              wildcard: {
+                [`${key}.keyword`]: {
+                  value: `*${v}*`,
+                  case_insensitive: true
+                }
+              }
+            }));
+            filter.push({ bool: { should: wildcardQueries, minimum_should_match: 1 } });
+            break;
+          }
+        }
+      });
 
       // 🔍 DEBUG 2: What ES query are we actually sending?
       const esQuery = {
@@ -137,9 +192,13 @@ const searchController = {
           filter
         }
       };
+
+      // 🔍 DEBUG 2: Outgoing ES Query Body
+     // //console.log("🛠️ [DEBUG] Constructed ES Query:", JSON.stringify({ query: esQuery }, null, 2));
+
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
-      //console.log(`📄 [PAGINATION] currentPage=${filters.currentPage} → page=${page} | limit=${limit} | from=${(page - 1) * limit}`);
-      //console.log(`🔍 [FILTERS]    viewType=${filters.viewType} | filterClauses=${filter.length} | mustClauses=${must.length}`);
+      ////console.log(`📄 [PAGINATION] currentPage=${filters.currentPage} → page=${page} | limit=${limit} | from=${(page - 1) * limit}`);
+      ////console.log(`🔍 [FILTERS]    viewType=${filters.viewType} | filterClauses=${filter.length} | mustClauses=${must.length}`);
       // ───────────────────────────────────────────────────────────────────────
 
       // 3. EXECUTE ELASTICSEARCH SEARCH
@@ -153,21 +212,24 @@ const searchController = {
       });
 
       const totalHits = esResponse.hits.total.value;
-      const esHits    = esResponse.hits.hits;
+      const esHits = esResponse.hits.hits;
+
+      // 🔍 DEBUG 3: Intercept Incoming ES Response
+      ////console.log(`🛠️ [DEBUG] ES Hits Found: ${totalHits}`);
 
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
-      console.log(`✅ [ES RESULT]  totalHits=${totalHits} | hitsOnPage=${esHits.length} | page=${page}`);
+      ////console.log(`✅ [ES RESULT]  totalHits=${totalHits} | hitsOnPage=${esHits.length} | page=${page}`);
       // ───────────────────────────────────────────────────────────────────────
 
       if (esHits.length === 0) {
-        console.log("⚠️  [ES] 0 hits — filters may be too narrow or field mapping mismatch.");
+        //console.log("⚠️  [ES] 0 hits — filters may be too narrow or field mapping mismatch.");
         return res.status(200).json({ results: [], counts: { total: 0, new: 0, saved: 0, onPage: 0 }, page });
       }
 
       const esIds = esHits.map(hit => hit._id);
 
       // 🔍 DEBUG 4: IDs we're fetching from MongoDB
-      //console.log("🔍 [4] Fetching from MongoDB with IDs (first 3):", esIds.slice(0, 3));
+      ////console.log("🔍 [4] Fetching from MongoDB with IDs (first 3):", esIds.slice(0, 3));
 
       // 4. HYBRID FETCH: Full profile + saved status from MongoDB
       const contacts = await contacts_v5.aggregate([
@@ -203,22 +265,22 @@ const searchController = {
       ]);
 
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
-      console.log(`📦 [MONGO]      returned ${contacts.length} docs for page ${page}`);
+      //console.log(`📦 [MONGO]      returned ${contacts.length} docs for page ${page}`);
       // ───────────────────────────────────────────────────────────────────────
 
       const finalResponse = {
         results: contacts,
         counts: {
-          total:  totalHits,  // all ES matching records  → used by viewType 'total'
-          new:    totalHits,  // net-new pool = ES hits   → used by viewType 'new'
-          saved:  0,          // saved count not tracked in ES → Pagination compat
+          total: totalHits,  // all ES matching records  → used by viewType 'total'
+          new: totalHits,  // net-new pool = ES hits   → used by viewType 'new'
+          saved: 0,          // saved count not tracked in ES → Pagination compat
           onPage: contacts.length
         },
         page
       };
 
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
-      console.log(`🚀 [RESPONSE]   page=${page} | total=${finalResponse.counts.total} | new=${finalResponse.counts.new} | onPage=${finalResponse.counts.onPage}`);
+      //console.log(`🚀 [RESPONSE]   page=${page} | total=${finalResponse.counts.total} | new=${finalResponse.counts.new} | onPage=${finalResponse.counts.onPage}`);
       // ───────────────────────────────────────────────────────────────────────
 
       await redisClient.set(cacheKey, JSON.stringify(finalResponse), { EX: 300 });
@@ -226,6 +288,9 @@ const searchController = {
 
     } catch (error) {
       console.error("❌ Search Error:", error);
+      if (error.meta && error.meta.body && error.meta.body.error) {
+        console.error("🔥 [ES_CLIENT_ERROR] Detailed:", JSON.stringify(error.meta.body.error, null, 2));
+      }
       res.status(500).json({ error: "Search failed", message: error.message });
     }
   },
@@ -247,7 +312,7 @@ const searchController = {
       if (!ids || !Array.isArray(ids)) {
         return res.status(400).json({ error: "IDs array is required" });
       }
-      
+
       const contacts = await contacts_v5.find({ _id: { $in: ids } });
       res.status(200).json(contacts);
     } catch (error) {
@@ -259,41 +324,208 @@ const searchController = {
   findLeads: async (req, res) => {
     try {
       // Placeholder implementation
-      console.log("findLeads called with query:", req.query);
+      //console.log("findLeads called with query:", req.query);
       res.status(200).json({ message: "Find leads endpoint (placeholder)", results: [] });
     } catch (error) {
-       console.error("Error in findLeads:", error);
-       res.status(500).json({ error: "Internal Server Error" });
+      console.error("Error in findLeads:", error);
+      res.status(500).json({ error: "Internal Server Error" });
     }
   },
 
   getFilterCounts: async (req, res) => {
-      try {
-          const { filterType } = req.query; // optional: ?filterType=jobTitle
-          
-          let query = {};
-          if (filterType) {
-              query.filterType = filterType;
-          }
+    try {
+      const { filterType } = req.query; // optional: ?filterType=jobTitle
 
-          const counts = await require("../models/FilterMetadata").find(query)
-            .sort({ count: -1 })
-            .limit(100) // Return top 100 for each or total? Logic depends on UI usage.
-            .lean();
-          
-          // Group by filterType for easier frontend consumption
-          const grouped = counts.reduce((acc, curr) => {
-              if (!acc[curr.filterType]) acc[curr.filterType] = [];
-              acc[curr.filterType].push({ value: curr.value, count: curr.count });
-              return acc;
-          }, {});
-
-          res.status(200).json(grouped);
-      } catch (error) {
-          console.error("Error fetching filter counts:", error);
-          res.status(500).json({ error: "Internal Server Error" });
+      let query = {};
+      if (filterType) {
+        query.filterType = filterType;
       }
+
+      const counts = await require("../models/FilterMetadata").find(query)
+        .sort({ count: -1 })
+        .limit(100) // Return top 100 for each or total? Logic depends on UI usage.
+        .lean();
+
+      // Group by filterType for easier frontend consumption
+      const grouped = counts.reduce((acc, curr) => {
+        if (!acc[curr.filterType]) acc[curr.filterType] = [];
+        acc[curr.filterType].push({ value: curr.value, count: curr.count });
+        return acc;
+      }, {});
+
+      res.status(200).json(grouped);
+    } catch (error) {
+      console.error("Error fetching filter counts:", error);
+      res.status(500).json({ error: "Internal Server Error" });
+    }
+  },
+
+  exportContactsCsv: async (req, res) => {
+    const requestId = `EXPORT-${Date.now()}`;
+    const { ids, exportOption } = req.body;
+    const BATCH_SIZE = 2000;
+
+    // ── Memory helper ────────────────────────────────────────────────────────
+    const memMB = () => {
+      const m = process.memoryUsage();
+      return `heap:${Math.round(m.heapUsed / 1024 / 1024)}MB rss:${Math.round(m.rss / 1024 / 1024)}MB`;
+    };
+
+    //console.log(`\n🔵 [${requestId}] START exportContactsCsv`);
+    //console.log(`   ids.length  : ${Array.isArray(ids) ? ids.length : 'N/A (filter-mode)'}`);
+    //console.log(`   exportOption: ${exportOption}`);
+    //console.log(`   memory START: ${memMB()}`);
+
+    // ── Socket guard: abort ES loop immediately if client disconnects ─────────
+    let clientGone = false;
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        clientGone = true;
+        console.warn(`⚡ [${requestId}] CLIENT DISCONNECTED — aborting export stream`);
+      } else {
+        //console.log(`✅ [${requestId}] Stream delivered successfully.`);
+      }
+    });
+
+    // ── Stream headers + CSV pipe ─────────────────────────────────────────────
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="prospct_export_${Date.now()}.csv"`);
+    res.setHeader('Transfer-Encoding', 'chunked');
+
+    const csvStream = fastCsv.format({ headers: true, writeBOM: true });
+    csvStream.pipe(res);
+
+    // ── Backpressure helper: waits for 'drain' if buffer is full ─────────────
+    const writeRow = (row) =>
+      new Promise((resolve) => {
+        const ok = csvStream.write(row);
+        if (ok) return resolve();
+        csvStream.once('drain', resolve);
+      });
+
+    try {
+      // 1. Build the Elasticsearch query
+      let esQuery = { match_all: {} };
+
+      if (ids && Array.isArray(ids) && ids.length > 0) {
+        esQuery = { terms: { _id: ids } };
+      }
+
+      if (exportOption === 'verified') {
+        esQuery = {
+          bool: {
+            must: [
+              esQuery,
+              { term: { 'person_email_status_cd.keyword': 'verified' } }
+            ]
+          }
+        };
+      }
+
+      // 2. First page (search_after pagination — fastest for bulk export)
+      const tStart = Date.now();
+      //console.log(`   [${requestId}] 🔍 ES search START | ${memMB()}`);
+
+      let response = await esClient.search({
+        index: 'contacts_search',
+        size: BATCH_SIZE,
+        query: esQuery,
+        sort: [{ _doc: 'asc' }],
+        _source: true,
+      });
+
+      let hits = response.hits.hits;
+      let totalStreamed = 0;
+      let batchNum = 0;
+
+      //console.log(`   [${requestId}] 🔍 First page: ${hits.length} hits | ${Date.now() - tStart}ms`);
+
+      // 3. Stream loop: fetch → map 27 fields → write → next batch
+      while (hits && hits.length > 0) {
+
+        if (clientGone) {
+          console.warn(`   [${requestId}] Aborting at batch #${batchNum} — client disconnected`);
+          break;
+        }
+
+        batchNum++;
+        const batchT = Date.now();
+        //console.log(`   [${requestId}] 📦 Batch #${batchNum} | ${hits.length} rows | ${memMB()}`);
+
+        for (const hit of hits) {
+          if (clientGone) break;
+          const s = hit._source || {};
+
+          await writeRow({
+            'First Name':       s.person_first_name                                        || 'N/A',
+            'Last Name':        s.person_last_name                                         || 'N/A',
+            'Full Name':        s.person_name                                              || 'N/A',
+            'Job Title':        s.person_title                                             || 'N/A',
+            'Seniority':        s.seniority                                                || 'N/A',
+            'Email':            s.person_email                                             || 'N/A',
+            'Email Status':     s.person_email_status_cd                                   || 'N/A',
+            'Direct Phone':     s.person_phone                                             || 'N/A',
+            'Person LinkedIn':  s.person_linkedin_url                                      || 'N/A',
+            'Person City':      s.person_location_city                                     || 'N/A',
+            'Person State':     s.person_location_state                                    || 'N/A',
+            'Person Country':   s.person_location_country                                  || 'N/A',
+            'Gender':           s.gender                                                   || 'N/A',
+            'Company Name':     s.organization_name                                        || 'N/A',
+            'Company Website':  s.organization_website_url                                 || 'N/A',
+            'Company LinkedIn': s.organization_linkedin_url                                || 'N/A',
+            'Industry':         s.industry                                                 || 'N/A',
+            'Sub-Industry':     s.organization_industry                                    || 'N/A',
+            'Employee Count':   s.organization_num_current_employees                       || 'N/A',
+            'Revenue Range':    s.revenueRange || s.organization_revenue_range             || 'N/A',
+            'Company City':     s.organization_location_city                               || 'N/A',
+            'Company State':    s.organization_location_state                              || 'N/A',
+            'Company Country':  s.organization_location_country                            || 'N/A',
+            'Zip Code':         s.organization_location_postal_code                        || 'N/A',
+            'Founded Year':     s.organization_founded_year                                || 'N/A',
+            'Technologies':     Array.isArray(s.technologies) ? s.technologies.join(', ') : (s.technologies || 'N/A'),
+            'Company Overview': s.organization_short_description                           || 'N/A',
+          });
+        }
+
+        totalStreamed += hits.length;
+        //console.log(`   [${requestId}] Batch #${batchNum} done in ${Date.now() - batchT}ms | total: ${totalStreamed}`);
+
+        if (clientGone) break;
+
+        // Pull next page via search_after
+        const lastHit = hits[hits.length - 1];
+        const t2 = Date.now();
+
+        response = await esClient.search({
+          index: 'contacts_search',
+          size: BATCH_SIZE,
+          query: esQuery,
+          sort: [{ _doc: 'asc' }],
+          search_after: lastHit.sort,
+          _source: true,
+        });
+
+        //console.log(`   [${requestId}] ⏱  search_after: ${Date.now() - t2}ms | next: ${response.hits.hits.length} | ${memMB()}`);
+        hits = response.hits.hits;
+      }
+
+      //console.log(`✅ [${requestId}] DONE | rows: ${totalStreamed} | elapsed: ${Date.now() - tStart}ms | ${memMB()}`);
+
+    } catch (error) {
+      console.error(`\n🔴 [${requestId}] EXPORT ERROR`);
+      console.error(`   message : ${error.message}`);
+      console.error(`   code    : ${error.code}  syscall: ${error.syscall}`);
+      console.error(`   stack   :\n`, error.stack);
+
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Export stream failed', message: error.message });
+      }
+    } finally {
+      // Always end the CSV stream — success, error, or client abort
+      csvStream.end();
+    }
   },
 };
 
 module.exports = searchController;
+

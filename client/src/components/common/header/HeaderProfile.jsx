@@ -12,8 +12,6 @@ import useStore from "../../../store/store";
 import CreditBar from "./CreditBar";
 import { logout } from "../../../utils/authServices";
 import { Link, useNavigate } from "react-router-dom";
-import axios from "axios";
-import Cookies from "js-cookie";
 import API_CONFIG from "../../../utils/apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
@@ -24,11 +22,13 @@ function HeaderProfile({ setProfileVisible }) {
   const [isWorkspaceOptionsVisible, setWorkspaceOptionsVisible] =
     useState(false);
 
-  const { emailCredits, phoneCredits, verificationCredits } = user?.credits;
-
-  const plan = user?.plan.name;
-
   const profileRef = useRef(null);
+
+  // ✅ SAFE DATA EXTRACTION
+  const emailCredits = user?.credits?.emailCredits;
+  const phoneCredits = user?.credits?.phoneCredits;
+  const verificationCredits = user?.credits?.verificationCredits;
+  const plan = user?.plan?.name || "Free Plan";
 
   const toggleWorkspaceOptions = () => {
     setWorkspaceOptionsVisible(!isWorkspaceOptionsVisible);
@@ -38,10 +38,11 @@ function HeaderProfile({ setProfileVisible }) {
     { name: "Account", path: "/dashboard" },
     { name: "Help & Support", path: "https://prospct.io/help-center-support/" },
   ];
+
   const handleLogout = async () => {
     try {
       await logout();
-      setIsLoggedIn();
+      setIsLoggedIn(false);
       setUser(null);
       navigate("/login");
     } catch (error) {
@@ -67,15 +68,25 @@ function HeaderProfile({ setProfileVisible }) {
     };
   }, [setProfileVisible]);
 
+  // ✅ Prevent crash before user loads
+  if (!user) {
+    return (
+      <section className="fixed z-50 top-14 md:right-0 bottom-0 h-[460px] w-64 bg-white flex items-center justify-center shadow-lg border border-gray-300 rounded-md">
+        <div className="text-sm text-gray-500">Loading...</div>
+      </section>
+    );
+  }
+
   return (
     <section
       ref={profileRef}
       id="profile-section"
-      className="fixed z-50 top-14 left:0 md:right-0 bottom-0 h-[460px] w-64 bg-white text-gray-700  flex flex-col rounded-md shadow-lg transition-transform duration-300 ease-out border border-gray-300"
+      className="fixed z-50 top-14 md:right-0 bottom-0 h-[460px] w-64 bg-white text-gray-700 flex flex-col rounded-md shadow-lg transition-transform duration-300 ease-out border border-gray-300"
     >
+      {/* Workspace Options Popup */}
       <div
         id="profile-switch-workspace-options"
-        className={`absolute top-64 right-64 w-48 h-40 z-50 bg-white rounded-md  shadow-md ${
+        className={`absolute top-64 right-64 w-48 h-40 z-50 bg-white rounded-md shadow-md ${
           isWorkspaceOptionsVisible ? "" : "hidden"
         }`}
       >
@@ -85,9 +96,13 @@ function HeaderProfile({ setProfileVisible }) {
         >
           <div className="font-semibold text-blue-500">All Workspaces</div>
         </div>
+
         <div className="flex items-center justify-between h-12 p-4 cursor-pointer hover:bg-gray-100">
-          <div>{user?.firstName + " " + user?.lastName}</div>
+          <div>
+            {user?.firstName} {user?.lastName}
+          </div>
         </div>
+
         <div className="flex items-center justify-between h-12 p-4 cursor-pointer hover:bg-gray-100">
           <div className="flex items-center text-blue-500">
             <Plus className="mr-2 text-sm" />
@@ -96,34 +111,32 @@ function HeaderProfile({ setProfileVisible }) {
         </div>
       </div>
 
+      {/* Credits Section */}
       <div className="px-5 pt-5 pb-2 bg-gray-100 profile-section-inner rounded-b-md">
         <div className="flex justify-between mb-2">
           <div>{plan}</div>
         </div>
 
-        {/* Email credits  */}
-
         <CreditBar
           label="Email credits"
-          currentCredits={emailCredits.current}
-          maxCredits={emailCredits.max}
+          currentCredits={emailCredits?.current || 0}
+          maxCredits={emailCredits?.max || 0}
         />
 
-        {/* Phone Credits  */}
         <CreditBar
           label="Phone Credits"
-          currentCredits={phoneCredits.current}
-          maxCredits={phoneCredits.max}
+          currentCredits={phoneCredits?.current || 0}
+          maxCredits={phoneCredits?.max || 0}
         />
 
-        {/* Export Credits  */}
         <CreditBar
           label="Email Verification Credits"
-          currentCredits={verificationCredits.current}
-          maxCredits={verificationCredits.max}
+          currentCredits={verificationCredits?.current || 0}
+          maxCredits={verificationCredits?.max || 0}
         />
 
         <div className="mb-4 text-xs">Monthly credits reset in a month.</div>
+
         <button
           className="w-full py-1 text-sm text-white bg-blue-500 rounded-sm hover:bg-blue-600"
           onClick={() => navigate("/plans-and-billings")}
@@ -132,6 +145,7 @@ function HeaderProfile({ setProfileVisible }) {
         </button>
       </div>
 
+      {/* Menu Section */}
       <div className="pt-0">
         <div
           className="flex items-center justify-between px-5 py-4 bg-white border-t border-gray-200 cursor-pointer hover:bg-gray-100"
@@ -142,7 +156,7 @@ function HeaderProfile({ setProfileVisible }) {
               Create or switch workspaces
             </div>
             <div className="font-semibold">
-              {user?.firstName + " " + user?.lastName}
+              {user?.firstName} {user?.lastName}
             </div>
           </div>
           <ChevronRight className="text-gray-400" />
@@ -151,7 +165,7 @@ function HeaderProfile({ setProfileVisible }) {
         {options.map((option, index) => (
           <Link
             key={index}
-            to={option.path}  // Each option has its own unique path
+            to={option.path}
             className="flex items-center justify-between px-5 py-3 text-sm bg-white border-t border-gray-200 cursor-pointer hover:bg-gray-100"
           >
             <div className="flex items-center">
@@ -160,11 +174,12 @@ function HeaderProfile({ setProfileVisible }) {
             </div>
           </Link>
         ))}
+
         <div
           className="flex items-center justify-between px-5 py-3 text-sm bg-white border-t border-gray-200 cursor-pointer hover:bg-gray-100"
           onClick={handleLogout}
         >
-          <p type="submit" className="flex items-center">
+          <p className="flex items-center">
             {getIcon("Log out")}
             Log Out
           </p>

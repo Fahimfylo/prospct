@@ -1,27 +1,28 @@
 import MainLayout from "../../components/layout/MainLayout";
 import CreditsSlider from "../../components/plans-and-billings/CreditsSlider";
-import PackageFeatures from "../../components/plans-and-billings/PackageFeatures";
 import PackageSection from "../../components/plans-and-billings/PackageSection";
 import CreditSummary from "../../components/plans-and-billings/CreditSummary";
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import CheckoutModal from "../../components/plans-and-billings/CheckoutModal";
 import CustomPlanCard from "../../components/plans-and-billings/CustomPlanCard";
 import LoadingSpinner from "../../components/plans-and-billings/LoadingSpinner";
-import useFetchPackages from "../../hooks/useFetchPackages";
-import useCheckout from "../../hooks/useCheckout";
 import PayProCheckoutModal from "../../components/plans-and-billings/PayProCheckoutModal";
 import axios from "axios";
 import Cookies from "js-cookie";
+import useCheckout from "../../hooks/useCheckout";
+import API_CONFIG from "../../utils/apiConstant";
 
 export default function BillingPage() {
+  const [plans, setPlans] = useState([]);
+  const [selectedPlan, setSelectedPlan] = useState(null);
+  const [isAnnually, setIsAnnually] = useState(false);
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [payableAmount, setPayableAmount] = useState(0);
-  const [isAnnually, setIsAnnually] = useState(false);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
 
   const [couponCode, setCouponCode] = useState("");
   const [coupon, setCoupon] = useState(null);
-  const [loading, setLoading] = useState(false);
-  const [error, setError] = useState(null);
   const [isDiscountApplied, setIsDiscountApplied] = useState(false);
 
   const [additionalCredits, setAdditionalCredits] = useState({
@@ -29,30 +30,42 @@ export default function BillingPage() {
     price: 0,
   });
 
-  const [isLoading, setIsLoading] = useState(false);
+  const BASE_URL = API_CONFIG.API_ENDPOINT;
 
-  const { plans, selectedPlan, setSelectedPlan } = useFetchPackages(
-    isAnnually,
-    setIsLoading,
-  );
+  // Fetch plans only ONCE on component mount
+  useEffect(() => {
+    const fetchPlans = async () => {
+      setLoading(true);
+      try {
+        const token = Cookies.get("accessToken");
+        if (!token) throw new Error("No token found. Please login.");
 
-  const {
-    handleFastSpringCheckout,
-    handleStripeCheckout,
-    handlePerfectMoneyCheckout,
-    handlePayProGlobal,
-    handleHeleketCheckout, // ✅ redirect type
-    isPayProModalOpen,
-    setIsPayProModalOpen,
-    payProCheckoutUrl,
-  } = useCheckout({
-    selectedPlan,
-    additionalCredits,
-    payableAmount,
-    isAnnually,
-    setIsLoading,
-    coupon,
-  });
+        const response = await axios.get(`${BASE_URL}/api/plans`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        const fetchedPlans = response.data.plans || [];
+        setPlans(fetchedPlans);
+
+        if (fetchedPlans.length > 0) {
+          const firstPlan = fetchedPlans[0];
+          setSelectedPlan(firstPlan);
+          // Initial price setting (defaults to monthly)
+          setPayableAmount(firstPlan.pricing.monthly.price);
+        }
+      } catch (err) {
+        setError(
+          err?.response?.data?.message ||
+            err.message ||
+            "Error fetching plans.",
+        );
+      } finally {
+        setLoading(false);
+      }
+    };
+
+    fetchPlans();
+  }, [BASE_URL]);
 
   const updatePayableAmount = (plan, annually) => {
     if (plan) {
@@ -60,6 +73,10 @@ export default function BillingPage() {
         ? plan.pricing.yearly.price
         : plan.pricing.monthly.price;
       setPayableAmount(amount);
+      // Reset coupon if billing cycle changes to avoid calculation errors
+      setIsDiscountApplied(false);
+      setCoupon(null);
+      setCouponCode("");
     }
   };
 
@@ -70,29 +87,9 @@ export default function BillingPage() {
 
   const handleBillingCycleChange = (annually) => {
     setIsAnnually(annually);
-    updatePayableAmount(selectedPlan, annually);
-  };
-
-  // ✅ Correct checkout routing per gateway type
-  const handleCheckout = (method) => {
-    if (
-      method === "Paypal" ||
-      method === "Amazon Pay" ||
-      method === "Google Pay" ||
-      method === "Credit/Debit Card"
-    ) {
-      handleFastSpringCheckout();
-    } else if (method === "Perfect Money") {
-      handlePerfectMoneyCheckout();
-    } else if (method === "Credit/Debit Card (alternative)") {
-      handleStripeCheckout();
-    } else if (method === "Pay Pro Global") {
-      handlePayProGlobal(); // modal iframe
-    } else if (method === "Heleket") {
-      handleHeleketCheckout(); // full redirect
+    if (selectedPlan) {
+      updatePayableAmount(selectedPlan, annually);
     }
-
-    setIsModalOpen(false);
   };
 
   const handleInputChange = (event) => {
@@ -105,38 +102,34 @@ export default function BillingPage() {
     event.preventDefault();
     setCoupon(null);
     setError(null);
-    setLoading(true);
 
     if (!couponCode) {
       setError("Please enter a coupon code");
-      setLoading(false);
       return;
     }
 
     if (isDiscountApplied) {
       setError("Discount has already been applied");
-      setLoading(false);
       return;
     }
 
     try {
       const token = Cookies.get("accessToken");
       const response = await axios.get(
-        `http://localhost:5000/api/coupons/code/${couponCode}`,
+        `${BASE_URL}/api/coupons/code/${couponCode}`,
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
       const fetchedCoupon = response.data.coupon;
+      if (fetchedCoupon && fetchedCoupon.discountAmount) {
+        const currentBasePrice = isAnnually
+          ? selectedPlan.pricing.yearly.price
+          : selectedPlan.pricing.monthly.price;
 
-      if (fetchedCoupon && fetchedCoupon?.discountAmount) {
-        setPayableAmount((prevAmount) =>
-          parseFloat(
-            Math.max(
-              0,
-              prevAmount * ((100 - fetchedCoupon.discountAmount) / 100),
-            ),
-          ).toFixed(2),
-        );
+        const discountedPrice =
+          currentBasePrice * ((100 - fetchedCoupon.discountAmount) / 100);
+
+        setPayableAmount(parseFloat(Math.max(0, discountedPrice).toFixed(2)));
         setCoupon(fetchedCoupon);
         setIsDiscountApplied(true);
       } else {
@@ -144,33 +137,98 @@ export default function BillingPage() {
       }
     } catch (err) {
       setCoupon(null);
-      const errorMessage =
-        err.response?.data?.message || "Error fetching coupon";
-      setError(errorMessage);
-    } finally {
-      setLoading(false);
+      setError(err.response?.data?.message || "Error fetching coupon");
     }
+  };
+
+  const {
+    handleFastSpringCheckout,
+    handleStripeCheckout,
+    handlePerfectMoneyCheckout,
+    handlePayProGlobal,
+    handleHeleketCheckout,
+    isPayProModalOpen,
+    setIsPayProModalOpen,
+    payProCheckoutUrl,
+  } = useCheckout({
+    selectedPlan,
+    additionalCredits,
+    payableAmount,
+    isAnnually,
+    setIsLoading: setLoading,
+    coupon,
+  });
+
+  const handleCheckout = (method) => {
+    const fastSpringMethods = [
+      "Paypal",
+      "Amazon Pay",
+      "Google Pay",
+      "Credit/Debit Card",
+    ];
+    if (fastSpringMethods.includes(method)) {
+      handleFastSpringCheckout();
+    } else if (method === "Perfect Money") {
+      handlePerfectMoneyCheckout();
+    } else if (method === "Credit/Debit Card (alternative)") {
+      handleStripeCheckout();
+    } else if (method === "Pay Pro Global") {
+      handlePayProGlobal();
+    } else if (method === "Heleket") {
+      handleHeleketCheckout();
+    }
+    setIsModalOpen(false);
   };
 
   return (
     <MainLayout>
       <section className="box-border flex flex-col w-full min-h-full bg-gray-100 py-14">
-        <div className="container relative w-full bg-white border border-gray-300 rounded-lg mb-22">
-          <div className="py-6 text-xl font-semibold text-gray-900 border-b px-7">
-            Choose your plan
+        <div className="container relative w-full bg-white border-t border-gray-300 mb-22">
+          <div className="flex flex-col md:flex-row justify-between items-center py-6 border-b px-7 gap-4">
+            <div className="text-xl font-semibold text-gray-900">
+              Choose your plan
+            </div>
+
+            <div className="flex items-center gap-3">
+              <span
+                className={`text-sm font-medium ${!isAnnually ? "text-gray-800" : "text-gray-600"}`}
+              >
+                Monthly
+              </span>
+              <button
+                type="button"
+                onClick={() => handleBillingCycleChange(!isAnnually)}
+                className="relative inline-flex h-6 w-11 items-center rounded-full bg-blue-400 transition-colors focus:outline-none"
+              >
+                <span
+                  className={`${isAnnually ? "translate-x-6" : "translate-x-1"} inline-block h-4 w-4 transform rounded-full bg-white transition-transform shadow-sm`}
+                />
+              </button>
+              <span
+                className={`text-sm font-medium ${isAnnually ? "text-gray-800" : "text-gray-600"}`}
+              >
+                Annual
+              </span>
+            </div>
           </div>
 
-          {isLoading ? (
-            <LoadingSpinner isLoading={isLoading} />
+          {loading ? (
+            <div className="py-20">
+              <LoadingSpinner isLoading={loading} />
+            </div>
           ) : (
             <>
-              <PackageSection
-                plans={plans}
-                selectedPlan={selectedPlan}
-                setSelectedPlan={handlePlanSelection}
-                isAnnually={isAnnually}
-                setIsAnnually={handleBillingCycleChange}
-              />
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-4 py-10 mb-5 gap-6 px-4">
+                {plans?.slice(0, 4).map((plan) => (
+                  <PackageSection
+                    key={plan._id}
+                    packageData={plan}
+                    annually={isAnnually}
+                    isSelected={selectedPlan?._id === plan._id}
+                    onClick={() => handlePlanSelection(plan)}
+                  />
+                ))}
+              </div>
 
               <CreditsSlider
                 basePlanPrice={
@@ -192,9 +250,8 @@ export default function BillingPage() {
                 selectedPlan={selectedPlan}
                 additionalCredits={additionalCredits}
               />
+
               <CustomPlanCard />
-              
-              <PackageFeatures price={payableAmount} />
             </>
           )}
         </div>
@@ -216,7 +273,6 @@ export default function BillingPage() {
           coupon={coupon}
         />
 
-        {/* Only PayPro uses modal */}
         <PayProCheckoutModal
           isOpen={isPayProModalOpen}
           checkoutUrl={payProCheckoutUrl}

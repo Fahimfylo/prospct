@@ -36,6 +36,8 @@ import AdminDashboard from "./components/admin/dashboard/AdminDashboard";
 import AdminLogin from "./pages/auth/AdminLogin";
 import AdminUsers from "./components/admin/users/AdminUsers";
 import ViewUsers from "./components/admin/users/ViewUsers";
+import JoinTeam from "../src/pages/dashboard/JoinTeam";
+
 import UpdateUser from "./components/admin/users/UpdateUser";
 import AddUser from "./components/admin/users/AddUser";
 import ViewAdmins from "./components/admin/admin/ViewAdmins";
@@ -88,6 +90,7 @@ function App() {
               transition={Bounce}
             />
             <Routes>
+              <Route path="/team/join/:token" element={<JoinTeam />} />
               <Route element={<AuthorizedRoute />}>
                 <Route path="/register" element={<Register />} />
                 <Route path="/login" element={<Login />} />

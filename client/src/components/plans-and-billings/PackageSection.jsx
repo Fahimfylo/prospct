@@ -1,83 +1,108 @@
-import CustomPlanCard from "./CustomPlanCard";
-import PackageCard from "./PackageCard";
+import { IoCheckmark } from "react-icons/io5";
 
 export default function PackageSection({
-  plans,
-  selectedPlan,
-  setSelectedPlan,
-  isAnnually,
-  setIsAnnually,
+  packageData,
+  annually,
+  isSelected,
+  onClick,
 }) {
-  const handleCardClick = (plan) => {
-    if (selectedPlan && selectedPlan._id === plan._id) {
-      setSelectedPlan(null);
-    } else {
-      setSelectedPlan(plan);
-    }
-  };
+  if (!packageData) return null;
 
-  const handleToggle = () => {
-    setIsAnnually(!isAnnually);
-  };
+  const { name, pricing, features } = packageData;
+
+  const displayPrice = annually
+    ? pricing?.yearly?.price || 0
+    : pricing?.monthly?.price || 0;
+
+  const billingCycle = annually ? "/year" : "/month";
+
+  // Build a clean, formatted feature list based on your DB structure
+  const featureList = [];
+
+  if (features) {
+    // 1. Add formatted Core Credits
+    if (features.emailCredits?.max > 0) {
+      featureList.push(
+        `${features.emailCredits.max.toLocaleString()} Valid Emails`,
+      );
+    }
+    if (features.verificationCredits?.max > 0) {
+      featureList.push(
+        `${features.verificationCredits.max.toLocaleString()} Verifications`,
+      );
+    }
+    if (features.phoneCredits?.max > 0) {
+      featureList.push(
+        `${features.phoneCredits.max.toLocaleString()} Phone Credits`,
+      );
+    }
+
+    // 2. Add Boolean features with clean labels
+    if (features.apiAccess) featureList.push("Full API Access");
+    if (features.prioritySupport) featureList.push("Priority Support");
+
+    // 3. Add Custom Features from the Array (This solves your specific requirement)
+    if (Array.isArray(features.customFeatures)) {
+      features.customFeatures.forEach((item) => {
+        if (item && item.trim() !== "") {
+          featureList.push(item);
+        }
+      });
+    }
+  }
 
   return (
-    <div className="w-[calc(100%-60px)] mx-auto pb-5">
-      <div className="flex items-center justify-end h-6 my-6 rounded plan-billing-selection">
-        <div className="flex items-center justify-center">
-          <div
-            className={`${
-              isAnnually ? "text-gray-500" : "text-blue-600"
-            } text-sm font-semibold mr-2`}
-          >
-            Monthly
-          </div>
+    <div
+      onClick={onClick}
+      className={`flex flex-col h-full mx-auto p-8 cursor-pointer transition-all duration-200 border rounded-md shadow-sm hover:shadow-md ${
+        isSelected
+          ? "border-blue-400 ring-1 ring-blue-600 bg-blue-50/30"
+          : "border-gray-200 bg-white"
+      }`}
+    >
+      {/* Name & Pricing */}
+      <h2 className="text-blue-600 font-semibold text-xl mb-2 text-left uppercase tracking-tight">
+        {name}
+      </h2>
 
-          <button
-            type="button"
-            className={`relative w-10 h-5 rounded-full transition-all duration-300 ${
-              isAnnually ? "bg-blue-600" : "bg-gray-300"
-            }`}
-            onClick={handleToggle}
-          >
-            <span
-              className={`absolute top-0.5 left-0.5 w-4 h-4 bg-white rounded-full shadow-md transition-transform duration-300 transform ${
-                isAnnually ? "translate-x-5" : "translate-x-0"
-              }`}
-            />
-            <span className="sr-only">
-              {isAnnually ? "Annually" : "Monthly"}
-            </span>
-          </button>
-
-          <div
-            className={`${
-              isAnnually ? "text-blue-600" : "text-gray-500"
-            } text-sm font-semibold ml-2`}
-          >
-            Annual billing
-          </div>
-        </div>
-        {isAnnually ? (
-          <div className="flex items-center justify-center h-6 px-2 ml-3 text-xs font-semibold text-white bg-yellow-500 rounded-md">
-            Save -30%
-          </div>
-        ) : null}
+      <div className="flex items-baseline gap-1 mb-4 text-left">
+        <span className="text-4xl font-bold text-gray-900">
+          ${displayPrice}
+        </span>
+        <span className="text-gray-500 font-medium text-sm">
+          {billingCycle}
+        </span>
       </div>
 
-      <div className="grid justify-center grid-cols-1 gap-4 md:grid-cols-2 lg:grid-cols-3 xl:grid-cols-4 plan-billing-packages">
-        {plans.map((plan) => (
-          <PackageCard
-            key={plan._id}
-            title={plan.name}
-            emails={plan.features.emailCredits.max}
-            verifications={plan.features.verificationCredits.max}
-            price={plan.pricing.monthly.price}
-            annualPrice={plan.pricing.yearly.price}
-            annually={isAnnually}
-            isSelected={selectedPlan && selectedPlan._id === plan._id}
-            onClick={() => handleCardClick(plan)}
-          />
-        ))}
+      {/* Action Button */}
+      <div className="flex justify-center mb-8">
+        <button
+          className={`w-full py-3 px-6 rounded-lg font-semibold transition-colors text-sm ${
+            isSelected
+              ? "bg-blue-600 text-white hover:bg-blue-700"
+              : "bg-gray-100 text-gray-800 hover:bg-gray-200"
+          }`}
+        >
+          {isSelected ? "Current Selection" : "Subscribe"}
+        </button>
+      </div>
+
+      {/* Dynamic Feature List */}
+      <div className="space-y-4 text-left mt-auto">
+        <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
+          What's included:
+        </p>
+        <ul className="space-y-3">
+          {featureList.map((feature, index) => (
+            <li
+              key={index}
+              className="flex items-start text-gray-700 font-medium"
+            >
+              <IoCheckmark className="w-4 h-4 mr-3 text-blue-600 flex-shrink-0 mt-0.5" />
+              <span className="text-sm leading-tight">{feature}</span>
+            </li>
+          ))}
+        </ul>
       </div>
     </div>
   );

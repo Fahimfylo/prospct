@@ -91,14 +91,6 @@ const filterList = (lists) => [
     hasSearch: true,
   },
   {
-    id: 9,
-    label: "Gender",
-    optionsList: ["Male", "Female", "Other"],
-    optionType: "gender",
-    icon: Users,
-    hasSearch: true,
-  },
-  {
     id: 10,
     label: "Employees",
     optionsList: employeeRange,
