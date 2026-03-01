@@ -12,10 +12,10 @@ import { useMutation } from "@tanstack/react-query";
 import { saveItemToDatabase } from "../../api/mutation";
 import { deductCredits } from "../../api/mutation";
 import { toast } from "react-toastify";
-import { exportToCSV } from "../../utils/export";
 import { fetchItemDetails } from "../../utils/dataService";
 import DropdownList from "./DropdownList";
 import useLists from "../../hooks/useList";
+import logger from "../../utils/logger";
 
 export default function SaveLeads() {
   const {
@@ -50,14 +50,14 @@ export default function SaveLeads() {
       setIncludeMobileAndDirect(false);
     },
     onError: (error) => {
-      console.error("Error:", error);
+      logger.error("SaveMutation failed", error, { items: getFilteredItemIds(), lists: selectedList });
     },
   });
 
   const deductCreditMutation = useMutation({
     mutationFn: deductCredits,
     onError: (error) => {
-      console.error("Error:", error);
+      logger.error("DeductCreditMutation failed", error, { items: getFilteredItemIds() });
     },
   });
 
@@ -128,12 +128,40 @@ export default function SaveLeads() {
               type: "export",
               quantity: filteredCheckedItems.length,
             });
-            // Proceed with export if credit deduction is successful
-            const item = await fetchItemDetails(itemId);
-            exportToCSV(item);
+            
+            // Stream the CSV Securely from Backend
+            const token = localStorage.getItem("accessToken");
+            const response = await fetch(`${import.meta.env.VITE_API_ENDPOINT}/api/search/export`, {
+              method: "POST",
+              headers: {
+                "Content-Type": "application/json",
+                "Authorization": `Bearer ${token}`
+              },
+              body: JSON.stringify({
+                ids: itemId, // Pass the selected IDs
+                exportOption: isCheckedVerifiedEmail ? "verified" : "all"
+              })
+            });
+
+            if (!response.ok) {
+              if (response.status === 401) {
+                  throw new Error("Session expired or invalid token. Please login again.");
+              }
+              throw new Error(`Export failed: ${response.statusText}`);
+            }
+
+            const blob = await response.blob();
+            const url = window.URL.createObjectURL(blob);
+            const a = document.createElement("a");
+            a.href = url;
+            a.download = `prospct_export_${new Date().getTime()}.csv`;
+            document.body.appendChild(a);
+            a.click();
+            a.remove();
+            window.URL.revokeObjectURL(url);
           } catch (error) {
-            toast.error("Failed to deduct export credits. Please try again.");
-            console.error("Export credit deduction error:", error);
+            toast.error(error.message || "Failed to perform combined export.");
+            logger.error("Export credit deduction or stream error:", error);
             return;
           }
         }
@@ -141,7 +169,7 @@ export default function SaveLeads() {
         // Handle general credit deduction error gracefully
         const errMsg = error.response?.data?.message || error.response?.data?.error || error.message || "Credit deduction error";
         toast.error(errMsg);
-        console.error("Credit deduction error:", error);
+        logger.error("Deduct credit failed inside handleSaveItems", error, { emailCredits, phoneCredits });
         return; // Stop further processing
       }
 
@@ -153,7 +181,7 @@ export default function SaveLeads() {
     } catch (error) {
       const errMsg = error.response?.data?.message || error.response?.data?.error || error.message || "Failed to save items";
       toast.error(errMsg);
-      console.error("Error:", error);
+      logger.error("Final catch block in handleSaveItems triggered", error, { itemId, selectedList });
     }
   };
 
