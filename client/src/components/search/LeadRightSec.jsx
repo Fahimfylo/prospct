@@ -52,7 +52,7 @@ const LeadRightSec = ({
   setHoveredProfile,
   setDataItem,
 }) => {
-  const { filters, excludedFilters, totalFiltersApplied, setIsDataLoading } = useStore();
+  const { filters, excludedFilters, totalFiltersApplied, setIsDataLoading, setInitialFilters } = useStore();
   const [visibleEmails, setVisibleEmails] = useState({});
   const [visiblePhoneNumber, setVisiblePhoneNumber] = useState({});
   const [loadingItemId, setLoadingItemId] = useState(null);
@@ -72,6 +72,21 @@ const LeadRightSec = ({
   useEffect(() => {
     setIsDataLoading(isLoading);
   }, [isLoading, setIsDataLoading]);
+
+  // Read shareState from URL on mount and initialize filters
+  useEffect(() => {
+    const shareState = searchParams.get("shareState");
+    if (shareState) {
+      try {
+        const decodedState = JSON.parse(decodeURIComponent(atob(shareState)));
+        if (decodedState.filters || decodedState.excludedFilters) {
+          setInitialFilters(decodedState.filters || {}, decodedState.excludedFilters || {});
+        }
+      } catch (error) {
+        console.error("Failed to parse shared state from URL:", error);
+      }
+    }
+  }, []); // Only run once on mount
 
   // Format contacts using the data mapping layer
   const formattedContacts = data?.results ? formatContacts(data.results) : [];
