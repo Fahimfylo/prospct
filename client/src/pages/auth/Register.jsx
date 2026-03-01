@@ -7,7 +7,7 @@ import { registerUser } from "../../api/mutation";
 import { toast } from "react-toastify";
 import BeatLoader from "react-spinners/BeatLoader";
 import axios from "axios";
-import Cookies from "js-cookie";
+
 import API_CONFIG from "../../utils/apiConstant";
 import { GoogleLogin } from "@react-oauth/google";
 import useStore from "../../store/store";
@@ -76,7 +76,7 @@ export default function Register() {
       const { accessToken, user } = res.data;
 
       if (res.status === 200) {
-        Cookies.set("accessToken", accessToken, { expires: 8 });
+        localStorage.setItem("accessToken", accessToken);
         setUser(user);
         setIsLoggedIn(true);
         toast.success("Welcome back");

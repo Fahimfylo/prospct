@@ -4,7 +4,7 @@ import { FaUser } from "react-icons/fa";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import axios from "axios";
-import Cookies from "js-cookie";
+
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
 import { GoogleLogin } from "@react-oauth/google";
@@ -42,7 +42,7 @@ export default function LoginPage() {
       const { accessToken, user } = response.data;
 
       if (response.status === 200) {
-        Cookies.set("accessToken", accessToken, { expires: 8 });
+        localStorage.setItem("accessToken", accessToken);
         setUser(user);
         setIsLoggedIn(true);
         toast.success("Welcome back");
@@ -69,7 +69,7 @@ export default function LoginPage() {
       const { accessToken, user } = res.data;
 
       if (res.status === 200) {
-        Cookies.set("accessToken", accessToken, { expires: 8 });
+        localStorage.setItem("accessToken", accessToken);
         setUser(user);
         setIsLoggedIn(true);
         toast.success("Welcome back");

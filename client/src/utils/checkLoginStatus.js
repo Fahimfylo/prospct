@@ -1,5 +1,5 @@
 import axios from "axios";
-import Cookies from "js-cookie";
+
 import useStore from "../store/store";
 import API_CONFIG from "./apiConstant";
 
@@ -7,7 +7,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 const checkLoginStatus = async () => {
   const { setIsLoggedIn, setUser } = useStore.getState();
-  const accessToken = Cookies.get("accessToken");
+  const accessToken = localStorage.getItem("accessToken");
 
   if (!accessToken) {
     setIsLoggedIn(false);
@@ -31,13 +31,13 @@ const checkLoginStatus = async () => {
     } else {
       setIsLoggedIn(false);
       setUser(null);
-      Cookies.remove("accessToken");
+      localStorage.removeItem("accessToken");
     }
   } catch (error) {
     console.error("Error checking token validity:", error);
     setIsLoggedIn(false);
     setUser(null);
-    Cookies.remove("accessToken");
+    localStorage.removeItem("accessToken");
   }
 };
 

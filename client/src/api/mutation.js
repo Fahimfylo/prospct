@@ -1,6 +1,6 @@
 // src/api/mutations.js
 import axios from "axios";
-import Cookies from "js-cookie";
+
 import API_CONFIG from "../utils/apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
@@ -32,7 +32,7 @@ export const saveItemToDatabase = async ({ savedItems, listNames = [] }) => {
     {
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${Cookies.get("accessToken")}`,
+        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
       },
     }
   );
@@ -53,7 +53,7 @@ export const deductCredits = async ({ type, quantity }) => {
       {
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${Cookies.get("accessToken")}`,
+          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
         },
       }
     );
@@ -80,7 +80,7 @@ export const saveList = async (list) => {
       {
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${Cookies.get("accessToken")}`,
+          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
         },
       }
     );
@@ -105,7 +105,7 @@ export const saveItemToList = async (itemIds, listIds) => {
       {
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${Cookies.get("accessToken")}`,
+          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
         },
       }
     );
