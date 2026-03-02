@@ -85,7 +85,7 @@ app.use("/api/admin/api-health", apiHealthRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/data", dataRoutes);
-app.use("/api/team", teamRoutes); // ✅ NEW
+app.use("/api/team", teamRoutes); 
 
 /* -------------------- Root -------------------- */
 app.get("/", (req, res) => res.send("Server is working fine."));
