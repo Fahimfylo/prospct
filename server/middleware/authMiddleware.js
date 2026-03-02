@@ -9,6 +9,10 @@ const authMiddleware = (req, res, next) => {
 
   const token = authHeader.split(" ")[1]; // Extract token from "Bearer <token>"
 
+  if (!token || token === "undefined" || token === "null" || token === "") {
+    return res.status(401).json({ message: "Access Denied: Invalid or missing token" });
+  }
+
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 

@@ -3,7 +3,7 @@ import { FaUser } from "react-icons/fa";
 import { Link, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import axios from "axios";
-import Cookies from "js-cookie";
+
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
 
@@ -56,11 +56,7 @@ export default function AdminLogin() {
       }
 
       // Save token securely
-      Cookies.set("adminAccessToken", adminAccessToken, {
-        expires: 8,
-        secure: true,
-        sameSite: "strict",
-      });
+      localStorage.setItem("adminAccessToken", adminAccessToken);
 
       setAdmin(admin);
       setAdminIsLoggedIn(true);

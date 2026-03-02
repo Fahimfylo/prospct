@@ -62,9 +62,13 @@ export default function LeadProfileProspect({ item }) {
 
   const DESCRIPTION_MAX_LENGTH = 195;
 
-  const initials = item?._source.organization_name
+  /*const initials = item?._source.organization_name
                 .slice(0, 2)
-                .toUpperCase();
+                .toUpperCase();*/
+
+  const initials = item?._source.organization_name
+  ? item._source.organization_name.slice(0, 2).toUpperCase()
+  : "NA";
 
   return (
     <div className="user-profile flex-1 overflow-y-auto px-4 pt-4 pb-[80px]">
@@ -77,12 +81,12 @@ export default function LeadProfileProspect({ item }) {
         <>
           {/* User Name */}
           <div className="user-name text-xl font-semibold mb-2">
-            {item?._source.person_name}
+            {item?._source?.person_name || "N/A"}
           </div>
 
           {/* User Title */}
           <div className="user-title text-sm text-gray-700 mb-2">
-            {item?._source.person_title ? item._source.person_title : "N/A"}
+            {item?._source?.person_title || "N/A"}
           </div>
 
           {/* Location */}
@@ -110,7 +114,7 @@ export default function LeadProfileProspect({ item }) {
               {loadingEmail && <ClipLoader color="#0570B9" size={20} />}
               {showEmail && (
                 <span className="text-sm text-blue-500">
-                  {item?._source.person_email ? item._source.person_email : "Not Found"}
+                  {item?._source?.person_email || "Not Found"}
                 </span>
               )}
             </div>
@@ -131,7 +135,7 @@ export default function LeadProfileProspect({ item }) {
               {loadingPhone && <ClipLoader color="#0570B9" size={20} />}
               {showPhone && (
                 <span className="text-sm text-blue-500">
-                  {item?._source.person_phone ? item._source.person_phone : "Not Found"}
+                  {item?._source?.person_phone || "Not Found"}
                 </span>
               )}
             </div>
@@ -152,17 +156,13 @@ export default function LeadProfileProspect({ item }) {
             </div>
             <div className="ml-3">
               <div className="font-semibold hover:text-blue-500 cursor-pointer">
-                {item?._source.organization_name ? item._source.organization_name : "N/A"}
+                {item?._source?.organization_name || "N/A"}
               </div>
               <Link
-                to={
-                  item?._source.organization_website_url
-                    ? item._source.organization_website_url
-                    : "#"
-                }
+                to={item?._source?.organization_website_url || "#"}
                 className="text-blue-500 hover:underline"
               >
-                {item?._source.organization_website_url ? item._source.organization_website_url : "N/A"}
+                {item?._source?.organization_website_url || "N/A"}
               </Link>
             </div>
           </div>
@@ -171,15 +171,13 @@ export default function LeadProfileProspect({ item }) {
           <div className="flex items-center ml-3 mb-2">
           <div className="w-4"><FaBriefcase className="text-gray-400" /></div>
             <div className="ml-3 text-sm">
-              {item?._source.person_title ? item._source.person_title : "N/A"}
+              {item?._source?.person_title || "N/A"}
             </div>
           </div>
           <div className="flex items-center ml-3 mb-2">
           <div className="w-4"><FaCalendar className="text-gray-400" /></div>
             <div className="ml-3 text-sm">
-              {item?._source.organization_founded_year
-                ? item._source.organization_founded_year
-                : "N/A"}
+              {item?._source?.organization_founded_year || "N/A"}
             </div>
           </div>
 
@@ -187,12 +185,12 @@ export default function LeadProfileProspect({ item }) {
           <div className="flex ml-3 mb-2">
             <div className="w-4"><MdOutlineDescription className="text-gray-400 mt-1 ml-[-2px]" size={19} /></div>
             <div className="ml-3 text-sm">
-              {item?._source.organization_short_description ? (
+              {item?._source?.organization_short_description ? (
                 <>
                   {showFullDescription
-                    ? item._source.organization_short_description
-                    : truncateText(item._source.organization_short_description, DESCRIPTION_MAX_LENGTH)}
-                  {item._source.organization_short_description.length >
+                    ? item?._source?.organization_short_description
+                    : truncateText(item?._source?.organization_short_description, DESCRIPTION_MAX_LENGTH)}
+                  {item?._source?.organization_short_description?.length >
                     DESCRIPTION_MAX_LENGTH && (
                     <div className="text-blue-500 cursor-pointer" onClick={toggleDescription}>
                       {showFullDescription ? "Show less" : "Show more"}

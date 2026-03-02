@@ -1,9 +1,8 @@
 import { useLocation, Navigate, Outlet } from "react-router-dom";
-import Cookies from "js-cookie";
 
 const AdminAuth = () => {
   const location = useLocation();
-  const token = Cookies.get("adminAccessToken");
+  const token = localStorage.getItem("adminAccessToken");
   return token ? (
     <Outlet />
   ) : (

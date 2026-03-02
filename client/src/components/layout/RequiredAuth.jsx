@@ -1,9 +1,8 @@
 import { useLocation, Navigate, Outlet } from "react-router-dom";
-import Cookies from "js-cookie";
 
 const RequiredAuth = () => {
   const location = useLocation();
-  const token = Cookies.get("accessToken");
+  const token = localStorage.getItem("accessToken");
   return token ? (
     <Outlet />
   ) : (

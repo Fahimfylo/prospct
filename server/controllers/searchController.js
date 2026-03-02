@@ -5,6 +5,7 @@ const SavedItem = require("../models/SavedItem");
 const List = require("../models/List");
 const redisClient = require("../redisClient.js");
 const { Client } = require('@elastic/elasticsearch');
+const fastCsv = require('fast-csv');
 
 const esClient = new Client({
   node: 'https://75.119.131.143:9200',
@@ -51,13 +52,13 @@ const searchController = {
       const page = parseInt(filters.currentPage) || parseInt(filters.page) || 1;
 
       // 🔍 DEBUG 1: What did the frontend actually send?
-      console.log("🛠️ [DEBUG] Incoming filters:", JSON.stringify(filters, null, 2));
+      ////console.log("🛠️ [DEBUG] Incoming filters:", JSON.stringify(filters, null, 2));
 
       // 1. REDIS CACHE CHECK
       const cacheKey = generateCacheKey(userId, filters, excludedFilters);
       const cached = await redisClient.get(cacheKey).catch(() => null);
       if (cached) {
-        //console.log(`⚡ [CACHE HIT] page=${page} | key=${cacheKey.slice(0, 60)}...`);
+        ////console.log(`⚡ [CACHE HIT] page=${page} | key=${cacheKey.slice(0, 60)}...`);
         return res.status(200).json(JSON.parse(cached));
       }
 
@@ -193,11 +194,11 @@ const searchController = {
       };
 
       // 🔍 DEBUG 2: Outgoing ES Query Body
-      console.log("🛠️ [DEBUG] Constructed ES Query:", JSON.stringify({ query: esQuery }, null, 2));
+     // //console.log("🛠️ [DEBUG] Constructed ES Query:", JSON.stringify({ query: esQuery }, null, 2));
 
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
-      //console.log(`📄 [PAGINATION] currentPage=${filters.currentPage} → page=${page} | limit=${limit} | from=${(page - 1) * limit}`);
-      //console.log(`🔍 [FILTERS]    viewType=${filters.viewType} | filterClauses=${filter.length} | mustClauses=${must.length}`);
+      ////console.log(`📄 [PAGINATION] currentPage=${filters.currentPage} → page=${page} | limit=${limit} | from=${(page - 1) * limit}`);
+      ////console.log(`🔍 [FILTERS]    viewType=${filters.viewType} | filterClauses=${filter.length} | mustClauses=${must.length}`);
       // ───────────────────────────────────────────────────────────────────────
 
       // 3. EXECUTE ELASTICSEARCH SEARCH
@@ -214,21 +215,21 @@ const searchController = {
       const esHits = esResponse.hits.hits;
 
       // 🔍 DEBUG 3: Intercept Incoming ES Response
-      console.log(`🛠️ [DEBUG] ES Hits Found: ${totalHits}`);
+      ////console.log(`🛠️ [DEBUG] ES Hits Found: ${totalHits}`);
 
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
-      console.log(`✅ [ES RESULT]  totalHits=${totalHits} | hitsOnPage=${esHits.length} | page=${page}`);
+      ////console.log(`✅ [ES RESULT]  totalHits=${totalHits} | hitsOnPage=${esHits.length} | page=${page}`);
       // ───────────────────────────────────────────────────────────────────────
 
       if (esHits.length === 0) {
-        console.log("⚠️  [ES] 0 hits — filters may be too narrow or field mapping mismatch.");
+        //console.log("⚠️  [ES] 0 hits — filters may be too narrow or field mapping mismatch.");
         return res.status(200).json({ results: [], counts: { total: 0, new: 0, saved: 0, onPage: 0 }, page });
       }
 
       const esIds = esHits.map(hit => hit._id);
 
       // 🔍 DEBUG 4: IDs we're fetching from MongoDB
-      //console.log("🔍 [4] Fetching from MongoDB with IDs (first 3):", esIds.slice(0, 3));
+      ////console.log("🔍 [4] Fetching from MongoDB with IDs (first 3):", esIds.slice(0, 3));
 
       // 4. HYBRID FETCH: Full profile + saved status from MongoDB
       const contacts = await contacts_v5.aggregate([
@@ -264,7 +265,7 @@ const searchController = {
       ]);
 
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
-      console.log(`📦 [MONGO]      returned ${contacts.length} docs for page ${page}`);
+      //console.log(`📦 [MONGO]      returned ${contacts.length} docs for page ${page}`);
       // ───────────────────────────────────────────────────────────────────────
 
       const finalResponse = {
@@ -279,7 +280,7 @@ const searchController = {
       };
 
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
-      console.log(`🚀 [RESPONSE]   page=${page} | total=${finalResponse.counts.total} | new=${finalResponse.counts.new} | onPage=${finalResponse.counts.onPage}`);
+      //console.log(`🚀 [RESPONSE]   page=${page} | total=${finalResponse.counts.total} | new=${finalResponse.counts.new} | onPage=${finalResponse.counts.onPage}`);
       // ───────────────────────────────────────────────────────────────────────
 
       await redisClient.set(cacheKey, JSON.stringify(finalResponse), { EX: 300 });
@@ -323,7 +324,7 @@ const searchController = {
   findLeads: async (req, res) => {
     try {
       // Placeholder implementation
-      console.log("findLeads called with query:", req.query);
+      //console.log("findLeads called with query:", req.query);
       res.status(200).json({ message: "Find leads endpoint (placeholder)", results: [] });
     } catch (error) {
       console.error("Error in findLeads:", error);
@@ -358,6 +359,173 @@ const searchController = {
       res.status(500).json({ error: "Internal Server Error" });
     }
   },
+
+  exportContactsCsv: async (req, res) => {
+    const requestId = `EXPORT-${Date.now()}`;
+    const { ids, exportOption } = req.body;
+    const BATCH_SIZE = 2000;
+
+    // ── Memory helper ────────────────────────────────────────────────────────
+    const memMB = () => {
+      const m = process.memoryUsage();
+      return `heap:${Math.round(m.heapUsed / 1024 / 1024)}MB rss:${Math.round(m.rss / 1024 / 1024)}MB`;
+    };
+
+    //console.log(`\n🔵 [${requestId}] START exportContactsCsv`);
+    //console.log(`   ids.length  : ${Array.isArray(ids) ? ids.length : 'N/A (filter-mode)'}`);
+    //console.log(`   exportOption: ${exportOption}`);
+    //console.log(`   memory START: ${memMB()}`);
+
+    // ── Socket guard: abort ES loop immediately if client disconnects ─────────
+    let clientGone = false;
+    res.on('close', () => {
+      if (!res.writableEnded) {
+        clientGone = true;
+        console.warn(`⚡ [${requestId}] CLIENT DISCONNECTED — aborting export stream`);
+      } else {
+        //console.log(`✅ [${requestId}] Stream delivered successfully.`);
+      }
+    });
+
+    // ── Stream headers + CSV pipe ─────────────────────────────────────────────
+    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
+    res.setHeader('Content-Disposition', `attachment; filename="prospct_export_${Date.now()}.csv"`);
+    res.setHeader('Transfer-Encoding', 'chunked');
+
+    const csvStream = fastCsv.format({ headers: true, writeBOM: true });
+    csvStream.pipe(res);
+
+    // ── Backpressure helper: waits for 'drain' if buffer is full ─────────────
+    const writeRow = (row) =>
+      new Promise((resolve) => {
+        const ok = csvStream.write(row);
+        if (ok) return resolve();
+        csvStream.once('drain', resolve);
+      });
+
+    try {
+      // 1. Build the Elasticsearch query
+      let esQuery = { match_all: {} };
+
+      if (ids && Array.isArray(ids) && ids.length > 0) {
+        esQuery = { terms: { _id: ids } };
+      }
+
+      if (exportOption === 'verified') {
+        esQuery = {
+          bool: {
+            must: [
+              esQuery,
+              { term: { 'person_email_status_cd.keyword': 'verified' } }
+            ]
+          }
+        };
+      }
+
+      // 2. First page (search_after pagination — fastest for bulk export)
+      const tStart = Date.now();
+      //console.log(`   [${requestId}] 🔍 ES search START | ${memMB()}`);
+
+      let response = await esClient.search({
+        index: 'contacts_search',
+        size: BATCH_SIZE,
+        query: esQuery,
+        sort: [{ _doc: 'asc' }],
+        _source: true,
+      });
+
+      let hits = response.hits.hits;
+      let totalStreamed = 0;
+      let batchNum = 0;
+
+      //console.log(`   [${requestId}] 🔍 First page: ${hits.length} hits | ${Date.now() - tStart}ms`);
+
+      // 3. Stream loop: fetch → map 27 fields → write → next batch
+      while (hits && hits.length > 0) {
+
+        if (clientGone) {
+          console.warn(`   [${requestId}] Aborting at batch #${batchNum} — client disconnected`);
+          break;
+        }
+
+        batchNum++;
+        const batchT = Date.now();
+        //console.log(`   [${requestId}] 📦 Batch #${batchNum} | ${hits.length} rows | ${memMB()}`);
+
+        for (const hit of hits) {
+          if (clientGone) break;
+          const s = hit._source || {};
+
+          await writeRow({
+            'First Name':       s.person_first_name                                        || 'N/A',
+            'Last Name':        s.person_last_name                                         || 'N/A',
+            'Full Name':        s.person_name                                              || 'N/A',
+            'Job Title':        s.person_title                                             || 'N/A',
+            'Seniority':        s.seniority                                                || 'N/A',
+            'Email':            s.person_email                                             || 'N/A',
+            'Email Status':     s.person_email_status_cd                                   || 'N/A',
+            'Direct Phone':     s.person_phone                                             || 'N/A',
+            'Person LinkedIn':  s.person_linkedin_url                                      || 'N/A',
+            'Person City':      s.person_location_city                                     || 'N/A',
+            'Person State':     s.person_location_state                                    || 'N/A',
+            'Person Country':   s.person_location_country                                  || 'N/A',
+            'Gender':           s.gender                                                   || 'N/A',
+            'Company Name':     s.organization_name                                        || 'N/A',
+            'Company Website':  s.organization_website_url                                 || 'N/A',
+            'Company LinkedIn': s.organization_linkedin_url                                || 'N/A',
+            'Industry':         s.industry                                                 || 'N/A',
+            'Sub-Industry':     s.organization_industry                                    || 'N/A',
+            'Employee Count':   s.organization_num_current_employees                       || 'N/A',
+            'Revenue Range':    s.revenueRange || s.organization_revenue_range             || 'N/A',
+            'Company City':     s.organization_location_city                               || 'N/A',
+            'Company State':    s.organization_location_state                              || 'N/A',
+            'Company Country':  s.organization_location_country                            || 'N/A',
+            'Zip Code':         s.organization_location_postal_code                        || 'N/A',
+            'Founded Year':     s.organization_founded_year                                || 'N/A',
+            'Technologies':     Array.isArray(s.technologies) ? s.technologies.join(', ') : (s.technologies || 'N/A'),
+            'Company Overview': s.organization_short_description                           || 'N/A',
+          });
+        }
+
+        totalStreamed += hits.length;
+        //console.log(`   [${requestId}] Batch #${batchNum} done in ${Date.now() - batchT}ms | total: ${totalStreamed}`);
+
+        if (clientGone) break;
+
+        // Pull next page via search_after
+        const lastHit = hits[hits.length - 1];
+        const t2 = Date.now();
+
+        response = await esClient.search({
+          index: 'contacts_search',
+          size: BATCH_SIZE,
+          query: esQuery,
+          sort: [{ _doc: 'asc' }],
+          search_after: lastHit.sort,
+          _source: true,
+        });
+
+        //console.log(`   [${requestId}] ⏱  search_after: ${Date.now() - t2}ms | next: ${response.hits.hits.length} | ${memMB()}`);
+        hits = response.hits.hits;
+      }
+
+      //console.log(`✅ [${requestId}] DONE | rows: ${totalStreamed} | elapsed: ${Date.now() - tStart}ms | ${memMB()}`);
+
+    } catch (error) {
+      console.error(`\n🔴 [${requestId}] EXPORT ERROR`);
+      console.error(`   message : ${error.message}`);
+      console.error(`   code    : ${error.code}  syscall: ${error.syscall}`);
+      console.error(`   stack   :\n`, error.stack);
+
+      if (!res.headersSent) {
+        res.status(500).json({ error: 'Export stream failed', message: error.message });
+      }
+    } finally {
+      // Always end the CSV stream — success, error, or client abort
+      csvStream.end();
+    }
+  },
 };
 
 module.exports = searchController;
+
