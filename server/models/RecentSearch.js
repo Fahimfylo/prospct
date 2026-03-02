@@ -16,7 +16,7 @@ const recentSearchSchema = new mongoose.Schema({
       required: true,
     },
   },
-});
+}, { timestamps: true });
 
 // Index to ensure we can quickly find searches by user and sort by date
 recentSearchSchema.index({ userId: 1, createdAt: -1 });

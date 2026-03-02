@@ -30,8 +30,9 @@ const LeadSearchFilter = () => {
       const success = await saveSearch(filters, excludedFilters);
       if (success) toast.success("Search saved successfully");
     } catch (error) {
-      console.log(error);
-      toast.error("Failed to save search");
+      console.error("saveSearch error", error);
+      const msg = error.response?.data?.error || error.message || "Failed to save search";
+      toast.error(msg);
     }
   };
 

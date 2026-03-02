@@ -73,7 +73,7 @@ app.use("/api/saved", savedRoutes);
 app.use("/api/credits", creditRoutes);
 app.use("/api/list", listRoutes);
 app.use("/api/recent-searches", recentSearchRoutes);
-app.use("/api/saved-search", savedSearchRoutes);
+app.use("/api/saved-searches", savedSearchRoutes);
 app.use("/api/email-verify", emailVerificationRoute);
 app.use("/api/plans", planRoutes);
 app.use("/api/payment", paymentRoutes);

@@ -2,20 +2,116 @@
 import { Bookmark, EllipsisVertical, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
+import { deleteSavedSearch } from "../../services/searchServices";
+import useStore from "../../store/store";
 
-const SavedSearches = ({ searches = [] }) => {
+const VALID_FILTER_KEYS = [
+  "countries", "city", "zip", "jobTitle", "list", "industry", "seniority",
+  "personName", "employeeRange", "revenueRange", "emailStatus", "emailType",
+  "foundedYear", "organizationName", "gender", "stage"
+];
+
+const FILTER_LABELS = {
+  countries: "Country",
+  city: "City",
+  zip: "ZIP / Postal Code",
+  jobTitle: "Job Title",
+  list: "List",
+  industry: "Industry",
+  seniority: "Seniority",
+  personName: "Name",
+  employeeRange: "Employees",
+  revenueRange: "Annual Revenue",
+  emailStatus: "Email Status",
+  emailType: "Email Type",
+  foundedYear: "Founded Year",
+  organizationName: "Company Name",
+  gender: "Gender",
+  stage: "Stage",
+};
+
+import { useNavigate } from "react-router-dom";
+
+const SavedSearches = ({ searches = [], onDelete }) => {
   const [openMenuId, setOpenMenuId] = useState(null);
+  const setLastSavedUpdate = useStore((state) => state.setLastSavedUpdate);
+  const navigate = useNavigate();
 
-  const handleBookmarkClick = (e, title) => {
-    e.stopPropagation();
-    // Since it's already saved, clicking the bookmark "Removes" it
-    toast.info("Removed");
+  const applySearch = (search) => {
+    const filtersObj = search?.searchParams?.filters || search?.filters || {};
+    const excludedObj = search?.searchParams?.excludedFilters || {};
+    useStore.getState().setInitialFilters(filtersObj, excludedObj);
+    navigate("/");
   };
 
-  const handleDelete = (e, title) => {
+  const handleBookmarkClick = async (e, id) => {
     e.stopPropagation();
-    toast.error("Deleted");
-    setOpenMenuId(null);
+    const ok = await deleteSavedSearch(id);
+    if (ok) {
+      toast.success("Removed from saved searches");
+      setLastSavedUpdate(Date.now());
+      if (onDelete) {
+        setTimeout(() => onDelete(id), 50);
+      }
+    } else {
+      toast.error("Failed to remove saved search");
+    }
+  };
+
+  const handleDelete = async (e, id) => {
+    e.stopPropagation();
+    const ok = await deleteSavedSearch(id);
+    if (ok) {
+      setOpenMenuId(null);
+      toast.success("Deleted saved search");
+      setLastSavedUpdate(Date.now());
+      if (onDelete) {
+        setTimeout(() => onDelete(id), 50);
+      }
+    } else {
+      toast.error("Failed to delete saved search");
+    }
+  };
+
+  const getFilterDisplayText = (search) => {
+    const filters = search?.searchParams?.filters || search?.filters || {};
+
+    const isEmptyValue = (value) => {
+      if (value == null || value === "") return true;
+      if (Array.isArray(value)) return value.length === 0;
+      if (typeof value === "object") return Object.keys(value).length === 0;
+      return false;
+    };
+
+    const filledFilters = Object.entries(filters)
+      .filter(([key, value]) => {
+        return VALID_FILTER_KEYS.includes(key) && !isEmptyValue(value);
+      })
+      .slice(0, 3);
+
+    if (filledFilters.length === 0) {
+      return search?.searchName || search?.title || "Unnamed Search";
+    }
+
+    return filledFilters
+      .map(([key, value]) => {
+        const label = FILTER_LABELS[key] || key;
+        if (Array.isArray(value)) {
+          return `${label}: ${value.join(", ")}`;
+        }
+        return `${label}: ${value}`;
+      })
+      .join(", ");
+  };
+
+  const getFormattedDate = (dateString) => {
+    try {
+      return dateString
+        ? new Date(dateString).toLocaleDateString()
+        : new Date().toLocaleDateString();
+    } catch {
+      return new Date().toLocaleDateString();
+    }
   };
 
   return (
@@ -27,54 +123,44 @@ const SavedSearches = ({ searches = [] }) => {
       ) : (
         searches.map((search, index) => {
           const itemId = search._id || index;
-          const filterEntries = Object.entries(
-            search?.searchParams?.filters || {},
-          );
-          const displayText =
-            filterEntries.length > 0
-              ? filterEntries
-                  .map(([key, value]) => `${key}: ${value}`)
-                  .join(", ")
-              : search.title || "Unnamed Search";
-
-          const date = search?.date || search?.createdAt;
+          const displayText = getFilterDisplayText(search);
 
           return (
             <li
               key={itemId}
-              className="relative flex items-center group justify-between border-b border-gray-200 py-3 cursor-pointer hover:bg-gray-50 transition-colors"
+              className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50"
             >
-              <div className="flex-1 pr-4">
-                <div className="font-medium text-gray-700 text-sm group-hover:text-blue-500 truncate">
-                  {displayText}
-                </div>
-                <div className="text-xs text-gray-400 mt-1">
-                  {date ? new Date(date).toLocaleDateString() : "No date"}
-                </div>
+              {/* Left Content */}
+              <div className="flex flex-col">
+                <span className="text-sm font-medium">{displayText}</span>
+                <span className="text-xs text-gray-400">
+                  {getFormattedDate(search.createdAt)}
+                </span>
               </div>
 
-              <div className="flex items-center text-gray-400 gap-2">
-                {/* Active Bookmark (Blue) */}
+              {/* Right Actions */}
+              <div className="flex items-center gap-3">
                 <Bookmark
                   size={18}
                   className="text-blue-500 fill-blue-500 hover:text-blue-600 transition-colors cursor-pointer"
-                  onClick={(e) => handleBookmarkClick(e, displayText)}
+                  onClick={(e) => handleBookmarkClick(e, itemId)}
                 />
 
                 {/* 3 Dots Menu */}
                 <div className="relative">
                   <EllipsisVertical
                     size={18}
-                    className="hover:text-blue-600 transition-colors cursor-pointer"
+                    className="cursor-pointer hover:text-blue-600"
                     onClick={(e) => {
                       e.stopPropagation();
                       setOpenMenuId(openMenuId === itemId ? null : itemId);
                     }}
                   />
+
                   {openMenuId === itemId && (
                     <div className="absolute right-0 mt-2 w-32 bg-white border border-gray-200 rounded shadow-lg z-50">
                       <button
-                        onClick={(e) => handleDelete(e, displayText)}
+                        onClick={(e) => handleDelete(e, itemId)}
                         className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 gap-2"
                       >
                         <Trash2 size={14} /> Delete

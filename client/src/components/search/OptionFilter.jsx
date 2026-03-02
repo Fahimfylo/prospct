@@ -1,5 +1,6 @@
 import { ChevronDown, ChevronUp, CircleOff, X, Plus } from "lucide-react";
 import { useState, useEffect, useRef } from "react";
+import PropTypes from "prop-types";
 import FoundedYearFilter from "./FoundedYearFilter";
 
 const OptionFilter = ({
@@ -98,7 +99,6 @@ const OptionFilter = ({
 
     return (
       <div className="pb-4 pl-4 text-xs font-normal bg-white included">
-        <div className="mb-2">Included:</div>
         <div className="flex flex-wrap">
           <div className="flex items-center p-1 mb-2 mr-2 font-medium text-white bg-blue-400 rounded-sm">
             <span>{displayText}</span>
@@ -288,6 +288,27 @@ const OptionFilter = ({
       </div>
     </div>
   );
+};
+
+OptionFilter.propTypes = {
+  includedOptions: PropTypes.object.isRequired,
+  excludedOptions: PropTypes.object.isRequired,
+  visibleSection: PropTypes.string,
+  hasSearch: PropTypes.bool.isRequired,
+  searchInput: PropTypes.string.isRequired,
+  onSearchInputChange: PropTypes.func.isRequired,
+  onSearchInputKeyPress: PropTypes.func.isRequired,
+  onSearchTrigger: PropTypes.func.isRequired,
+  isDataLoading: PropTypes.bool.isRequired,
+  onToggleVisibility: PropTypes.func.isRequired,
+  onClearAllOptions: PropTypes.func.isRequired,
+  onHandleCheckboxChange: PropTypes.func.isRequired,
+  onSelectExcludeOptions: PropTypes.func.isRequired,
+  optionsList: PropTypes.array.isRequired,
+  icon: PropTypes.elementType.isRequired,
+  label: PropTypes.string.isRequired,
+  optionType: PropTypes.string.isRequired,
+  hasYearFilter: PropTypes.bool,
 };
 
 export default OptionFilter;

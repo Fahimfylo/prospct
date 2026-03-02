@@ -4,41 +4,195 @@ import { useEffect, useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import API_CONFIG from "../../utils/apiConstant";
+import useStore from "../../store/store";
+import { toast } from "react-toastify";
+
+const ITEMS_PER_PAGE = 8;
 
 const SavedSearchesPage = () => {
   const [searches, setSearches] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [currentPage, setCurrentPage] = useState(1);
+  const { lastSavedUpdate, setLastSavedUpdate } = useStore();
 
+  // Fetch saved searches
   useEffect(() => {
     const fetchSaved = async () => {
       try {
         const token = Cookies.get("accessToken");
-        const { data } = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/saved-searches`, {
-          headers: { Authorization: `Bearer ${token}` }
-        });
+        const { data } = await axios.get(
+          `${API_CONFIG.API_ENDPOINT}/api/saved-searches`,
+          {
+            headers: { Authorization: `Bearer ${token}` },
+          },
+        );
         setSearches(data);
       } catch (err) {
         console.error("Failed to fetch saved searches", err);
+        toast.error("Failed to load saved searches");
       } finally {
         setLoading(false);
       }
     };
-
     fetchSaved();
-  }, []);
+  }, [lastSavedUpdate]);
+
+  const handleUnsaveAll = () => {
+    toast.info(
+      <div>
+        <p>Remove all from saved searches?</p>
+        <div className="flex gap-2 mt-2 justify-end">
+          <button
+            onClick={async () => {
+              toast.dismiss();
+              try {
+                const token = Cookies.get("accessToken");
+                let removed = 0;
+                for (const search of searches) {
+                  try {
+                    await axios.delete(
+                      `${API_CONFIG.API_ENDPOINT}/api/saved-searches/${search._id}`,
+                      {
+                        headers: { Authorization: `Bearer ${token}` },
+                      },
+                    );
+                    removed++;
+                  } catch (err) {
+                    console.error("Failed to remove individual search", err);
+                  }
+                }
+                setLastSavedUpdate(Date.now());
+                toast.success(
+                  `${removed} search${removed !== 1 ? "es" : ""} removed`,
+                );
+              } catch (err) {
+                console.error("Unsave all failed", err);
+                toast.error("Failed to unsave all");
+              }
+            }}
+            className="px-3 py-1 text-sm bg-orange-500 text-white rounded hover:bg-orange-600"
+          >
+            Confirm
+          </button>
+          <button
+            onClick={() => toast.dismiss()}
+            className="px-3 py-1 text-sm bg-gray-400 text-white rounded hover:bg-gray-500"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>,
+      { autoClose: false },
+    );
+  };
+
+  const handleDeleteAll = () => {
+    toast.info(
+      <div>
+        <p>Delete all saved searches? This cannot be undone.</p>
+        <div className="flex gap-2 mt-2 justify-end">
+          <button
+            onClick={async () => {
+              toast.dismiss();
+              try {
+                const token = Cookies.get("accessToken");
+                let deleted = 0;
+                for (const search of searches) {
+                  try {
+                    await axios.delete(
+                      `${API_CONFIG.API_ENDPOINT}/api/saved-searches/${search._id}`,
+                      {
+                        headers: { Authorization: `Bearer ${token}` },
+                      },
+                    );
+                    deleted++;
+                  } catch (err) {
+                    console.error("Failed to delete individual search", err);
+                  }
+                }
+                setSearches([]);
+                setLastSavedUpdate(Date.now());
+                toast.success(
+                  `${deleted} search${deleted !== 1 ? "es" : ""} deleted`,
+                );
+              } catch (err) {
+                console.error("Delete all failed", err);
+                toast.error("Failed to delete all");
+              }
+            }}
+            className="px-3 py-1 text-sm bg-red-500 text-white rounded hover:bg-red-600"
+          >
+            Confirm
+          </button>
+          <button
+            onClick={() => toast.dismiss()}
+            className="px-3 py-1 text-sm bg-gray-400 text-white rounded hover:bg-gray-500"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>,
+      { autoClose: false },
+    );
+  };
+
+  // Pagination calculations
+  const totalPages = Math.ceil(searches.length / ITEMS_PER_PAGE);
+  const currentItems = searches.slice(
+    (currentPage - 1) * ITEMS_PER_PAGE,
+    currentPage * ITEMS_PER_PAGE,
+  );
 
   return (
     <MainLayout>
       <section className="bg-gray-100 py-8">
         <div className="max-w-4xl mx-auto bg-white border border-gray-300 rounded-md p-6">
-          <h2 className="text-lg font-semibold text-gray-700 mb-4">
-            Saved Searches
-          </h2>
+          <div className="flex justify-between items-center mb-6">
+            <h2 className="text-lg font-semibold text-gray-700">
+              Saved Searches
+            </h2>
+            {searches.length > 0 && (
+              <div className="flex gap-2">
+                <button
+                  onClick={handleUnsaveAll}
+                  className="px-3 py-1.5 text-sm bg-orange-500 text-white rounded hover:bg-orange-600 transition"
+                >
+                  Unsave all
+                </button>
+                <button
+                  onClick={handleDeleteAll}
+                  className="px-3 py-1.5 text-sm bg-red-500 text-white rounded hover:bg-red-600 transition"
+                >
+                  Delete all
+                </button>
+              </div>
+            )}
+          </div>
 
           {loading ? (
             <div className="text-gray-400">Loading...</div>
           ) : (
-            <SavedSearches searches={searches} />
+            <SavedSearches
+              searches={currentItems}
+              onDelete={(id) =>
+                setSearches((prev) => prev.filter((s) => s._id !== id))
+              }
+            />
+          )}
+
+          {/* Pagination */}
+          {totalPages > 1 && (
+            <div className="flex justify-center gap-2 mt-4">
+              {Array.from({ length: totalPages }, (_, i) => (
+                <button
+                  key={i}
+                  onClick={() => setCurrentPage(i + 1)}
+                  className={`px-3 py-1 rounded border ${currentPage === i + 1 ? "bg-blue-500 text-white" : "bg-gray-200"}`}
+                >
+                  {i + 1}
+                </button>
+              ))}
+            </div>
           )}
         </div>
       </section>

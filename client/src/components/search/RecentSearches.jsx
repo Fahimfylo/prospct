@@ -1,20 +1,164 @@
 import { Bookmark, EllipsisVertical, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
+import { useNavigate } from "react-router-dom";
+import { saveSearch, deleteRecentSearch, deleteSavedSearch } from "../../services/searchServices";
+import useStore from "../../store/store";
 
-const RecentSearches = ({ searches = [] }) => {
+const VALID_FILTER_KEYS = [
+  "countries", "city", "zip", "jobTitle", "list", "industry", "seniority",
+  "personName", "employeeRange", "revenueRange", "emailStatus", "emailType",
+  "foundedYear", "organizationName", "gender", "stage"
+];
+
+const FILTER_LABELS = {
+  countries: "Country",
+  city: "City",
+  zip: "ZIP / Postal Code",
+  jobTitle: "Job Title",
+  list: "List",
+  industry: "Industry",
+  seniority: "Seniority",
+  personName: "Name",
+  employeeRange: "Employees",
+  revenueRange: "Annual Revenue",
+  emailStatus: "Email Status",
+  emailType: "Email Type",
+  foundedYear: "Founded Year",
+  organizationName: "Company Name",
+  gender: "Gender",
+  stage: "Stage",
+};
+
+const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
   console.log(searches);
   const [openMenuId, setOpenMenuId] = useState(null);
+  const setLastSavedUpdate = useStore((state) => state.setLastSavedUpdate);
 
-  const handleSave = (e, title) => {
-    e.stopPropagation();
-    toast.success("Saved");
+  // Helper to check if this search is already in saved searches
+  const isSearchSaved = (search) => {
+    return savedSearches.some(
+      (saved) =>
+        JSON.stringify(saved?.searchParams?.filters || saved?.filters) ===
+        JSON.stringify(search?.searchParams?.filters || search?.filters)
+    );
   };
 
-  const handleDelete = (e, title) => {
+  // Toggle saving/unsaving a search
+  const navigate = useNavigate();
+
+  const applySearch = (search) => {
+    const filtersObj = search?.searchParams?.filters || search?.filters || {};
+    const excludedObj = search?.searchParams?.excludedFilters || {};
+    useStore.getState().setInitialFilters(filtersObj, excludedObj);
+    // go to search page (root)
+    navigate("/");
+  };
+
+  const handleToggleSave = async (e, search) => {
     e.stopPropagation();
-    toast.error("Deleted");
-    setOpenMenuId(null);
+    const alreadySaved = isSearchSaved(search);
+
+    try {
+      if (alreadySaved) {
+        // Unsave: find and delete the saved version
+        const savedItem = savedSearches.find(
+          (saved) =>
+            JSON.stringify(saved?.searchParams?.filters || saved?.filters) ===
+            JSON.stringify(search?.searchParams?.filters || search?.filters)
+        );
+        if (savedItem) {
+          await deleteSavedSearch(savedItem._id);
+          setLastSavedUpdate(Date.now());
+          toast.success("Removed from saved searches");
+        }
+      } else {
+        // Save
+        const success = await saveSearch(
+          search.searchParams.filters || search.filters || {},
+          search.searchParams.excludedFilters || {}
+        );
+        if (success) {
+          setLastSavedUpdate(Date.now());
+          toast.success("Added to saved searches");
+        }
+      }
+    } catch (err) {
+      console.error("toggle save failed", err);
+      const msg = err.response?.data?.error || err.message || "Operation failed";
+      toast.error(msg);
+    }
+  };
+
+  const handleSave = async (e, search) => {
+    e.stopPropagation();
+    try {
+      const success = await saveSearch(
+        search.searchParams.filters || search.filters || {},
+        search.searchParams.excludedFilters || {}
+      );
+      if (success) {
+        toast.success("Saved search");
+      }
+    } catch (error) {
+      console.error("save failed", error);
+      const msg = error.response?.data?.error || error.message || "Unable to save search";
+      toast.error(msg);
+    }
+  };
+
+  const handleDelete = async (e, id) => {
+    e.stopPropagation();
+    const ok = await deleteRecentSearch(id);
+    if (ok) {
+      setOpenMenuId(null);
+      toast.success("Deleted");
+      if (onDelete) onDelete(id);
+    } else {
+      toast.error("Delete failed");
+    }
+  };
+
+  const getFilterDisplayText = (search) => {
+    const filters = search?.searchParams?.filters || {};
+    // Helper for determining emptiness
+    const isEmptyValue = (value) => {
+      if (value == null || value === "") return true;
+      if (Array.isArray(value)) return value.length === 0;
+      if (typeof value === "object") return Object.keys(value).length === 0;
+      return false;
+    };
+
+    // Filter out only valid filter keys and exclude empty values
+    const filledFilters = Object.entries(filters)
+      .filter(([key, value]) => {
+        return (
+          VALID_FILTER_KEYS.includes(key) && !isEmptyValue(value)
+        );
+      })
+      .slice(0, 3); // Show only first 3 filled filters
+
+    if (filledFilters.length === 0) {
+      return search?.title || "Recent Search";
+    }
+
+    return filledFilters
+      .map(([key, value]) => {
+        const label = FILTER_LABELS[key] || key;
+        if (Array.isArray(value)) {
+          return `${label}: ${value.join(", ")}`;
+        }
+        return `${label}: ${value}`;
+      })
+      .join(", ");
+  };
+
+  const getFormattedDate = (dateString) => {
+    try {
+      return dateString ? new Date(dateString).toLocaleString() : new Date().toLocaleString();
+    } catch (err) {
+      return new Date().toLocaleString();
+    }
   };
 
   return (
@@ -25,15 +169,7 @@ const RecentSearches = ({ searches = [] }) => {
         </div>
       ) : (
         searches.map((search) => {
-          const filterEntries = Object.entries(
-            search?.searchParams?.filters || {},
-          );
-          const displayText =
-            filterEntries.length > 0
-              ? filterEntries
-                  .map(([key, value]) => `${key}: ${value}`)
-                  .join(", ")
-              : search.title || "Custom Search";
+          const displayText = getFilterDisplayText(search);
 
           return (
             <li
@@ -45,14 +181,18 @@ const RecentSearches = ({ searches = [] }) => {
                   {displayText}
                 </div>
                 <div className="text-xs text-gray-400 mt-1">
-                  {new Date(search.createdAt).toLocaleString()}
+                  {getFormattedDate(search.createdAt)}
                 </div>
               </div>
               <div className="flex items-center text-gray-400 gap-2">
                 <Bookmark
                   size={18}
-                  className="hover:text-blue-600 transition-colors cursor-pointer"
-                  onClick={(e) => handleSave(e, displayText)}
+                  className={`cursor-pointer transition-colors ${
+                    isSearchSaved(search)
+                      ? "fill-blue-500 text-blue-500 hover:text-blue-600"
+                      : "hover:text-blue-600"
+                  }`}
+                  onClick={(e) => handleToggleSave(e, search)}
                 />
 
                 <div className="relative">
@@ -69,7 +209,7 @@ const RecentSearches = ({ searches = [] }) => {
                   {openMenuId === search._id && (
                     <div className="absolute right-0 mt-2 w-32 bg-white border border-gray-200 rounded shadow-lg z-50">
                       <button
-                        onClick={(e) => handleDelete(e, displayText)}
+                        onClick={(e) => handleDelete(e, search._id)}
                         className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 gap-2"
                       >
                         <Trash2 size={14} /> Delete

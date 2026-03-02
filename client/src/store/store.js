@@ -98,6 +98,13 @@ const useStore = create((set) => ({
     set({
       totalFiltersApplied: value,
     }),
+  // helper to signal recent search list changed
+  lastRecentUpdate: null,
+  setLastRecentUpdate: (val) => set({ lastRecentUpdate: val }),
+
+  // helper to signal saved search list changed
+  lastSavedUpdate: null,
+  setLastSavedUpdate: (val) => set({ lastSavedUpdate: val }),
 
   // filter state
 

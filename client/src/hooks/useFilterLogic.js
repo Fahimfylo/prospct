@@ -1,5 +1,6 @@
 import { useState, useEffect, useRef } from "react";
 import useStore from "../store/store";
+import { saveRecentSearch } from "../services/searchServices";
 
 const useFilterLogic = () => {
   const {
@@ -11,6 +12,7 @@ const useFilterLogic = () => {
     resetFilters,
     setTotalFiltersApplied,
     isDataLoading,
+    setLastRecentUpdate,
   } = useStore();
   const [visibleSection, setVisibleSection] = useState(null);
   const [searchInputs, setSearchInputs] = useState({});
@@ -55,7 +57,7 @@ const useFilterLogic = () => {
   const countSelectedFilters = (filtersObject) => {
     return Object.entries(filtersObject).reduce((total, [key, filter]) => {
       if (key === "currentPage" || key === "limit" || key === "viewType")
-        return total; // Exclude 'currentPage'
+        return total; // Exclude system fields
 
       if (Array.isArray(filter)) {
         return total + filter.length;
@@ -70,7 +72,16 @@ const useFilterLogic = () => {
   // Update the parent component's state
   useEffect(() => {
     setTotalFiltersApplied(totalFiltersApplied);
-  }, [totalFiltersApplied, setTotalFiltersApplied]);
+
+    // whenever filters change (and there is at least one real filter), record a recent search
+    if (totalFiltersApplied > 0) {
+      // pass plain objects; backend will trim to needed fields
+      saveRecentSearch(filters, excludedFilters).then(() => {
+        // signal dashboard to refresh
+        setLastRecentUpdate(Date.now());
+      });
+    }
+  }, [totalFiltersApplied, setTotalFiltersApplied, filters, excludedFilters, setLastRecentUpdate]);
 
   return {
     filters,

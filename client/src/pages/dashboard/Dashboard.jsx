@@ -20,9 +20,12 @@ import InviteModal from "../../components/common/header/InviteModal";
 
 const Dashboard = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
-  const { user } = useStore();
-  const [recentSearches, setRecentSearches] = useState([]);
-  const [savedSearches, setSavedSearches] = useState([]);
+  const handleDateChange = (e) => {
+    setSelectedDate(new Date(e.target.value));
+  };
+  const { user, lastRecentUpdate, lastSavedUpdate } = useStore();
+  const [recentSearchesAll, setRecentSearchesAll] = useState([]);
+  const [savedSearchesAll, setSavedSearchesAll] = useState([]);
   const [activeTab, setActiveTab] = useState("recent");
 
   // New states for the invite system
@@ -43,8 +46,8 @@ const Dashboard = () => {
         const recentRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/recent-searches`, { headers });
         const savedRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/saved-searches`, { headers });
 
-        setRecentSearches(recentRes.data.slice(0, 3)); // top 3
-        setSavedSearches(savedRes.data.slice(0, 3)); // top 3
+        setRecentSearchesAll(recentRes.data);
+        setSavedSearchesAll(savedRes.data);
       } catch (err) {
         console.error("Failed to fetch searches:", err);
         toast.error("Failed to load recent or saved searches");
@@ -52,27 +55,16 @@ const Dashboard = () => {
     };
 
     fetchRecentAndSavedSearches();
-  }, []);
-
-  const handleDateChange = (e) => {
-    const pickedDate = new Date(e.target.value);
-    const today = new Date();
-    pickedDate.setHours(0, 0, 0, 0);
-    today.setHours(0, 0, 0, 0);
-    if (pickedDate > today) {
-      toast.error("You cannot select a future date!");
-      setSelectedDate(today);
-    } else {
-      setSelectedDate(pickedDate);
-    }
-  };
+  }, [lastRecentUpdate, lastSavedUpdate]);
 
   const handleInviteMember = async () => {
     try {
       const token = Cookies.get("accessToken");
-      // Getting team info to ensure teamId is sent
+      const headers = { Authorization: `Bearer ${token}` };
+
+      // ensure user has a team
       const teamsRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/team`, {
-        headers: { Authorization: `Bearer ${token}` },
+        headers,
       });
 
       let teamId;
@@ -82,7 +74,7 @@ const Dashboard = () => {
         const createTeamRes = await axios.post(
           `${API_CONFIG.API_ENDPOINT}/api/team`,
           { name: `${user?.firstName}'s Team` },
-          { headers: { Authorization: `Bearer ${token}` } },
+          { headers },
         );
         teamId = createTeamRes.data._id;
       }
@@ -90,7 +82,7 @@ const Dashboard = () => {
       const res = await axios.post(
         `${API_CONFIG.API_ENDPOINT}/api/team/invite-link`,
         { teamId },
-        { headers: { Authorization: `Bearer ${token}` } },
+        { headers },
       );
 
       setInviteLink(res.data.inviteLink);
@@ -103,10 +95,13 @@ const Dashboard = () => {
     }
   };
 
-  const hasActiveSearches =
+  const displayedRecent = recentSearchesAll.slice(0, 3);
+  const displayedSaved = savedSearchesAll.slice(0, 3);
+
+  const showViewAll =
     activeTab === "recent"
-      ? recentSearches.length > 0
-      : savedSearches.length > 0;
+      ? recentSearchesAll.length >= 3
+      : savedSearchesAll.length >= 3;
 
   return (
     <MainLayout>
@@ -221,7 +216,7 @@ const Dashboard = () => {
                     </span>
                   </div>
                   <div className="flex items-center text-sm text-blue-600">
-                    {hasActiveSearches ? (
+                    {showViewAll ? (
                       <Link
                         to={
                           activeTab === "recent"
@@ -240,15 +235,22 @@ const Dashboard = () => {
                   </div>
                 </div>
                 {activeTab === "recent" ? (
-                  recentSearches.length > 0 ? (
-                    <RecentSearches searches={recentSearches} />
+                  displayedRecent.length > 0 ? (
+                    <RecentSearches
+                      searches={displayedRecent}
+                      savedSearches={savedSearchesAll}
+                      onDelete={(id) => setRecentSearchesAll((prev) => prev.filter((s) => s._id !== id))}
+                    />
                   ) : (
                     <div className="flex items-center justify-center h-[150px] text-gray-400">
                       No recent searches yet
                     </div>
                   )
-                ) : savedSearches.length > 0 ? (
-                  <SavedSearches searches={savedSearches} />
+                ) : displayedSaved.length > 0 ? (
+                  <SavedSearches
+                    searches={displayedSaved}
+                    onDelete={(id) => setSavedSearchesAll((prev) => prev.filter((s) => s._id !== id))}
+                  />
                 ) : (
                   <div className="flex items-center justify-center h-[150px] text-gray-400">
                     No saved searches yet
@@ -281,7 +283,7 @@ const Dashboard = () => {
                 </div>
               </div>
 
-              <div className="w-full md:flex md:flex-wrap md:justify-center lg:flex lg:justify-center lg:flex-wrap xl:flex-col xl:w-[305px] xl:flex-wrap md:flex gap-4">
+              <div className="w-full md:flex md:flex-wrap md:justify-center lg:flex lg:justify-center lg:flex-wrap xl:flex-col xl:w-[305px] xl:flex-wrap gap-4">
                 {/* Suggested */}
                 <div className="w-full md:flex md:w-[48%] lg:flex lg:w-[49%] xl:w-[305px] bg-white border border-gray-300 rounded-md p-6 flex flex-col mb-4 md:mb-0 lg:mb-0">
                   <div className="mb-4 text-lg font-medium text-gray-700">
