@@ -525,6 +525,51 @@ const searchController = {
       csvStream.end();
     }
   },
+
+  // --- Share Search State ---
+  saveShareState: async (req, res) => {
+    try {
+      const { userId } = req.user;
+      const { filters, excludedFilters } = req.body;
+      const SharedSearch = require("../models/SharedSearch");
+
+      // Generate a short, unique share ID
+      const shareId = Math.random().toString(36).substring(2, 8) + Date.now().toString(36);
+
+      const sharedSearch = new SharedSearch({
+        shareId,
+        userId,
+        filters,
+        excludedFilters,
+      });
+
+      await sharedSearch.save();
+      res.json({ shareId, url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/search?s=${shareId}` });
+    } catch (error) {
+      console.error("Error saving share state:", error);
+      res.status(500).json({ error: "Failed to save share state" });
+    }
+  },
+
+  getShareState: async (req, res) => {
+    try {
+      const { shareId } = req.params;
+      const SharedSearch = require("../models/SharedSearch");
+
+      const sharedSearch = await SharedSearch.findOne({ shareId });
+      if (!sharedSearch) {
+        return res.status(404).json({ error: "Share not found" });
+      }
+
+      res.json({
+        filters: sharedSearch.filters,
+        excludedFilters: sharedSearch.excludedFilters,
+      });
+    } catch (error) {
+      console.error("Error retrieving share state:", error);
+      res.status(500).json({ error: "Failed to retrieve share state" });
+    }
+  },
 };
 
 module.exports = searchController;

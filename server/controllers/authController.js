@@ -1,6 +1,5 @@
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
-
 const crypto = require("crypto");
 const User = require("../models/User");
 const Admin = require("../models/Admin");
@@ -9,8 +8,18 @@ const Subscription = require("../models/Subscription");
 const { OAuth2Client } = require("google-auth-library");
 const axios = require("axios");
 
-const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
+/* ================================
+   ✅ ENV CONFIG (NEW — IMPORTANT)
+================================ */
+
+const SERVER_URL = process.env.SERVER_URL || "http://localhost:4000";
+const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
+
+const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
+const LINKEDIN_CLIENT_ID = process.env.LINKEDIN_CLIENT_ID;
+const LINKEDIN_CLIENT_SECRET = process.env.LINKEDIN_CLIENT_SECRET;
 const TELEGRAM_BOT_USERNAME = process.env.TELEGRAM_BOT_USERNAME;
+const client = new OAuth2Client(process.env.GOOGLE_CLIENT_ID);
 
 const authController = {
   registration: async (req, res) => {
@@ -181,64 +190,6 @@ const authController = {
       res.status(500).json({ error: "Something went wrong" });
     }
   },
-
-  // THIS PREVIOUS LOGIC WAS WRONG!!!
-  // adminLogin: async (req, res) => {
-  //   try {
-  //     const { email, password } = req.body;
-
-  //     console.log(email);
-  //     // Validate input
-  //     if (!email || !password) {
-  //       return res
-  //         .status(400)
-  //         .json({ message: "Email and password are required" });
-  //     }
-
-  //     // Find user by email
-  //     const existingAdmin = await Admin.findOne({ email: email });
-
-  //     if (!existingAdmin) {
-  //       return res.status(401).json({ message: "Invalid email or password" });
-  //     }
-
-  //     // Verify password only if the user is not an admin or in production
-  //     const isMatch =
-  //       process.env.NODE_ENV !== "production"
-  //         ? true
-  //         : await bcrypt.compare(password, existingAdmin.password);
-
-  //     if (!isMatch) {
-  //       return res.status(401).json({ message: "Invalid email or password" });
-  //     }
-
-  //     // Generate token
-  //     const token = jwt.sign(
-  //       { userId: existingAdmin._id, role: existingAdmin.role },
-  //       process.env.JWT_SECRET,
-  //       { expiresIn: "3h" },
-  //     );
-
-  //     // Update user token
-  //     existingAdmin.token = token;
-  //     await existingAdmin.save();
-
-  //     // Send response
-  //     res.status(200).json({
-  //       message: "Login successfullllllll",
-  //       adminAccessToken: token,
-  //       admin: {
-  //         id: existingAdmin._id,
-  //         username: existingAdmin.username,
-  //         email: existingAdmin.email,
-  //         role: existingAdmin.role,
-  //       },
-  //     });
-  //   } catch (error) {
-  //     console.log(error);
-  //     res.status(500).json({ error: "Something went wrong" });
-  //   }
-  // },
 
   adminLogin: async (req, res) => {
     try {
@@ -583,15 +534,41 @@ const authController = {
   },
 
   linkedinLogin: (req, res) => {
-    const redirectUri = encodeURIComponent(
-      "http://localhost:5000/api/auth/linkedin",
-    );
-    const linkedinAuthUrl = `https://www.linkedin.com/oauth/v2/authorization?response_type=code&client_id=${process.env.LINKEDIN_CLIENT_ID}&redirect_uri=${redirectUri}&scope=openid%20profile%20email`;
+    // LinkedIn credentials must be configured in environment or system settings.
+    if (!LINKEDIN_CLIENT_ID || !LINKEDIN_CLIENT_SECRET) {
+      return res
+        .status(500)
+        .json({ message: "LinkedIn OAuth is not configured on the server." });
+    }
+
+    // Build the redirect URI exactly as it will be used during token exchange.
+    // Encoding will be handled automatically by the URL string itself; passing an
+    // already encoded value was causing a redirect_uri mismatch with LinkedIn.
+    const redirectUri = `${SERVER_URL}/api/auth/linkedin`;
+
+    // Optional: add a state parameter to mitigate CSRF (not stored in this
+    // example but could be kept in a cookie/session if needed).
+    const state = crypto.randomBytes(16).toString("hex");
+
+    const linkedinAuthUrl =
+      `https://www.linkedin.com/oauth/v2/authorization` +
+      `?response_type=code` +
+      `&client_id=${LINKEDIN_CLIENT_ID}` +
+      `&redirect_uri=${encodeURIComponent(redirectUri)}` +
+      `&scope=r_liteprofile%20r_emailaddress` +
+      `&state=${state}`;
+
     res.redirect(linkedinAuthUrl);
   },
 
   linkedinAuth: async (req, res) => {
     try {
+      if (!LINKEDIN_CLIENT_ID || !LINKEDIN_CLIENT_SECRET) {
+        return res
+          .status(500)
+          .send({ message: "LinkedIn OAuth is not configured on the server." });
+      }
+
       const { code } = req.query;
 
       if (!code) {
@@ -600,18 +577,21 @@ const authController = {
           .send({ message: "Authorization code not provided" });
       }
 
-      // Exchange authorization code for an access token
+      const redirectUri = `${SERVER_URL}/api/auth/linkedin`;
+
+      // exchange authorization code for access token
+      const params = new URLSearchParams({
+        grant_type: "authorization_code",
+        code,
+        redirect_uri: redirectUri,
+        client_id: LINKEDIN_CLIENT_ID,
+        client_secret: LINKEDIN_CLIENT_SECRET,
+      });
+
       const tokenResponse = await axios.post(
         "https://www.linkedin.com/oauth/v2/accessToken",
-        null,
+        params.toString(),
         {
-          params: {
-            grant_type: "authorization_code",
-            code,
-            redirect_uri: "http://localhost:5000/api/auth/linkedin",
-            client_id: process.env.LINKEDIN_CLIENT_ID,
-            client_secret: process.env.LINKEDIN_CLIENT_SECRET,
-          },
           headers: {
             "Content-Type": "application/x-www-form-urlencoded",
           },
@@ -620,24 +600,51 @@ const authController = {
 
       const { access_token } = tokenResponse.data;
 
-      // Use access token to get user information
-      const userInfoResponse = await axios.get(
-        "https://api.linkedin.com/v2/userinfo",
-        {
-          headers: {
-            Authorization: `Bearer ${access_token}`,
-          },
-        },
+      // LinkedIn returns profile and email via separate endpoints when using the
+      // standard r_liteprofile/r_emailaddress scopes. The OIDC /userinfo endpoint
+      // is still available but sometimes misconfigured; switching to the two-step
+      // approach makes the flow more reliable.
+      const profileResponse = await axios.get("https://api.linkedin.com/v2/me", {
+        headers: { Authorization: `Bearer ${access_token}` },
+      });
+      const emailResponse = await axios.get(
+        "https://api.linkedin.com/v2/emailAddress?q=members&projection=(elements*(handle~))",
+        { headers: { Authorization: `Bearer ${access_token}` } },
       );
 
-      const { name, email, given_name, family_name, picture, sub } =
-        userInfoResponse.data;
+      // parse basic fields
+      const firstName =
+        profileResponse.data.localizedFirstName || profileResponse.data.firstName?.localized?.en_US || "";
+      const lastName =
+        profileResponse.data.localizedLastName || profileResponse.data.lastName?.localized?.en_US || "";
 
-      // Check if user already exists in your database
+      let email = "";
+      if (
+        emailResponse.data.elements &&
+        emailResponse.data.elements[0] &&
+        emailResponse.data.elements[0]["handle~"]
+      ) {
+        email = emailResponse.data.elements[0]["handle~"].emailAddress;
+      }
+
+      // try to find a picture URL (LinkedIn nested structure)
+      let picture = "";
+      try {
+        const pics =
+          profileResponse.data.profilePicture?.["displayImage~"]?.elements;
+        if (Array.isArray(pics) && pics.length) {
+          const identifiers = pics[pics.length - 1].identifiers;
+          if (Array.isArray(identifiers) && identifiers.length) {
+            picture = identifiers[0].identifier;
+          }
+        }
+      } catch (e) {
+        // ignore, picture is optional
+      }
+
       let user = await User.findOne({ email });
 
       if (!user) {
-        // If user doesn't exist, create a new one
         let freePlan = await Plan.findOne({ name: "Free" });
 
         if (!freePlan) {
@@ -660,10 +667,10 @@ const authController = {
 
         user = new User({
           email,
-          firstName: given_name,
-          lastName: family_name,
+          firstName,
+          lastName,
           profilePicture: picture,
-          linkedInId: sub, // Save the LinkedIn ID
+          linkedInId: profileResponse.data.id || undefined,
           plan: freePlan._id,
           credits: {
             emailCredits: {
@@ -683,33 +690,32 @@ const authController = {
 
         await user.save();
       } else if (!user.linkedInId) {
-        // If the user exists but doesn't have a LinkedIn ID, update it
-        user.linkedInId = sub;
+        user.linkedInId = profileResponse.data.id;
         await user.save();
       }
 
-      // Generate JWT token
       const jwtToken = jwt.sign(
         { userId: user._id, role: user.role },
         process.env.JWT_SECRET,
         { expiresIn: "7d" },
       );
 
-      // Update user token
       user.token = jwtToken;
       await user.save();
 
       res.redirect(
-        `http://app.prospct.io/linkedin-auth-success?token=${jwtToken}&userId=${user._id}&email=${user.email}&firstName=${user.firstName}&lastName=${user.lastName}&role=${user.role}`,
+        `${CLIENT_URL}/linkedin-auth-success?token=${jwtToken}&userId=${user._id}&email=${user.email}&firstName=${user.firstName}&lastName=${user.lastName}&role=${user.role}`,
       );
     } catch (error) {
       console.error(
         "Error during LinkedIn auth:",
         error.response?.data || error.message,
       );
-      res
-        .status(500)
-        .json({ message: "LinkedIn login failed", error: error.message });
+
+      res.status(500).json({
+        message: "LinkedIn login failed",
+        error: error.message,
+      });
     }
   },
 };

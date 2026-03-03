@@ -15,6 +15,7 @@ import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
 
 import useStore from "../../store/store";
+import { saveSearchShareState } from "../../api/mutation";
 
 function LeadRightTopbar({ data, isLoading }) {
   const { filters, excludedFilters, setFilters, checkedItems, toggleAllCheckedItems } = useStore();
@@ -178,21 +179,17 @@ function LeadRightTopbar({ data, isLoading }) {
 
           <div className="flex mr-2 share">
             <span
-              onClick={() => {
+              onClick={async () => {
                 const canShare = data?.counts?.total > 0 || checkedItems.length > 0;
                 if (canShare) {
                   try {
                     const stateToShare = { filters, excludedFilters };
-                    // Use URL-safe encoding for the state
-                    const encodedState = btoa(encodeURIComponent(JSON.stringify(stateToShare)));
-                    const shareUrl = new URL(window.location.href);
-                    shareUrl.searchParams.set("shareState", encodedState);
-                    navigator.clipboard.writeText(shareUrl.toString());
-                    toast.success("Link copied to clipboard!");
+                    const result = await saveSearchShareState(stateToShare.filters, stateToShare.excludedFilters);
+                    navigator.clipboard.writeText(result.url);
+                    toast.success("Short link copied to clipboard!");
                   } catch (e) {
-                    console.error("Failed to encode share state", e);
-                    navigator.clipboard.writeText(window.location.href);
-                    toast.success("Link copied to clipboard!");
+                    console.error("Failed to generate share link", e);
+                    toast.error("Failed to generate share link");
                   }
                 }
               }}

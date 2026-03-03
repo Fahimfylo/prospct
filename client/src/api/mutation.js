@@ -120,3 +120,29 @@ export const saveItemToList = async (itemIds, listIds) => {
     throw error;
   }
 };
+
+// Save search state for sharing
+export const saveSearchShareState = async (filters, excludedFilters) => {
+  try {
+    const response = await axios.post(
+      `${BASE_URL}/api/search/share/save`,
+      { filters, excludedFilters },
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error("Failed to save share state");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error:", error);
+    throw error;
+  }
+};
+
