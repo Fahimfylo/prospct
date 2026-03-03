@@ -1,20 +1,38 @@
 import Cookies from "js-cookie";
-import { useNavigate } from "react-router-dom"; // or your router's navigate function
-import useStore from "../../store/store"; // Adjust this to your global state/store path
+import axios from "axios";
+import { useNavigate } from "react-router-dom";
+import useStore from "../../store/store";
+import API_CONFIG from "../../utils/apiConstant";
+
+const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 const LogoutButton = () => {
     const navigate = useNavigate();
-    const { setIsLoggedIn, setUser } = useStore();
+    const { setAdminIsLoggedIn, setAdmin } = useStore();
 
-    const handleLogout = () => {
-        // Remove the token from cookies
+    const handleLogout = async () => {
+        const token = Cookies.get("adminAccessToken");
+
+        // Call backend to invalidate the token in DB
+        if (token) {
+            try {
+                await axios.post(
+                    `${BASE_URL}/api/auth/admin-logout`,
+                    null,
+                    { headers: { Authorization: `Bearer ${token}` } }
+                );
+            } catch (err) {
+                console.error("Logout error:", err);
+            }
+        }
+
+        // Remove cookie and clear state
         Cookies.remove("adminAccessToken");
-        // Update state to indicate the user is logged out
-        setIsLoggedIn(false);
-        setUser(null);
+        localStorage.removeItem("adminAccessToken"); // clean up any legacy entry
+        setAdminIsLoggedIn(false);
+        setAdmin(null);
 
-        // Redirect to login page
-        navigate("/admin-login"); // Adjust this route as needed
+        navigate("/admin-login");
     };
 
     return (

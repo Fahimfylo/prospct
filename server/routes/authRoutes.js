@@ -18,6 +18,7 @@ router.get("/linkedin/login", authController.linkedinLogin);
 
 router.post("/adminLogin", authController.adminLogin);
 router.post("/verify-admin-token", authController.verifyAdminToken);
+router.post("/admin-logout", authController.adminLogout);
 
 
 module.exports = router;
