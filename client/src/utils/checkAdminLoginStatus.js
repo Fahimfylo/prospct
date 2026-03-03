@@ -1,4 +1,5 @@
 import axios from "axios";
+import Cookies from "js-cookie";
 import useStore from "../store/store";
 import API_CONFIG from "./apiConstant";
 
@@ -6,7 +7,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 const checkAdminLoginStatus = async () => {
   const { setAdminIsLoggedIn, setAdmin } = useStore.getState();
-  const adminAccessToken = localStorage.getItem("adminAccessToken");
+  const adminAccessToken = Cookies.get("adminAccessToken");
 
   if (!adminAccessToken) {
     setAdminIsLoggedIn(false);
@@ -26,17 +27,17 @@ const checkAdminLoginStatus = async () => {
 
     if (response.status === 200) {
       setAdminIsLoggedIn(true);
-      setAdmin(response.data.user);
+      setAdmin(response.data.admin);
     } else {
       setAdminIsLoggedIn(false);
       setAdmin(null);
-      localStorage.removeItem("adminAccessToken");
+      Cookies.remove("adminAccessToken");
     }
   } catch (error) {
     console.error("Error checking token validity:", error);
     setAdminIsLoggedIn(false);
     setAdmin(null);
-    localStorage.removeItem("adminAccessToken");
+    Cookies.remove("adminAccessToken");
   }
 };
 
