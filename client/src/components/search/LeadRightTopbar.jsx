@@ -18,7 +18,13 @@ import useStore from "../../store/store";
 import { saveSearchShareState } from "../../api/mutation";
 
 function LeadRightTopbar({ data, isLoading }) {
-  const { filters, excludedFilters, setFilters, checkedItems, toggleAllCheckedItems } = useStore();
+  const {
+    filters,
+    excludedFilters,
+    setFilters,
+    checkedItems,
+    toggleAllCheckedItems,
+  } = useStore();
 
   const [isLayoutVisible, setIsLayoutVisible] = useState(false);
   const [isLayoutActive, setIsLayoutActive] = useState(false);
@@ -28,19 +34,23 @@ function LeadRightTopbar({ data, isLoading }) {
 
   const isAllSelected =
     data?.results?.length > 0 &&
-    data.results.every(item => checkedItems.some(ci => ci._id === item._id));
+    data.results.every((item) =>
+      checkedItems.some((ci) => ci._id === item._id),
+    );
 
   const handleSelectPage = () => {
     if (isAllSelected) {
       // Remove current page items from checkedItems
-      const currentPageIds = data.results.map(r => r._id);
-      const newCheckedItems = checkedItems.filter(ci => !currentPageIds.includes(ci._id));
+      const currentPageIds = data.results.map((r) => r._id);
+      const newCheckedItems = checkedItems.filter(
+        (ci) => !currentPageIds.includes(ci._id),
+      );
       toggleAllCheckedItems(newCheckedItems);
     } else {
       // Add missing current page items to checkedItems
       const newCheckedItems = [...checkedItems];
-      data?.results?.forEach(item => {
-        if (!newCheckedItems.some(ci => ci._id === item._id)) {
+      data?.results?.forEach((item) => {
+        if (!newCheckedItems.some((ci) => ci._id === item._id)) {
           newCheckedItems.push(item);
         }
       });
@@ -97,6 +107,7 @@ function LeadRightTopbar({ data, isLoading }) {
     };
   }, []);
 
+  console.log("Counts:", data?.counts);
   return (
     <div>
       <div className="items-center justify-between block px-2 bg-white border-t lg:flex lead-head border-x">
@@ -105,9 +116,10 @@ function LeadRightTopbar({ data, isLoading }) {
             <div className="flex items-center justify-between px-2 lead-head">
               <div className="flex items-center space-x-3 text-sm text-gray-600">
                 <div
-                  className={`total-leads flex justify-center hover:text-blue-500 items-center px-1 pb-[3px] ${viewType === "new" &&
+                  className={`total-leads flex justify-center hover:text-blue-500 items-center px-1 pb-[3px] ${
+                    viewType === "new" &&
                     "text-blue-500 border-b border-blue-500"
-                    }`}
+                  }`}
                   onClick={() => handleViewChange("new")}
                 >
                   <PackagePlus size={18} className="mr-2" />
@@ -123,9 +135,10 @@ function LeadRightTopbar({ data, isLoading }) {
                 </div>
 
                 <div
-                  className={`total-leads font-normal flex hover:text-blue-500 items-center px-1 pb-[3px] ${viewType === "total" &&
+                  className={`total-leads font-normal flex hover:text-blue-500 items-center px-1 pb-[3px] ${
+                    viewType === "total" &&
                     "text-blue-500 border-b border-blue-500"
-                    }`}
+                  }`}
                   onClick={() => handleViewChange("total")}
                 >
                   <Database size={18} className="mr-2" />
@@ -141,9 +154,10 @@ function LeadRightTopbar({ data, isLoading }) {
                 </div>
 
                 <div
-                  className={`total-leads font-normal flex hover:text-blue-500 items-center px-1 pb-[3px] ${viewType === "saved" &&
+                  className={`total-leads font-normal flex hover:text-blue-500 items-center px-1 pb-[3px] ${
+                    viewType === "saved" &&
                     "text-blue-500 border-b border-blue-500"
-                    }`}
+                  }`}
                   onClick={() => handleViewChange("saved")}
                 >
                   <Save size={18} className="mr-2" />
@@ -168,23 +182,30 @@ function LeadRightTopbar({ data, isLoading }) {
             <span
               onClick={handleSelectPage}
               className={`btn cursor-pointer py-1 pl-2 pr-2 flex items-center border rounded-sm font-medium text-[14px] transition-colors
-              ${isAllSelected
+              ${
+                isAllSelected
                   ? "border-blue-500 text-blue-500 bg-blue-50"
                   : "border-gray-300 hover:border-blue-500 hover:text-blue-500"
-                }`}
+              }`}
             >
-              <span className="">{isAllSelected ? "Deselect Page" : "Select Page"}</span>
+              <span className="">
+                {isAllSelected ? "Deselect Page" : "Select Page"}
+              </span>
             </span>
           </div>
 
           <div className="flex mr-2 share">
             <span
               onClick={async () => {
-                const canShare = data?.counts?.total > 0 || checkedItems.length > 0;
+                const canShare =
+                  data?.counts?.total > 0 || checkedItems.length > 0;
                 if (canShare) {
                   try {
                     const stateToShare = { filters, excludedFilters };
-                    const result = await saveSearchShareState(stateToShare.filters, stateToShare.excludedFilters);
+                    const result = await saveSearchShareState(
+                      stateToShare.filters,
+                      stateToShare.excludedFilters,
+                    );
                     navigator.clipboard.writeText(result.url);
                     toast.success("Short link copied to clipboard!");
                   } catch (e) {
@@ -196,7 +217,13 @@ function LeadRightTopbar({ data, isLoading }) {
               className={`btn cursor-pointer py-1 pl-2 pr-3 flex items-center border rounded-sm font-medium text-[14px] transition-colors ${data?.counts?.total > 0 || checkedItems.length > 0 ? "border-gray-300 hover:border-blue-500 hover:text-blue-500" : "border-gray-200 text-gray-400 cursor-not-allowed"}`}
             >
               <Forward size={17} className="mr-1" />
-              <span className="">Share ({checkedItems.length > 0 ? checkedItems.length : (data?.counts?.total || 0)})</span>
+              <span className="">
+                Share (
+                {checkedItems.length > 0
+                  ? checkedItems.length
+                  : data?.counts?.total || 0}
+                )
+              </span>
             </span>
           </div>
 
@@ -206,10 +233,11 @@ function LeadRightTopbar({ data, isLoading }) {
               onClick={handleLayoutClick}
               ref={layoutToggleRef}
               className={`btn cursor-pointer py-1 pl-2 pr-3 flex items-center border  hover:border-blue-500 hover:text-blue-500 rounded-sm font-medium text-[14px]
-              ${isLayoutActive
+              ${
+                isLayoutActive
                   ? "border-blue-500 text-blue-500"
                   : "border-gray-300"
-                }`}
+              }`}
             >
               <Eye size={16} className="mr-1 mt-[2px]" />
               <span className="">Layout</span>
@@ -228,10 +256,11 @@ function LeadRightTopbar({ data, isLoading }) {
           >
             <span
               className={`btn relative cursor-pointer py-1 pl-2 pr-3 flex items-center border hover:border-blue-500 hover:text-blue-500 rounded-sm font-medium text-[14px]  
-          ${isRelevanceActive
-                  ? "border-blue-500 text-blue-500"
-                  : "border-gray-300"
-                }`}
+          ${
+            isRelevanceActive
+              ? "border-blue-500 text-blue-500"
+              : "border-gray-300"
+          }`}
             >
               <ArrowDownNarrowWide size={16} className="mr-1 mt-[2px]" />
               <span className="my-auto">Relevance</span>

@@ -4,39 +4,39 @@ const contacts_v5 = require("../models/Contacts");
 const SavedItem = require("../models/SavedItem");
 const List = require("../models/List");
 const redisClient = require("../redisClient.js");
-const { Client } = require('@elastic/elasticsearch');
-const fastCsv = require('fast-csv');
+const { Client } = require("@elastic/elasticsearch");
+const fastCsv = require("fast-csv");
 
 const esClient = new Client({
-  node: 'https://75.119.131.143:9200',
+  node: "https://75.119.131.143:9200",
   auth: {
-    username: 'elastic',
-    password: 'kxz97GRgvI6a55f5QjmZ'
+    username: "elastic",
+    password: "kxz97GRgvI6a55f5QjmZ",
   },
   tls: {
-    rejectUnauthorized: false // MUST be false for self-signed VPS certs
+    rejectUnauthorized: false, // MUST be false for self-signed VPS certs
   },
   // CRITICAL: Disable sniffing. It causes a 10s timeout on single-node VPS.
   sniffOnStart: false,
   sniffOnConnectionFault: false,
   maxRetries: 5,
-  requestTimeout: 60000 // 60 seconds
+  requestTimeout: 60000, // 60 seconds
 });
 
 // Removed old mongo buildRangeQueries since we use ElasticSearch ranges now
 // Helper: Generate deterministic cache key
 const generateCacheKey = (userId, filters, excludedFilters) => {
   const normalizeObj = (obj) => {
-    if (!obj || typeof obj !== 'object') return '';
+    if (!obj || typeof obj !== "object") return "";
     return Object.keys(obj)
       .sort()
-      .map(k => {
+      .map((k) => {
         const val = obj[k];
-        if (Array.isArray(val)) return `${k}:${val.sort().join(',')}`;
-        if (typeof val === 'object') return `${k}:${JSON.stringify(val)}`;
+        if (Array.isArray(val)) return `${k}:${val.sort().join(",")}`;
+        if (typeof val === "object") return `${k}:${JSON.stringify(val)}`;
         return `${k}:${val}`;
       })
-      .join('|');
+      .join("|");
   };
   return `search:v2:${userId}:${normalizeObj(filters)}:${normalizeObj(excludedFilters)}`;
 };
@@ -66,23 +66,28 @@ const searchController = {
       const must = [];
       const filter = [];
 
-      const toProperCase = v => String(v).replace(/\b\w/g, c => c.toUpperCase());
-      const toLower = v => String(v).toLowerCase();
+      const toProperCase = (v) =>
+        String(v).replace(/\b\w/g, (c) => c.toUpperCase());
+      const toLower = (v) => String(v).toLowerCase();
 
       // DYNAMIC FILTER CONFIGURATION
       const fieldConfig = {
-        countries: { type: 'keyword', transform: toProperCase },
-        emailStatus: { type: 'keyword', transform: toProperCase },
-        gender: { type: 'keyword', transform: toProperCase },
-        city: { type: 'wildcard' }, // Partial match
-        zip: { type: 'wildcard' }, // Partial match
-        seniority: { type: 'keyword', transform: toLower },
-        industry: { type: 'keyword', transform: toLower },
-        jobTitle: { type: 'match_phrase', arrayMode: 'should' },
-        organizationName: { type: 'match_phrase_prefix' },
-        personName: { type: 'match_phrase_prefix' },
-        revenueThousands: { type: 'range' },
-        revenueRange: { type: 'range', esField: 'revenueThousands', divider: 1000 }
+        countries: { type: "keyword", transform: toProperCase },
+        emailStatus: { type: "keyword", transform: toProperCase },
+        gender: { type: "keyword", transform: toProperCase },
+        city: { type: "wildcard" }, // Partial match
+        zip: { type: "wildcard" }, // Partial match
+        seniority: { type: "keyword", transform: toLower },
+        industry: { type: "keyword", transform: toLower },
+        jobTitle: { type: "match_phrase", arrayMode: "should" },
+        organizationName: { type: "match_phrase_prefix" },
+        personName: { type: "match_phrase_prefix" },
+        revenueThousands: { type: "range" },
+        revenueRange: {
+          type: "range",
+          esField: "revenueThousands",
+          divider: 1000,
+        },
       };
 
       Object.entries(filters).forEach(([key, values]) => {
@@ -90,96 +95,110 @@ const searchController = {
         if (!config || !values) return;
 
         const validValues = (Array.isArray(values) ? values : [values]).filter(
-          v => v !== undefined && v !== null && String(v).trim() !== ""
+          (v) => v !== undefined && v !== null && String(v).trim() !== "",
         );
         if (validValues.length === 0) return;
 
         switch (config.type) {
-          case 'keyword': {
-            const processed = config.transform ? validValues.map(config.transform) : validValues;
+          case "keyword": {
+            const processed = config.transform
+              ? validValues.map(config.transform)
+              : validValues;
             filter.push({ terms: { [`${key}.keyword`]: processed } });
             break;
           }
-          case 'match_phrase': {
-            if (config.arrayMode === 'should') {
+          case "match_phrase": {
+            if (config.arrayMode === "should") {
               must.push({
                 bool: {
-                  should: validValues.map(v => ({ match_phrase: { [key]: v } })),
-                  minimum_should_match: 1
-                }
+                  should: validValues.map((v) => ({
+                    match_phrase: { [key]: v },
+                  })),
+                  minimum_should_match: 1,
+                },
               });
             }
             break;
           }
-          case 'match_phrase_prefix': {
+          case "match_phrase_prefix": {
             if (validValues[0].length > 2) {
               must.push({ match_phrase_prefix: { [key]: validValues[0] } });
             }
             break;
           }
-          case 'range': {
+          case "range": {
             const esFieldName = config.esField || key;
             const divider = config.divider || 1;
-            const rangeQueries = validValues.map(range => {
-              if (typeof range === 'object') {
-                const rParams = {};
-                if (range.gte != null) rParams.gte = Number(range.gte) / divider;
-                if (range.lte != null) rParams.lte = Number(range.lte) / divider;
-                if (range.gt != null) rParams.gt = Number(range.gt) / divider;
-                if (range.lt != null) rParams.lt = Number(range.lt) / divider;
-                return { range: { [esFieldName]: rParams } };
-              } else {
-                const cleanStr = String(range).replace(/[\$,€£\s]/g, '').trim();
-
-                if (cleanStr.toUpperCase() === 'UNKNOWN') {
-                  // Direct keyword match since the data stores revenueRange string 'Unknown'
-                  return { term: { [`${key}.keyword`]: 'Unknown' } };
-                }
-
-                const rParams = {};
-                if (cleanStr.includes('-')) {
-                  const [minStr, maxStr] = cleanStr.split('-');
-                  if (minStr) rParams.gte = parseNumber(minStr) / divider;
-                  if (maxStr) rParams.lte = parseNumber(maxStr) / divider;
-                } else if (cleanStr.startsWith('>=')) {
-                  rParams.gte = parseNumber(cleanStr.slice(2)) / divider;
-                } else if (cleanStr.startsWith('<=')) {
-                  rParams.lte = parseNumber(cleanStr.slice(2)) / divider;
-                } else if (cleanStr.startsWith('>')) {
-                  rParams.gt = parseNumber(cleanStr.slice(1)) / divider;
-                } else if (cleanStr.startsWith('<')) {
-                  rParams.lt = parseNumber(cleanStr.slice(1)) / divider;
-                }
-
-                // Filter out any NaN values that might have squeaked by
-                Object.keys(rParams).forEach(k => {
-                  if (Number.isNaN(rParams[k])) {
-                    delete rParams[k];
-                  }
-                });
-
-                if (Object.keys(rParams).length > 0) {
+            const rangeQueries = validValues
+              .map((range) => {
+                if (typeof range === "object") {
+                  const rParams = {};
+                  if (range.gte != null)
+                    rParams.gte = Number(range.gte) / divider;
+                  if (range.lte != null)
+                    rParams.lte = Number(range.lte) / divider;
+                  if (range.gt != null) rParams.gt = Number(range.gt) / divider;
+                  if (range.lt != null) rParams.lt = Number(range.lt) / divider;
                   return { range: { [esFieldName]: rParams } };
+                } else {
+                  const cleanStr = String(range)
+                    .replace(/[\$,€£\s]/g, "")
+                    .trim();
+
+                  if (cleanStr.toUpperCase() === "UNKNOWN") {
+                    // Direct keyword match since the data stores revenueRange string 'Unknown'
+                    return { term: { [`${key}.keyword`]: "Unknown" } };
+                  }
+
+                  const rParams = {};
+                  if (cleanStr.includes("-")) {
+                    const [minStr, maxStr] = cleanStr.split("-");
+                    if (minStr) rParams.gte = parseNumber(minStr) / divider;
+                    if (maxStr) rParams.lte = parseNumber(maxStr) / divider;
+                  } else if (cleanStr.startsWith(">=")) {
+                    rParams.gte = parseNumber(cleanStr.slice(2)) / divider;
+                  } else if (cleanStr.startsWith("<=")) {
+                    rParams.lte = parseNumber(cleanStr.slice(2)) / divider;
+                  } else if (cleanStr.startsWith(">")) {
+                    rParams.gt = parseNumber(cleanStr.slice(1)) / divider;
+                  } else if (cleanStr.startsWith("<")) {
+                    rParams.lt = parseNumber(cleanStr.slice(1)) / divider;
+                  }
+
+                  // Filter out any NaN values that might have squeaked by
+                  Object.keys(rParams).forEach((k) => {
+                    if (Number.isNaN(rParams[k])) {
+                      delete rParams[k];
+                    }
+                  });
+
+                  if (Object.keys(rParams).length > 0) {
+                    return { range: { [esFieldName]: rParams } };
+                  }
+                  return null;
                 }
-                return null;
-              }
-            }).filter(Boolean); // Remove null queries
+              })
+              .filter(Boolean); // Remove null queries
 
             if (rangeQueries.length > 0) {
-              filter.push({ bool: { should: rangeQueries, minimum_should_match: 1 } });
+              filter.push({
+                bool: { should: rangeQueries, minimum_should_match: 1 },
+              });
             }
             break;
           }
-          case 'wildcard': {
-            const wildcardQueries = validValues.map(v => ({
+          case "wildcard": {
+            const wildcardQueries = validValues.map((v) => ({
               wildcard: {
                 [`${key}.keyword`]: {
                   value: `*${v}*`,
-                  case_insensitive: true
-                }
-              }
+                  case_insensitive: true,
+                },
+              },
             }));
-            filter.push({ bool: { should: wildcardQueries, minimum_should_match: 1 } });
+            filter.push({
+              bool: { should: wildcardQueries, minimum_should_match: 1 },
+            });
             break;
           }
         }
@@ -189,12 +208,12 @@ const searchController = {
       const esQuery = {
         bool: {
           must: must.length > 0 ? must : [{ match_all: {} }],
-          filter
-        }
+          filter,
+        },
       };
 
       // 🔍 DEBUG 2: Outgoing ES Query Body
-     // //console.log("🛠️ [DEBUG] Constructed ES Query:", JSON.stringify({ query: esQuery }, null, 2));
+      // //console.log("🛠️ [DEBUG] Constructed ES Query:", JSON.stringify({ query: esQuery }, null, 2));
 
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
       ////console.log(`📄 [PAGINATION] currentPage=${filters.currentPage} → page=${page} | limit=${limit} | from=${(page - 1) * limit}`);
@@ -203,12 +222,12 @@ const searchController = {
 
       // 3. EXECUTE ELASTICSEARCH SEARCH
       const esResponse = await esClient.search({
-        index: 'contacts_search',
+        index: "contacts_search",
         from: (page - 1) * limit,
         size: limit,
-        track_total_hits: true,   // ← bypass 10,000 cap, return exact count
+        track_total_hits: true, // ← bypass 10,000 cap, return exact count
         query: esQuery,
-        _source: false
+        _source: false,
       });
 
       const totalHits = esResponse.hits.total.value;
@@ -223,10 +242,16 @@ const searchController = {
 
       if (esHits.length === 0) {
         //console.log("⚠️  [ES] 0 hits — filters may be too narrow or field mapping mismatch.");
-        return res.status(200).json({ results: [], counts: { total: 0, new: 0, saved: 0, onPage: 0 }, page });
+        return res
+          .status(200)
+          .json({
+            results: [],
+            counts: { total: 0, new: 0, saved: 0, onPage: 0 },
+            page,
+          });
       }
 
-      const esIds = esHits.map(hit => hit._id);
+      const esIds = esHits.map((hit) => hit._id);
 
       // 🔍 DEBUG 4: IDs we're fetching from MongoDB
       ////console.log("🔍 [4] Fetching from MongoDB with IDs (first 3):", esIds.slice(0, 3));
@@ -244,24 +269,24 @@ const searchController = {
                   $expr: {
                     $and: [
                       { $eq: ["$itemId", "$$contactId"] },
-                      { $eq: ["$userId", userId] }
-                    ]
-                  }
-                }
+                      { $eq: ["$userId", userId] },
+                    ],
+                  },
+                },
               },
-              { $limit: 1 }
+              { $limit: 1 },
             ],
-            as: "saved_data"
-          }
+            as: "saved_data",
+          },
         },
         {
           $project: {
             _source: 1,
-            is_saved: { $gt: [{ $size: "$saved_data" }, 0] }
-          }
+            is_saved: { $gt: [{ $size: "$saved_data" }, 0] },
+          },
         },
         { $addFields: { __order: { $indexOfArray: [esIds, "$_id"] } } },
-        { $sort: { __order: 1 } }
+        { $sort: { __order: 1 } },
       ]);
 
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
@@ -271,25 +296,29 @@ const searchController = {
       const finalResponse = {
         results: contacts,
         counts: {
-          total: totalHits,  // all ES matching records  → used by viewType 'total'
-          new: totalHits,  // net-new pool = ES hits   → used by viewType 'new'
-          saved: 0,          // saved count not tracked in ES → Pagination compat
-          onPage: contacts.length
+          total: totalHits, // all ES matching records  → used by viewType 'total'
+          new: totalHits, // net-new pool = ES hits   → used by viewType 'new'
+          saved: 0, // saved count not tracked in ES → Pagination compat
+          onPage: contacts.length,
         },
-        page
+        page,
       };
 
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
       //console.log(`🚀 [RESPONSE]   page=${page} | total=${finalResponse.counts.total} | new=${finalResponse.counts.new} | onPage=${finalResponse.counts.onPage}`);
       // ───────────────────────────────────────────────────────────────────────
 
-      await redisClient.set(cacheKey, JSON.stringify(finalResponse), { EX: 300 });
+      await redisClient.set(cacheKey, JSON.stringify(finalResponse), {
+        EX: 300,
+      });
       res.status(200).json(finalResponse);
-
     } catch (error) {
       console.error("❌ Search Error:", error);
       if (error.meta && error.meta.body && error.meta.body.error) {
-        console.error("🔥 [ES_CLIENT_ERROR] Detailed:", JSON.stringify(error.meta.body.error, null, 2));
+        console.error(
+          "🔥 [ES_CLIENT_ERROR] Detailed:",
+          JSON.stringify(error.meta.body.error, null, 2),
+        );
       }
       res.status(500).json({ error: "Search failed", message: error.message });
     }
@@ -325,7 +354,9 @@ const searchController = {
     try {
       // Placeholder implementation
       //console.log("findLeads called with query:", req.query);
-      res.status(200).json({ message: "Find leads endpoint (placeholder)", results: [] });
+      res
+        .status(200)
+        .json({ message: "Find leads endpoint (placeholder)", results: [] });
     } catch (error) {
       console.error("Error in findLeads:", error);
       res.status(500).json({ error: "Internal Server Error" });
@@ -341,7 +372,8 @@ const searchController = {
         query.filterType = filterType;
       }
 
-      const counts = await require("../models/FilterMetadata").find(query)
+      const counts = await require("../models/FilterMetadata")
+        .find(query)
         .sort({ count: -1 })
         .limit(100) // Return top 100 for each or total? Logic depends on UI usage.
         .lean();
@@ -378,19 +410,24 @@ const searchController = {
 
     // ── Socket guard: abort ES loop immediately if client disconnects ─────────
     let clientGone = false;
-    res.on('close', () => {
+    res.on("close", () => {
       if (!res.writableEnded) {
         clientGone = true;
-        console.warn(`⚡ [${requestId}] CLIENT DISCONNECTED — aborting export stream`);
+        console.warn(
+          `⚡ [${requestId}] CLIENT DISCONNECTED — aborting export stream`,
+        );
       } else {
         //console.log(`✅ [${requestId}] Stream delivered successfully.`);
       }
     });
 
     // ── Stream headers + CSV pipe ─────────────────────────────────────────────
-    res.setHeader('Content-Type', 'text/csv; charset=utf-8');
-    res.setHeader('Content-Disposition', `attachment; filename="prospct_export_${Date.now()}.csv"`);
-    res.setHeader('Transfer-Encoding', 'chunked');
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="prospct_export_${Date.now()}.csv"`,
+    );
+    res.setHeader("Transfer-Encoding", "chunked");
 
     const csvStream = fastCsv.format({ headers: true, writeBOM: true });
     csvStream.pipe(res);
@@ -400,7 +437,7 @@ const searchController = {
       new Promise((resolve) => {
         const ok = csvStream.write(row);
         if (ok) return resolve();
-        csvStream.once('drain', resolve);
+        csvStream.once("drain", resolve);
       });
 
     try {
@@ -411,14 +448,14 @@ const searchController = {
         esQuery = { terms: { _id: ids } };
       }
 
-      if (exportOption === 'verified') {
+      if (exportOption === "verified") {
         esQuery = {
           bool: {
             must: [
               esQuery,
-              { term: { 'person_email_status_cd.keyword': 'verified' } }
-            ]
-          }
+              { term: { "person_email_status_cd.keyword": "verified" } },
+            ],
+          },
         };
       }
 
@@ -427,10 +464,10 @@ const searchController = {
       //console.log(`   [${requestId}] 🔍 ES search START | ${memMB()}`);
 
       let response = await esClient.search({
-        index: 'contacts_search',
+        index: "contacts_search",
         size: BATCH_SIZE,
         query: esQuery,
-        sort: [{ _doc: 'asc' }],
+        sort: [{ _doc: "asc" }],
         _source: true,
       });
 
@@ -442,9 +479,10 @@ const searchController = {
 
       // 3. Stream loop: fetch → map 27 fields → write → next batch
       while (hits && hits.length > 0) {
-
         if (clientGone) {
-          console.warn(`   [${requestId}] Aborting at batch #${batchNum} — client disconnected`);
+          console.warn(
+            `   [${requestId}] Aborting at batch #${batchNum} — client disconnected`,
+          );
           break;
         }
 
@@ -457,33 +495,36 @@ const searchController = {
           const s = hit._source || {};
 
           await writeRow({
-            'First Name':       s.person_first_name                                        || 'N/A',
-            'Last Name':        s.person_last_name                                         || 'N/A',
-            'Full Name':        s.person_name                                              || 'N/A',
-            'Job Title':        s.person_title                                             || 'N/A',
-            'Seniority':        s.seniority                                                || 'N/A',
-            'Email':            s.person_email                                             || 'N/A',
-            'Email Status':     s.person_email_status_cd                                   || 'N/A',
-            'Direct Phone':     s.person_phone                                             || 'N/A',
-            'Person LinkedIn':  s.person_linkedin_url                                      || 'N/A',
-            'Person City':      s.person_location_city                                     || 'N/A',
-            'Person State':     s.person_location_state                                    || 'N/A',
-            'Person Country':   s.person_location_country                                  || 'N/A',
-            'Gender':           s.gender                                                   || 'N/A',
-            'Company Name':     s.organization_name                                        || 'N/A',
-            'Company Website':  s.organization_website_url                                 || 'N/A',
-            'Company LinkedIn': s.organization_linkedin_url                                || 'N/A',
-            'Industry':         s.industry                                                 || 'N/A',
-            'Sub-Industry':     s.organization_industry                                    || 'N/A',
-            'Employee Count':   s.organization_num_current_employees                       || 'N/A',
-            'Revenue Range':    s.revenueRange || s.organization_revenue_range             || 'N/A',
-            'Company City':     s.organization_location_city                               || 'N/A',
-            'Company State':    s.organization_location_state                              || 'N/A',
-            'Company Country':  s.organization_location_country                            || 'N/A',
-            'Zip Code':         s.organization_location_postal_code                        || 'N/A',
-            'Founded Year':     s.organization_founded_year                                || 'N/A',
-            'Technologies':     Array.isArray(s.technologies) ? s.technologies.join(', ') : (s.technologies || 'N/A'),
-            'Company Overview': s.organization_short_description                           || 'N/A',
+            "First Name": s.person_first_name || "N/A",
+            "Last Name": s.person_last_name || "N/A",
+            "Full Name": s.person_name || "N/A",
+            "Job Title": s.person_title || "N/A",
+            Seniority: s.seniority || "N/A",
+            Email: s.person_email || "N/A",
+            "Email Status": s.person_email_status_cd || "N/A",
+            "Direct Phone": s.person_phone || "N/A",
+            "Person LinkedIn": s.person_linkedin_url || "N/A",
+            "Person City": s.person_location_city || "N/A",
+            "Person State": s.person_location_state || "N/A",
+            "Person Country": s.person_location_country || "N/A",
+            Gender: s.gender || "N/A",
+            "Company Name": s.organization_name || "N/A",
+            "Company Website": s.organization_website_url || "N/A",
+            "Company LinkedIn": s.organization_linkedin_url || "N/A",
+            Industry: s.industry || "N/A",
+            "Sub-Industry": s.organization_industry || "N/A",
+            "Employee Count": s.organization_num_current_employees || "N/A",
+            "Revenue Range":
+              s.revenueRange || s.organization_revenue_range || "N/A",
+            "Company City": s.organization_location_city || "N/A",
+            "Company State": s.organization_location_state || "N/A",
+            "Company Country": s.organization_location_country || "N/A",
+            "Zip Code": s.organization_location_postal_code || "N/A",
+            "Founded Year": s.organization_founded_year || "N/A",
+            Technologies: Array.isArray(s.technologies)
+              ? s.technologies.join(", ")
+              : s.technologies || "N/A",
+            "Company Overview": s.organization_short_description || "N/A",
           });
         }
 
@@ -497,10 +538,10 @@ const searchController = {
         const t2 = Date.now();
 
         response = await esClient.search({
-          index: 'contacts_search',
+          index: "contacts_search",
           size: BATCH_SIZE,
           query: esQuery,
-          sort: [{ _doc: 'asc' }],
+          sort: [{ _doc: "asc" }],
           search_after: lastHit.sort,
           _source: true,
         });
@@ -510,7 +551,6 @@ const searchController = {
       }
 
       //console.log(`✅ [${requestId}] DONE | rows: ${totalStreamed} | elapsed: ${Date.now() - tStart}ms | ${memMB()}`);
-
     } catch (error) {
       console.error(`\n🔴 [${requestId}] EXPORT ERROR`);
       console.error(`   message : ${error.message}`);
@@ -518,7 +558,9 @@ const searchController = {
       console.error(`   stack   :\n`, error.stack);
 
       if (!res.headersSent) {
-        res.status(500).json({ error: 'Export stream failed', message: error.message });
+        res
+          .status(500)
+          .json({ error: "Export stream failed", message: error.message });
       }
     } finally {
       // Always end the CSV stream — success, error, or client abort
@@ -534,7 +576,8 @@ const searchController = {
       const SharedSearch = require("../models/SharedSearch");
 
       // Generate a short, unique share ID
-      const shareId = Math.random().toString(36).substring(2, 8) + Date.now().toString(36);
+      const shareId =
+        Math.random().toString(36).substring(2, 8) + Date.now().toString(36);
 
       const sharedSearch = new SharedSearch({
         shareId,
@@ -544,7 +587,10 @@ const searchController = {
       });
 
       await sharedSearch.save();
-      res.json({ shareId, url: `${process.env.FRONTEND_URL || 'http://localhost:5173'}/search?s=${shareId}` });
+      res.json({
+        shareId,
+        url: `${process.env.FRONTEND_URL || "http://localhost:5173"}/search?s=${shareId}`,
+      });
     } catch (error) {
       console.error("Error saving share state:", error);
       res.status(500).json({ error: "Failed to save share state" });
@@ -573,4 +619,3 @@ const searchController = {
 };
 
 module.exports = searchController;
-
