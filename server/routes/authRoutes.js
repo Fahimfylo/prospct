@@ -11,6 +11,7 @@ router.post("/verify-token", authController.verifyToken);
 router.post("/logout", authController.logout);
 router.post("/google-auth", authController.googleAuth);
 router.post("/verify-otp", authController.verifyOtp);
+router.post("/verify-registration", authController.verifyRegistrationOtp);
 router.get("/telegram", authController.telegramAuth);
 router.post("/telegram/callback", authController.telegramCallback);
 router.get("/linkedin", authController.linkedinAuth);

@@ -41,6 +41,8 @@ const authController = {
           .json({ message: "Email and password are required" });
       }
 
+      // NO domain restriction for business emails - any valid email is accepted.
+
       const existingUser = await User.findOne({ email });
 
       if (existingUser) {
@@ -69,7 +71,11 @@ const authController = {
 
       const hashedPassword = await bcrypt.hash(password, 10);
 
-      // Create a new user
+      // Generate a 6-digit OTP
+      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      const otpExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+      // Create a new user (isVerified is false by default in the schema we set earlier, but let's be explicit)
       const newUser = new User({
         email,
         company,
@@ -78,6 +84,9 @@ const authController = {
         mobile,
         countryCode,
         password: hashedPassword,
+        isVerified: false,
+        verificationOTP: otp,
+        otpExpires,
         credits: {
           emailCredits: {
             current: freePlan.features.emailCredits.max,
@@ -120,10 +129,106 @@ const authController = {
       savedUser.subscription = savedSubscription._id;
       await savedUser.save();
 
-      res.status(201).json({ message: "User registered successfully" });
+      // Send OTP verification email
+      try {
+        await sendOtpEmail(email, otp, savedUser.firstName);
+      } catch (mailErr) {
+        console.error("Failed to send OTP email:", mailErr.message);
+      }
+
+      // Issue a TEMPORARY, restricted JWT for verification
+      const tempToken = jwt.sign(
+        { userId: savedUser._id, needsVerification: true },
+        process.env.JWT_SECRET,
+        { expiresIn: "15m" }
+      );
+
+      res.status(201).json({ 
+        message: "Account created. Please verify your email.",
+        needsVerification: true,
+        tempToken,
+        user: {
+          id: savedUser._id,
+          email: savedUser.email,
+          firstName: savedUser.firstName,
+          lastName: savedUser.lastName,
+        }
+      });
     } catch (error) {
       console.log(error);
       res.status(500).json({ error: "Something went wrong" });
+    }
+  },
+
+  verifyRegistrationOtp: async (req, res) => {
+    try {
+      const { otp } = req.body;
+      const authHeader = req.headers["authorization"];
+
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ message: "No token provided" });
+      }
+
+      const tempToken = authHeader.split(" ")[1];
+      let decoded;
+
+      try {
+        decoded = jwt.verify(tempToken, process.env.JWT_SECRET);
+      } catch (err) {
+        return res.status(401).json({ message: "Invalid or expired token" });
+      }
+
+      if (!decoded.needsVerification) {
+        return res.status(403).json({ message: "Token is not a verification token" });
+      }
+
+      const user = await User.findById(decoded.userId);
+
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      if (user.isVerified) {
+        return res.status(400).json({ message: "User is already verified" });
+      }
+
+      if (!user.verificationOTP || user.verificationOTP !== otp) {
+        return res.status(400).json({ message: "Invalid OTP" });
+      }
+
+      if (!user.otpExpires || user.otpExpires < new Date()) {
+        return res.status(400).json({ message: "OTP has expired. Please register again." });
+      }
+
+      // Mark verified
+      user.isVerified = true;
+      user.verificationOTP = null;
+      user.otpExpires = null;
+
+      // Issue actual JWT
+      const jwtToken = jwt.sign(
+        { userId: user._id, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: "7d" },
+      );
+
+      user.token = jwtToken;
+      await user.save();
+
+      res.status(200).json({
+        message: "Registration verified successfully!",
+        accessToken: jwtToken,
+        user: {
+          id: user._id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          role: user.role,
+        },
+      });
+    } catch (error) {
+      console.log(error);
+      res.status(500).json({ error: "Something went wrong during verification" });
     }
   },
 

@@ -33,14 +33,30 @@ export default function Register() {
 
   const registerMutation = useMutation({
     mutationFn: registerUser,
-    onSuccess: () => {
-      toast.success("Account created successfully");
-      navigate("/login");
+    onSuccess: (data) => {
+      // Because we use an API helper, the response might be nested or direct
+      // Usually axios responses have `.data`
+      const result = data.data || data;
+      
+      if (result.needsVerification && result.tempToken) {
+        toast.info("Please verify your email to continue.");
+        navigate("/verify-email", { 
+          state: { 
+            tempToken: result.tempToken, 
+            user: result.user,
+            isRegistration: true // Optional flag if the Verify page needs to know
+          } 
+        });
+      } else {
+        toast.success("Account created successfully");
+        navigate("/login");
+      }
     },
     onError: (error) => {
-      toast.error(error.response.data.message);
-      setErrMsg(error.response.data.message);
-      console.log("Error");
+      const msg = error.response?.data?.message || "Registration failed";
+      toast.error(msg);
+      setErrMsg(msg);
+      console.log("Error", error);
     },
   });
 
@@ -104,12 +120,9 @@ export default function Register() {
   };
 
   const isWorkEmail = (email) => {
-    const workEmailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
-    return (
-      workEmailPattern.test(email) &&
-      !email.includes("@gmail.com") &&
-      !email.includes("@yahoo.com")
-    );
+    // Basic email validation pattern - NO domain restrictions
+    const emailPattern = /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/;
+    return emailPattern.test(email);
   };
 
   const isPasswordValid = (password) => {
@@ -166,7 +179,7 @@ export default function Register() {
                   />
                   {!isWorkEmail(formData.email) && formData.email && (
                     <p className="mt-1 text-xs text-red-500">
-                      Please enter a valid work email address.
+                      Please enter a valid email address.
                     </p>
                   )}
                 </div>
@@ -317,7 +330,7 @@ export default function Register() {
               </button>
             </form>
             <div className="relative my-4 text-xs text-center text-gray-600">
-              Or sign up with your work email
+              Or sign up with Google
             </div>
             <GoogleLogin
               onSuccess={handleGoogleSignIn}
