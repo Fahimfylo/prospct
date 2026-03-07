@@ -17,10 +17,16 @@ router.post(
   paymentController.stripeWebhook,
 );
 
-// fast spring webhook
+// fastspring checkout
+router.post(
+  "/fastspring/checkout",
+  authMiddleware,
+  paymentController.fastSpringCheckout,
+);
+
+// fastspring webhook
 router.post(
   "/fastspring/webhook",
-  authMiddleware,
   paymentController.fastSpringWebhook,
 );
 

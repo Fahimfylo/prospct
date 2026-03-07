@@ -19,6 +19,23 @@ const SystemSettingSchema = new mongoose.Schema(
     payProGlobalIV: { type: String, default: "" },
     heleketMerchantId: { type: String, default: "" },
     heleketPaymentApiUrl: { type: String, default: "" },
+
+    // Custom UI text values (editable via admin panel)
+    loginHeroStat: { type: String, default: "200,00+" },
+    loginSwiperSlides: {
+      type: [
+        {
+          quote: { type: String, default: "" },
+          name: { type: String, default: "" },
+          title: { type: String, default: "" },
+          image: { type: String, default: "" },
+        },
+      ],
+      default: [],
+    },
+
+    // array of payment method titles in preferred order for checkout
+    paymentCardOrder: { type: [String], default: [] },
   },
   { timestamps: true },
 );

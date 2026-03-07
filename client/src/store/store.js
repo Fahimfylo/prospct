@@ -4,7 +4,7 @@ import { create } from "zustand";
 const initialFilters = {
   currentPage: 1,
   limit: 25,
-  viewType: "new",
+  viewType: "total",
   location: "",
   countries: [],
   city: [],
@@ -21,6 +21,7 @@ const initialFilters = {
   emailType: [],
   list: [],
   organizationName: [], // Added Company Name
+  sortOrder: "descending", // Sort order for selected relevances
 };
 
 const initialExcludedFilters = {
@@ -52,6 +53,10 @@ const defaultVisibleColumns = [
   "Industry",
   "Keywords",
 ];
+
+const defaultSelectedRelevances = ["Relevance"];
+
+const defaultAppliedRelevances = ["Relevance"];
 
 const useStore = create((set) => ({
   // auth state
@@ -255,6 +260,21 @@ const useStore = create((set) => ({
       checkedItems: [],
     }),
 
+  // Saved items count (for UI counts)
+  savedCount: 0,
+  setSavedCount: (value) =>
+    set({
+      savedCount: value,
+    }),
+  incrementSavedCount: (delta = 1) =>
+    set((state) => ({
+      savedCount: state.savedCount + delta,
+    })),
+  resetSavedCount: () =>
+    set({
+      savedCount: 0,
+    }),
+
   // contact states
   isContactEditColumnsVisible: false,
   setContactEditColumnsVisible: (value) =>
@@ -287,16 +307,65 @@ const useStore = create((set) => ({
   visibleColumns: defaultVisibleColumns,
 
   toggleColumn: (column) =>
-    set((state) => ({
-      visibleColumns: state.visibleColumns.includes(column)
-        ? state.visibleColumns.filter((c) => c !== column)
-        : [...state.visibleColumns, column],
-    })),
+    set((state) => {
+      const current = state.visibleColumns || [];
+      const isVisible = current.includes(column);
+
+      // Toggle: remove if present, add if not present
+      if (isVisible) {
+        return { visibleColumns: current.filter((c) => c !== column) };
+      }
+
+      return { visibleColumns: [...current, column] };
+    }),
 
   resetColumns: () =>
     set({
       visibleColumns: defaultVisibleColumns,
     }),
+
+  setVisibleColumns: (columns) =>
+    set({
+      visibleColumns: columns,
+    }),
+
+  // Relevance Selection State
+  selectedRelevances: defaultSelectedRelevances,
+
+  toggleRelevance: (relevance) =>
+    set((state) => {
+      const current = state.selectedRelevances || [];
+      const isSelected = current.includes(relevance);
+
+      // Toggle: remove if present, add if not present
+      if (isSelected) {
+        return { selectedRelevances: current.filter((r) => r !== relevance) };
+      }
+
+      return { selectedRelevances: [...current, relevance] };
+    }),
+
+  resetRelevances: () =>
+    set({
+      selectedRelevances: defaultSelectedRelevances,
+      appliedRelevances: defaultAppliedRelevances,
+      appliedSortOrder: "descending",
+    }),
+
+  setSelectedRelevances: (relevances) =>
+    set({
+      selectedRelevances: relevances,
+    }),
+
+  // Applied Relevance Selection State (for actual sorting)
+  appliedRelevances: defaultAppliedRelevances,
+  appliedSortOrder: "descending",
+
+  applyRelevanceSelections: () =>
+    set((state) => ({
+      appliedRelevances: [...state.selectedRelevances],
+      appliedSortOrder: state.filters.sortOrder || "descending",
+    })),
 }));
 
 export default useStore;

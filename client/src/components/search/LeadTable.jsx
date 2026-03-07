@@ -47,7 +47,7 @@ const LeadTable = memo(function LeadTable({
   setDataItem,
   showEmailStatus,
 }) {
-  const { checkedItems, toggleCheckedItems, setLeadProfileVisible } =
+  const { checkedItems, toggleCheckedItems, setLeadProfileVisible, visibleColumns } =
     useStore();
 
   const handleCheckboxChange = (item) => {
@@ -108,6 +108,25 @@ const LeadTable = memo(function LeadTable({
 
   let index = 0;
 
+  // Column configuration
+  const columnConfig = {
+    Name: { width: "w-[300px]", sticky: true },
+    Company: { width: "w-[190px]", sticky: false },
+    Email: { width: "w-[180px]", sticky: false },
+    Phone: { width: "w-[180px]", sticky: false },
+    Location: { width: "w-[180px]", sticky: false },
+    Employees: { width: "w-[180px]", sticky: false },
+    Industry: { width: "w-[180px]", sticky: false },
+    Keywords: { width: "w-[280px]", sticky: false },
+  };
+
+  // Helper to check if column should be visible
+  const isColumnVisible = (columnName) => visibleColumns?.includes(columnName) ?? true;
+
+  // Calculate dynamic padding based on number of visible columns
+  const visibleColumnCount = visibleColumns?.length ?? 8;
+  const dynamicPadding = visibleColumnCount === 1 ? "pl-5" : "pl-4";
+
   return (
     <div>
       <table className="w-full text-left text-gray-800 bg-white table-fixed lead-table">
@@ -116,75 +135,91 @@ const LeadTable = memo(function LeadTable({
           style={{ position: "sticky", top: 0, zIndex: 20 }}
         >
           <tr>
-            <th className="pl-4 py-2  w-[300px] lg:sticky left-0 bg-white z-10">
-              <div className="flex items-center">
-                <span>Name</span>
-                <ChevronsUpDown size={14} className="ml-1 text-gray-500 " />
-              </div>
-            </th>
-            <th className="pl-4 py-2 font-normal w-[190px]">
-              <div className="flex items-center">
-                <span>Company</span>
-                <ChevronsUpDown size={14} className="ml-1 text-gray-500 " />
-              </div>
-            </th>
-            <th className="pl-4 py-2 font-normal w-[180px]">
-              <div className="flex items-center">
-                <span>Email</span>
-                <ChevronsUpDown
-                  size={14}
-                  className="ml-1 text-gray-500 cursor-pointer"
-                />
-              </div>
-            </th>
-            <th className="pl-4 py-2 font-normal w-[180px]">
-              <div className="flex items-center">
-                <span>Phone</span>
-                <ChevronsUpDown
-                  size={14}
-                  className="ml-1 text-gray-500 cursor-pointer"
-                />
-              </div>
-            </th>
-            <th className="pl-4 py-2 font-normal w-[180px]">
-              <div className="flex items-center">
-                <span>Location</span>
-                <ChevronsUpDown
-                  size={14}
-                  className="ml-1 text-gray-500 cursor-pointer"
-                />
-              </div>
-            </th>
-            <th className="pl-4 py-2 font-normal w-[180px]">
-              <div className="flex items-center">
-                <span>Employees</span>
-                <ChevronsUpDown
-                  size={14}
-                  className="ml-1 text-gray-500 cursor-pointer"
-                />
-              </div>
-            </th>
-            <th className="pl-4 py-2 font-normal w-[180px]">
-              <div className="flex items-center">
-                <span>Industry</span>
-                <ChevronsUpDown
-                  size={14}
-                  className="ml-1 text-gray-500 cursor-pointer"
-                />
-              </div>
-            </th>
-            <th className="pl-4 py-2 font-normal w-[280px]">
-              <div className="flex items-center">
-                <span>Keywords</span>
-                <ChevronsUpDown
-                  size={14}
-                  className="ml-1 text-gray-500 cursor-pointer"
-                />
-              </div>
-            </th>
+            {isColumnVisible("Name") && (
+              <th className={`pl-4 py-2 ${columnConfig.Name.width} lg:sticky left-0 bg-white z-10`}>
+                <div className="flex items-center">
+                  <span>Name</span>
+                  <ChevronsUpDown size={14} className="ml-1 text-gray-500 " />
+                </div>
+              </th>
+            )}
+            {isColumnVisible("Company") && (
+              <th className={`pl-4 py-2 font-normal ${columnConfig.Company.width}`}>
+                <div className="flex items-center">
+                  <span>Company</span>
+                  <ChevronsUpDown size={14} className="ml-1 text-gray-500 " />
+                </div>
+              </th>
+            )}
+            {isColumnVisible("Email") && (
+              <th className={`pl-4 py-2 font-normal ${columnConfig.Email.width}`}>
+                <div className="flex items-center">
+                  <span>Email</span>
+                  <ChevronsUpDown
+                    size={14}
+                    className="ml-1 text-gray-500 cursor-pointer"
+                  />
+                </div>
+              </th>
+            )}
+            {isColumnVisible("Phone") && (
+              <th className={`pl-4 py-2 font-normal ${columnConfig.Phone.width}`}>
+                <div className="flex items-center">
+                  <span>Phone</span>
+                  <ChevronsUpDown
+                    size={14}
+                    className="ml-1 text-gray-500 cursor-pointer"
+                  />
+                </div>
+              </th>
+            )}
+            {isColumnVisible("Location") && (
+              <th className={`pl-4 py-2 font-normal ${columnConfig.Location.width}`}>
+                <div className="flex items-center">
+                  <span>Location</span>
+                  <ChevronsUpDown
+                    size={14}
+                    className="ml-1 text-gray-500 cursor-pointer"
+                  />
+                </div>
+              </th>
+            )}
+            {isColumnVisible("Employees") && (
+              <th className={`pl-4 py-2 font-normal ${columnConfig.Employees.width}`}>
+                <div className="flex items-center">
+                  <span>Employees</span>
+                  <ChevronsUpDown
+                    size={14}
+                    className="ml-1 text-gray-500 cursor-pointer"
+                  />
+                </div>
+              </th>
+            )}
+            {isColumnVisible("Industry") && (
+              <th className={`pl-4 py-2 font-normal ${columnConfig.Industry.width}`}>
+                <div className="flex items-center">
+                  <span>Industry</span>
+                  <ChevronsUpDown
+                    size={14}
+                    className="ml-1 text-gray-500 cursor-pointer"
+                  />
+                </div>
+              </th>
+            )}
+            {isColumnVisible("Keywords") && (
+              <th className={`pl-4 py-2 font-normal ${columnConfig.Keywords.width}`}>
+                <div className="flex items-center">
+                  <span>Keywords</span>
+                  <ChevronsUpDown
+                    size={14}
+                    className="ml-1 text-gray-500 cursor-pointer"
+                  />
+                </div>
+              </th>
+            )}
           </tr>
         </thead>
-        <tbody className="">
+        <tbody className={dynamicPadding}>
           {data && data.length > 0 ? (
             data.map((item) => {
               const randomColor = colors[index];
@@ -204,277 +239,298 @@ const LeadTable = memo(function LeadTable({
               return (
                 <tr
                   key={item._id}
-                  className="text-sm hover:bg-gray-50 group"
+                  className={`text-sm hover:bg-gray-50 group ${dynamicPadding}`}
                   onClick={() => {
                     setLeadProfileVisible(true);
                     setDataItem(item);
                   }}
                 >
-                  <td className="left-0 z-10 w-16 py-3 pr-8 overflow-hidden bg-white shadow lg:sticky border-y whitespace-nowrap group-hover:bg-gray-50 text-ellipsis">
-                    <div className="flex items-center contact-row">
+                  {isColumnVisible("Name") && (
+                    <td className={`left-0 z-10 w-16 py-3 pr-8 overflow-hidden bg-white shadow lg:sticky border-y whitespace-nowrap group-hover:bg-gray-50 text-ellipsis ${dynamicPadding}`}>
+                      <div className="flex items-center contact-row">
+                        <div className="flex items-center">
+                          <input
+                            onClick={(e) => {
+                              e.stopPropagation();
+                            }}
+                            type="checkbox"
+                            className="ml-2 mr-4 lead-checkbox"
+                            checked={checkedItems.some(
+                              (checkedItem) => checkedItem._id === item._id
+                            )}
+                            onChange={() => handleCheckboxChange(item)}
+                          />
+                          <div className="flex items-center gap-5 contact-info">
+                            <div
+                              className="flex items-center justify-center w-8 h-8 text-xs text-white rounded-full name-color"
+                              style={{
+                                backgroundColor: randomColor,
+                                color: textColor,
+                              }}
+                            >
+                              {initials}
+                            </div>
+                            <div className="flex flex-col gap-1 contact-name">
+                              <div className="relative flex items-center gap-5 font-semibold item-name-lead">
+                                <h2
+                                  onMouseEnter={handleMouseEnter}
+                                  onMouseLeave={handleMouseLeave}
+                                  className="cursor-pointer group-hover:text-blue-500"
+                                >
+                                  {item.name}
+                                </h2>
+                                <a
+                                  onClick={(e) => {
+                                    e.stopPropagation();
+                                  }}
+                                  href={item.linkedinUrl}
+                                  className="text-gray-600 transition-colors delay-75 hover:text-blue-700"
+                                >
+                                  <FaLinkedin size={16} />
+                                </a>
+                              </div>
+
+                              <div
+                                className="mr-2 overflow-hidden text-sm truncate w-36 item-name-lead"
+                                onMouseEnter={handleMouseEnter}
+                                onMouseLeave={handleMouseLeave}
+                              >
+                                {item.title}
+                              </div>
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                    </td>
+                  )}
+
+                  {isColumnVisible("Company") && (
+                    <td className={`py-3 font-semibold text-gray-800 border-b whitespace-nowrap ${dynamicPadding}`}>
                       <div className="flex items-center">
-                        <input
-                        onClick={(e) => {
-                                  e.stopPropagation();
-                                }}
-                          type="checkbox"
-                          className="ml-2 mr-4 lead-checkbox"
-                          checked={checkedItems.some(
-                            (checkedItem) => checkedItem._id === item._id
+                        <div className="relative w-8 h-8 flex-shrink-0">
+                          {logoUrl && (
+                            <img
+                              src={logoUrl}
+                              alt={`${item.company} logo`}
+                              className="absolute inset-0 w-full h-full object-contain rounded-md bg-white"
+                              onError={(e) => {
+                                e.currentTarget.style.display = "none";
+                                e.currentTarget.nextElementSibling.style.display = "flex";
+                              }}
+                            />
                           )}
-                          onChange={() => handleCheckboxChange(item)}
-                        />
-                        <div className="flex items-center gap-5 contact-info">
                           <div
-                            className="flex items-center justify-center w-8 h-8 text-xs text-white rounded-full name-color"
+                            className="flex items-center justify-center w-full h-full text-xs text-white rounded-md name-color"
                             style={{
                               backgroundColor: randomColor,
                               color: textColor,
+                              display: logoUrl ? "none" : "flex",
                             }}
                           >
-                            {initials}
-                          </div>
-                          <div className="flex flex-col gap-1 contact-name">
-                            <div className="relative flex items-center gap-5 font-semibold item-name-lead">
-                              <h2
-                                onMouseEnter={handleMouseEnter}
-                                onMouseLeave={handleMouseLeave}
-                                className="cursor-pointer group-hover:text-blue-500"
-                              >
-                                {item.name}
-                              </h2>
-                              <a
-                                onClick={(e) => {
-                                  e.stopPropagation();
-                                }}
-                                href={item.linkedinUrl}
-                                className="text-gray-600 transition-colors delay-75 hover:text-blue-700"
-                              >
-                                <FaLinkedin size={16} />
-                              </a>
-                            </div>
-
-                            <div
-                              className="mr-2 overflow-hidden text-sm truncate w-36 item-name-lead"
-                              onMouseEnter={handleMouseEnter}
-                              onMouseLeave={handleMouseLeave}
-                            >
-                              {item.title}
-                            </div>
+                            {initials2}
                           </div>
                         </div>
-                      </div>
-                    </div>
-                  </td>
-
-                  <td className="py-3 font-semibold text-gray-800 border-b whitespace-nowrap">
-                    <div className="flex items-center">
-                      <div className="relative w-8 h-8 flex-shrink-0">
-                         {logoUrl && (
-                          <img
-                            src={logoUrl}
-                            alt={`${item.company} logo`}
-                            className="absolute inset-0 w-full h-full object-contain rounded-md bg-white"
-                            onError={(e) => {
-                              //console.warn(`[Logo Error] Failed to load logo for ${item.company} (${item.organizationWebsite}). URL: ${logoUrl}`);
-                              e.currentTarget.style.display = "none";
-                              e.currentTarget.nextElementSibling.style.display = "flex";
-                            }}
-                          />
-                        )}
-                        <div
-                          className="flex items-center justify-center w-full h-full text-xs text-white rounded-md name-color"
-                          style={{
-                            backgroundColor: randomColor,
-                            color: textColor,
-                            display: logoUrl ? "none" : "flex",
-                          }}
-                        >
-                          {initials2}
-                        </div>
-                      </div>
-                      <div className="ml-2 overflow-hidden">
-                        <div
-                          className="truncate w-36"
-                          onMouseEnter={handleMouseEnter}
-                          onMouseLeave={handleMouseLeave}
-                        >
-                          {item.company}
-                        </div>
-                        <div className="flex">
-                          <a
-                            href={item.organizationWebsite}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                            }}
+                        <div className="ml-2 overflow-hidden">
+                          <div
+                            className="truncate w-36"
+                            onMouseEnter={handleMouseEnter}
+                            onMouseLeave={handleMouseLeave}
                           >
-                            <FaLink
-                              size={17}
-                              className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-                            />
-                          </a>
-                          <a
-                            href={item.organizationLinkedin}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                            }}
-                          >
-                            <FaLinkedinIn
-                              size={19}
-                              className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-                            />
-                          </a>
-                          <a
-                            href={item.organizationFacebook}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                            }}
-                          >
-                            <FaFacebookF
-                              size={17}
-                              className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-                            />
-                          </a>
-                          <a
-                            href={item.organizationTwitter}
-                            onClick={(e) => {
-                              e.stopPropagation();
-                            }}
-                          >
-                            <FaXTwitter
-                              size={17}
-                              className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-                            />
-                          </a>
-                        </div>
-                      </div>
-                    </div>
-                  </td>
-                  <td className="py-3 border-b whitespace-nowrap">
-                    <div
-                      className="pr-5 show-email"
-                      onMouseEnter={() => setHoveredId(item.email)}
-                      onMouseLeave={() => setHoveredId(null)}
-                    >
-                      {viewType === "saved" || isEmailVisible[item._id] ? (
-                        <>
-                          <div className="flex flex-col gap-0.5">
-                            <p
+                            {item.company}
+                          </div>
+                          <div className="flex">
+                            <a
+                              href={item.organizationWebsite}
                               onClick={(e) => {
                                 e.stopPropagation();
-                                handleCopy(item.email, item.email);
                               }}
-                              className="relative truncate"
-                              onMouseEnter={handleMouseEnter}
-                              onMouseLeave={handleMouseLeave}
                             >
-                              {item.email ? item.email : "Not Found"}
-                            </p>
-                            {showEmailStatus && <EmailStatusBadge status={item.emailStatus} />}
+                              <FaLink
+                                size={17}
+                                className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+                              />
+                            </a>
+                            <a
+                              href={item.organizationLinkedin}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                              }}
+                            >
+                              <FaLinkedinIn
+                                size={19}
+                                className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+                              />
+                            </a>
+                            <a
+                              href={item.organizationFacebook}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                              }}
+                            >
+                              <FaFacebookF
+                                size={17}
+                                className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+                              />
+                            </a>
+                            <a
+                              href={item.organizationTwitter}
+                              onClick={(e) => {
+                                e.stopPropagation();
+                              }}
+                            >
+                              <FaXTwitter
+                                size={17}
+                                className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+                              />
+                            </a>
                           </div>
-                          {hoveredId === item.email && hoveredId !== null && (
+                        </div>
+                      </div>
+                    </td>
+                  )}
+
+                  {isColumnVisible("Email") && (
+                    <td className={`py-3 border-b whitespace-nowrap ${dynamicPadding}`}>
+                      <div
+                        className="pr-5 show-email"
+                        onMouseEnter={() => setHoveredId(item.email)}
+                        onMouseLeave={() => setHoveredId(null)}
+                      >
+                        {viewType === "saved" || isEmailVisible[item._id] ? (
+                          <>
+                            <div className="flex flex-col gap-0.5">
+                              <p
+                                onClick={(e) => {
+                                  e.stopPropagation();
+                                  handleCopy(item.email, item.email);
+                                }}
+                                className="relative truncate"
+                                onMouseEnter={handleMouseEnter}
+                                onMouseLeave={handleMouseLeave}
+                              >
+                                {item.email ? item.email : "Not Found"}
+                              </p>
+                              {showEmailStatus && <EmailStatusBadge status={item.emailStatus} />}
+                            </div>
+                            {hoveredId === item.email && hoveredId !== null && (
+                              <div className="absolute mt-[7px] ml-[-60px] bg-slate-900 border border-gray-800 text-sm shadow-md py-[4px] px-2 rounded-sm text-white copy-text">
+                                {copiedId === item.email ? "Copied" : "Copy"}
+                              </div>
+                            )}
+                          </>
+                        ) : (
+                          <button
+                            type="button"
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              onEmailClick(item._id);
+                            }}
+                            className="flex flex-col items-start gap-0.5"
+                          >
+                            <span className="flex items-center px-2 py-1 text-sm font-medium text-gray-700 border border-gray-300 rounded-sm show-email-btn">
+                              <MailCheck
+                                size={16}
+                                className="mr-[7px] text-blue-600 text-[14px]"
+                              />
+                              <span>Show email</span>
+                            </span>
+                            {showEmailStatus && <EmailStatusBadge status={item.emailStatus} />}
+                          </button>
+                        )}
+                      </div>
+                    </td>
+                  )}
+
+                  {isColumnVisible("Phone") && (
+                    <td className={`py-3 border-b whitespace-nowrap ${dynamicPadding}`}>
+                      {viewType === "saved" || isPhoneVisible?.[item._id] ? (
+                        <div
+                          onMouseEnter={() => setHoveredId(item.phone)}
+                          onMouseLeave={() => setHoveredId(null)}
+                        >
+                          <p
+                            className="truncate"
+                            onMouseEnter={handleMouseEnter}
+                            onMouseLeave={handleMouseLeave}
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleCopy(item.phone, item.phone);
+                            }}
+                          >
+                            {item.phone ? item.phone : "Not Found"}
+                          </p>
+                          {hoveredId === item.phone && hoveredId !== null && (
                             <div className="absolute mt-[7px] ml-[-60px] bg-slate-900 border border-gray-800 text-sm shadow-md py-[4px] px-2 rounded-sm text-white copy-text">
-                              {copiedId === item.email ? "Copied" : "Copy"}
+                              {copiedId === item.phone ? "Copied" : "Copy"}
                             </div>
                           )}
-                        </>
+                        </div>
                       ) : (
                         <button
                           type="button"
                           onClick={(e) => {
                             e.stopPropagation();
-                            onEmailClick(item._id);
+                            onPhoneClick(item._id);
                           }}
-                          className="flex flex-col items-start gap-0.5"
+                          className="flex items-center px-2 py-1 text-sm font-medium text-gray-700 border border-gray-300 rounded-sm show-email-btn"
                         >
-                          <span className="flex items-center px-2 py-1 text-sm font-medium text-gray-700 border border-gray-300 rounded-sm show-email-btn">
-                            <MailCheck
-                              size={16}
-                              className="mr-[7px] text-blue-600 text-[14px]"
-                            />
-                            <span>Show email</span>
-                          </span>
-                          {showEmailStatus && <EmailStatusBadge status={item.emailStatus} />}
+                          <PhoneOutgoing
+                            size={16}
+                            className="mr-[7px] text-blue-600 text-[14px]"
+                          />
+                          <span>Show phone</span>
                         </button>
                       )}
-                    </div>
-                  </td>
-                  <td className="py-3 border-b whitespace-nowrap">
-                    {viewType === "saved" || isPhoneVisible?.[item._id] ? (
-                      <div
-                        onMouseEnter={() => setHoveredId(item.phone)}
-                        onMouseLeave={() => setHoveredId(null)}
+                    </td>
+                  )}
+
+                  {isColumnVisible("Location") && (
+                    <td className={`py-3 pr-5 border-b ${dynamicPadding}`}>
+                      <p
+                        className="truncate whitespace-nowrap"
+                        onMouseEnter={handleMouseEnter}
+                        onMouseLeave={handleMouseLeave}
                       >
-                        <p
-                          className="truncate"
-                          onMouseEnter={handleMouseEnter}
-                          onMouseLeave={handleMouseLeave}
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleCopy(item.phone, item.phone);
-                          }}
-                        >
-                          {item.phone ? item.phone : "Not Found"}
-                        </p>
-                        {hoveredId === item.phone && hoveredId !== null && (
-                          <div className="absolute mt-[7px] ml-[-60px] bg-slate-900 border border-gray-800 text-sm shadow-md py-[4px] px-2 rounded-sm text-white copy-text">
-                            {copiedId === item.phone ? "Copied" : "Copy"}
-                          </div>
-                        )}
-                      </div>
-                    ) : (
-                      <button
-                        type="button"
-                        onClick={(e) => {
-                          e.stopPropagation();
-                          onPhoneClick(item._id);
-                        }}
-                        className="flex items-center px-2 py-1 text-sm font-medium text-gray-700 border border-gray-300 rounded-sm show-email-btn"
+                        {item.location}
+                      </p>
+                    </td>
+                  )}
+
+                  {isColumnVisible("Employees") && (
+                    <td className={`px-5 py-3 border-b ${dynamicPadding}`}>
+                      <p
+                        className="truncate whitespace-nowrap"
+                        onMouseEnter={handleMouseEnter}
+                        onMouseLeave={handleMouseLeave}
                       >
-                        <PhoneOutgoing
-                          size={16}
-                          className="mr-[7px] text-blue-600 text-[14px]"
-                        />
-                        <span>Show phone</span>
-                      </button>
-                    )}
-                  </td>
-                  <td className="py-3 pr-5 border-b">
-                    <p
-                      className="truncate whitespace-nowrap"
-                      onMouseEnter={handleMouseEnter}
-                      onMouseLeave={handleMouseLeave}
-                    >
-                      {item.location}
-                    </p>
-                  </td>
-                  <td className="px-5 py-3 border-b">
-                    <p
-                      className="truncate whitespace-nowrap"
-                      onMouseEnter={handleMouseEnter}
-                      onMouseLeave={handleMouseLeave}
-                    >
-                      {item.employees || 'N/A'}
-                    </p>
-                  </td>
-                  <td className="py-3 pr-5 border-b">
-                    <p
-                      className="truncate whitespace-nowrap"
-                      onMouseEnter={handleMouseEnter}
-                      onMouseLeave={handleMouseLeave}
-                    >
-                      {item.industry}
-                    </p>
-                  </td>
-                  <td className="px-8 py-3 border-b">
-                    <p
-                      className="truncate whitespace-nowrap"
-                      onMouseEnter={handleMouseEnter}
-                      onMouseLeave={handleMouseLeave}
-                    >
-                      {item.keywords}
-                    </p>
-                  </td>
+                        {item.employees || 'N/A'}
+                      </p>
+                    </td>
+                  )}
+
+                  {isColumnVisible("Industry") && (
+                    <td className={`py-3 pr-5 border-b ${dynamicPadding}`}>
+                      <p
+                        className="truncate whitespace-nowrap"
+                        onMouseEnter={handleMouseEnter}
+                        onMouseLeave={handleMouseLeave}
+                      >
+                        {item.industry}
+                      </p>
+                    </td>
+                  )}
+
+                  {isColumnVisible("Keywords") && (
+                    <td className={`px-8 py-3 border-b ${dynamicPadding}`}>
+                      <p
+                        className="truncate whitespace-nowrap"
+                        onMouseEnter={handleMouseEnter}
+                        onMouseLeave={handleMouseLeave}
+                      >
+                        {item.keywords}
+                      </p>
+                    </td>
+                  )}
                 </tr>
               );
             })

@@ -57,7 +57,7 @@ export default function AdminLogin() {
       }
 
       // Save token in cookie so all admin components can read it via js-cookie
-      Cookies.set("adminAccessToken", adminAccessToken, { expires: 7 });
+      Cookies.set("adminAccessToken", adminAccessToken, { expires: 30 });
       localStorage.removeItem("adminAccessToken"); // clean up any old localStorage entry
 
       setAdmin(admin);

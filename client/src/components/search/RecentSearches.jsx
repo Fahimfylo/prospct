@@ -98,6 +98,7 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
         search.searchParams.excludedFilters || {}
       );
       if (success) {
+        setLastSavedUpdate(Date.now());
         toast.success("Saved search");
       }
     } catch (error) {

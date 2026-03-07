@@ -56,7 +56,7 @@ const generateFakeData = (baseDate) => {
   return data;
 };
 
-export default function UsageChart({ selectedDate }) {
+export default function UsageChart({ selectedDate, planName, emailCredits = {current:0,max:0}, phoneCredits = {current:0,max:0} }) {
   const chartData = useMemo(
     () => generateFakeData(selectedDate),
     [selectedDate],
@@ -78,6 +78,49 @@ export default function UsageChart({ selectedDate }) {
           <h2 className="text-3xl font-bold text-gray-900">
             ${total.toLocaleString()}
           </h2>
+          {planName && (
+            <p className="text-xs text-gray-500 mt-1">
+              Plan: {planName}
+            </p>
+          )}
+        </div>
+        <div className="text-right space-y-1">
+          {emailCredits && (
+            <div className="flex items-center justify-end gap-3">
+              <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
+                Email credits
+              </span>
+              <span className="text-sm font-bold text-gray-900">
+                {emailCredits.current} / {emailCredits.max}
+              </span>
+            </div>
+          )}
+          {phoneCredits && (
+            <div className="flex items-center justify-end gap-3">
+              <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
+                Phone credits
+              </span>
+              <span className="text-sm font-bold text-gray-900">
+                {phoneCredits.current} / {phoneCredits.max}
+              </span>
+            </div>
+          )}
+          <div className="flex items-center justify-end gap-3">
+            <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
+              Today
+            </span>
+            <span className="text-sm font-bold text-gray-900">
+              ${today.toLocaleString()}
+            </span>
+          </div>
+          <div className="flex items-center justify-end gap-3">
+            <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
+              Yesterday
+            </span>
+            <span className="text-sm font-semibold text-gray-500">
+              ${yesterday.toLocaleString()}
+            </span>
+          </div>
         </div>
 
         <div className="text-right space-y-1">

@@ -1,9 +1,14 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
+import axios from "axios";
 import ModalStepOne from "./ModalStepOne";
 import ModalStepTwo from "./ModalStepTwo";
 import HeleketCard from "./HeleketCard"; // Heleket modal
+import API_CONFIG from "../../utils/apiConstant";
 
-const paymentMethods = [
+const BASE_URL = API_CONFIG.API_ENDPOINT;
+
+// fallback / default methods
+const DEFAULT_PAYMENT_METHODS = [
   {
     title: "Credit/Debit Card (alternative)",
     src: "/images/payment-method/Visa-Mastercard.webp",
@@ -13,10 +18,7 @@ const paymentMethods = [
     title: "Pay Pro Global",
     src: "/images/payment-method/payproglobal.jfif",
   },
-  {
-    title: "Heleket",
-    src: "/images/payment-method/heleket.png",
-  },
+  { title: "Heleket", src: "/images/payment-method/heleket.png" },
 ];
 
 const CheckoutModal = ({
@@ -28,7 +30,6 @@ const CheckoutModal = ({
   setPayableAmount,
   onCheckOut,
   additionalCredits,
-  clientSecret,
   loading,
   error,
   handleInputChange,
@@ -40,6 +41,46 @@ const CheckoutModal = ({
   const [selectedMethod, setSelectedMethod] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [note, setNote] = useState("");
+
+  // ordered methods from server or defaults
+  const [orderedMethods, setOrderedMethods] = useState(DEFAULT_PAYMENT_METHODS);
+
+  // load order whenever the modal opens so changes take effect immediately
+  useEffect(() => {
+    const loadOrder = async () => {
+      try {
+        console.log("Fetching payment order from:", `${BASE_URL}/api/admin/settings/layout-order`);
+        const res = await axios.get(
+          `${BASE_URL}/api/admin/settings/layout-order`
+        );
+        console.log("Payment order response:", res.data);
+        const order = res.data.paymentCardOrder || [];
+        if (order.length) {
+          console.log("Reordering cards to:", order);
+          const sorted = order
+            .map((title) => {
+              const found = DEFAULT_PAYMENT_METHODS.find((m) => m.title === title);
+              console.log(`Mapping "${title}" ->`, found);
+              return found;
+            })
+            .filter(Boolean);
+          const rest = DEFAULT_PAYMENT_METHODS.filter(
+            (m) => !order.includes(m.title),
+          );
+          console.log("Final order:", [...sorted, ...rest]);
+          setOrderedMethods([...sorted, ...rest]);
+        } else {
+          console.log("No custom order found, using defaults");
+        }
+      } catch (err) {
+        console.error("Failed to load payment order:", err.message, err.response?.data);
+      }
+    };
+    if (isModalOpen) {
+      console.log("Modal opened, loading order...");
+      loadOrder();
+    }
+  }, [isModalOpen]);
 
   // Heleket modal
   const [heleketUrl, setHeleketUrl] = useState("");
@@ -119,7 +160,7 @@ const CheckoutModal = ({
       case 2:
         return (
           <ModalStepTwo
-            paymentMethods={paymentMethods}
+            paymentMethods={orderedMethods}
             selectedMethod={selectedMethod}
             handleSelectMethod={handleSelectMethod}
             goToPreviousStep={goToPreviousStep}

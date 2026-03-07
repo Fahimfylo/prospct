@@ -3,6 +3,7 @@ const payProGlobalService = require("../services/payProGlobalService");
 const coinPaymentService = require("../services/coinPaymentService");
 const heleketService = require("../services/heleketService");
 const perfectMoneyService = require("../services/perfectMoneyService");
+const fastSpringService = require("../services/fastSpringService");
 const transactionService = require("../services/transactionService");
 
 const paymentController = {
@@ -38,13 +39,91 @@ const paymentController = {
   },
 
   // ---------------------- FASTSPRING ----------------------
+  fastSpringCheckout: async (req, res) => {
+    try {
+      const { productData, totalAmount, coupon } = req.body;
+      const userId = req.user.userId;
+
+      // Create transaction record
+      const transaction = await transactionService.createTransaction({
+        userId,
+        totalAmount: Number(totalAmount),
+        paymentGateway: "FastSpring",
+        status: "PENDING",
+        items: productData,
+        coupon: coupon?.code || null,
+      });
+
+      // Create Fast Spring checkout session
+      const checkoutSession = await fastSpringService.createCheckoutSession(
+        transaction._id.toString(),
+        productData,
+        req.user.email,
+        `${process.env.FRONTEND_URL}/billing/success?transactionId=${transaction._id}`
+      );
+
+      res.json({
+        checkoutUrl: checkoutSession.checkoutUrl,
+        orderId: checkoutSession.orderId,
+        transactionId: transaction._id,
+      });
+    } catch (error) {
+      console.error("FastSpring Checkout Error:", error);
+      res.status(500).json({
+        error: error.message || "FastSpring checkout failed",
+      });
+    }
+  },
+
   fastSpringWebhook: async (req, res) => {
     try {
-      console.log("FastSpring Webhook:", req.body);
+      const signature = req.headers["x-fs-signature"] || req.headers["x-fastspring-signature"];
+      const rawBody = req.rawBody || JSON.stringify(req.body);
+
+      // Validate webhook signature
+      const isValid = fastSpringService.validateWebhookSignature(
+        signature,
+        rawBody
+      );
+
+      if (!isValid) {
+        console.warn("Invalid FastSpring webhook signature");
+        return res.status(400).json({ error: "Invalid signature" });
+      }
+
+      // Process the webhook event
+      const events = req.body.events || [];
+
+      for (const event of events) {
+        const processedEvent = await fastSpringService.processWebhookEvent(
+          event
+        );
+
+        if (!processedEvent) continue;
+
+        // Update transaction status based on event
+        if (processedEvent.transactionId) {
+          const transaction = await transactionService.updateTransactionStatus(
+            processedEvent.transactionId,
+            processedEvent.status,
+            event.data
+          );
+
+          // Apply benefits if transaction is completed
+          if (processedEvent.status === "COMPLETED" && transaction) {
+            await transactionService.applyTransactionBenefits(
+              transaction.userId,
+              transaction
+            );
+          }
+        }
+      }
+
       res.json({ received: true });
     } catch (error) {
       console.error("FastSpring Webhook Error:", error);
-      res.status(500).json({ error: "FastSpring webhook failed" });
+      // Always return 200 to acknowledge receipt
+      res.status(200).json({ error: error.message });
     }
   },
 

@@ -1,19 +1,16 @@
 import { X } from "lucide-react";
 
-import { MdEmail, MdOutlineDescription } from "react-icons/md";
-import { FaPhoneAlt, FaList, FaBriefcase, FaCalendar } from "react-icons/fa";
+import { FaList } from "react-icons/fa";
 import { IoPersonSharp } from "react-icons/io5";
 import { FaUserGroup } from "react-icons/fa6";
 import { useState } from "react";
 import useStore from "../../store/store";
 
-import { Link } from "react-router-dom";
 import LeadProfileProspect from "./LeadProfileProspect";
 import LeadProfileContacts from "./LeadProfileContacts";
 import LeadProfileActions from "./LeadProfileActivities";
 
-export default function LeadProfile( {dataItem}) {
-
+export default function LeadProfile({ dataItem }) {
   const { isLeadProfileVisible, setLeadProfileVisible } = useStore();
 
   const [activeDiv, setActiveDiv] = useState(1);
@@ -35,16 +32,15 @@ export default function LeadProfile( {dataItem}) {
         <X />
       </div>
 
-
-
-        {activeDiv === 1 && <LeadProfileProspect  item={dataItem} />}
-        {activeDiv === 2 && <LeadProfileContacts/>}
-        {activeDiv === 3 && <LeadProfileActions/>}
-
-
+      {activeDiv === 1 && <LeadProfileProspect item={dataItem} />}
+      {activeDiv === 2 && <LeadProfileContacts />}
+      {activeDiv === 3 && <LeadProfileActions />}
 
       <div className="absolute bottom-0 flex justify-between w-full p-4 bg-white">
-        <div className="text-center cursor-pointer" onClick={() => handleClick(1)}>
+        <div
+          className="text-center cursor-pointer"
+          onClick={() => handleClick(1)}
+        >
           <div className="text-center flex justify-center">
             <IoPersonSharp
               size={23}
@@ -53,11 +49,18 @@ export default function LeadProfile( {dataItem}) {
               }`}
             />
           </div>
-          <div className={`text-sm  ${
-                activeDiv === 1 ? "text-blue-500" : "text-black"
-              }`}>Prospect</div>
+          <div
+            className={`text-sm  ${
+              activeDiv === 1 ? "text-blue-500" : "text-black"
+            }`}
+          >
+            Prospect
+          </div>
         </div>
-        <div className="text-center cursor-pointer" onClick={() => handleClick(2)}>
+        <div
+          className="text-center cursor-pointer"
+          onClick={() => handleClick(2)}
+        >
           <div className="text-center flex justify-center">
             <FaUserGroup
               size={23}
@@ -66,11 +69,18 @@ export default function LeadProfile( {dataItem}) {
               }`}
             />
           </div>
-          <div className={`text-sm  ${
-                activeDiv === 2 ? "text-blue-500" : "text-black"
-              }`}>Contacts</div>
+          <div
+            className={`text-sm  ${
+              activeDiv === 2 ? "text-blue-500" : "text-black"
+            }`}
+          >
+            Contacts
+          </div>
         </div>
-        <div className="text-center cursor-pointer" onClick={() => handleClick(3)}>
+        <div
+          className="text-center cursor-pointer"
+          onClick={() => handleClick(3)}
+        >
           <div className="text-center flex justify-center">
             <FaList
               size={23}
@@ -79,9 +89,13 @@ export default function LeadProfile( {dataItem}) {
               }`}
             />
           </div>
-          <div className={`text-sm  ${
-                activeDiv === 3 ? "text-blue-500" : "text-black"
-              }`}>Activities</div>
+          <div
+            className={`text-sm  ${
+              activeDiv === 3 ? "text-blue-500" : "text-black"
+            }`}
+          >
+            Activities
+          </div>
         </div>
       </div>
     </div>

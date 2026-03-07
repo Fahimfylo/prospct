@@ -24,6 +24,8 @@ function LeadRightTopbar({ data, isLoading }) {
     setFilters,
     checkedItems,
     toggleAllCheckedItems,
+    visibleColumns,
+    savedCount,
   } = useStore();
 
   const [isLayoutVisible, setIsLayoutVisible] = useState(false);
@@ -37,6 +39,10 @@ function LeadRightTopbar({ data, isLoading }) {
     data.results.every((item) =>
       checkedItems.some((ci) => ci._id === item._id),
     );
+
+  const totalCount =
+    data?.counts?.total ?? data?.counts?.onPage ?? data?.results?.length ?? 0;
+  const newCount = Math.max(0, totalCount - savedCount);
 
   const handleSelectPage = () => {
     if (isAllSelected) {
@@ -78,6 +84,13 @@ function LeadRightTopbar({ data, isLoading }) {
     event.stopPropagation();
     setIsRelevanceVisible((prev) => !prev);
     setIsRelevanceActive(!isRelevanceActive);
+  };
+
+  const handleSortApply = ({ sortByFields, sortOrder }) => {
+    // Store selectedRelevances and sort order for persistence
+    toast.success(
+      `Sorting by: ${sortByFields.join(", ")} (${sortOrder})`
+    );
   };
 
   const handleClickOutside = (event) => {
@@ -128,7 +141,7 @@ function LeadRightTopbar({ data, isLoading }) {
                     {isLoading ? (
                       <ImSpinner9 className="animate-spin" />
                     ) : (
-                      data?.counts?.new
+                      newCount
                     )}
                     )
                   </div>
@@ -147,7 +160,7 @@ function LeadRightTopbar({ data, isLoading }) {
                     {isLoading ? (
                       <ImSpinner9 className="animate-spin" />
                     ) : (
-                      data?.counts?.total
+                      totalCount
                     )}
                     )
                   </div>
@@ -166,7 +179,7 @@ function LeadRightTopbar({ data, isLoading }) {
                     {isLoading ? (
                       <ImSpinner9 className="animate-spin " />
                     ) : (
-                      data?.counts?.saved
+                      savedCount
                     )}
                     )
                   </div>
@@ -198,13 +211,15 @@ function LeadRightTopbar({ data, isLoading }) {
             <span
               onClick={async () => {
                 const canShare =
-                  data?.counts?.total > 0 || checkedItems.length > 0;
+                  totalCount > 0 || checkedItems.length > 0;
                 if (canShare) {
                   try {
-                    const stateToShare = { filters, excludedFilters };
+                    const stateToShare = { filters, excludedFilters, visibleColumns };
+                    console.log("Sharing with layout:", stateToShare.visibleColumns);
                     const result = await saveSearchShareState(
                       stateToShare.filters,
                       stateToShare.excludedFilters,
+                      stateToShare.visibleColumns,
                     );
                     navigator.clipboard.writeText(result.url);
                     toast.success("Short link copied to clipboard!");
@@ -214,14 +229,14 @@ function LeadRightTopbar({ data, isLoading }) {
                   }
                 }
               }}
-              className={`btn cursor-pointer py-1 pl-2 pr-3 flex items-center border rounded-sm font-medium text-[14px] transition-colors ${data?.counts?.total > 0 || checkedItems.length > 0 ? "border-gray-300 hover:border-blue-500 hover:text-blue-500" : "border-gray-200 text-gray-400 cursor-not-allowed"}`}
+              className={`btn cursor-pointer py-1 pl-2 pr-3 flex items-center border rounded-sm font-medium text-[14px] transition-colors ${totalCount > 0 || checkedItems.length > 0 ? "border-gray-300 hover:border-blue-500 hover:text-blue-500" : "border-gray-200 text-gray-400 cursor-not-allowed"}`}
             >
               <Forward size={17} className="mr-1" />
               <span className="">
                 Share (
                 {checkedItems.length > 0
                   ? checkedItems.length
-                  : data?.counts?.total || 0}
+                  : totalCount}
                 )
               </span>
             </span>
@@ -269,7 +284,7 @@ function LeadRightTopbar({ data, isLoading }) {
           </div>
 
           <div className="absolute z-30 top-[735px] right-[10px] sm:top-[200px] sm:right-[50px] lg:top-[158px] lg:right-[10px]">
-            {isRelevanceVisible && <RelevanceDown ref={relevanceRef} />}
+            {isRelevanceVisible && <RelevanceDown ref={relevanceRef} onApply={handleSortApply} />}
           </div>
         </div>
       </div>

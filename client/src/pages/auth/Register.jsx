@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate } from "react-router-dom";
 import LoginSwiperSlider from "../../components/authComponents/LoginSwiperSlider";
@@ -31,6 +31,11 @@ export default function Register() {
   const [loading, setLoading] = useState(false);
   const [errMsg, setErrMsg] = useState("");
 
+  const [customTexts, setCustomTexts] = useState({
+    loginHeroStat: "200,00+",
+    loginSwiperSlides: [],
+  });
+
   const registerMutation = useMutation({
     mutationFn: registerUser,
     onSuccess: () => {
@@ -58,6 +63,22 @@ export default function Register() {
     else if (name === "lastName" && value.trim() !== "") setStep(5);
     else if (name === "mobile" && isMobileValid(value)) setStep(6);
   };
+
+  useEffect(() => {
+    const fetchCustomTexts = async () => {
+      try {
+        const res = await axios.get(`${BASE_URL}/api/admin/settings/public`);
+        setCustomTexts((prev) => ({
+          ...prev,
+          ...res.data,
+        }));
+      } catch (err) {
+        console.error("Failed to fetch custom register texts", err);
+      }
+    };
+
+    fetchCustomTexts();
+  }, []);
 
   const handleSignUp = (e) => {
     e.preventDefault();
@@ -348,7 +369,7 @@ export default function Register() {
             <div className="pt-4">
               {" "}
               <span className="text-center font-bold bg-gradient-to-r from-[#ffd500] to-[#f9f900] bg-clip-text text-transparent text-5xl pt-4">
-                200,00+
+                {customTexts.loginHeroStat}
               </span>
             </div>
           </h2>
@@ -360,7 +381,7 @@ export default function Register() {
           </span>
         </div>
         <div className="mt-8 mb-10 sm:mt-0 xl:mt-8">
-          <LoginSwiperSlider />
+          <LoginSwiperSlider slides={customTexts.loginSwiperSlides} />
         </div>
         <div className="absolute bottom-0 flex items-center justify-center w-full pb-8">
           <img

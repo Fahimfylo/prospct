@@ -23,7 +23,7 @@ const Dashboard = () => {
   const handleDateChange = (e) => {
     setSelectedDate(new Date(e.target.value));
   };
-  const { user, lastRecentUpdate, lastSavedUpdate } = useStore();
+  const { user } = useStore();
   const [recentSearchesAll, setRecentSearchesAll] = useState([]);
   const [savedSearchesAll, setSavedSearchesAll] = useState([]);
   const [activeTab, setActiveTab] = useState("recent");
@@ -35,27 +35,26 @@ const Dashboard = () => {
   const emailCredits = user?.credits?.emailCredits || { current: 0, max: 0 };
   const phoneCredits = user?.credits?.phoneCredits || { current: 0, max: 0 };
 
-  // Replace this part in your Dashboard.jsx
+  const fetchRecentAndSavedSearches = async () => {
+    try {
+      const token = Cookies.get("accessToken");
+      const headers = { Authorization: `Bearer ${token}` };
+      const recentRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/recent-searches`, { headers });
+      const savedRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/saved-searches`, { headers });
+
+      setRecentSearchesAll(recentRes.data);
+      setSavedSearchesAll(savedRes.data);
+    } catch (err) {
+      console.error("Failed to fetch searches:", err);
+      toast.error("Failed to load recent or saved searches");
+    }
+  };
+
+  const { lastSavedUpdate } = useStore();
 
   useEffect(() => {
-    // Replace dummy data with API calls
-    const fetchRecentAndSavedSearches = async () => {
-      try {
-        const token = Cookies.get("accessToken");
-        const headers = { Authorization: `Bearer ${token}` };
-        const recentRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/recent-searches`, { headers });
-        const savedRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/saved-searches`, { headers });
-
-        setRecentSearchesAll(recentRes.data);
-        setSavedSearchesAll(savedRes.data);
-      } catch (err) {
-        console.error("Failed to fetch searches:", err);
-        toast.error("Failed to load recent or saved searches");
-      }
-    };
-
     fetchRecentAndSavedSearches();
-  }, [lastRecentUpdate, lastSavedUpdate]);
+  }, [lastSavedUpdate]); // Add lastSavedUpdate dependency to re-fetch when saved searches change
 
   const handleInviteMember = async () => {
     try {
@@ -239,7 +238,10 @@ const Dashboard = () => {
                     <RecentSearches
                       searches={displayedRecent}
                       savedSearches={savedSearchesAll}
-                      onDelete={(id) => setRecentSearchesAll((prev) => prev.filter((s) => s._id !== id))}
+                      onDelete={async (id) => {
+                        setRecentSearchesAll((prev) => prev.filter((s) => s._id !== id));
+                        await fetchRecentAndSavedSearches(); // Refresh data after deletion
+                      }}
                     />
                   ) : (
                     <div className="flex items-center justify-center h-[150px] text-gray-400">
@@ -249,7 +251,10 @@ const Dashboard = () => {
                 ) : displayedSaved.length > 0 ? (
                   <SavedSearches
                     searches={displayedSaved}
-                    onDelete={(id) => setSavedSearchesAll((prev) => prev.filter((s) => s._id !== id))}
+                    onDelete={async (id) => {
+                      setSavedSearchesAll((prev) => prev.filter((s) => s._id !== id));
+                      await fetchRecentAndSavedSearches(); // Refresh data after deletion
+                    }}
                   />
                 ) : (
                   <div className="flex items-center justify-center h-[150px] text-gray-400">
@@ -278,7 +283,12 @@ const Dashboard = () => {
                     </div>
                   </div>
                   <div className="w-full mt-8">
-                    <Usage selectedDate={selectedDate} />
+                    <Usage
+                      selectedDate={selectedDate}
+                      planName={user?.plan?.name}
+                      emailCredits={emailCredits}
+                      phoneCredits={phoneCredits}
+                    />
                   </div>
                 </div>
               </div>

@@ -122,11 +122,11 @@ export const saveItemToList = async (itemIds, listIds) => {
 };
 
 // Save search state for sharing
-export const saveSearchShareState = async (filters, excludedFilters) => {
+export const saveSearchShareState = async (filters, excludedFilters, visibleColumns) => {
   try {
     const response = await axios.post(
       `${BASE_URL}/api/search/share/save`,
-      { filters, excludedFilters },
+      { filters, excludedFilters, visibleColumns },
       {
         headers: {
           "Content-Type": "application/json",
@@ -146,3 +146,27 @@ export const saveSearchShareState = async (filters, excludedFilters) => {
   }
 };
 
+// Update user profile
+export const updateUserProfile = async (userId, userData) => {
+  try {
+    const response = await axios.put(
+      `${BASE_URL}/api/user/update/${userId}`,
+      userData,
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error("Failed to update user profile");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error updating user profile:", error);
+    throw error;
+  }
+};
