@@ -7,6 +7,7 @@ const Plan = require("../models/Plans");
 const Subscription = require("../models/Subscription");
 const { OAuth2Client } = require("google-auth-library");
 const axios = require("axios");
+const { sendOtpEmail } = require("../utils/emailService");
 
 /* ================================
    ✅ ENV CONFIG (NEW — IMPORTANT)
@@ -40,6 +41,8 @@ const authController = {
           .json({ message: "Email and password are required" });
       }
 
+      // NO domain restriction for business emails - any valid email is accepted.
+
       const existingUser = await User.findOne({ email });
 
       if (existingUser) {
@@ -68,7 +71,11 @@ const authController = {
 
       const hashedPassword = await bcrypt.hash(password, 10);
 
-      // Create a new user
+      // Generate a 6-digit OTP
+      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      const otpExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+
+      // Create a new user (isVerified is false by default in the schema we set earlier, but let's be explicit)
       const newUser = new User({
         email,
         company,
@@ -77,6 +84,9 @@ const authController = {
         mobile,
         countryCode,
         password: hashedPassword,
+        isVerified: false,
+        verificationOTP: otp,
+        otpExpires,
         credits: {
           emailCredits: {
             current: freePlan.features.emailCredits.max,
@@ -119,10 +129,106 @@ const authController = {
       savedUser.subscription = savedSubscription._id;
       await savedUser.save();
 
-      res.status(201).json({ message: "User registered successfully" });
+      // Send OTP verification email
+      try {
+        await sendOtpEmail(email, otp, savedUser.firstName);
+      } catch (mailErr) {
+        console.error("Failed to send OTP email:", mailErr.message);
+      }
+
+      // Issue a TEMPORARY, restricted JWT for verification
+      const tempToken = jwt.sign(
+        { userId: savedUser._id, needsVerification: true },
+        process.env.JWT_SECRET,
+        { expiresIn: "15m" }
+      );
+
+      res.status(201).json({ 
+        message: "Account created. Please verify your email.",
+        needsVerification: true,
+        tempToken,
+        user: {
+          id: savedUser._id,
+          email: savedUser.email,
+          firstName: savedUser.firstName,
+          lastName: savedUser.lastName,
+        }
+      });
     } catch (error) {
       console.log(error);
       res.status(500).json({ error: "Something went wrong" });
+    }
+  },
+
+  verifyRegistrationOtp: async (req, res) => {
+    try {
+      const { otp } = req.body;
+      const authHeader = req.headers["authorization"];
+
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ message: "No token provided" });
+      }
+
+      const tempToken = authHeader.split(" ")[1];
+      let decoded;
+
+      try {
+        decoded = jwt.verify(tempToken, process.env.JWT_SECRET);
+      } catch (err) {
+        return res.status(401).json({ message: "Invalid or expired token" });
+      }
+
+      if (!decoded.needsVerification) {
+        return res.status(403).json({ message: "Token is not a verification token" });
+      }
+
+      const user = await User.findById(decoded.userId);
+
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      if (user.isVerified) {
+        return res.status(400).json({ message: "User is already verified" });
+      }
+
+      if (!user.verificationOTP || user.verificationOTP !== otp) {
+        return res.status(400).json({ message: "Invalid OTP" });
+      }
+
+      if (!user.otpExpires || user.otpExpires < new Date()) {
+        return res.status(400).json({ message: "OTP has expired. Please register again." });
+      }
+
+      // Mark verified
+      user.isVerified = true;
+      user.verificationOTP = null;
+      user.otpExpires = null;
+
+      // Issue actual JWT
+      const jwtToken = jwt.sign(
+        { userId: user._id, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: "7d" },
+      );
+
+      user.token = jwtToken;
+      await user.save();
+
+      res.status(200).json({
+        message: "Registration verified successfully!",
+        accessToken: jwtToken,
+        user: {
+          id: user._id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          role: user.role,
+        },
+      });
+    } catch (error) {
+      console.log(error);
+      res.status(500).json({ error: "Something went wrong during verification" });
     }
   },
 
@@ -356,9 +462,10 @@ const authController = {
       const { email, name, picture } = ticket.getPayload();
 
       let user = await User.findOne({ email });
+      let isNewUser = false;
 
       if (!user) {
-        // If the user doesn't exist, create a new one
+        isNewUser = true;
         let freePlan = await Plan.findOne({ name: "Free" });
 
         if (!freePlan) {
@@ -379,12 +486,19 @@ const authController = {
           await freePlan.save();
         }
 
+        // Generate a 6-digit OTP
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        const otpExpires = new Date(Date.now() + 10 * 60 * 1000); // expires in 10 minutes
+
         user = new User({
           email,
           firstName: name.split(" ")[0],
           lastName: name.split(" ").slice(1).join(" "),
           profilePicture: picture,
           googleId: ticket.getUserId(),
+          isVerified: false,
+          verificationOTP: otp,
+          otpExpires,
           credits: {
             emailCredits: {
               current: freePlan.features.emailCredits.max,
@@ -402,20 +516,80 @@ const authController = {
           plan: freePlan._id,
         });
         await user.save();
-      } else if (!user.googleId) {
-        // If the user exists but doesn't have a googleId, update it
+
+        // Send OTP verification email (non-blocking — don't let email failure break auth)
+        try {
+          await sendOtpEmail(email, otp, user.firstName);
+        } catch (mailErr) {
+          console.error("Failed to send OTP email:", mailErr.message);
+        }
+
+        // Issue a TEMPORARY, restricted JWT — only grants access to /verify-otp
+        const tempToken = jwt.sign(
+          { userId: user._id, needsVerification: true },
+          process.env.JWT_SECRET,
+          { expiresIn: "15m" },
+        );
+
+        return res.status(200).json({
+          message: "Account created. Please verify your email.",
+          needsVerification: true,
+          tempToken,
+          user: {
+            id: user._id,
+            email: user.email,
+            firstName: user.firstName,
+            lastName: user.lastName,
+          },
+        });
+      }
+
+      // --- Returning user path ---
+      if (!user.googleId) {
         user.googleId = ticket.getUserId();
         await user.save();
       }
 
-      // Generate token
+      // If returning user is somehow not verified, resend OTP instead of logging in
+      if (!user.isVerified) {
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        const otpExpires = new Date(Date.now() + 10 * 60 * 1000);
+        user.verificationOTP = otp;
+        user.otpExpires = otpExpires;
+        await user.save();
+
+        try {
+          await sendOtpEmail(email, otp, user.firstName);
+        } catch (mailErr) {
+          console.error("Failed to send OTP email:", mailErr.message);
+        }
+
+        const tempToken = jwt.sign(
+          { userId: user._id, needsVerification: true },
+          process.env.JWT_SECRET,
+          { expiresIn: "15m" },
+        );
+
+        return res.status(200).json({
+          message: "Please verify your email to continue.",
+          needsVerification: true,
+          tempToken,
+          user: {
+            id: user._id,
+            email: user.email,
+            firstName: user.firstName,
+            lastName: user.lastName,
+          },
+        });
+      }
+
+      // Fully verified — issue a full-access JWT
       const jwtToken = jwt.sign(
         { userId: user._id, role: user.role },
         process.env.JWT_SECRET,
         { expiresIn: "7d" },
       );
 
-      // Update user token
       user.token = jwtToken;
       await user.save();
 
@@ -435,6 +609,80 @@ const authController = {
       res
         .status(500)
         .json({ error: "Something went wrong during Google authentication" });
+    }
+  },
+
+  verifyOtp: async (req, res) => {
+    try {
+      const { otp } = req.body;
+      const authHeader = req.headers["authorization"];
+
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ message: "No token provided" });
+      }
+
+      const tempToken = authHeader.split(" ")[1];
+      let decoded;
+
+      try {
+        decoded = jwt.verify(tempToken, process.env.JWT_SECRET);
+      } catch (err) {
+        return res.status(401).json({ message: "Invalid or expired token" });
+      }
+
+      // Ensure this is a temp verification token, not a full-access token
+      if (!decoded.needsVerification) {
+        return res.status(403).json({ message: "Token is not a verification token" });
+      }
+
+      const user = await User.findById(decoded.userId);
+
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      if (user.isVerified) {
+        return res.status(400).json({ message: "User is already verified" });
+      }
+
+      // Check OTP validity
+      if (!user.verificationOTP || user.verificationOTP !== otp) {
+        return res.status(400).json({ message: "Invalid OTP" });
+      }
+
+      if (!user.otpExpires || user.otpExpires < new Date()) {
+        return res.status(400).json({ message: "OTP has expired. Please login again to resend." });
+      }
+
+      // Mark user as verified and clear OTP fields
+      user.isVerified = true;
+      user.verificationOTP = null;
+      user.otpExpires = null;
+
+      // Issue a full-access JWT
+      const jwtToken = jwt.sign(
+        { userId: user._id, role: user.role },
+        process.env.JWT_SECRET,
+        { expiresIn: "7d" },
+      );
+
+      user.token = jwtToken;
+      await user.save();
+
+      res.status(200).json({
+        message: "Email verified successfully!",
+        accessToken: jwtToken,
+        user: {
+          id: user._id,
+          email: user.email,
+          firstName: user.firstName,
+          lastName: user.lastName,
+          role: user.role,
+        },
+      });
+    } catch (error) {
+      console.log(error);
+      res.status(500).json({ error: "Something went wrong during OTP verification" });
     }
   },
 

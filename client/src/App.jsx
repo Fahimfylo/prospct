@@ -20,6 +20,7 @@ import RequiredAuth from "./components/layout/RequiredAuth";
 import Register from "./pages/auth/Register";
 import Login from "./pages/auth/Login";
 import LinkedinAuthSuccess from "./pages/auth/LinkedinAuthSuccess";
+import VerifyEmailOTP from "./pages/auth/VerifyEmailOTP";
 import Dashboard from "./pages/dashboard/Dashboard";
 import SearchPage from "./pages/dashboard/SearchPage";
 import ContactPage from "./pages/dashboard/ContactPage";
@@ -99,6 +100,7 @@ function App() {
                   path="/linkedin-auth-success"
                   element={<LinkedinAuthSuccess />}
                 />
+                <Route path="/verify-email" element={<VerifyEmailOTP />} />
               </Route>
 
               <Route element={<RequiredAuth />}>

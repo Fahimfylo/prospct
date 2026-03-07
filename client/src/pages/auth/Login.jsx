@@ -87,9 +87,17 @@ export default function LoginPage() {
         token: response.credential,
       });
 
-      const { accessToken, user } = res.data;
+      const { accessToken, user, needsVerification, tempToken } = res.data;
 
       if (res.status === 200) {
+        // New user — redirect to OTP verification page
+        if (needsVerification && tempToken) {
+          toast.info("Please verify your email to continue.");
+          navigate("/verify-email", { state: { tempToken, user } });
+          return;
+        }
+
+        // Returning verified user — log them straight in
         localStorage.setItem("accessToken", accessToken);
         setUser(user);
         setIsLoggedIn(true);
