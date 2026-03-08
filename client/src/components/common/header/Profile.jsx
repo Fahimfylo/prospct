@@ -1,9 +1,16 @@
 import PropTypes from "prop-types";
 import { Image } from "lucide-react";
-import { useState } from "react";
-import { updateUserProfile } from "../../../api/mutation";
+import { useRef, useState } from "react";
+import { updateUserProfile, uploadProfilePicture } from "../../../api/mutation";
+import useStore from "../../../store/store";
 
 const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
+  const { user, setUser } = useStore();
+  const resolvedUserId = userId || user?._id;
+  const profilePicUrl = user?.profilePicture || "";
+  const fileInputRef = useRef(null);
+
+  const [isUploading, setIsUploading] = useState(false);
   const [passwordData, setPasswordData] = useState({
     currentPassword: "",
     newPassword: "",
@@ -48,7 +55,12 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
 
     setLoading(true);
     try {
-      await updateUserProfile(userId, {
+      if (!resolvedUserId) {
+        setMessage({ type: "error", text: "Unable to update password: missing user." });
+        return;
+      }
+
+      await updateUserProfile(resolvedUserId, {
         password: passwordData.newPassword,
       });
       
@@ -67,12 +79,43 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
     }
   };
 
+  const handleRemovePhoto = async () => {
+    if (!resolvedUserId) {
+      setMessage({ type: "error", text: "Unable to remove photo: missing user." });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      const res = await updateUserProfile(resolvedUserId, {
+        profilePicture: "",
+      });
+      if (res.user) {
+        setUser(res.user);
+      }
+      setMessage({ type: "success", text: "Photo removed successfully" });
+      setTimeout(() => setMessage({ type: "", text: "" }), 3000);
+    } catch (error) {
+      setMessage({
+        type: "error",
+        text: error.response?.data?.message || "Error removing photo",
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
+
   const handleProfileUpdate = async (e) => {
     e.preventDefault();
     setLoading(true);
 
     try {
-      await updateUserProfile(userId, {
+      if (!resolvedUserId) {
+        setMessage({ type: "error", text: "Unable to update profile: missing user." });
+        return;
+      }
+
+      await updateUserProfile(resolvedUserId, {
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
@@ -112,7 +155,15 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
         <div className="px-4 py-6 border-t border-gray-300">
           <div className="flex items-center">
             <div>
-              <Image className="w-20 h-20 text-gray-200 rounded-full" />
+              {profilePicUrl ? (
+                <img
+                  src={profilePicUrl}
+                  alt="Profile"
+                  className="w-20 h-20 rounded-full object-cover"
+                />
+              ) : (
+                <Image className="w-20 h-20 text-gray-200 rounded-full" />
+              )}
             </div>
             <div className="ml-4">
               <div className="font-semibold text-gray-700">Profile photo</div>
@@ -120,10 +171,47 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
                 Photo should be at least 300px × 300px
               </div>
               <div>
-                <button type="button" className="px-3 py-1 text-sm text-gray-800 transition duration-300 ease-out bg-gray-100 border border-gray-300 rounded hover:text-blue-500 hover:border-blue-500 hover:bg-white hover:ease-out">
-                  Upload photo
+                <input
+                  type="file"
+                  accept="image/*"
+                  ref={fileInputRef}
+                  className="hidden"
+                  onChange={async (e) => {
+                    const file = e.target.files?.[0];
+                    if (!file) return;
+
+                    setIsUploading(true);
+                    try {
+                      const res = await uploadProfilePicture(file);
+                      if (res.user) {
+                        setUser(res.user);
+                      }
+                      setMessage({ type: "success", text: "Profile photo updated successfully" });
+                    } catch (err) {
+                      console.error(err);
+                      setMessage({ type: "error", text: "Failed to upload photo" });
+                    } finally {
+                      setIsUploading(false);
+                      // reset input so same file can be selected again if needed
+                      if (fileInputRef.current) fileInputRef.current.value = null;
+                    }
+                  }}
+                />
+
+                <button
+                  type="button"
+                  className="px-3 py-1 text-sm text-gray-800 transition duration-300 ease-out bg-gray-100 border border-gray-300 rounded hover:text-blue-500 hover:border-blue-500 hover:bg-white hover:ease-out"
+                  onClick={() => fileInputRef.current?.click()}
+                  disabled={isUploading}
+                >
+                  {isUploading ? "Uploading..." : "Upload photo"}
                 </button>
-                <button type="button" className="px-3 py-1 ml-2 text-sm text-red-600 transition duration-300 ease-out bg-white border border-red-500 rounded hover:bg-red-500 hover:text-white hover:ease-out">
+                <button
+                  type="button"
+                  className="px-3 py-1 ml-2 text-sm text-red-600 transition duration-300 ease-out bg-white border border-red-500 rounded hover:bg-red-500 hover:text-white hover:ease-out"
+                  onClick={handleRemovePhoto}
+                  disabled={loading}
+                >
                   Remove
                 </button>
               </div>

@@ -215,6 +215,25 @@ const userController = {
   
   
 
+  getCurrentUser: async (req, res) => {
+    try {
+      const userId = req.user?._id;
+      if (!userId) {
+        return res.status(401).json({ success: false, message: "Unauthorized" });
+      }
+
+      const user = await User.findById(userId).select("-password");
+      if (!user) {
+        return res.status(404).json({ success: false, message: "User not found" });
+      }
+
+      return res.status(200).json({ success: true, user });
+    } catch (error) {
+      console.error("Error fetching current user:", error);
+      return res.status(500).json({ success: false, message: "Error fetching current user", error: error.message });
+    }
+  },
+
   updateUser: async (req, res) => {
     const userId = req.params.userId; // Retrieve userId from the URL parameter
   
@@ -259,23 +278,26 @@ const userController = {
         updatedPassword = await bcrypt.hash(password, 10);
       }
   
-      // Update the plan
-      let plan = await Plan.findOne({ name: selectedPlan });
-      if (!plan) {
-        plan = new Plan({
-          name: selectedPlan,
-          description: req.body.planDescription || "Default Plan Description",
-          pricing: req.body.pricing || {},
-          duration: req.body.duration || "lifetime",
-          features: req.body.features || {},
-          status: req.body.planStatus || "active",
-          type: req.body.planType || "custom",
-          userId: userId,
-          recommended: req.body.recommended || false,
-        });
-        await plan.save();
+// Only update plan if provided (avoid creating undefined plans)
+      let plan;
+      if (selectedPlan) {
+        plan = await Plan.findOne({ name: selectedPlan });
+        if (!plan) {
+          plan = new Plan({
+            name: selectedPlan,
+            description: req.body.planDescription || "Default Plan Description",
+            pricing: req.body.pricing || {},
+            duration: req.body.duration || "lifetime",
+            features: req.body.features || {},
+            status: req.body.planStatus || "active",
+            type: req.body.planType || "custom",
+            userId: userId,
+            recommended: req.body.recommended || false,
+          });
+          await plan.save();
+        }
       }
-  
+
       // Update all provided fields for the user
       existingUser.email = email || existingUser.email;
       existingUser.firstName = firstName || existingUser.firstName;
@@ -286,9 +308,18 @@ const userController = {
       existingUser.googleId = googleId || existingUser.googleId;
       existingUser.telegramId = telegramId || existingUser.telegramId;
       existingUser.linkedInId = linkedInId || existingUser.linkedInId;
-      existingUser.profilePicture = profilePicture || existingUser.profilePicture;
+
+      // Explicitly allow empty string to clear profile picture
+      if (profilePicture !== undefined) {
+        existingUser.profilePicture = profilePicture;
+      }
+
       existingUser.password = updatedPassword;
-      existingUser.plan = plan._id;
+
+      if (plan) {
+        existingUser.plan = plan._id;
+      }
+
       existingUser.isBlocked = isBlocked !== undefined ? isBlocked : existingUser.isBlocked;
       existingUser.role = role || existingUser.role;
   
@@ -318,7 +349,9 @@ const userController = {
       // Update the subscription if it exists
       const existingSubscription = await Subscription.findOne({ user: existingUser._id });
       if (existingSubscription) {
-        existingSubscription.plan = plan._id;
+        if (plan) {
+          existingSubscription.plan = plan._id;
+        }
         existingSubscription.status = selectedStatus || existingSubscription.status;
         existingSubscription.billingCycle = selectedBillingCycle || existingSubscription.billingCycle;
         await existingSubscription.save();
@@ -337,8 +370,33 @@ const userController = {
         error: error.message,
       });
     }
-  },  
+  },
 
+  // Upload profile picture and update the user's profilePicture field
+  uploadProfilePicture: async (req, res) => {
+    try {
+      const userId = req.user._id;
+      const file = req.file;
+
+      if (!file) {
+        return res.status(400).json({ message: "No file uploaded" });
+      }
+
+      const user = await User.findById(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Save the relative URL to the profile picture
+      user.profilePicture = `/uploads/images/${file.filename}`;
+      await user.save();
+
+      res.status(200).json({ success: true, message: "Profile picture updated", user });
+    } catch (error) {
+      console.error("Error uploading profile picture:", error);
+      res.status(500).json({ success: false, message: "Failed to upload profile picture", error: error.message });
+    }
+  },
 
   deleteUser: async (req, res) => {
     const { userId } = req.params;

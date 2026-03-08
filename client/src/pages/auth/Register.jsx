@@ -1,6 +1,6 @@
 import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import LoginSwiperSlider from "../../components/authComponents/LoginSwiperSlider";
 import { FaUser } from "react-icons/fa";
 import { registerUser } from "../../api/mutation";
@@ -16,6 +16,8 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function Register() {
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from;
   const { setIsLoggedIn, setUser } = useStore();
   const [step, setStep] = useState(1); // To manage the step-based field appearance
   const [formData, setFormData] = useState({
@@ -45,16 +47,17 @@ export default function Register() {
       
       if (result.needsVerification && result.tempToken) {
         toast.info("Please verify your email to continue.");
-        navigate("/verify-email", { 
-          state: { 
-            tempToken: result.tempToken, 
+        navigate("/verify-email", {
+          state: {
+            tempToken: result.tempToken,
             user: result.user,
-            isRegistration: true // Optional flag if the Verify page needs to know
-          } 
+            isRegistration: true, // Optional flag if the Verify page needs to know
+            from,
+          },
         });
       } else {
         toast.success("Account created successfully");
-        navigate("/login");
+        navigate(from || "/dashboard");
       }
     },
     onError: (error) => {
@@ -365,7 +368,7 @@ export default function Register() {
             />
             <div className="text-[15px] mt-3">
               Already have an account?{" "}
-              <Link to="/login" className="ml-1 text-blue-500 hover:underline">
+              <Link to="/login" state={{ from }} className="ml-1 text-blue-500 hover:underline">
                 Sign in
               </Link>
             </div>

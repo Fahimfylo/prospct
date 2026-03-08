@@ -40,7 +40,8 @@ const teamController = {
       });
 
       // Build invite link
-      const inviteLink = `${process.env.CLIENT_URL}/team/join/${token}`;
+      const clientUrl = process.env.CLIENT_URL || `${req.protocol}://${req.get("host")}`;
+      const inviteLink = `${clientUrl}/team/join/${token}`;
 
       res.status(200).json({ inviteLink });
     } catch (error) {
