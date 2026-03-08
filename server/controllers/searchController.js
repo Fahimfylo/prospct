@@ -587,9 +587,16 @@ const searchController = {
       });
 
       await sharedSearch.save();
+
+      const frontendUrl =
+        process.env.FRONTEND_URL || `${req.protocol}://${req.get("host")}`;
+
+      const page = filters?.currentPage || 1;
+      const limit = filters?.limit || 25;
+
       res.json({
         shareId,
-        url: `${process.env.FRONTEND_URL || "http://localhost:5173"}/search?s=${shareId}`,
+        url: `${frontendUrl}/search?s=${shareId}&page=${page}&limit=${limit}`,
       });
     } catch (error) {
       console.error("Error saving share state:", error);

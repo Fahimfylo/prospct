@@ -31,7 +31,6 @@ const FILTER_LABELS = {
 };
 
 const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
-  console.log(searches);
   const [openMenuId, setOpenMenuId] = useState(null);
   const setLastSavedUpdate = useStore((state) => state.setLastSavedUpdate);
 
@@ -181,7 +180,7 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
                 <div className="font-medium text-gray-700 text-sm group-hover:text-blue-500 truncate">
                   {displayText}
                 </div>
-                <div className="text-xs text-gray-400 mt-1">
+                <div className="text-xs text-gray-500 mt-1">
                   {getFormattedDate(search.createdAt)}
                 </div>
               </div>
@@ -211,7 +210,7 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
                     <div className="absolute right-0 mt-2 w-32 bg-white border border-gray-200 rounded shadow-lg z-50">
                       <button
                         onClick={(e) => handleDelete(e, search._id)}
-                        className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 gap-2"
+                        className="flex items-center w-full font-semibold px-4 py-2 text-sm text-red-600 hover:bg-red-50 gap-2"
                       >
                         <Trash2 size={14} /> Delete
                       </button>

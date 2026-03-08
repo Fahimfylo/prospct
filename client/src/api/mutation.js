@@ -146,6 +146,22 @@ export const saveSearchShareState = async (filters, excludedFilters, visibleColu
   }
 };
 
+// Load shared search state (for deep linking)
+export const getSharedSearchState = async (shareId) => {
+  try {
+    const response = await axios.get(`${BASE_URL}/api/search/share/${shareId}`);
+
+    if (response.status !== 200) {
+      throw new Error("Failed to load shared search state");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error loading shared search state:", error);
+    throw error;
+  }
+};
+
 // Update user profile
 export const updateUserProfile = async (userId, userData) => {
   try {

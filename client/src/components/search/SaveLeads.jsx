@@ -12,7 +12,6 @@ import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { saveItemToDatabase } from "../../api/mutation";
 import { deductCredits } from "../../api/mutation";
 import { toast } from "react-toastify";
-import { fetchItemDetails } from "../../utils/dataService";
 import DropdownList from "./DropdownList";
 import useLists from "../../hooks/useList";
 import logger from "../../utils/logger";
