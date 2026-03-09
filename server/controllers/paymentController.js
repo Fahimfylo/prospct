@@ -4,6 +4,8 @@ const coinPaymentService = require("../services/coinPaymentService");
 const heleketService = require("../services/heleketService");
 const perfectMoneyService = require("../services/perfectMoneyService");
 const transactionService = require("../services/transactionService");
+const Transaction = require("../models/Transaction");
+const User = require("../models/User");
 
 const paymentController = {
   // ---------------------- STRIPE ----------------------
@@ -126,7 +128,8 @@ const paymentController = {
 
   heleketIPN: async (req, res) => {
     try {
-      const signature = req.headers["x-heleket-signature"];
+      // 1. Signature Enforcement
+      const signature = req.headers["x-heleket-signature"] || req.headers["sign"];
       const bodyData = req.body;
 
       const isValid = heleketService.validateHeleketSignature(
@@ -135,29 +138,78 @@ const paymentController = {
       );
 
       if (!isValid) {
-        return res.status(400).json({ error: "Invalid Heleket signature" });
+        console.warn("[SECURITY] Heleket IPN: 401 Unauthorized signature attempt");
+        return res.status(401).send("Unauthorized");
       }
 
-      const transactionId = bodyData.transactionId;
-      const status = bodyData.status;
+      const { order_id, status, payment_amount, uuid, txid } = bodyData;
 
-      if (status === "COMPLETED") {
-        const transaction = await transactionService.updateTransactionStatus(
-          transactionId,
-          "COMPLETED",
-          bodyData,
-        );
+      // Log the uuid and txid provided by Heleket for audit trails
+      console.log(`[Heleket IPN Audit] Webhook received. Order ID: ${order_id} | UUID: ${uuid} | TXID: ${txid} | Status: ${status}`);
 
-        await transactionService.applyTransactionBenefits(
-          transaction.userId,
-          transaction,
-        );
+      // 2. Data Selection: Use Transaction model with findById
+      const transaction = await Transaction.findById(order_id);
+      
+      if (!transaction) {
+        console.error(`Heleket IPN Error: Transaction ${order_id} not found`);
+        return res.status(404).send("Transaction not found");
       }
 
-      res.json({ received: true });
+      // 3. Idempotency Check
+      if (transaction.status === "COMPLETED") {
+        console.log(`Heleket IPN Idempotency: Transaction ${order_id} is already COMPLETED. Ignoring duplicate IPN.`);
+        return res.status(200).send("OK");
+      }
+
+      // 4. Integrity Check: Amount Validation
+      if (Number(payment_amount) < Number(transaction.totalAmount)) {
+        console.warn(`[WARNING] Heleket IPN: Insufficient amount for Order ${order_id}. Expected ${transaction.totalAmount}, received ${payment_amount}`);
+        return res.status(400).send("Insufficient Amount");
+      }
+
+      // 5. Status Mapping & Logic
+      let mappedStatus = transaction.status;
+      if (status === "paid" || status === "paid_over") {
+        mappedStatus = "COMPLETED";
+      } else if (status === "fail" || status === "cancel" || status === "system_fail") {
+        mappedStatus = "FAILED";
+      } else if (status === "wrong_amount") {
+        mappedStatus = "PARTIAL_PAYMENT";
+        console.warn(`[WARNING] Heleket IPN: Marked as PARTIAL_PAYMENT for Order ${order_id}. Manual review required.`);
+      }
+
+      if (mappedStatus !== transaction.status) {
+        const updatedTransaction = await transactionService.updateTransactionStatus(
+          order_id,
+          mappedStatus,
+          bodyData
+        );
+
+        if (mappedStatus === "COMPLETED") {
+          // 6. Credit Processing Logic (Atomic Update)
+          const creditQuantity = transaction.items?.[0]?.credit?.quantity;
+          
+          if (creditQuantity && typeof creditQuantity === "number" && creditQuantity > 0) {
+             await User.findByIdAndUpdate(
+               transaction.userId,
+               { $inc: { "credits.verificationCredits.current": creditQuantity } }
+             );
+             console.log(`[Heleket IPN] Atomically added ${creditQuantity} verification credits to User ${transaction.userId}`);
+          }
+          
+          // Apply any remaining benefits (like plan upgrades) if applicable
+          await transactionService.applyTransactionBenefits(
+            updatedTransaction.userId,
+            updatedTransaction
+          );
+        }
+      }
+
+      // 7. Response Protocol
+      res.status(200).send("OK");
     } catch (error) {
-      console.error("Heleket IPN Error:", error);
-      res.status(500).json({ error: "Error processing Heleket IPN" });
+      console.error("Heleket IPN Unexpected Error:", error);
+      res.status(500).send("Internal Server Error");
     }
   },
 

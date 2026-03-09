@@ -86,7 +86,8 @@ web_modules/
 # Next.js build output
 .next
 out
-
+scripts/createTestTransaction.js
+scripts/simulateHeleketIPN.js
 # Nuxt.js build / generate output
 .nuxt
 dist
@@ -99,6 +100,7 @@ dist
 
 # vuepress build output
 .vuepress/dist
+server\scripts
 
 # vuepress v2.x temp and cache directory
 .temp

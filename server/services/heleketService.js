@@ -77,15 +77,13 @@ const createHeleketPayment = async ({
 const validateHeleketSignature = (signature, bodyData) => {
   try {
     const API_KEY = process.env.HELEKET_API_KEY;
-    // Note: Since we don't have the exact signature documentation for Heleket IPN,
-    // we are logging the validation attempt and returning true to avoid blocking valid payments.
-    // You should verify the algorithm with Heleket documentation.
+    const base64Payload = Buffer.from(JSON.stringify(bodyData)).toString('base64');
+    const expectedSignature = crypto
+    .createHash('md5')
+    .update(base64Payload + API_KEY)
+    .digest('hex');
 
-    // Attempting a common pattern: MD5(JSON + SECRET) or similar could be checked here.
-    // For now, allow it to proceed.
-    console.log("Validating Heleket Signature:", { signature, bodyData });
-
-    return true;
+    return expectedSignature === signature;
   } catch (err) {
     console.error("Heleket Signature Validation Error:", err);
     return false;
