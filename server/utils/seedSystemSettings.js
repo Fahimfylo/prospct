@@ -31,6 +31,8 @@ mongoose
         payProGlobalIV: "",
         heleketMerchantId: "",
         heleketPaymentApiUrl: "",
+        loginHeroStat: "200,00+",
+        loginSwiperSlides: [],
       });
       await settings.save();
       console.log("System settings seeded ✅");

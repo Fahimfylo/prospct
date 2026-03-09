@@ -4,11 +4,25 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import { deleteSavedSearch } from "../../services/searchServices";
 import useStore from "../../store/store";
+import { useNavigate } from "react-router-dom";
 
 const VALID_FILTER_KEYS = [
-  "countries", "city", "zip", "jobTitle", "list", "industry", "seniority",
-  "personName", "employeeRange", "revenueRange", "emailStatus", "emailType",
-  "foundedYear", "organizationName", "gender", "stage"
+  "countries",
+  "city",
+  "zip",
+  "jobTitle",
+  "list",
+  "industry",
+  "seniority",
+  "personName",
+  "employeeRange",
+  "revenueRange",
+  "emailStatus",
+  "emailType",
+  "foundedYear",
+  "organizationName",
+  "gender",
+  "stage",
 ];
 
 const FILTER_LABELS = {
@@ -30,8 +44,6 @@ const FILTER_LABELS = {
   stage: "Stage",
 };
 
-import { useNavigate } from "react-router-dom";
-
 const SavedSearches = ({ searches = [], onDelete }) => {
   const [openMenuId, setOpenMenuId] = useState(null);
   const setLastSavedUpdate = useStore((state) => state.setLastSavedUpdate);
@@ -47,9 +59,11 @@ const SavedSearches = ({ searches = [], onDelete }) => {
   const handleBookmarkClick = async (e, id) => {
     e.stopPropagation();
     const ok = await deleteSavedSearch(id);
+
     if (ok) {
       toast.success("Removed from saved searches");
       setLastSavedUpdate(Date.now());
+
       if (onDelete) {
         setTimeout(() => onDelete(id), 50);
       }
@@ -61,10 +75,12 @@ const SavedSearches = ({ searches = [], onDelete }) => {
   const handleDelete = async (e, id) => {
     e.stopPropagation();
     const ok = await deleteSavedSearch(id);
+
     if (ok) {
       setOpenMenuId(null);
       toast.success("Deleted saved search");
       setLastSavedUpdate(Date.now());
+
       if (onDelete) {
         setTimeout(() => onDelete(id), 50);
       }
@@ -96,9 +112,11 @@ const SavedSearches = ({ searches = [], onDelete }) => {
     return filledFilters
       .map(([key, value]) => {
         const label = FILTER_LABELS[key] || key;
+
         if (Array.isArray(value)) {
           return `${label}: ${value.join(", ")}`;
         }
+
         return `${label}: ${value}`;
       })
       .join(", ");
@@ -128,29 +146,32 @@ const SavedSearches = ({ searches = [], onDelete }) => {
           return (
             <li
               key={itemId}
-              className="flex items-center justify-between p-3 rounded-lg hover:bg-gray-50"
+              onClick={() => applySearch(search)}
+              className="relative flex items-center group justify-between border-b border-gray-200 py-3 cursor-pointer hover:bg-gray-50 transition-colors"
             >
               {/* Left Content */}
-              <div className="flex flex-col">
-                <span className="text-sm font-medium">{displayText}</span>
-                <span className="text-xs text-gray-400">
+              <div className="flex-1 pr-4">
+                <div className="font-medium text-gray-700 text-sm group-hover:text-blue-500 truncate">
+                  {displayText}
+                </div>
+
+                <div className="text-xs text-gray-500 mt-1">
                   {getFormattedDate(search.createdAt)}
-                </span>
+                </div>
               </div>
 
               {/* Right Actions */}
-              <div className="flex items-center gap-3">
+              <div className="flex items-center text-gray-400 gap-2">
                 <Bookmark
                   size={18}
-                  className="text-blue-500 fill-blue-500 hover:text-blue-600 transition-colors cursor-pointer"
+                  className="cursor-pointer fill-blue-500 text-blue-500 hover:text-blue-600 transition-colors"
                   onClick={(e) => handleBookmarkClick(e, itemId)}
                 />
 
-                {/* 3 Dots Menu */}
                 <div className="relative">
                   <EllipsisVertical
                     size={18}
-                    className="cursor-pointer hover:text-blue-600"
+                    className="hover:text-blue-600 transition-colors cursor-pointer"
                     onClick={(e) => {
                       e.stopPropagation();
                       setOpenMenuId(openMenuId === itemId ? null : itemId);
@@ -161,7 +182,7 @@ const SavedSearches = ({ searches = [], onDelete }) => {
                     <div className="absolute right-0 mt-2 w-32 bg-white border border-gray-200 rounded shadow-lg z-50">
                       <button
                         onClick={(e) => handleDelete(e, itemId)}
-                        className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 gap-2"
+                        className="flex items-center w-full font-semibold px-4 py-2 text-sm text-red-600 hover:bg-red-50 gap-2"
                       >
                         <Trash2 size={14} /> Delete
                       </button>

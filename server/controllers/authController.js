@@ -273,7 +273,7 @@ const authController = {
       const token = jwt.sign(
         { userId: existingUser._id, role: existingUser.role },
         process.env.JWT_SECRET,
-        { expiresIn: "7d" },
+        { expiresIn: "30d" },
       );
 
       // Update user token
@@ -323,7 +323,7 @@ const authController = {
       const token = jwt.sign(
         { userId: existingAdmin._id, role: existingAdmin.role },
         process.env.JWT_SECRET,
-        { expiresIn: "7d" },
+        { expiresIn: "30d" },
       );
 
       // Save token to admin
@@ -365,6 +365,20 @@ const authController = {
         return res.status(401).json({ message: "Token mismatch" });
       }
 
+      // if the token has less than a day remaining, refresh it
+      const now = Math.floor(Date.now() / 1000);
+      const timeLeft = decoded.exp - now;
+      if (timeLeft < 24 * 60 * 60) {
+        const newToken = jwt.sign(
+          { userId: user._id, role: user.role },
+          process.env.JWT_SECRET,
+          { expiresIn: "30d" }
+        );
+        user.token = newToken;
+        await user.save();
+        return res.status(200).json({ user, accessToken: newToken });
+      }
+
       res.status(200).json({ user });
     } catch (error) {
       console.log(error);
@@ -385,6 +399,20 @@ const authController = {
 
       if (admin.token !== token) {
         return res.status(401).json({ message: "Token mismatch" });
+      }
+
+      // refresh admin token if near expiration
+      const now = Math.floor(Date.now() / 1000);
+      const timeLeft = decoded.exp - now;
+      if (timeLeft < 24 * 60 * 60) {
+        const newToken = jwt.sign(
+          { userId: admin._id, role: admin.role },
+          process.env.JWT_SECRET,
+          { expiresIn: "30d" }
+        );
+        admin.token = newToken;
+        await admin.save();
+        return res.status(200).json({ admin, adminAccessToken: newToken });
       }
 
       res.status(200).json({ admin });

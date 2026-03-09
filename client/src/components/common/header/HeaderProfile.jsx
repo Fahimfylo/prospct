@@ -35,7 +35,7 @@ function HeaderProfile({ setProfileVisible }) {
   };
 
   const options = [
-    { name: "Account", path: "/dashboard" },
+    { name: "Account", path: "/settings" },
     { name: "Help & Support", path: "https://prospct.io/help-center-support/" },
   ];
 

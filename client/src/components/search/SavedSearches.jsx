@@ -4,9 +4,22 @@ import { toast } from "react-toastify";
 import { deleteSavedSearch } from "../../services/searchServices";
 import useStore from "../../store/store";
 const VALID_FILTER_KEYS = [
-  "countries", "city", "zip", "jobTitle", "list", "industry", "seniority",
-  "personName", "employeeRange", "revenueRange", "emailStatus", "emailType",
-  "foundedYear", "organizationName", "gender", "stage"
+  "countries",
+  "city",
+  "zip",
+  "jobTitle",
+  "list",
+  "industry",
+  "seniority",
+  "personName",
+  "employeeRange",
+  "revenueRange",
+  "emailStatus",
+  "emailType",
+  "foundedYear",
+  "organizationName",
+  "gender",
+  "stage",
 ];
 
 const FILTER_LABELS = {
@@ -100,7 +113,9 @@ const SavedSearches = ({ searches = [], onDelete }) => {
 
   const getFormattedDate = (dateString) => {
     try {
-      return dateString ? new Date(dateString).toLocaleString() : new Date().toLocaleString();
+      return dateString
+        ? new Date(dateString).toLocaleString()
+        : new Date().toLocaleString();
     } catch (err) {
       return new Date().toLocaleString();
     }
@@ -122,10 +137,10 @@ const SavedSearches = ({ searches = [], onDelete }) => {
               className="relative flex items-center group justify-between border-b border-gray-200 py-3 cursor-pointer hover:bg-gray-50 transition-colors"
             >
               <div className="flex-1 pr-4">
-                <div className="font-medium text-gray-700 text-sm group-hover:text-blue-500 truncate">
+                <div className="font-medium text-gray-700 text-md group-hover:text-blue-500 truncate">
                   {displayText}
                 </div>
-                <div className="text-xs text-gray-400 mt-1">
+                <div className="text-xs text-gray-500 mt-1">
                   {getFormattedDate(search.createdAt)}
                 </div>
               </div>
@@ -151,7 +166,7 @@ const SavedSearches = ({ searches = [], onDelete }) => {
                     <div className="absolute right-0 mt-2 w-32 bg-white border border-gray-200 rounded shadow-lg z-50">
                       <button
                         onClick={(e) => handleDelete(e, search._id)}
-                        className="flex items-center w-full px-4 py-2 text-sm text-red-600 hover:bg-red-50 gap-2"
+                        className="flex items-center w-full px-4 py-2 text-sm text-red-600 font-semibold hover:bg-red-50 gap-2"
                       >
                         <Trash2 size={14} /> Delete
                       </button>

@@ -101,7 +101,7 @@ export default function Sidebar({ isExpanded, sidebarDivRef }) {
       key: "Settings",
       link: "/admin/settings",
       hasSubmenu: true,
-      submenuLinks: [{ label: "Settings", link: "/admin/settings" }],
+      submenuLinks: [{ label: "Settings", link: "/admin/settings" },{ label: "Checkout Layout", link: "/admin/layout" }],
     },
   ];
 

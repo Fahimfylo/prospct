@@ -1,12 +1,16 @@
-import { useState } from "react";
-import { Image, AlignJustify } from "lucide-react";
+import { useEffect, useState } from "react";
+import { AlignJustify } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import { Link } from "react-router-dom";
 import useStore from "../../store/store";
+import Profile from "../../components/common/header/Profile";
+import { getCurrentUser } from "../../api/mutation";
 
 function SettingsPage() {
   const [showMenu, setShowMenu] = useState(false);
-  const { user } = useStore();
+  const { user, setUser } = useStore();
+  const [loadingProfile, setLoadingProfile] = useState(true);
+  const [error, setError] = useState("");
 
   const [formData, setFormData] = useState({
     email: user?.email || "",
@@ -14,6 +18,33 @@ function SettingsPage() {
     lastName: user?.lastName || "",
     phoneNumber: user?.mobile || "",
   });
+
+  const loadProfile = async () => {
+    setLoadingProfile(true);
+    setError("");
+
+    try {
+      const { user: fetchedUser } = await getCurrentUser();
+      if (fetchedUser) {
+        setUser(fetchedUser);
+        setFormData({
+          email: fetchedUser.email || "",
+          firstName: fetchedUser.firstName || "",
+          lastName: fetchedUser.lastName || "",
+          phoneNumber: fetchedUser.mobile || "",
+        });
+      }
+    } catch (err) {
+      console.error("Error loading profile data:", err);
+      setError(err.response?.data?.message || "Failed to load profile data");
+    } finally {
+      setLoadingProfile(false);
+    }
+  };
+
+  useEffect(() => {
+    loadProfile();
+  }, []);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -25,7 +56,6 @@ function SettingsPage() {
 
   const handleSubmit = (e) => {
     e.preventDefault();
-    // console.log(formData);
   };
 
   return (
@@ -33,7 +63,7 @@ function SettingsPage() {
       <section className="block bg-gray-100 lg:flex lg:flex-col">
         <nav className="p-3 bg-white border-b border-b-gray-300">
           <button
-            className="ml-5 text-2xl font-normal text-gray-900 "
+            className="ml-5 text-2xl font-normal text-gray-900"
             onClick={() => setShowMenu(!showMenu)}
           >
             Settings
@@ -45,115 +75,55 @@ function SettingsPage() {
             <div>Your preferences</div>
             <AlignJustify />
           </div>
+
           <div className="w-52">
             <div>
-              <div className="flex items-center px-3 text-sm font-semibold text-gray-700 transition duration-300 ease-out rounded-sm cursor-pointer h-11 text-md hover:bg-blue-100 hover:text-blue-400 hover:ease-out">
+              <div className="flex items-center px-3 text-sm font-semibold text-gray-700 rounded-sm cursor-pointer h-11 hover:bg-blue-100 hover:text-blue-400">
                 Basic info
               </div>
+
               <Link
                 to="/plans-and-billings"
-                className="flex items-center px-3 text-sm font-semibold text-gray-700 transition duration-300 ease-out rounded-sm cursor-pointer h-11 text-md hover:bg-blue-100 hover:text-blue-400 hover:ease-out"
+                className="flex items-center px-3 text-sm font-semibold text-gray-700 rounded-sm cursor-pointer h-11 hover:bg-blue-100 hover:text-blue-400"
               >
                 Plan & Billings
               </Link>
-              {/* Add more filter options as needed */}
+
+              <div className="px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold text-gray-700 hover:bg-blue-100 hover:text-blue-400">
+                Usage
+              </div>
+
+              <div className="px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold text-gray-700 hover:bg-blue-100 hover:text-blue-400">
+                Notifications
+              </div>
+
+              <div className="px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold text-gray-700 hover:bg-blue-100 hover:text-blue-400">
+                API
+              </div>
+
+              <div className="px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold text-gray-700 hover:bg-blue-100 hover:text-blue-400">
+                Workspaces & Teams
+              </div>
             </div>
           </div>
 
           <div className="flex-grow ml-4 mr-4 bg-white lg:mr-0">
-            <div>
-              <h2 className="px-4 py-5 text-xl font-medium text-gray-700">
-                Basic info
-              </h2>
-              <form onSubmit={handleSubmit}>
-                <div className="px-4 py-6 border-t border-gray-300">
-                  <div className="flex items-center">
-                    <div>
-                      <Image className="w-20 h-20 text-gray-200 rounded-full" />
-                    </div>
-                    <div className="ml-4">
-                      <div className="font-semibold text-gray-700">
-                        Profile photo
-                      </div>
-                      <div className="mb-2 text-sm text-gray-600">
-                        Photo should be at least 300px × 300px
-                      </div>
-                      <div>
-                        <button className="px-3 py-1 text-sm text-gray-800 transition duration-300 ease-out bg-gray-100 border border-gray-300 rounded hover:text-blue-500 hover:border-blue-500 hover:bg-white hover:ease-out">
-                          Upload photo
-                        </button>
-                        <button className="px-3 py-1 ml-2 text-sm text-red-600 transition duration-300 ease-out bg-white border border-red-500 rounded hover:bg-red-500 hover:text-white hover:ease-out">
-                          Remove
-                        </button>
-                      </div>
-                    </div>
-                  </div>
-                  <div className="w-4/6">
-                    <div className="flex mt-4 ">
-                      <div className="flex-grow mr-6">
-                        <div className="mt-2 mb-1 text-sm text-gray-700">
-                          First name
-                        </div>
-                        <input
-                          className="w-full h-10 border border-gray-300 rounded hover:border hover:border-blue-500 focus:outline-none focus:border-blue-400 focus:ring-sblue-400 focus:shadow-sm px-5"
-                          type="text"
-                          name="firstName"
-                          value={formData.firstName}
-                          onChange={handleInputChange}
-                        />
-                      </div>
-                      <div className="flex-grow">
-                        <div className="mt-2 mb-1 text-sm text-gray-700">
-                          Last name
-                        </div>
-                        <input
-                          className="w-full h-10 border border-gray-300 rounded hover:border-blue-500 focus:outline-none focus:border-blue-400 focus:ring-sblue-400 focus:shadow-sm px-5"
-                          type="text"
-                          name="lastName"
-                          value={formData.lastName}
-                          onChange={handleInputChange}
-                        />
-                      </div>
-                    </div>
-
-                    <div className="mt-4">
-                      <div className="mt-2 mb-1 text-sm text-gray-700">
-                        Email
-                      </div>
-                      <input
-                        className="w-full h-10 border border-gray-300 rounded hover:border-blue-500 focus:outline-none focus:border-blue-400 focus:ring-sblue-400 focus:shadow-sm px-5"
-                        type="text"
-                        name="email"
-                        value={formData.email}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-
-                    <div className="mt-4">
-                      <div className="mt-2 mb-1 text-sm text-gray-700">
-                        Phone number
-                      </div>
-                      <input
-                        className="w-full h-10 border border-gray-300 rounded hover:border-blue-500 focus:outline-none focus:border-blue-400 focus:ring-sblue-400 focus:shadow-sm px-5"
-                        type="text"
-                        name="phoneNumber"
-                        value={formData.phoneNumber}
-                        onChange={handleInputChange}
-                      />
-                    </div>
-
-                    <button className="h-10 mt-5 font-medium text-white transition duration-300 ease-in bg-blue-500 rounded w-28 hover:bg-blue-400 hover:ease-out">
-                      Save
-                    </button>
-                  </div>
-                </div>
-              </form>
-              <div className="px-4 py-5 border-t border-gray-300">
-                <div className="text-sm text-blue-600 cursor-pointer">
-                  Delete account
-                </div>
+            {loadingProfile ? (
+              <div className="mt-6 p-4 bg-white border rounded">
+                <p className="text-sm text-gray-500">Loading profile data...</p>
               </div>
-            </div>
+            ) : error ? (
+              <div className="mt-6 p-4 bg-red-50 border border-red-200 rounded">
+                <p className="text-sm text-red-700">{error}</p>
+              </div>
+            ) : (
+              <Profile
+                formData={formData}
+                onInputChange={handleInputChange}
+                onSubmit={handleSubmit}
+                userId={user?._id}
+              />
+            )}
           </div>
         </div>
       </section>

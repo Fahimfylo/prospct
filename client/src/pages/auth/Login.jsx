@@ -1,7 +1,7 @@
 import LoginSwiperSlider from "../../components/authComponents/LoginSwiperSlider";
 import { useState, useEffect } from "react";
 import { FaUser } from "react-icons/fa";
-import { Link, useNavigate } from "react-router-dom";
+import { Link, useNavigate, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 import axios from "axios";
 
@@ -16,12 +16,19 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 export default function LoginPage() {
   const { setIsLoggedIn, setUser } = useStore();
   const navigate = useNavigate();
+  const location = useLocation();
+  const from = location.state?.from;
   const [formData, setFormData] = useState({
     email: "",
     password: "",
   });
   const [errorMessage, setErrorMessage] = useState("");
   const [loading, setLoading] = useState(false);
+
+  const [customTexts, setCustomTexts] = useState({
+    loginHeroStat: "200,00+",
+    loginSwiperSlides: [],
+  });
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -30,6 +37,22 @@ export default function LoginPage() {
       [name]: value,
     }));
   };
+
+  useEffect(() => {
+    const fetchCustomTexts = async () => {
+      try {
+        const res = await axios.get(`${BASE_URL}/api/admin/settings/public`);
+        setCustomTexts((prev) => ({
+          ...prev,
+          ...res.data,
+        }));
+      } catch (err) {
+        console.error("Failed to fetch custom login texts", err);
+      }
+    };
+
+    fetchCustomTexts();
+  }, []);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -46,7 +69,7 @@ export default function LoginPage() {
         setUser(user);
         setIsLoggedIn(true);
         toast.success("Welcome back");
-        navigate("/dashboard");
+        navigate(from || "/dashboard");
       }
     } catch (error) {
       setErrorMessage(error.response?.data?.message || "Login failed");
@@ -193,6 +216,7 @@ export default function LoginPage() {
                 Don&apos;t have account?{" "}
                 <Link
                   to="/register"
+                  state={{ from }}
                   className="ml-1 text-blue-500 hover:underline"
                 >
                   Sign up
@@ -211,7 +235,7 @@ export default function LoginPage() {
               <div className="pt-4">
                 {" "}
                 <span className=" text-center font-bold bg-gradient-to-r from-[#ffd500] to-[#f9f900] bg-clip-text text-transparent text-5xl pt-4">
-                  200,00+
+                  {customTexts.loginHeroStat}
                 </span>
               </div>
             </h2>
@@ -223,7 +247,7 @@ export default function LoginPage() {
             </span>
           </div>
           <div className="mt-8 mb-10 sm:mt-0 xl:mt-8">
-            <LoginSwiperSlider />
+            <LoginSwiperSlider slides={customTexts.loginSwiperSlides} />
           </div>
           <div className="absolute bottom-0 flex items-center justify-center w-full">
             <img

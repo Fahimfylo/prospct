@@ -122,11 +122,11 @@ export const saveItemToList = async (itemIds, listIds) => {
 };
 
 // Save search state for sharing
-export const saveSearchShareState = async (filters, excludedFilters) => {
+export const saveSearchShareState = async (filters, excludedFilters, visibleColumns) => {
   try {
     const response = await axios.post(
       `${BASE_URL}/api/search/share/save`,
-      { filters, excludedFilters },
+      { filters, excludedFilters, visibleColumns },
       {
         headers: {
           "Content-Type": "application/json",
@@ -146,3 +146,105 @@ export const saveSearchShareState = async (filters, excludedFilters) => {
   }
 };
 
+// Load shared search state (for deep linking)
+export const getSharedSearchState = async (shareId) => {
+  try {
+    const response = await axios.get(`${BASE_URL}/api/search/share/${shareId}`);
+
+    if (response.status !== 200) {
+      throw new Error("Failed to load shared search state");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error loading shared search state:", error);
+    throw error;
+  }
+};
+
+// Update user profile
+export const getCurrentUser = async () => {
+  try {
+    const response = await axios.get(`${BASE_URL}/api/users/me`, {
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+      },
+    });
+
+    if (response.status !== 200) {
+      throw new Error("Failed to fetch current user");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching current user:", error);
+    throw error;
+  }
+};
+
+export const getUsers = async (page = 1, limit = 10) => {
+  try {
+    const response = await axios.get(`${BASE_URL}/api/users`, {
+      params: { page, limit },
+      headers: {
+        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+      },
+    });
+
+    if (response.status !== 200) {
+      throw new Error("Failed to fetch users");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error fetching users:", error);
+    throw error;
+  }
+};
+
+export const updateUserProfile = async (userId, userData) => {
+  try {
+    const response = await axios.put(
+      `${BASE_URL}/api/users/update/${userId}`,
+      userData,
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error("Failed to update user profile");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error updating user profile:", error);
+    throw error;
+  }
+};
+
+export const uploadProfilePicture = async (file) => {
+  try {
+    const formData = new FormData();
+    formData.append("photo", file);
+
+    const response = await axios.post(`${BASE_URL}/api/users/upload-profile-picture`, formData, {
+      headers: {
+        "Content-Type": "multipart/form-data",
+        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+      },
+    });
+
+    if (response.status !== 200) {
+      throw new Error("Failed to upload profile picture");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error uploading profile picture:", error);
+    throw error;
+  }
+};

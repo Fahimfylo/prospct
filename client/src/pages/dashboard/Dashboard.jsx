@@ -23,39 +23,59 @@ const Dashboard = () => {
   const handleDateChange = (e) => {
     setSelectedDate(new Date(e.target.value));
   };
-  const { user, lastRecentUpdate, lastSavedUpdate } = useStore();
+  const { user } = useStore();
   const [recentSearchesAll, setRecentSearchesAll] = useState([]);
   const [savedSearchesAll, setSavedSearchesAll] = useState([]);
   const [activeTab, setActiveTab] = useState("recent");
 
-  // New states for the invite system
+  // Team state
+  const [teams, setTeams] = useState([]);
+  const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
+
+  // Invite modal state
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [inviteLink, setInviteLink] = useState("");
 
   const emailCredits = user?.credits?.emailCredits || { current: 0, max: 0 };
   const phoneCredits = user?.credits?.phoneCredits || { current: 0, max: 0 };
 
-  // Replace this part in your Dashboard.jsx
+  const fetchRecentAndSavedSearches = async () => {
+    try {
+      const token = Cookies.get("accessToken");
+      const headers = { Authorization: `Bearer ${token}` };
+      const recentRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/recent-searches`, { headers });
+      const savedRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/saved-searches`, { headers });
+
+      setRecentSearchesAll(recentRes.data);
+      setSavedSearchesAll(savedRes.data);
+    } catch (err) {
+      console.error("Failed to fetch searches:", err);
+      toast.error("Failed to load recent or saved searches");
+    }
+  };
+
+  const fetchTeams = async () => {
+    try {
+      const token = Cookies.get("accessToken");
+      const headers = { Authorization: `Bearer ${token}` };
+
+      const teamsRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/team`, {
+        headers,
+      });
+
+      setTeams(teamsRes.data || []);
+    } catch (err) {
+      console.error("Failed to fetch teams:", err);
+      toast.error("Failed to load team data");
+    }
+  };
+
+  const { lastSavedUpdate } = useStore();
 
   useEffect(() => {
-    // Replace dummy data with API calls
-    const fetchRecentAndSavedSearches = async () => {
-      try {
-        const token = Cookies.get("accessToken");
-        const headers = { Authorization: `Bearer ${token}` };
-        const recentRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/recent-searches`, { headers });
-        const savedRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/saved-searches`, { headers });
-
-        setRecentSearchesAll(recentRes.data);
-        setSavedSearchesAll(savedRes.data);
-      } catch (err) {
-        console.error("Failed to fetch searches:", err);
-        toast.error("Failed to load recent or saved searches");
-      }
-    };
-
     fetchRecentAndSavedSearches();
-  }, [lastRecentUpdate, lastSavedUpdate]);
+    fetchTeams();
+  }, [lastSavedUpdate]); // Add lastSavedUpdate dependency to re-fetch when saved searches change
 
   const handleInviteMember = async () => {
     try {
@@ -77,6 +97,9 @@ const Dashboard = () => {
           { headers },
         );
         teamId = createTeamRes.data._id;
+
+        // refresh teams after creating
+        await fetchTeams();
       }
 
       const res = await axios.post(
@@ -98,10 +121,22 @@ const Dashboard = () => {
   const displayedRecent = recentSearchesAll.slice(0, 3);
   const displayedSaved = savedSearchesAll.slice(0, 3);
 
+  const currentTeam = teams[0] || null;
+  const teamMembers = currentTeam?.members || [];
+  const displayedMembers = teamMembers.slice(0, 3);
+
   const showViewAll =
     activeTab === "recent"
       ? recentSearchesAll.length >= 3
       : savedSearchesAll.length >= 3;
+
+  const showViewAllMembers = teamMembers.length > 3;
+
+  const getMemberInitials = (member) => {
+    const first = member?.firstName?.[0] || "";
+    const last = member?.lastName?.[0] || "";
+    return `${first}${last}`.toUpperCase();
+  };
 
   return (
     <MainLayout>
@@ -239,7 +274,10 @@ const Dashboard = () => {
                     <RecentSearches
                       searches={displayedRecent}
                       savedSearches={savedSearchesAll}
-                      onDelete={(id) => setRecentSearchesAll((prev) => prev.filter((s) => s._id !== id))}
+                      onDelete={async (id) => {
+                        setRecentSearchesAll((prev) => prev.filter((s) => s._id !== id));
+                        await fetchRecentAndSavedSearches(); // Refresh data after deletion
+                      }}
                     />
                   ) : (
                     <div className="flex items-center justify-center h-[150px] text-gray-400">
@@ -249,7 +287,10 @@ const Dashboard = () => {
                 ) : displayedSaved.length > 0 ? (
                   <SavedSearches
                     searches={displayedSaved}
-                    onDelete={(id) => setSavedSearchesAll((prev) => prev.filter((s) => s._id !== id))}
+                    onDelete={async (id) => {
+                      setSavedSearchesAll((prev) => prev.filter((s) => s._id !== id));
+                      await fetchRecentAndSavedSearches(); // Refresh data after deletion
+                    }}
                   />
                 ) : (
                   <div className="flex items-center justify-center h-[150px] text-gray-400">
@@ -278,7 +319,12 @@ const Dashboard = () => {
                     </div>
                   </div>
                   <div className="w-full mt-8">
-                    <Usage selectedDate={selectedDate} />
+                    <Usage
+                      selectedDate={selectedDate}
+                      planName={user?.plan?.name}
+                      emailCredits={emailCredits}
+                      phoneCredits={phoneCredits}
+                    />
                   </div>
                 </div>
               </div>
@@ -319,12 +365,54 @@ const Dashboard = () => {
                   <div className="mb-4 text-lg font-medium text-gray-700">
                     Team
                   </div>
-                  <button
-                    onClick={handleInviteMember}
-                    className="w-32 py-1 text-sm text-center text-gray-700 border border-gray-300 rounded-sm cursor-pointer hover:text-blue-400 hover:border-blue-500"
-                  >
-                    Invite members
-                  </button>
+                  <div className="flex flex-col gap-2 mb-4">
+                    {displayedMembers.length > 0 ? (
+                      displayedMembers.map((member) => (
+                        <div
+                          key={member._id || member.email}
+                          className="flex items-center justify-between px-2 py-2 border rounded-sm hover:bg-gray-50"
+                        >
+                          <div className="flex items-center gap-3">
+                            <div className="flex items-center justify-center w-8 h-8 text-xs font-semibold text-white rounded-full bg-blue-500">
+                              {getMemberInitials(member)}
+                            </div>
+                            <div className="text-sm">
+                              <div className="font-medium text-gray-700">
+                                {member.firstName || member.email}
+                                {member.lastName ? ` ${member.lastName}` : ""}
+                              </div>
+                              <div className="text-xs text-gray-500">
+                                {member.email}
+                              </div>
+                            </div>
+                          </div>
+                          <span className="text-xs font-semibold text-gray-500">
+                            {member.status || "pending"}
+                          </span>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="text-sm text-gray-500">
+                        No team members yet. Invite someone to join.
+                      </div>
+                    )}
+                  </div>
+                  <div className="flex items-center justify-between">
+                    <button
+                      onClick={handleInviteMember}
+                      className="w-32 py-1 text-sm text-center text-gray-700 border border-gray-300 rounded-sm cursor-pointer hover:text-blue-400 hover:border-blue-500"
+                    >
+                      Invite members
+                    </button>
+                    {showViewAllMembers && (
+                      <button
+                        onClick={() => setIsTeamModalOpen(true)}
+                        className="text-xs text-blue-500 hover:underline"
+                      >
+                        View all ({teamMembers.length})
+                      </button>
+                    )}
+                  </div>
                 </div>
 
                 {/* Integrations */}
@@ -402,6 +490,65 @@ const Dashboard = () => {
           </div>
         </div>
       </section>
+
+      {/* Team Members Modal */}
+      {isTeamModalOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+          <div className="w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden">
+            <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
+              <h2 className="text-lg font-semibold text-gray-800">Team members</h2>
+              <button
+                onClick={() => setIsTeamModalOpen(false)}
+                className="p-2 text-gray-500 rounded-full hover:bg-gray-100"
+              >
+                ✕
+              </button>
+            </div>
+
+            <div className="max-h-[70vh] overflow-y-auto p-6">
+              {teamMembers.length === 0 ? (
+                <div className="text-sm text-gray-500">
+                  No team members yet. Invite someone to join.
+                </div>
+              ) : (
+                <ul className="space-y-3">
+                  {teamMembers.map((member) => (
+                    <li
+                      key={member._id || member.email}
+                      className="flex items-center justify-between p-3 border rounded-lg"
+                    >
+                      <div className="flex items-center gap-3">
+                        <div className="flex items-center justify-center w-10 h-10 text-sm font-semibold text-white rounded-full bg-blue-500">
+                          {getMemberInitials(member)}
+                        </div>
+                        <div>
+                          <div className="font-semibold text-gray-800">
+                            {member.firstName || member.email}
+                            {member.lastName ? ` ${member.lastName}` : ""}
+                          </div>
+                          <div className="text-xs text-gray-500">{member.email}</div>
+                        </div>
+                      </div>
+                      <div className="text-xs font-semibold text-gray-500">
+                        {member.status || "pending"}
+                      </div>
+                    </li>
+                  ))}
+                </ul>
+              )}
+            </div>
+
+            <div className="flex justify-end px-6 py-4 border-t border-gray-200">
+              <button
+                onClick={() => setIsTeamModalOpen(false)}
+                className="px-4 py-2 text-sm font-semibold text-gray-700 bg-gray-100 rounded hover:bg-gray-200"
+              >
+                Close
+              </button>
+            </div>
+          </div>
+        </div>
+      )}
 
       {/* Invite Modal */}
       <InviteModal

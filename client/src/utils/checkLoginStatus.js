@@ -28,6 +28,9 @@ const checkLoginStatus = async () => {
     if (response.status === 200) {
       setIsLoggedIn(true);
       setUser(response.data.user);
+      if (response.data.accessToken) {
+        localStorage.setItem("accessToken", response.data.accessToken);
+      }
     } else {
       setIsLoggedIn(false);
       setUser(null);

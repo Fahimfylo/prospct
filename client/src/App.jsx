@@ -35,7 +35,6 @@ import StripeProvider from "./payment/provider/StripeProvider";
 import AdminAuth from "./components/layout/AdminAuth";
 import AdminDashboard from "./components/admin/dashboard/AdminDashboard";
 import AdminLogin from "./pages/auth/AdminLogin";
-import AdminUsers from "./components/admin/users/AdminUsers";
 import ViewUsers from "./components/admin/users/ViewUsers";
 import JoinTeam from "../src/pages/dashboard/JoinTeam";
 
@@ -111,6 +110,7 @@ function App() {
                   path="/recent-searches"
                   element={<RecentSearchesPage />}
                 />
+                <Route path="/saved-search" element={<SavedSearchesPage />} />
                 <Route path="/saved-searches" element={<SavedSearchesPage />} />
                 <Route path="/contacts" element={<ContactPage />} />
                 <Route path="/lists" element={<ListsPage />} />

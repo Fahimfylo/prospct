@@ -8,11 +8,10 @@ import {
   X,
 } from "lucide-react";
 import useStore from "../../store/store";
-import { useMutation } from "@tanstack/react-query";
+import { useMutation, useQueryClient } from "@tanstack/react-query";
 import { saveItemToDatabase } from "../../api/mutation";
 import { deductCredits } from "../../api/mutation";
 import { toast } from "react-toastify";
-import { fetchItemDetails } from "../../utils/dataService";
 import DropdownList from "./DropdownList";
 import useLists from "../../hooks/useList";
 import logger from "../../utils/logger";
@@ -24,8 +23,10 @@ export default function SaveLeads() {
     checkedItems,
     clearCheckedItems,
     filters,
+    incrementSavedCount,
   } = useStore();
   const { lists } = useLists();
+  const queryClient = useQueryClient();
 
   const [isAnimatedVisible, setIsAnimatedVisible] = useState(false);
   const [isCheckedVerifiedEmail, setIsCheckedVarifiedEmail] = useState(false);
@@ -43,7 +44,9 @@ export default function SaveLeads() {
   const saveMutation = useMutation({
     mutationFn: saveItemToDatabase,
     onSuccess: () => {
-      // queryClient.invalidateQueries({ queryKey: ["savedData"] });
+      // Update counts immediately and refresh results so saved status updates
+      incrementSavedCount(filteredCheckedItems.length);
+      queryClient.invalidateQueries({ queryKey: ["data"] });
       clearCheckedItems();
       setSaveLeadsVisible(false);
       setIsCheckedVarifiedEmail(false);

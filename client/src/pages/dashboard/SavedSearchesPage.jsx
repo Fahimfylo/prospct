@@ -39,15 +39,26 @@ const SavedSearchesPage = () => {
 
   const handleUnsaveAll = () => {
     toast.info(
-      <div>
-        <p>Remove all from saved searches?</p>
-        <div className="flex gap-2 mt-2 justify-end">
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Remove all from saved searches?
+        </p>
+
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss()}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+
           <button
             onClick={async () => {
               toast.dismiss();
               try {
                 const token = Cookies.get("accessToken");
                 let removed = 0;
+
                 for (const search of searches) {
                   try {
                     await axios.delete(
@@ -61,7 +72,9 @@ const SavedSearchesPage = () => {
                     console.error("Failed to remove individual search", err);
                   }
                 }
+
                 setLastSavedUpdate(Date.now());
+
                 toast.success(
                   `${removed} search${removed !== 1 ? "es" : ""} removed`,
                 );
@@ -70,33 +83,37 @@ const SavedSearchesPage = () => {
                 toast.error("Failed to unsave all");
               }
             }}
-            className="px-3 py-1 text-sm bg-orange-500 text-white rounded hover:bg-orange-600"
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
           >
             Confirm
           </button>
-          <button
-            onClick={() => toast.dismiss()}
-            className="px-3 py-1 text-sm bg-gray-400 text-white rounded hover:bg-gray-500"
-          >
-            Cancel
-          </button>
         </div>
       </div>,
-      { autoClose: false },
+      { autoClose: false, icon: false },
     );
   };
 
   const handleDeleteAll = () => {
     toast.info(
-      <div>
-        <p>Delete all saved searches? This cannot be undone.</p>
-        <div className="flex gap-2 mt-2 justify-end">
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Delete all saved searches?
+        </p>
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss()}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+
           <button
             onClick={async () => {
               toast.dismiss();
               try {
                 const token = Cookies.get("accessToken");
                 let deleted = 0;
+
                 for (const search of searches) {
                   try {
                     await axios.delete(
@@ -110,8 +127,10 @@ const SavedSearchesPage = () => {
                     console.error("Failed to delete individual search", err);
                   }
                 }
+
                 setSearches([]);
                 setLastSavedUpdate(Date.now());
+
                 toast.success(
                   `${deleted} search${deleted !== 1 ? "es" : ""} deleted`,
                 );
@@ -120,19 +139,13 @@ const SavedSearchesPage = () => {
                 toast.error("Failed to delete all");
               }
             }}
-            className="px-3 py-1 text-sm bg-red-500 text-white rounded hover:bg-red-600"
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
           >
             Confirm
           </button>
-          <button
-            onClick={() => toast.dismiss()}
-            className="px-3 py-1 text-sm bg-gray-400 text-white rounded hover:bg-gray-500"
-          >
-            Cancel
-          </button>
         </div>
       </div>,
-      { autoClose: false },
+      { autoClose: false, icon: false },
     );
   };
 
@@ -148,20 +161,20 @@ const SavedSearchesPage = () => {
       <section className="bg-gray-100 py-8">
         <div className="max-w-4xl mx-auto bg-white border border-gray-300 rounded-md p-6">
           <div className="flex justify-between items-center mb-6">
-            <h2 className="text-lg font-semibold text-gray-700">
+            <h2 className="text-xl font-semibold text-gray-700">
               Saved Searches
             </h2>
             {searches.length > 0 && (
               <div className="flex gap-2">
                 <button
                   onClick={handleUnsaveAll}
-                  className="px-3 py-1.5 text-sm bg-orange-500 text-white rounded hover:bg-orange-600 transition"
+                  className="px-3 py-1.5 text-sm bg-orange-400 font-semibold text-white rounded hover:bg-orange-500 transform transition-all"
                 >
                   Unsave all
                 </button>
                 <button
                   onClick={handleDeleteAll}
-                  className="px-3 py-1.5 text-sm bg-red-500 text-white rounded hover:bg-red-600 transition"
+                  className="px-3 py-1.5 text-sm bg-red-500 font-semibold text-white rounded hover:bg-red-600 transition"
                 >
                   Delete all
                 </button>

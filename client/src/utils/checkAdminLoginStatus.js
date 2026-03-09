@@ -28,6 +28,10 @@ const checkAdminLoginStatus = async () => {
     if (response.status === 200) {
       setAdminIsLoggedIn(true);
       setAdmin(response.data.admin);
+      if (response.data.adminAccessToken) {
+        // reset cookie expiry with new token
+        Cookies.set("adminAccessToken", response.data.adminAccessToken, { expires: 30 });
+      }
     } else {
       setAdminIsLoggedIn(false);
       setAdmin(null);

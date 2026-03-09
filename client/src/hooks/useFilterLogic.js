@@ -56,7 +56,10 @@ const useFilterLogic = () => {
   // Count total filters applied, excluding specific keys like 'currentPage'
   const countSelectedFilters = (filtersObject) => {
     return Object.entries(filtersObject).reduce((total, [key, filter]) => {
-      if (key === "currentPage" || key === "limit" || key === "viewType")
+      // Exclude system fields and layout/relevance settings
+      if (key === "currentPage" || key === "limit" || key === "viewType" || 
+          key === "sortOrder" || key === "selectedRelevances" || key === "appliedRelevances" || 
+          key === "appliedSortOrder")
         return total; // Exclude system fields
 
       if (Array.isArray(filter)) {
@@ -73,15 +76,21 @@ const useFilterLogic = () => {
   useEffect(() => {
     setTotalFiltersApplied(totalFiltersApplied);
 
-    // whenever filters change (and there is at least one real filter), record a recent search
+    // Removed automatic recent search saving - this should only happen on explicit search actions
+  }, [totalFiltersApplied, setTotalFiltersApplied]);
+
+  // Function to manually save recent search (call this when actual search is performed)
+  const saveRecentSearchManually = async () => {
     if (totalFiltersApplied > 0) {
-      // pass plain objects; backend will trim to needed fields
-      saveRecentSearch(filters, excludedFilters).then(() => {
+      try {
+        await saveRecentSearch(filters, excludedFilters);
         // signal dashboard to refresh
         setLastRecentUpdate(Date.now());
-      });
+      } catch (error) {
+        console.error("Failed to save recent search:", error);
+      }
     }
-  }, [totalFiltersApplied, setTotalFiltersApplied, filters, excludedFilters, setLastRecentUpdate]);
+  };
 
   return {
     filters,
@@ -99,6 +108,7 @@ const useFilterLogic = () => {
     totalFiltersApplied,
     resetFilters,
     isDataLoading,
+    saveRecentSearchManually,
   };
 };
 

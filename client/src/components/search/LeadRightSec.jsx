@@ -1,6 +1,6 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import axios from "axios";
-import { useQuery, useMutation } from "@tanstack/react-query";
+import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import LeadTable from "./LeadTable";
 import Pagination from "./Pagination";
@@ -13,6 +13,7 @@ import { toast } from "react-toastify";
 import useCreditDeduction from "../../hooks/useCreditDeduction";
 import { useSearchParams } from "react-router-dom";
 import { formatContacts } from "../../utils/contactFormatter";
+import { saveRecentSearch } from "../../services/searchServices";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -55,19 +56,29 @@ const LeadRightSec = ({
   setHoveredProfile,
   setDataItem,
 }) => {
-  const { filters, excludedFilters, setIsDataLoading, setInitialFilters } =
-    useStore();
+  const {
+    filters,
+    excludedFilters,
+    setIsDataLoading,
+    setInitialFilters,
+    setVisibleColumns,
+    setSavedCount,
+    incrementSavedCount,
+  } = useStore();
 
   const [visibleEmails, setVisibleEmails] = useState({});
   const [visiblePhoneNumber, setVisiblePhoneNumber] = useState({});
   const [loadingItemId, setLoadingItemId] = useState(null);
   const [searchParams] = useSearchParams();
+  const isInitialLoad = useRef(true);
 
   const { deductCredit, isLoading: isCreditDeducting } = useCreditDeduction();
 
   /* ===============================
      REACT QUERY
   =============================== */
+  const queryClient = useQueryClient();
+
   const { data, error, isLoading } = useQuery({
     queryKey: ["data", filters, excludedFilters],
     queryFn: () => fetchData(filters, excludedFilters, filters.viewType),
@@ -77,6 +88,42 @@ const LeadRightSec = ({
   useEffect(() => {
     setIsDataLoading(isLoading);
   }, [isLoading, setIsDataLoading]);
+
+  // Reset saved count when the user changes filters (new search context)
+  useEffect(() => {
+    setSavedCount(0);
+  }, [filters, excludedFilters, setSavedCount]);
+
+  // Save recent search when filters change (but not on initial load and not for layout/relevance)
+  useEffect(() => {
+    if (!isInitialLoad.current) {
+      // Count total search filters applied (excluding layout/relevance settings)
+      const countSearchFilters = (filtersObject) => {
+        return Object.entries(filtersObject).reduce((total, [key, filter]) => {
+          // Exclude system fields and layout/relevance settings
+          if (key === "currentPage" || key === "limit" || key === "viewType" || 
+              key === "sortOrder" || key === "selectedRelevances" || key === "appliedRelevances" || 
+              key === "appliedSortOrder")
+            return total; // Exclude system fields
+
+          if (Array.isArray(filter)) {
+            return total + filter.length;
+          }
+          return total + (filter ? 1 : 0);
+        }, 0);
+      };
+
+      const totalSearchFiltersApplied = countSearchFilters(filters) + countSearchFilters(excludedFilters);
+
+      if (totalSearchFiltersApplied > 0) {
+        saveRecentSearch(filters, excludedFilters).catch((error) => {
+          console.error("Failed to save recent search:", error);
+        });
+      }
+    } else {
+      isInitialLoad.current = false;
+    }
+  }, [filters, excludedFilters]);
 
   /* ===============================
      SHARE LINK RESTORE
@@ -89,25 +136,89 @@ const LeadRightSec = ({
     axios
       .get(`${BASE_URL}/api/search/share/${shareId}`)
       .then((res) => {
+        console.log("Shared state received:", res.data);
         if (res.data.filters || res.data.excludedFilters) {
           setInitialFilters(
             res.data.filters || {},
             res.data.excludedFilters || {},
           );
         }
+        // Restore layout (visibleColumns)
+        if (res.data.visibleColumns) {
+          console.log("Restoring layout:", res.data.visibleColumns);
+          setVisibleColumns(res.data.visibleColumns);
+        }
       })
       .catch((error) => {
         console.error("Failed to fetch shared state:", error);
       });
-  }, [searchParams, setInitialFilters]);
+  }, [searchParams, setInitialFilters, setVisibleColumns]);
 
   /* ===============================
      FORMAT CONTACTS
   =============================== */
   const formattedContacts = data?.results ? formatContacts(data.results) : [];
 
+// Apply sorting based on appliedRelevances
+  const { appliedRelevances, appliedSortOrder } = useStore();
+  const sortedContacts = [...formattedContacts].sort((a, b) => {
+    // Field name mapping from display names to data keys
+    const fieldMap = {
+      "Relevance": "relevance",
+      "Company": "company",
+      "Name": "name",
+      "Country": "country",
+      "Email": "email",
+      "Phone": "phone",
+      "Location": "location",
+      "Employees": "employees",
+      "Industry": "industry",
+      "Keywords": "keywords",
+    };
+
+    // Sort by each selected field in order
+    for (let i = 0; i < appliedRelevances.length; i++) {
+      const sortBy = appliedRelevances[i];
+      const field = fieldMap[sortBy] || sortBy.toLowerCase();
+      const valueA = a[field];
+      const valueB = b[field];
+
+      if (valueA === undefined || valueB === undefined) {
+        continue;
+      }
+
+      let comparison = 0;
+
+      // String comparison
+      if (typeof valueA === "string" && typeof valueB === "string") {
+        comparison = valueA.localeCompare(valueB);
+      }
+      // Number comparison
+      else if (typeof valueA === "number" && typeof valueB === "number") {
+        comparison = valueA - valueB;
+      }
+      // Mixed types - convert to string
+      else {
+        const aStr = String(valueA);
+        const bStr = String(valueB);
+        comparison = aStr.localeCompare(bStr);
+      }
+
+      // If values are different, apply sort order and return
+      if (comparison !== 0) {
+        return appliedSortOrder === "ascending" ? comparison : -comparison;
+      }
+    }
+
+    return 0;
+  });
+
   const saveMutation = useMutation({
     mutationFn: saveItemToDatabase,
+    onSuccess: () => {
+      // Refetch search results so saved flags and counts can update
+      queryClient.invalidateQueries({ queryKey: ["data"] });
+    },
   });
 
   /* ===============================
@@ -117,8 +228,15 @@ const LeadRightSec = ({
   const handleEmailClick = async (id) => {
     setLoadingItemId(id);
 
+    // Avoid double-counting saved items
+    const existingItem = data?.results?.find((item) => item._id === id);
+    const wasAlreadySaved = existingItem?.is_saved;
+
     try {
       await saveMutation.mutateAsync({ savedItems: id });
+      if (!wasAlreadySaved) {
+        incrementSavedCount(1);
+      }
       await deductCredit({ type: "email" });
 
       setVisibleEmails((prev) => ({
@@ -133,8 +251,15 @@ const LeadRightSec = ({
   };
 
   const handlePhoneClick = async (id) => {
+    // Avoid double-counting saved items
+    const existingItem = data?.results?.find((item) => item._id === id);
+    const wasAlreadySaved = existingItem?.is_saved;
+
     try {
       await saveMutation.mutateAsync({ savedItems: id });
+      if (!wasAlreadySaved) {
+        incrementSavedCount(1);
+      }
       await deductCredit({ type: "phone" });
 
       setVisiblePhoneNumber((prev) => ({
@@ -159,7 +284,7 @@ const LeadRightSec = ({
         <LeadTable
           handleMouseEnter={handleMouseEnter}
           handleMouseLeave={handleMouseLeave}
-          data={formattedContacts}
+          data={sortedContacts}
           error={error}
           isLoading={isLoading}
           isEmailVisible={visibleEmails}
