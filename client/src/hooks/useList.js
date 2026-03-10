@@ -12,7 +12,7 @@ const useLists = () => {
   const [error, setError] = useState(null);
 
   const fetchLists = async () => {
-    const token = Cookies.get("accessToken");
+    const token = localStorage.getItem("accessToken") || Cookies.get("accessToken");
     try {
       const response = await axios.get(`${BASE_URL}/api/list`, {
         headers: {
@@ -33,7 +33,7 @@ const useLists = () => {
     fetchLists();
   }, []);
 
-  return { lists, isLoading, error };
+  return { lists, isLoading, error, refetch: fetchLists };
 };
 
 export default useLists;

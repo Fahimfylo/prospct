@@ -9,7 +9,7 @@ import {
 } from "lucide-react";
 import useStore from "../../store/store";
 import { useMutation, useQueryClient } from "@tanstack/react-query";
-import { saveItemToDatabase } from "../../api/mutation";
+import { saveItemToDatabase, saveList } from "../../api/mutation";
 import { deductCredits } from "../../api/mutation";
 import { toast } from "react-toastify";
 import DropdownList from "./DropdownList";
@@ -24,15 +24,15 @@ export default function SaveLeads() {
     clearCheckedItems,
     filters,
     incrementSavedCount,
+    setLastListUpdate,
   } = useStore();
-  const { lists } = useLists();
+  const { lists, refetch: refetchLists } = useLists();
   const queryClient = useQueryClient();
 
   const [isAnimatedVisible, setIsAnimatedVisible] = useState(false);
   const [isCheckedVerifiedEmail, setIsCheckedVarifiedEmail] = useState(false);
   const [includeMobileAndDirect, setIncludeMobileAndDirect] = useState(false);
   const [searchQuery, setSearchQuery] = useState("");
-  const [filteredResults, setFilteredResults] = useState([]);
   const containerRef = useRef(null);
   const [selectedList, setSelectedList] = useState([]);
   const [isDropdownOpen, setIsDropdownOpen] = useState(false);
@@ -47,6 +47,8 @@ export default function SaveLeads() {
       // Update counts immediately and refresh results so saved status updates
       incrementSavedCount(filteredCheckedItems.length);
       queryClient.invalidateQueries({ queryKey: ["data"] });
+      queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
+      refetchLists();
       clearCheckedItems();
       setSaveLeadsVisible(false);
       setIsCheckedVarifiedEmail(false);
@@ -94,6 +96,8 @@ export default function SaveLeads() {
   };
 
   const handleSaveItems = async () => {
+    let itemId = [];
+
     try {
       if (filteredCheckedItems.length === 0) {
         toast.error("No valid items selected for saving.");
@@ -101,7 +105,7 @@ export default function SaveLeads() {
       }
 
       const { emailCredits, phoneCredits } = calculateCredits();
-      const itemId = getFilteredItemIds();
+      itemId = getFilteredItemIds();
       // Use credits from the user object directly
       try {
         if (emailCredits > 0) {
@@ -131,24 +135,24 @@ export default function SaveLeads() {
               type: "export",
               quantity: filteredCheckedItems.length,
             });
-            
+
             // Stream the CSV Securely from Backend
             const token = localStorage.getItem("accessToken");
             const response = await fetch(`${import.meta.env.VITE_API_ENDPOINT}/api/search/export`, {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
-                "Authorization": `Bearer ${token}`
+                "Authorization": `Bearer ${token}`,
               },
               body: JSON.stringify({
                 ids: itemId, // Pass the selected IDs
-                exportOption: isCheckedVerifiedEmail ? "verified" : "all"
-              })
+                exportOption: isCheckedVerifiedEmail ? "verified" : "all",
+              }),
             });
 
             if (!response.ok) {
               if (response.status === 401) {
-                  throw new Error("Session expired or invalid token. Please login again.");
+                throw new Error("Session expired or invalid token. Please login again.");
               }
               throw new Error(`Export failed: ${response.statusText}`);
             }
@@ -170,21 +174,68 @@ export default function SaveLeads() {
         }
       } catch (error) {
         // Handle general credit deduction error gracefully
-        const errMsg = error.response?.data?.message || error.response?.data?.error || error.message || "Credit deduction error";
+        const errMsg =
+          error.response?.data?.message ||
+          error.response?.data?.error ||
+          error.message ||
+          "Credit deduction error";
         toast.error(errMsg);
-        logger.error("Deduct credit failed inside handleSaveItems", error, { emailCredits, phoneCredits });
+        logger.error("Deduct credit failed inside handleSaveItems", error, {
+          emailCredits,
+          phoneCredits,
+        });
         return; // Stop further processing
+      }
+
+      // Ensure any “typed but not selected” list name is included
+      const listNamesToSave = [...selectedList];
+      const typedListName = searchQuery.trim();
+
+      if (typedListName && !listNamesToSave.includes(typedListName)) {
+        listNamesToSave.push(typedListName);
+        setSelectedList(listNamesToSave);
+      }
+
+      // Ensure all list names exist in the backend before saving items
+      const existingListNames = lists.map((list) => list.name);
+      const missingLists = listNamesToSave.filter(
+        (name) => !existingListNames.includes(name)
+      );
+
+      if (missingLists.length > 0) {
+        for (const listName of missingLists) {
+          try {
+            await saveList(listName);
+          } catch (err) {
+            // If it already exists, ignore. Otherwise surface the error.
+            const isAlreadyExists =
+              err?.response?.data?.message?.toLowerCase().includes("already exists");
+            if (!isAlreadyExists) {
+              throw err;
+            }
+          }
+        }
+
+        await refetchLists();
+        setLastListUpdate(Date.now());
       }
 
       await saveMutation.mutateAsync({
         savedItems: itemId,
-        listNames: selectedList,
+        listNames: listNamesToSave,
       });
       toast.success(`Saved ${filteredCheckedItems.length} item successfully`);
     } catch (error) {
-      const errMsg = error.response?.data?.message || error.response?.data?.error || error.message || "Failed to save items";
+      const errMsg =
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        error.message ||
+        "Failed to save items";
       toast.error(errMsg);
-      logger.error("Final catch block in handleSaveItems triggered", error, { itemId, selectedList });
+      logger.error("Final catch block in handleSaveItems triggered", error, {
+        itemId,
+        selectedList,
+      });
     }
   };
 
@@ -241,27 +292,42 @@ export default function SaveLeads() {
     const query = e.target.value.toLowerCase();
     setSearchQuery(query);
     setIsDropdownOpen(query.length > 0);
-
-    const filteredResults = query.length
-      ? lists.filter(
-          (list) =>
-            list.name.toLowerCase().startsWith(query) &&
-            !selectedList.includes(list.name)
-        )
-      : [];
-
-    setFilteredResults(filteredResults);
   };
 
-  const handleListSelect = (listName) => {
-    setSelectedList(
-      (prev) =>
-        prev.includes(listName)
-          ? prev.filter((item) => item !== listName) // Remove if already selected
-          : [...prev, listName] // Add if not selected
+  const handleListSelect = async (listName) => {
+    const trimmedName = listName?.trim();
+    if (!trimmedName) return;
+
+    // If the list doesn't exist yet, create it so it shows up in the dashboard later
+    const existingList = lists.find((list) => list.name === trimmedName);
+    if (!existingList) {
+      try {
+        await saveList(trimmedName);
+        await refetchLists();
+        setLastListUpdate(Date.now());
+      } catch (error) {
+        const isAlreadyExists =
+          error?.response?.data?.message?.toLowerCase().includes("already exists");
+        if (isAlreadyExists) {
+          // If the list already exists (e.g., stale local state), refresh and continue.
+          await refetchLists();
+          setLastListUpdate(Date.now());
+        } else {
+          const errMsg =
+            error.response?.data?.message || error.message || "Unable to create list";
+          toast.error(errMsg);
+          return;
+        }
+      }
+    }
+
+    setSelectedList((prev) =>
+      prev.includes(trimmedName)
+        ? prev.filter((item) => item !== trimmedName) // Remove if already selected
+        : [...prev, trimmedName] // Add if not selected
     );
     setSearchQuery(""); // Clear input after selecting
-    inputRef.current.focus(); // Focus the input field
+    inputRef.current?.focus(); // Focus the input field
     setIsDropdownOpen(false); // Close the dropdown
   };
 
@@ -419,6 +485,12 @@ export default function SaveLeads() {
                         onFocus={() => setIsDropdownOpen(true)}
                         value={searchQuery}
                         onChange={handleSearch}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            handleListSelect(searchQuery);
+                          }
+                        }}
                         placeholder={
                           selectedList.length > 0
                             ? ""

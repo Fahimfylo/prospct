@@ -1,31 +1,35 @@
-import {
-  Plus,
-  EllipsisVertical,
-  ClipboardList,
-  ChevronRight,
-} from "lucide-react";
+import { Plus, ClipboardList, ChevronRight, Trash2 } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import useStore from "../../store/store";
-import { Link } from "react-router-dom";
+import { Link, useNavigate } from "react-router-dom";
 import Usage from "../../components/common/header/Usage";
 import { useState, useEffect } from "react";
 
 import axios from "axios";
 import Cookies from "js-cookie";
 import API_CONFIG from "../../utils/apiConstant";
-import { toast } from "react-hot-toast";
+import { toast } from "react-toastify";
+import { deleteList } from "../../api/mutation";
 import RecentSearches from "../../components/search/RecentSearches";
 import SavedSearches from "../../components/search/SavedSearchers";
 import InviteModal from "../../components/common/header/InviteModal";
-
 const Dashboard = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const handleDateChange = (e) => {
     setSelectedDate(new Date(e.target.value));
   };
-  const { user } = useStore();
+  const {
+    user,
+    setFilters,
+    resetFilters,
+    lastSavedUpdate,
+    lastListUpdate,
+    setLastListUpdate,
+  } = useStore();
+  const navigate = useNavigate();
   const [recentSearchesAll, setRecentSearchesAll] = useState([]);
   const [savedSearchesAll, setSavedSearchesAll] = useState([]);
+  const [lists, setLists] = useState([]);
   const [activeTab, setActiveTab] = useState("recent");
 
   // Team state
@@ -41,10 +45,17 @@ const Dashboard = () => {
 
   const fetchRecentAndSavedSearches = async () => {
     try {
-      const token = Cookies.get("accessToken");
+      const token =
+        localStorage.getItem("accessToken") || Cookies.get("accessToken");
       const headers = { Authorization: `Bearer ${token}` };
-      const recentRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/recent-searches`, { headers });
-      const savedRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/saved-searches`, { headers });
+      const recentRes = await axios.get(
+        `${API_CONFIG.API_ENDPOINT}/api/recent-searches`,
+        { headers },
+      );
+      const savedRes = await axios.get(
+        `${API_CONFIG.API_ENDPOINT}/api/saved-searches`,
+        { headers },
+      );
 
       setRecentSearchesAll(recentRes.data);
       setSavedSearchesAll(savedRes.data);
@@ -54,9 +65,122 @@ const Dashboard = () => {
     }
   };
 
+  const fetchLists = async () => {
+    try {
+      const token =
+        localStorage.getItem("accessToken") || Cookies.get("accessToken");
+      const headers = { Authorization: `Bearer ${token}` };
+      const res = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/list`, {
+        headers,
+      });
+      setLists(res.data || []);
+    } catch (err) {
+      console.error("Failed to fetch lists:", err);
+      toast.error("Failed to load lists");
+    }
+  };
+
+  const confirmDelete = async (message) => {
+    return new Promise((resolve) => {
+      const toastId = toast(
+        ({ closeToast }) => (
+          <div className="max-w-md w-full bg-white shadow-lg rounded-lg border border-gray-200 p-4 flex flex-col gap-3">
+            <div className="text-sm text-gray-700">{message}</div>
+            <div className="flex justify-end gap-2">
+              <button
+                onClick={() => {
+                  toast.dismiss(toastId);
+                  resolve(false);
+                }}
+                className="px-3 py-1 text-sm font-medium text-gray-700 bg-gray-100 rounded hover:bg-gray-200"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={() => {
+                  toast.dismiss(toastId);
+                  resolve(true);
+                }}
+                className="px-3 py-1 text-sm font-medium text-white bg-red-500 rounded hover:bg-red-600"
+              >
+                Delete
+              </button>
+            </div>
+          </div>
+        ),
+        {
+          autoClose: false,
+          closeOnClick: false,
+          closeButton: false,
+          pauseOnHover: true,
+          className: "max-w-md",
+        },
+      );
+
+      // Fallback in case the toast never renders or is dismissed externally
+      setTimeout(() => {
+        toast.dismiss(toastId);
+        resolve(false);
+      }, 10000);
+    });
+  };
+
+  const handleDeleteList = (listId) => {
+    toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Are you sure you want to delete this list?
+        </p>
+
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss()}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={async () => {
+              toast.dismiss();
+              try {
+                await deleteList(listId);
+                toast.success("List deleted");
+                setLastListUpdate(Date.now());
+                await fetchLists();
+              } catch (err) {
+                console.error("Failed to delete list:", err);
+
+                const message =
+                  err.response?.data?.message ||
+                  err.response?.data?.error ||
+                  err.message ||
+                  "Unable to delete list";
+
+                toast.error(message);
+              }
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, icon: false },
+    );
+  };
+
+  const handleOpenList = (listName) => {
+    // Clear any other filters and apply the selected list as a filter
+    if (resetFilters) resetFilters();
+    setFilters("list", listName);
+    navigate(`/search?list=${encodeURIComponent(listName)}`);
+  };
+
   const fetchTeams = async () => {
     try {
-      const token = Cookies.get("accessToken");
+      const token =
+        localStorage.getItem("accessToken") || Cookies.get("accessToken");
       const headers = { Authorization: `Bearer ${token}` };
 
       const teamsRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/team`, {
@@ -70,16 +194,16 @@ const Dashboard = () => {
     }
   };
 
-  const { lastSavedUpdate } = useStore();
-
   useEffect(() => {
     fetchRecentAndSavedSearches();
     fetchTeams();
-  }, [lastSavedUpdate]); // Add lastSavedUpdate dependency to re-fetch when saved searches change
+    fetchLists();
+  }, [lastSavedUpdate, lastListUpdate]); // Re-fetch when saved searches or lists change
 
   const handleInviteMember = async () => {
     try {
-      const token = Cookies.get("accessToken");
+      const token =
+        localStorage.getItem("accessToken") || Cookies.get("accessToken");
       const headers = { Authorization: `Bearer ${token}` };
 
       // ensure user has a team
@@ -209,21 +333,40 @@ const Dashboard = () => {
                   Lists
                 </div>
                 <ul className="space-y-2">
-                  <li className="flex items-center justify-between px-1 py-2 border-b border-gray-200 cursor-pointer group hover:bg-gray-100">
-                    <div className="flex items-center">
-                      <ClipboardList size={18} className="mr-2 text-gray-400" />
-                      <span className="text-sm group-hover:text-blue-400">
-                        My list
-                      </span>
-                    </div>
-                    <div className="flex">
-                      <span className="mr-1 text-sm text-gray-400">2</span>
-                      <EllipsisVertical
-                        size={18}
-                        className="text-gray-400 hover:text-blue-600"
-                      />
-                    </div>
-                  </li>
+                  {lists.length === 0 ? (
+                    <li className="flex items-center justify-between px-1 py-2 border-b border-gray-200 text-sm text-gray-500">
+                      No lists created yet
+                    </li>
+                  ) : (
+                    lists.map((list) => (
+                      <li
+                        key={list._id}
+                        onClick={() => handleOpenList(list.name)}
+                        className="flex items-center justify-between px-1 py-2 border-b border-gray-200 cursor-pointer group hover:bg-gray-100"
+                      >
+                        <div className="flex items-center">
+                          <ClipboardList
+                            size={18}
+                            className="mr-2 text-gray-400"
+                          />
+                          <span className="text-sm group-hover:text-blue-400">
+                            {list.name}
+                          </span>
+                        </div>
+                        <div className="flex items-center gap-2">
+                          <button
+                            onClick={(e) => {
+                              e.stopPropagation();
+                              handleDeleteList(list._id);
+                            }}
+                            className="text-gray-400 hover:text-red-600"
+                          >
+                            <Trash2 size={18} />
+                          </button>
+                        </div>
+                      </li>
+                    ))
+                  )}
                 </ul>
               </div>
 
@@ -232,19 +375,21 @@ const Dashboard = () => {
                 <div className="flex justify-between mb-5">
                   <div className="flex items-center gap-4">
                     <span
-                      className={`pb-2 text-lg font-medium cursor-pointer ${activeTab === "recent"
-                        ? "text-gray-600 border-b-2 border-b-blue-400"
-                        : "text-gray-400 hover:text-gray-600"
-                        }`}
+                      className={`pb-2 text-lg font-medium cursor-pointer ${
+                        activeTab === "recent"
+                          ? "text-gray-600 border-b-2 border-b-blue-400"
+                          : "text-gray-400 hover:text-gray-600"
+                      }`}
                       onClick={() => setActiveTab("recent")}
                     >
                       Recent search
                     </span>
                     <span
-                      className={`pb-2 text-lg font-medium cursor-pointer ${activeTab === "saved"
-                        ? "text-gray-600 border-b-2 border-b-blue-400"
-                        : "text-gray-400 hover:text-gray-600"
-                        }`}
+                      className={`pb-2 text-lg font-medium cursor-pointer ${
+                        activeTab === "saved"
+                          ? "text-gray-600 border-b-2 border-b-blue-400"
+                          : "text-gray-400 hover:text-gray-600"
+                      }`}
                       onClick={() => setActiveTab("saved")}
                     >
                       Saved search
@@ -275,7 +420,9 @@ const Dashboard = () => {
                       searches={displayedRecent}
                       savedSearches={savedSearchesAll}
                       onDelete={async (id) => {
-                        setRecentSearchesAll((prev) => prev.filter((s) => s._id !== id));
+                        setRecentSearchesAll((prev) =>
+                          prev.filter((s) => s._id !== id),
+                        );
                         await fetchRecentAndSavedSearches(); // Refresh data after deletion
                       }}
                     />
@@ -288,7 +435,9 @@ const Dashboard = () => {
                   <SavedSearches
                     searches={displayedSaved}
                     onDelete={async (id) => {
-                      setSavedSearchesAll((prev) => prev.filter((s) => s._id !== id));
+                      setSavedSearchesAll((prev) =>
+                        prev.filter((s) => s._id !== id),
+                      );
                       await fetchRecentAndSavedSearches(); // Refresh data after deletion
                     }}
                   />
@@ -496,7 +645,9 @@ const Dashboard = () => {
         <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
           <div className="w-full max-w-lg bg-white rounded-xl shadow-2xl overflow-hidden">
             <div className="flex items-center justify-between px-6 py-4 border-b border-gray-200">
-              <h2 className="text-lg font-semibold text-gray-800">Team members</h2>
+              <h2 className="text-lg font-semibold text-gray-800">
+                Team members
+              </h2>
               <button
                 onClick={() => setIsTeamModalOpen(false)}
                 className="p-2 text-gray-500 rounded-full hover:bg-gray-100"
@@ -526,7 +677,9 @@ const Dashboard = () => {
                             {member.firstName || member.email}
                             {member.lastName ? ` ${member.lastName}` : ""}
                           </div>
-                          <div className="text-xs text-gray-500">{member.email}</div>
+                          <div className="text-xs text-gray-500">
+                            {member.email}
+                          </div>
                         </div>
                       </div>
                       <div className="text-xs font-semibold text-gray-500">

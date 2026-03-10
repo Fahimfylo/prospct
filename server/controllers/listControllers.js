@@ -4,15 +4,34 @@ const List = require("../models/List");
 const listController = {
   addList: async (req, res) => {
     try {
-      const { name, items } = req.body;
-      const slug = name.replace(/\s+/g, "-").toLowerCase();
-      const existingList = await List.findOne({ slug });
+      const { list } = req.body;
+      if (!list || !list.name) {
+        return res.status(400).json({ message: "List name is required" });
+      }
+
+      const userId = req.user.userId;
+      const slug = list.name.replace(/\s+/g, "-").toLowerCase();
+
+      // Ensure slug is unique per user
+      const existingList = await List.findOne({ userId, slug });
       if (existingList) {
         return res.status(400).json({ message: "List already exists" });
       }
-      const newList = new List({ name, slug, items });
+
+      const newList = new List({
+        userId,
+        name: list.name,
+        slug,
+        items: Array.isArray(list.items) ? list.items : [],
+      });
       await newList.save();
-      res.status(200).json({ message: "List added successfully" });
+      console.log("[listControllers.addList] created list", {
+        userId,
+        listName: list.name,
+        listId: newList._id,
+        slug,
+      });
+      res.status(200).json({ message: "List added successfully", list: newList });
     } catch (err) {
       res.status(500).json(err);
     }
@@ -51,6 +70,26 @@ const listController = {
       res.status(200).json(lists);
     } catch (err) {
       res.status(500).json(err);
+    }
+  },
+
+  deleteList: async (req, res) => {
+    const userId = req.user.userId;
+    const { id } = req.params;
+
+    try {
+      const list = await List.findOne({ _id: id, userId });
+      if (!list) {
+        return res.status(404).json({ message: "List not found" });
+      }
+
+      // Mongoose 6+ no longer exposes `remove()` on documents by default.
+      // Use deleteOne() for compatibility.
+      await list.deleteOne();
+      return res.status(200).json({ message: "List deleted" });
+    } catch (error) {
+      console.error("Error deleting list:", error);
+      return res.status(500).json({ message: "Internal server error" });
     }
   },
 };

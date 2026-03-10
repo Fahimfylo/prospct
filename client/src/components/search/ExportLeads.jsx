@@ -7,8 +7,10 @@ import {
   ChevronDown,
   X,
 } from "lucide-react";
+import { toast } from "react-toastify";
 import useStore from "../../store/store";
 import { Link } from "react-router-dom";
+import { saveList } from "../../api/mutation";
 
 export default function ExportLeads() {
   const [isAnimatedVisible, setIsAnimatedVisible] = useState(false);
@@ -57,6 +59,28 @@ export default function ExportLeads() {
 
   const handleSubmit = (event) => {
     event.preventDefault();
+  };
+
+  const handleSaveContacts = async () => {
+    const trimmedListName = createList.trim();
+    if (!trimmedListName) {
+      setExportLeadsVisible(false);
+      return;
+    }
+
+    try {
+      await saveList(trimmedListName);
+      toast.success(`List "${trimmedListName}" created`);
+    } catch (error) {
+      const errMsg =
+        error.response?.data?.message ||
+        error.response?.data?.error ||
+        error.message ||
+        "Failed to create list";
+      toast.error(errMsg);
+    } finally {
+      setExportLeadsVisible(false);
+    }
   };
 
   const [createList, setCreateList] = useState("");
@@ -363,7 +387,7 @@ export default function ExportLeads() {
               Cancel
             </button>
             <button
-              onClick={handleVisiblity}
+              onClick={handleSaveContacts}
               type="button"
               className="px-5 py-1 ml-2 mr-3 font-semibold text-white bg-blue-600 rounded hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
             >

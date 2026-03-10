@@ -1,7 +1,7 @@
 const mongoose = require("mongoose");
 const parseNumber = require("../utils/parseNumber");
 const contacts_v5 = require("../models/Contacts");
-const SavedItem = require("../models/SavedItem");
+// NOTE: saved contacts are now stored in SavedContacts model (savedcontacts collection)
 const List = require("../models/List");
 const redisClient = require("../redisClient.js");
 const { Client } = require("@elastic/elasticsearch");
@@ -261,14 +261,14 @@ const searchController = {
         { $match: { _id: { $in: esIds } } },
         {
           $lookup: {
-            from: "saveditems",
-            let: { contactId: "$_id" },
+            from: "savedcontacts",
+            let: { contactId: "$\_id" },
             pipeline: [
               {
                 $match: {
                   $expr: {
                     $and: [
-                      { $eq: ["$itemId", "$$contactId"] },
+                      { $eq: ["$contactId", "$$contactId"] },
                       { $eq: ["$userId", userId] },
                     ],
                   },
@@ -293,12 +293,14 @@ const searchController = {
       //console.log(`📦 [MONGO]      returned ${contacts.length} docs for page ${page}`);
       // ───────────────────────────────────────────────────────────────────────
 
+      const savedOnPage = contacts.filter((c) => c.is_saved).length;
+
       const finalResponse = {
         results: contacts,
         counts: {
-          total: totalHits, // all ES matching records  → used by viewType 'total'
-          new: totalHits, // net-new pool = ES hits   → used by viewType 'new'
-          saved: 0, // saved count not tracked in ES → Pagination compat
+          total: totalHits, // all ES matching records → used by viewType 'total'
+          new: Math.max(0, totalHits - savedOnPage), // net-new value for viewType 'new'
+          saved: savedOnPage, // saved items on this page
           onPage: contacts.length,
         },
         page,

@@ -49,9 +49,12 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
   const applySearch = (search) => {
     const filtersObj = search?.searchParams?.filters || search?.filters || {};
     const excludedObj = search?.searchParams?.excludedFilters || {};
+
+    // Apply the saved filter set into the global store
     useStore.getState().setInitialFilters(filtersObj, excludedObj);
-    // go to search page (root)
-    navigate("/");
+
+    // Navigate to the search page
+    navigate("/search");
   };
 
   const handleToggleSave = async (e, search) => {
@@ -174,6 +177,7 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
           return (
             <li
               key={search._id}
+              onClick={() => applySearch(search)}
               className="relative flex items-center group justify-between border-b border-gray-200 py-3 cursor-pointer hover:bg-gray-50 transition-colors"
             >
               <div className="flex-1 pr-4">

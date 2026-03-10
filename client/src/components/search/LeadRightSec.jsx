@@ -62,6 +62,7 @@ const LeadRightSec = ({
     setIsDataLoading,
     setInitialFilters,
     setVisibleColumns,
+    visibleColumns,
     setSavedCount,
     incrementSavedCount,
   } = useStore();
@@ -85,25 +86,62 @@ const LeadRightSec = ({
     keepPreviousData: true,
   });
 
+  const recentSearchKeyRef = useRef(null);
+
+  const getFiltersKey = (filtersObj, excludedObj) => {
+    const stableStringify = (obj) => {
+      if (!obj || typeof obj !== "object") return JSON.stringify(obj);
+
+      const sortedKeys = Object.keys(obj).sort();
+      const entries = sortedKeys.map((key) => {
+        const value = obj[key];
+        if (Array.isArray(value)) {
+          return [key, [...value].sort()];
+        }
+        if (value && typeof value === "object") {
+          return [key, stableStringify(value)];
+        }
+        return [key, value];
+      });
+
+      return JSON.stringify(Object.fromEntries(entries));
+    };
+
+    return `${stableStringify(filtersObj)}|${stableStringify(excludedObj)}`;
+  };
+
   useEffect(() => {
     setIsDataLoading(isLoading);
   }, [isLoading, setIsDataLoading]);
 
-  // Reset saved count when the user changes filters (new search context)
-  useEffect(() => {
-    setSavedCount(0);
-  }, [filters, excludedFilters, setSavedCount]);
+  const LOCAL_STORAGE_FILTERS_KEY = "prospectSearchFilters";
+  const LOCAL_STORAGE_EXCLUDED_KEY = "prospectExcludedFilters";
+  const LOCAL_STORAGE_COLUMNS_KEY = "prospectVisibleColumns";
 
-  // Save recent search when filters change (but not on initial load and not for layout/relevance)
+  // Persist filters + columns in localStorage (and save recent search)
   useEffect(() => {
     if (!isInitialLoad.current) {
+      try {
+        localStorage.setItem(LOCAL_STORAGE_FILTERS_KEY, JSON.stringify(filters));
+        localStorage.setItem(LOCAL_STORAGE_EXCLUDED_KEY, JSON.stringify(excludedFilters));
+        localStorage.setItem(LOCAL_STORAGE_COLUMNS_KEY, JSON.stringify(visibleColumns));
+      } catch (error) {
+        console.warn("Failed to persist filters to localStorage", error);
+      }
+
       // Count total search filters applied (excluding layout/relevance settings)
       const countSearchFilters = (filtersObject) => {
         return Object.entries(filtersObject).reduce((total, [key, filter]) => {
           // Exclude system fields and layout/relevance settings
-          if (key === "currentPage" || key === "limit" || key === "viewType" || 
-              key === "sortOrder" || key === "selectedRelevances" || key === "appliedRelevances" || 
-              key === "appliedSortOrder")
+          if (
+            key === "currentPage" ||
+            key === "limit" ||
+            key === "viewType" ||
+            key === "sortOrder" ||
+            key === "selectedRelevances" ||
+            key === "appliedRelevances" ||
+            key === "appliedSortOrder"
+          )
             return total; // Exclude system fields
 
           if (Array.isArray(filter)) {
@@ -113,17 +151,24 @@ const LeadRightSec = ({
         }, 0);
       };
 
-      const totalSearchFiltersApplied = countSearchFilters(filters) + countSearchFilters(excludedFilters);
+      const totalSearchFiltersApplied =
+        countSearchFilters(filters) + countSearchFilters(excludedFilters);
 
       if (totalSearchFiltersApplied > 0) {
-        saveRecentSearch(filters, excludedFilters).catch((error) => {
-          console.error("Failed to save recent search:", error);
-        });
+        const currentKey = getFiltersKey(filters, excludedFilters);
+
+        // Prevent saving duplicates from rapid filter changes (e.g., when navigating from dashboard)
+        if (currentKey !== recentSearchKeyRef.current) {
+          recentSearchKeyRef.current = currentKey;
+          saveRecentSearch(filters, excludedFilters).catch((error) => {
+            console.error("Failed to save recent search:", error);
+          });
+        }
       }
     } else {
       isInitialLoad.current = false;
     }
-  }, [filters, excludedFilters]);
+  }, [filters, excludedFilters, visibleColumns]);
 
   /* ===============================
      SHARE LINK RESTORE
@@ -152,6 +197,35 @@ const LeadRightSec = ({
       .catch((error) => {
         console.error("Failed to fetch shared state:", error);
       });
+  }, [searchParams, setInitialFilters, setVisibleColumns]);
+
+  /* ===============================
+     RESTORE FILTERS ON PAGE RELOAD
+  =============================== */
+  useEffect(() => {
+    const shareId = searchParams.get("s");
+    if (shareId) return; // share link already handles state restore
+
+    const savedFilters = localStorage.getItem("prospectSearchFilters");
+    const savedExcluded = localStorage.getItem("prospectExcludedFilters");
+    const savedColumns = localStorage.getItem("prospectVisibleColumns");
+
+    if (!savedFilters && !savedExcluded && !savedColumns) return;
+
+    try {
+      const parsedFilters = savedFilters ? JSON.parse(savedFilters) : {};
+      const parsedExcluded = savedExcluded ? JSON.parse(savedExcluded) : {};
+      const parsedColumns = savedColumns ? JSON.parse(savedColumns) : null;
+
+      if (Object.keys(parsedFilters).length || Object.keys(parsedExcluded).length) {
+        setInitialFilters(parsedFilters, parsedExcluded);
+      }
+      if (parsedColumns) {
+        setVisibleColumns(parsedColumns);
+      }
+    } catch (error) {
+      console.warn("Failed to restore persisted filters:", error);
+    }
   }, [searchParams, setInitialFilters, setVisibleColumns]);
 
   /* ===============================

@@ -33,14 +33,50 @@ function LeadSelectBar({ data }) {
   };
 
   const [numberPeopleValue, setPeopleNumberValue] = useState(0);
-  const [numberCompanyValue, setCompanyNumberValue] = useState(0);
+  const [numberPagesValue, setPagesNumberValue] = useState(0);
 
   const handlePeopleChange = (e) => {
     setPeopleNumberValue(e.target.value);
   };
 
-  const handleCompanyChange = (e) => {
-    setCompanyNumberValue(e.target.value);
+  const handlePagesChange = (e) => {
+    setPagesNumberValue(e.target.value);
+  };
+
+  const handleApplySelection = () => {
+    if (!data?.results?.length) return;
+
+    const pageSize = Number(filters.limit) || data.results.length;
+    const peopleCount = Number(numberPeopleValue);
+    const pagesCount = Number(numberPagesValue);
+
+    // Determine selection size
+    let selectCount = 0;
+    if (peopleCount > 0) {
+      selectCount = peopleCount;
+    } else if (pagesCount > 0) {
+      selectCount = pagesCount * pageSize;
+    } else {
+      toast.info("Enter a number of people or pages to select");
+      return;
+    }
+
+    // Clamp to available items
+    const maxAvailable = data.results.length;
+    if (selectCount > maxAvailable) {
+      toast.info(`Only ${maxAvailable} items are loaded; selecting all available items.`);
+      selectCount = maxAvailable;
+    }
+
+    const itemsToSelect = data.results.slice(0, selectCount);
+    if (itemsToSelect.length === 0) {
+      toast.info("No items available to select");
+      return;
+    }
+
+    toggleAllCheckedItems(itemsToSelect);
+    toast.success(`Selected ${itemsToSelect.length} items.`);
+    setIsSelectVisible(false);
   };
 
   const handleSelectAllCheckBox = () => {
@@ -177,9 +213,10 @@ function LeadSelectBar({ data }) {
               handleAdvanceClick={handleAdvanceClick}
               numberPeopleValue={numberPeopleValue}
               handlePeopleChange={handlePeopleChange}
-              numberCompanyValue={numberCompanyValue}
-              handleCompanyChange={handleCompanyChange}
+              numberPagesValue={numberPagesValue}
+              handlePagesChange={handlePagesChange}
               onSelectAllCheckBox={handleSelectAllCheckBox}
+              onApplySelection={handleApplySelection}
               onClearCheckedItems={handleClearAllCheckBox}
             />
           </div>

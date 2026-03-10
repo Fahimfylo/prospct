@@ -16,9 +16,15 @@ const ListSchema = new mongoose.Schema(
       type: String,
       required: true,
       trim: true,
-      unique: true,
       lowercase: true,
     },
+    // Store IDs of saved contacts (or other item IDs) that belong to this list
+    items: [
+      {
+        type: mongoose.Schema.Types.ObjectId,
+        ref: "SavedContacts",
+      },
+    ],
   },
   { timestamps: true }
 );

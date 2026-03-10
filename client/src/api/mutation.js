@@ -1,5 +1,6 @@
 // src/api/mutations.js
 import axios from "axios";
+import Cookies from "js-cookie";
 
 import API_CONFIG from "../utils/apiConstant";
 
@@ -72,15 +73,20 @@ export const deductCredits = async ({ type, quantity }) => {
 };
 
 // List Save
-export const saveList = async (list) => {
+const getAuthToken = () =>
+  localStorage.getItem("accessToken") || Cookies.get("accessToken");
+
+export const saveList = async (listName, items = []) => {
   try {
+    const token = getAuthToken();
+
     const response = await axios.post(
       `${BASE_URL}/api/list/add`,
-      { list },
+      { list: { name: listName, items } },
       {
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+          Authorization: `Bearer ${token}`,
         },
       }
     );
@@ -92,6 +98,33 @@ export const saveList = async (list) => {
     return response.data;
   } catch (error) {
     console.error("Error:", error);
+    throw error;
+  }
+};
+
+// Delete a list by ID
+export const deleteList = async (listId) => {
+  try {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new Error("Missing access token");
+    }
+
+    const response = await axios.delete(`${BASE_URL}/api/list/${listId}`, {
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (![200, 204].includes(response.status)) {
+      throw new Error("Failed to delete list");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error deleting list:", error);
     throw error;
   }
 };

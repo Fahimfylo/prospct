@@ -1,4 +1,4 @@
-const SavedItem = require("../models/SavedItem");
+const SavedContacts = require("../models/SavedContacts");
 const Contacts_V5 = require("../models/Contacts");
 const User = require("../models/User");
 const List = require("../models/List");
@@ -32,14 +32,14 @@ const savedController = {
 
       // Step 2: Prepare bulk operation for saving items
       const bulkOps = itemsToSave.map((item) => {
-        const itemId = typeof item === "object" && item._id ? item._id : item;
+        const contactId = typeof item === "object" && item._id ? item._id : String(item);
         return {
           updateOne: {
-            filter: { userId, itemId },
+            filter: { userId, contactId },
             update: {
               $setOnInsert: {
                 userId,
-                itemId,
+                contactId,
               },
               $addToSet: { listIds: { $each: listIds } },
             },
@@ -49,7 +49,7 @@ const savedController = {
       });
 
       // Step 3: Execute bulk operation
-      const result = await SavedItem.bulkWrite(bulkOps);
+      const result = await SavedContacts.bulkWrite(bulkOps);
 
       res.status(200).json({
         message: "Items saved successfully",
@@ -71,23 +71,13 @@ const savedController = {
         return res.status(400).json({ error: "User ID is required" });
       }
 
-      // Fetch the saved items document for the user
-      const userDocument = await SavedItem.findOne({ userId }).populate(
-        "itemId"
-      );
+      // Fetch all saved contacts for the user
+      const savedItems = await SavedContacts.find({ userId }).populate("contactId");
 
-      if (!userDocument) {
-        return res
-          .status(404)
-          .json({ error: "No saved items found for this user" });
-      }
-
-      // Extract the items array and calculate the count
-      const itemsArray = userDocument.items || [];
-      const totalSavedItems = itemsArray.length;
+      const totalSavedItems = savedItems.length;
 
       res.status(200).json({
-        data: itemsArray,
+        data: savedItems,
         totalSavedItems,
       });
     } catch (error) {

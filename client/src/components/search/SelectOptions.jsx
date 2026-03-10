@@ -6,14 +6,16 @@ export default function SelectOptions({
   handleAdvanceClick,
   numberPeopleValue,
   handlePeopleChange,
-  numberCompanyValue,
-  handleCompanyChange,
+  numberPagesValue,
+  handlePagesChange,
   onSelectAllCheckBox,
+  onApplySelection,
   onClearCheckedItems,
 }) {
   return (
     <div
       ref={dropdownRef}
+      onClick={(e) => e.stopPropagation()}
       className="absolute z-30 text-sm font-semibold text-gray-800 bg-white border shadow-md select-options w-72 text-md"
     >
       <div
@@ -49,22 +51,22 @@ export default function SelectOptions({
               step="1"
             />
           </div>
-          <div className="flex justify-between py-2 my-1">
-            <span>
-              <input type="checkbox" className="mr-2" />
-              <span>Select number of people</span>
-            </span>
-
+          <div className="flex items-center justify-between py-2 my-1">
+            <span>Select number of pages</span>
             <input
               type="number"
-              value={numberCompanyValue}
-              onChange={handleCompanyChange}
+              value={numberPagesValue}
+              onChange={handlePagesChange}
               className="px-1 border border-gray-300 rounded-sm w-14 focus:outline-none focus:border-blue-500"
               min="0"
               step="1"
             />
           </div>
-          <button className="w-full px-2 py-1 mt-1 mb-2 text-white bg-blue-500 rounded-sm">
+          <button
+            type="button"
+            className="w-full px-2 py-1 mt-1 mb-2 text-white bg-blue-500 rounded-sm"
+            onClick={onApplySelection}
+          >
             Apply selection
           </button>
         </div>

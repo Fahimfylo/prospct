@@ -111,6 +111,10 @@ const useStore = create((set) => ({
   lastSavedUpdate: null,
   setLastSavedUpdate: (val) => set({ lastSavedUpdate: val }),
 
+  // helper to signal list data changed (created/deleted)
+  lastListUpdate: null,
+  setLastListUpdate: (val) => set({ lastListUpdate: val }),
+
   // filter state
 
   filters: initialFilters,
@@ -297,6 +301,16 @@ const useStore = create((set) => ({
   isCreateNewContactVisible: false,
   setCreateNewContactVisible: (value) =>
     set({ isCreateNewContactVisible: value }),
+
+  // Contact page UI state
+  contactFilter: "all",
+  setContactFilter: (value) =>
+    set({ contactFilter: value }),
+  contactSearchQuery: "",
+  setContactSearchQuery: (value) =>
+    set({ contactSearchQuery: value }),
+  contactListId: null,
+  setContactListId: (value) => set({ contactListId: value }),
 
   // Plans and Pricing States
   selectedPlan: null,
