@@ -25,6 +25,7 @@ export default function SaveLeads() {
     filters,
     incrementSavedCount,
     setLastListUpdate,
+    addNotification,
   } = useStore();
   const { lists, refetch: refetchLists } = useLists();
   const queryClient = useQueryClient();
@@ -224,7 +225,15 @@ export default function SaveLeads() {
         savedItems: itemId,
         listNames: listNamesToSave,
       });
-      toast.success(`Saved ${filteredCheckedItems.length} item successfully`);
+      const successMessage = `Saved ${filteredCheckedItems.length} item${
+        filteredCheckedItems.length !== 1 ? "s" : ""
+      } successfully`;
+      toast.success(successMessage);
+      addNotification({
+        title: "Leads saved",
+        message: successMessage,
+        type: "success",
+      });
     } catch (error) {
       const errMsg =
         error.response?.data?.message ||
@@ -232,6 +241,11 @@ export default function SaveLeads() {
         error.message ||
         "Failed to save items";
       toast.error(errMsg);
+      addNotification({
+        title: "Save failed",
+        message: errMsg,
+        type: "error",
+      });
       logger.error("Final catch block in handleSaveItems triggered", error, {
         itemId,
         selectedList,

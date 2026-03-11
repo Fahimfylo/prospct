@@ -215,11 +215,13 @@ const authController = {
       user.token = jwtToken;
       await user.save();
 
+      const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
       res.status(200).json({
         message: "Registration verified successfully!",
         accessToken: jwtToken,
         user: {
           id: user._id,
+          username: fullName || user.email,
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
@@ -281,13 +283,16 @@ const authController = {
       await existingUser.save();
 
       // Send response
+      const fullName = `${existingUser.firstName || ""} ${existingUser.lastName || ""}`.trim();
       res.status(200).json({
         message: "Login successful",
         accessToken: token,
         user: {
           id: existingUser._id,
-          username: existingUser.username,
+          username: fullName || existingUser.email,
           email: existingUser.email,
+          firstName: existingUser.firstName,
+          lastName: existingUser.lastName,
           role: existingUser.role,
         },
       });
@@ -368,6 +373,13 @@ const authController = {
       // if the token has less than a day remaining, refresh it
       const now = Math.floor(Date.now() / 1000);
       const timeLeft = decoded.exp - now;
+      const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
+
+      const userData = {
+        ...user.toObject(),
+        username: fullName || user.email,
+      };
+
       if (timeLeft < 24 * 60 * 60) {
         const newToken = jwt.sign(
           { userId: user._id, role: user.role },
@@ -376,10 +388,10 @@ const authController = {
         );
         user.token = newToken;
         await user.save();
-        return res.status(200).json({ user, accessToken: newToken });
+        return res.status(200).json({ user: userData, accessToken: newToken });
       }
 
-      res.status(200).json({ user });
+      res.status(200).json({ user: userData });
     } catch (error) {
       console.log(error);
       res.status(401).json({ message: "Invalid or expired token" });
@@ -593,11 +605,13 @@ const authController = {
       user.token = jwtToken;
       await user.save();
 
+      const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
       res.status(200).json({
         message: "Google authentication successful",
         accessToken: jwtToken,
         user: {
           id: user._id,
+          username: fullName || user.email,
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
@@ -669,11 +683,13 @@ const authController = {
       user.token = jwtToken;
       await user.save();
 
+      const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
       res.status(200).json({
         message: "Email verified successfully!",
         accessToken: jwtToken,
         user: {
           id: user._id,
+          username: fullName || user.email,
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,

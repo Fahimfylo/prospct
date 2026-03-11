@@ -1,8 +1,10 @@
 import { useEffect, useRef } from "react";
-import { Bell, X } from "lucide-react";
+import { Bell, X, CheckCircle, AlertTriangle } from "lucide-react";
+import useStore from "../../../store/store";
 
 function NotificationBar({ toggleNotificationBar, isNotificationVisible }) {
   const barRef = useRef(null);
+  const { notifications, removeNotification, clearNotifications } = useStore();
 
   useEffect(() => {
     function handleClickOutside(event) {
@@ -20,6 +22,12 @@ function NotificationBar({ toggleNotificationBar, isNotificationVisible }) {
     };
   }, [toggleNotificationBar]);
 
+  const getIcon = (type) => {
+    if (type === "success") return <CheckCircle className="w-5 h-5 text-green-600" />;
+    if (type === "error") return <AlertTriangle className="w-5 h-5 text-red-600" />;
+    return <Bell className="w-5 h-5 text-sky-600" />;
+  };
+
   return (
     <section
       ref={barRef}
@@ -30,36 +38,58 @@ function NotificationBar({ toggleNotificationBar, isNotificationVisible }) {
     >
       <div className="relative flex flex-col h-full">
         <div className="bg-sky-600 text-white text-lg font-semibold px-6 py-[10px] flex items-center justify-between">
-          <div>Notifications</div>
-          <X
-            className="text-xl cursor-pointer"
-            onClick={() => toggleNotificationBar(false)}
-          />
+          <div className="flex items-center gap-3">
+            <Bell />
+            <span>Notifications</span>
+          </div>
+          <div className="flex items-center gap-2">
+            <button
+              type="button"
+              className="text-xs text-white opacity-80 hover:opacity-100"
+              onClick={clearNotifications}
+            >
+              Clear all
+            </button>
+            <X
+              className="text-xl cursor-pointer"
+              onClick={() => toggleNotificationBar(false)}
+            />
+          </div>
         </div>
 
         <ul className="flex-1 overflow-y-auto">
-          {Array(2)
-            .fill()
-            .map((_, index) => (
+          {notifications.length === 0 ? (
+            <li className="px-6 py-6 text-sm text-gray-600">No notifications yet.</li>
+          ) : (
+            notifications.map((note) => (
               <li
-                key={index}
-                className="flex items-start px-6 py-4 border-b border-gray-200 hover:bg-purple-50"
+                key={note.id}
+                className="flex items-start px-6 py-4 border-b border-gray-200 hover:bg-gray-50"
               >
-                <div className="flex items-center justify-center w-8 h-8 mr-4 bg-purple-100 rounded-full text-sky-600">
-                  <Bell className="w-5 h-5" />
+                <div className="flex items-start justify-center w-8 h-8 mr-4 rounded-full bg-blue-50">
+                  {getIcon(note.type)}
                 </div>
                 <div className="flex-1">
                   <div className="flex justify-between mb-1 text-sm text-gray-800">
-                    <div className="font-semibold">Credits reset</div>
-                    <div className="text-xs text-gray-500">Jul 11</div>
+                    <div className="font-semibold">{note.title || "Notification"}</div>
+                    <div className="text-xs text-gray-500">
+                      {new Date(note.timestamp).toLocaleString()}
+                    </div>
                   </div>
-                  <div className="text-xs text-gray-600">
-                    Start your new search with 50 free email searches and 100
-                    verifications.
-                  </div>
+                  {note.message && (
+                    <div className="text-xs text-gray-600">{note.message}</div>
+                  )}
                 </div>
+                <button
+                  type="button"
+                  className="text-xs text-gray-400 hover:text-gray-600 ml-2"
+                  onClick={() => removeNotification(note.id)}
+                >
+                  Dismiss
+                </button>
               </li>
-            ))}
+            ))
+          )}
         </ul>
       </div>
     </section>

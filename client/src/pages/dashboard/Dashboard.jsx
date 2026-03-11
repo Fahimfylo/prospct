@@ -329,16 +329,35 @@ const Dashboard = () => {
 
               {/* Lists Card */}
               <div className="w-full md:w-[48%] lg:w-[49%] xl:w-[305px] xl:order-2 bg-white border border-gray-300 rounded-md p-6 flex flex-col md:mb-0 lg:mb-0 xl:mb-4 mb-4">
-                <div className="mb-4 text-lg font-medium text-gray-700">
-                  Lists
+                {/* Header */}
+                <div className="flex items-center justify-between mb-3">
+                  <h2 className="text-lg font-medium text-gray-700">Lists</h2>
+
+                  <Link
+                    to="/lists"
+                    className={`text-sm hover:underline ${
+                      lists.length === 0
+                        ? "text-gray-400 cursor-not-allowed"
+                        : "text-blue-600"
+                    }`}
+                    onClick={(e) => {
+                      if (lists.length === 0) {
+                        e.preventDefault();
+                      }
+                    }}
+                  >
+                    View all lists ({lists.length})
+                  </Link>
                 </div>
+
+                {/* Lists */}
                 <ul className="space-y-2">
                   {lists.length === 0 ? (
                     <li className="flex items-center justify-between px-1 py-2 border-b border-gray-200 text-sm text-gray-500">
                       No lists created yet
                     </li>
                   ) : (
-                    lists.map((list) => (
+                    lists.slice(0, 5).map((list) => (
                       <li
                         key={list._id}
                         onClick={() => handleOpenList(list.name)}
@@ -353,17 +372,16 @@ const Dashboard = () => {
                             {list.name}
                           </span>
                         </div>
-                        <div className="flex items-center gap-2">
-                          <button
-                            onClick={(e) => {
-                              e.stopPropagation();
-                              handleDeleteList(list._id);
-                            }}
-                            className="text-gray-400 hover:text-red-600"
-                          >
-                            <Trash2 size={18} />
-                          </button>
-                        </div>
+
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            handleDeleteList(list._id);
+                          }}
+                          className="text-gray-400 hover:text-red-600"
+                        >
+                          <Trash2 size={18} />
+                        </button>
                       </li>
                     ))
                   )}

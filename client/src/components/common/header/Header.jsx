@@ -2,13 +2,18 @@ import { useState, useRef, useEffect } from "react";
 import { AlignJustify, Search, Bell, Settings, CircleUser } from "lucide-react";
 import HeaderProfile from "./HeaderProfile";
 import NotificationBar from "./NotificationBar";
-import { Link, useLocation } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
+import useStore from "../../../store/store";
 
 function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
   const [isVisible, setIsVisible] = useState(false);
+  const [searchQuery, setSearchQuery] = useState("");
   const [isProfileVisible, setProfileVisible] = useState(false);
   const [isNotificationVisible, setNotificationVisible] = useState(false);
+
+  const { setFilters } = useStore();
+  const navigate = useNavigate();
 
   const handleToggleProfile = () => {
     setProfileVisible(!isProfileVisible);
@@ -16,6 +21,20 @@ function Header() {
 
   const handleSearchClick = () => {
     setIsVisible(!isVisible);
+  };
+
+  const applySearchFilters = () => {
+    if (!searchQuery.trim()) return;
+
+    // Apply the query as a lead name filter and take the user to the search page
+    setFilters("personName", searchQuery.trim());
+    navigate("/search");
+  };
+
+  const handleSearchKeyPress = (event) => {
+    if (event.key === "Enter") {
+      applySearchFilters();
+    }
   };
 
   const handleMenuClick = (event) => {
@@ -107,10 +126,14 @@ function Header() {
               <Search
                 size={14}
                 className="flex items-center mt-1 text-blue-700 cursor-pointer"
+                onClick={applySearchFilters}
               />
             </span>
             <input
               type="text"
+              value={searchQuery}
+              onChange={(e) => setSearchQuery(e.target.value)}
+              onKeyDown={handleSearchKeyPress}
               className="pl-4 text-sm placeholder-opacity-50 focus:outline-none focus:border-none"
               placeholder="Type your query"
             />

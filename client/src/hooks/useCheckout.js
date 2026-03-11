@@ -17,7 +17,7 @@ const useCheckout = ({
   setIsLoading,
   coupon,
 }) => {
-  const { user } = useStore();
+  const { user, addNotification } = useStore();
   const stripe = useStripe();
   const { pushToFastSpring } = useFastSpringGateway();
   const [isPayProModalOpen, setIsPayProModalOpen] = useState(false);
@@ -106,7 +106,13 @@ const useCheckout = ({
       if (result.error) console.error(result.error.message);
     } catch (err) {
       console.log(err);
-      toast.error(err?.response?.data?.message || "Stripe checkout failed");
+      const msg = err?.response?.data?.message || "Stripe checkout failed";
+      toast.error(msg);
+      addNotification({
+        title: "Checkout failed",
+        message: msg,
+        type: "error",
+      });
     }
   };
 
@@ -134,7 +140,13 @@ const useCheckout = ({
       paymentWindow.document.write(data);
     } catch (err) {
       console.log(err);
-      toast.error("PerfectMoney checkout failed");
+      const msg = "PerfectMoney checkout failed";
+      toast.error(msg);
+      addNotification({
+        title: "Checkout failed",
+        message: msg,
+        type: "error",
+      });
     }
   };
 
@@ -149,7 +161,13 @@ const useCheckout = ({
       console.log(data);
     } catch (err) {
       console.log(err);
-      toast.error(err?.response?.data?.message || "CoinPayment failed");
+      const msg = err?.response?.data?.message || "CoinPayment failed";
+      toast.error(msg);
+      addNotification({
+        title: "Checkout failed",
+        message: msg,
+        type: "error",
+      });
     }
   };
 
@@ -176,7 +194,13 @@ const useCheckout = ({
       setIsPayProModalOpen(true);
     } catch (err) {
       console.log(err);
-      toast.error("PayProGlobal checkout failed");
+      const msg = "PayProGlobal checkout failed";
+      toast.error(msg);
+      addNotification({
+        title: "Checkout failed",
+        message: msg,
+        type: "error",
+      });
     } finally {
       setIsLoading(false);
     }
@@ -203,7 +227,13 @@ const useCheckout = ({
       setHeleketUrl(data.url); // ✅ open modal with iframe
     } catch (err) {
       console.log("Heleket error:", err?.response?.data || err.message);
-      toast.error("Heleket checkout failed");
+      const msg = "Heleket checkout failed";
+      toast.error(msg);
+      addNotification({
+        title: "Checkout failed",
+        message: msg,
+        type: "error",
+      });
     } finally {
       setIsLoading(false);
     }

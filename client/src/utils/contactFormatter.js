@@ -31,7 +31,11 @@ export const formatContact = (contact) => {
     employees: source.organization_num_current_employees || 0,
     industry: source.organization_industries?.[0] || 'N/A',
     keywords: source.organization_relevant_keywords_str || 'N/A',
-    emailStatus: source.person_email_status_cd || 'unknown',
+    emailStatus:
+      source.person_email_status ||
+      source.person_email_status_cd ||
+      source.person_email_status_code ||
+      'unknown',
     
     // Contact information
     email: source.person_email || null,

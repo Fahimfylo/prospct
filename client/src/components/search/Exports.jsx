@@ -14,8 +14,13 @@ const Exports = () => {
   const [isExporting, setIsExporting] = useState(false);
   const containerRef = useRef(null);
   const abortRef = useRef(null); // holds the AbortController for the in-flight fetch
-  const { isExportLeadsVisible, setExportLeadsVisible, filters, checkedItems } =
-    useStore();
+  const {
+    isExportLeadsVisible,
+    setExportLeadsVisible,
+    filters,
+    checkedItems,
+    addNotification,
+  } = useStore();
 
   const deductCreditMutation = useMutation({
     mutationFn: deductCredits,
@@ -127,9 +132,13 @@ const Exports = () => {
       anchor.remove();
       window.URL.revokeObjectURL(blobUrl);
 
-      toast.success(
-        `Export successful! ${checkedItems.length} record${checkedItems.length !== 1 ? "s" : ""} downloaded.`
-      );
+      const successMessage = `Export successful! ${checkedItems.length} record${checkedItems.length !== 1 ? "s" : ""} downloaded.`;
+      toast.success(successMessage);
+      addNotification({
+        title: "CSV Export",
+        message: successMessage,
+        type: "success",
+      });
       setExportLeadsVisible(false);
     } catch (error) {
       clearTimeout(timeoutId);
@@ -137,7 +146,13 @@ const Exports = () => {
         // User or timeout triggered abort — toast was already shown by the timeout handler
         console.warn("Export fetch aborted:", error.message);
       } else {
-        toast.error(error.message || "Failed to export data. Please try again.");
+        const errorMessage = error.message || "Failed to export data. Please try again.";
+        toast.error(errorMessage);
+        addNotification({
+          title: "Export failed",
+          message: errorMessage,
+          type: "error",
+        });
         console.error("Export error:", error);
       }
     } finally {

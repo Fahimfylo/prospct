@@ -6,8 +6,25 @@ import { Link } from "react-router-dom";
 export default function EditColumns() {
   const [isAnimatedVisible, setIsAnimatedVisible] = useState(false);
   const containerRef = useRef(null);
-  const { isContactEditColumnsVisible, setContactEditColumnsVisible } =
-    useStore();
+  const {
+    isContactEditColumnsVisible,
+    setContactEditColumnsVisible,
+    visibleColumns,
+    toggleColumn,
+    resetColumns,
+  } = useStore();
+
+  const fields = [
+    "Name",
+    "Job Title",
+    "Company",
+    "Email",
+    "Phone",
+    "Location",
+    "Employees",
+    "Industry",
+    "Keywords",
+  ];
 
   useEffect(() => {
     if (isContactEditColumnsVisible) {
@@ -72,6 +89,7 @@ export default function EditColumns() {
                 type="text"
                 placeholder="Search properties"
                 className="w-full h-10 px-4 border rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+                // NOTE: Search input is not wired up yet; it's UI-only.
               />
             </div>
             <div className="h-64 overflow-y-auto border rounded bg-white">
@@ -80,14 +98,20 @@ export default function EditColumns() {
                   Contact Properties
                 </div>
                 <div>
-                  <label className="flex items-center font-semibold text-gray-400 mt-1 mb-2">
-                    <input type="checkbox" className="w-4 h-8" />
-                    <span className="ml-2">Company</span>
-                  </label>
-                  <label className="flex items-center font-semibold text-gray-400 mb-2">
-                    <input type="checkbox" className="w-4 h-8" />
-                    <span className="ml-2">Contact info</span>
-                  </label>
+                  {fields.map((field) => (
+                    <label
+                      key={field}
+                      className="flex items-center font-semibold text-gray-600 mt-1 mb-2"
+                    >
+                      <input
+                        type="checkbox"
+                        checked={visibleColumns.includes(field)}
+                        onChange={() => toggleColumn(field)}
+                        className="w-4 h-4"
+                      />
+                      <span className="ml-2">{field}</span>
+                    </label>
+                  ))}
                 </div>
               </div>
             </div>
@@ -103,20 +127,18 @@ export default function EditColumns() {
           </div>
           <div className="w-1/2">
             <div className="font-semibold text-gray-700">
-              Selected columns (1)
+              Selected columns ({visibleColumns.length})
             </div>
             <div className="mt-4 space-y-2">
-              <div className="pl-6 py-2 bg-gray-50 border border-gray-200 rounded-sm">
-                Name
-              </div>
-              <div className="pl-2 py-2 bg-gray-50 border border-gray-200 rounded-sm flex items-center">
-                <GripVertical className="text-lg mr-1" />
-                Email
-              </div>
-              <div className="pl-2 py-2 bg-gray-50 border border-gray-200 rounded-sm flex items-center">
-                <GripVertical className="text-lg mr-1" />
-                Job Title
-              </div>
+              {visibleColumns.map((column) => (
+                <div
+                  key={column}
+                  className="pl-2 py-2 bg-gray-50 border border-gray-200 rounded-sm flex items-center"
+                >
+                  <GripVertical className="text-lg mr-1" />
+                  {column}
+                </div>
+              ))}
             </div>
           </div>
         </div>
@@ -124,17 +146,22 @@ export default function EditColumns() {
           <button
             type="button"
             className="ml-2 px-8 py-2 mr-3 text-white bg-blue-600 rounded hover:bg-blue-700 focus:outline-none focus:ring-2 focus:ring-blue-500"
+            onClick={() => setContactEditColumnsVisible(false)}
           >
             Save
           </button>
           <button
             type="button"
             className="px-8 py-2 mr-3 text-gray-600 bg-white border border-gray-300 rounded hover:bg-gray-300 focus:outline-none focus:ring-2 focus:ring-gray-300"
+            onClick={() => setContactEditColumnsVisible(false)}
           >
             Cancel
           </button>
-          <span className="text-sky-600 cursor-pointer font-semibold mr-3">
-            Hide all columns
+          <span
+            className="text-sky-600 cursor-pointer font-semibold mr-3"
+            onClick={() => resetColumns()}
+          >
+            Reset columns
           </span>
         </div>
       </div>

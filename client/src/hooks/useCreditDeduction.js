@@ -1,14 +1,28 @@
 import { useMutation } from "@tanstack/react-query";
 import { toast } from "react-toastify";
 import { deductCredits } from "../api/mutation";
+import useStore from "../store/store";
 
 const useCreditDeduction = () => {
+  const { addNotification } = useStore();
+
   const mutation = useMutation({
     mutationFn: deductCredits,
-    onSuccess: () => {},
+    onSuccess: () => {
+      addNotification({
+        title: "Credits deducted",
+        message: "Your credits were successfully deducted.",
+        type: "success",
+      });
+    },
     onError: (error) => {
       console.error("Error in deducting credits:", error);
       toast.error("Error deducting credits. Please try again.");
+      addNotification({
+        title: "Credit deduction failed",
+        message: error?.message || "Failed to deduct credits.",
+        type: "error",
+      });
     },
   });
 

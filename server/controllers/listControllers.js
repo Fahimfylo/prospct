@@ -62,11 +62,16 @@ const listController = {
     }
   },
 
-  //get lists of an user
+  //get lists of a user
   getListByUserId: async (req, res) => {
     const userId = req.user.userId;
     try {
-      const lists = await List.find({ userId });
+      // Populate user information so the client can display the owner
+      const lists = await List.find({ userId }).populate(
+        "userId",
+        "username firstName lastName email"
+      );
+
       res.status(200).json(lists);
     } catch (err) {
       res.status(500).json(err);

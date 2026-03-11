@@ -40,13 +40,19 @@ function SearchHeader() {
             </div>
           </div>
           <div
-            onClick={toggleVisibility}
+            onClick={() => {
+              navigate("/search");
+              toggleVisibility();
+            }}
             className="text-[13px]  mx-4 sm:mx-0 sm:mr-0 sm:border border-gray-400 py-3 sm:py-[5px] px-4 w-full sm:w-24 rounded-l-[2px] cursor-pointer hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-blue-500 transition-colors duration-500"
           >
             Leads
           </div>
           <div
-            onClick={toggleVisibility}
+            onClick={() => {
+              navigate("/companies");
+              toggleVisibility();
+            }}
             className="text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border-y sm:border-r border-gray-400 py-3 sm:py-[5px] px-4 w-full sm:w-24 rounded-r-[2px] cursor-pointer hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-blue-500 transition-colors duration-500"
           >
             Companies

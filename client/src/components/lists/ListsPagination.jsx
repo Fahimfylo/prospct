@@ -1,25 +1,61 @@
-import { ChevronLeft, ChevronRight, ChevronUp } from "lucide-react";
-import { useState } from "react";
+import { ChevronLeft, ChevronRight } from "lucide-react";
+import { useEffect, useState } from "react";
 
-function ListsPagination() {
-  const [currentPage, setCurrentPage] = useState(1);
+function ListsPagination({ totalPages = 1, currentPage: currentPageProp, onPageChange }) {
+  const [localPage, setLocalPage] = useState(currentPageProp ?? 1);
+  const currentPage = currentPageProp ?? localPage;
+
+  useEffect(() => {
+    if (currentPageProp !== undefined) {
+      setLocalPage(currentPageProp);
+    }
+  }, [currentPageProp]);
+
+  const setPage = (page) => {
+    const normalized = Math.max(1, Math.min(totalPages || 1, page));
+    if (onPageChange) {
+      onPageChange(normalized);
+    }
+    setLocalPage(normalized);
+  };
+
+  const handleInputChange = (value) => {
+    const parsed = Number(value);
+    if (Number.isNaN(parsed)) return;
+    setPage(parsed);
+  };
+
   return (
-    <div className="mt-4 flex space-x-1 justify-center items-center text-gray-700">
-      <span className="cursor-pointer p-1 px-2 py-1 bg-white text-center hover:text-sky-500 border hover:border-sky-500 rounded-sm transition-colors duration-300">
-        <ChevronLeft size={16} className="text-sm " />
-      </span>
-      <span className="flex border rounded-sm bg-white items-center hover:border-sky-500 transition-colors duration-300">
+    <div className="mt-4 flex flex-wrap items-center justify-center gap-2 text-gray-700">
+      <button
+        type="button"
+        disabled={currentPage <= 1}
+        onClick={() => setPage(currentPage - 1)}
+        className="flex items-center justify-center rounded-sm border bg-white px-2 py-1 text-gray-700 transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40 hover:border-sky-500 hover:text-sky-500"
+      >
+        <ChevronLeft size={16} />
+      </button>
+
+      <div className="flex items-center gap-2 rounded-sm border bg-white px-3 py-1">
+        <span className="text-sm text-gray-600">Page</span>
         <input
-          className="w-8 py-[3px] px-2 rounded-md"
           type="text"
-          value={1}
-          onChange={(e) => setCurrentPage(e.target.value)}
+          value={currentPage}
+          onChange={(e) => handleInputChange(e.target.value)}
+          className="w-12 rounded border border-gray-200 px-2 py-1 text-center text-sm focus:border-sky-500 focus:outline-none"
         />
-        <ChevronUp size={16} className="text-sm w-8 cursor-pointer" />
-      </span>
-      <span className="cursor-pointer p-1 px-2 py-1 bg-white text-center hover:text-sky-500 border hover:border-sky-500 rounded-sm transition-colors duration-300">
-        <ChevronRight size={16} className="text-sm" />
-      </span>
+        <span className="text-sm text-gray-600">of</span>
+        <span className="text-sm font-semibold text-gray-800">{totalPages}</span>
+      </div>
+
+      <button
+        type="button"
+        disabled={currentPage >= totalPages}
+        onClick={() => setPage(currentPage + 1)}
+        className="flex items-center justify-center rounded-sm border bg-white px-2 py-1 text-gray-700 transition-colors duration-200 disabled:cursor-not-allowed disabled:opacity-40 hover:border-sky-500 hover:text-sky-500"
+      >
+        <ChevronRight size={16} />
+      </button>
     </div>
   );
 }

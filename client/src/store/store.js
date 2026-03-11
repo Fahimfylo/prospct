@@ -45,6 +45,7 @@ const initialExcludedFilters = {
 
 const defaultVisibleColumns = [
   "Name",
+  "Job Title",
   "Company",
   "Email",
   "Phone",
@@ -312,6 +313,10 @@ const useStore = create((set) => ({
   contactListId: null,
   setContactListId: (value) => set({ contactListId: value }),
 
+  // Company page UI state
+  companyFilter: "all",
+  setCompanyFilter: (value) => set({ companyFilter: value }),
+
   // Plans and Pricing States
   selectedPlan: null,
   setSelectedPlan: (value) => set({ selectedPlans: value }),
@@ -358,7 +363,25 @@ const useStore = create((set) => ({
 
       return { selectedRelevances: [...current, relevance] };
     }),
-
+  // Notifications
+  notifications: [],
+  addNotification: (notification) =>
+    set((state) => ({
+      notifications: [
+        {
+          id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
+          timestamp: new Date().toISOString(),
+          type: "info",
+          ...notification,
+        },
+        ...state.notifications,
+      ].slice(0, 50),
+    })),
+  removeNotification: (id) =>
+    set((state) => ({
+      notifications: state.notifications.filter((n) => n.id !== id),
+    })),
+  clearNotifications: () => set({ notifications: [] }),
   resetRelevances: () =>
     set({
       selectedRelevances: defaultSelectedRelevances,
