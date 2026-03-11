@@ -30,6 +30,13 @@ router.post(
   paymentController.fastSpringWebhook,
 );
 
+// fastspring secure-payload (authenticated — generates server-signed checkout token)
+router.post(
+  "/fastspring/secure-payload",
+  authMiddleware,
+  paymentController.fastSpringSecurePayload,
+);
+
 // coinpayments
 router.post("/coinpayments", paymentController.createCoinPaymentsPayment);
 router.post("/coinpayments/ipn", paymentController.coinpaymentsIPN);

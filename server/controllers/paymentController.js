@@ -89,7 +89,7 @@ const paymentController = {
       );
 
       if (!isValid) {
-        console.warn("Invalid FastSpring webhook signature");
+        console.warn("[SECURITY] FastSpring: Invalid webhook signature detected");
         return res.status(400).json({ error: "Invalid signature" });
       }
 
@@ -126,6 +126,30 @@ const paymentController = {
       console.error("FastSpring Webhook Error:", error);
       // Always return 200 to acknowledge receipt
       res.status(200).json({ error: error.message });
+    }
+  },
+
+  // ---------------------- FASTSPRING SECURE PAYLOAD ----------------------
+  fastSpringSecurePayload: async (req, res) => {
+    try {
+      const { items } = req.body;
+      const { email, firstName, lastName } = req.user;
+
+      if (!items || !Array.isArray(items) || items.length === 0) {
+        return res.status(400).json({ error: "items array is required" });
+      }
+
+      const { securePayload, secureKey } = fastSpringService.generateSecurePayload(
+        items,
+        email,
+        firstName,
+        lastName
+      );
+
+      res.json({ securePayload, secureKey });
+    } catch (error) {
+      console.error("FastSpring Secure Payload Error:", error.message);
+      res.status(500).json({ error: "Failed to generate secure payload" });
     }
   },
 

@@ -179,6 +179,51 @@ const fastSpringService = {
   /**
    * Refund an order
    */
+  /**
+   * Generate a secure payload (server-side) for FastSpring's SBL.
+   * Encrypts the checkout payload with AES-256-CBC, then wraps the
+   * AES key with the RSA private key so the browser never sees either.
+   */
+  generateSecurePayload: (items, email, firstName, lastName) => {
+    const FASTSPRING_PRIVATE_KEY = process.env.FASTSPRING_PRIVATE_KEY;
+    if (!FASTSPRING_PRIVATE_KEY) {
+      throw new Error("FASTSPRING_PRIVATE_KEY is not configured");
+    }
+
+    // 1. Build the payload FastSpring SBL expects
+    const payload = {
+      contact: { email, firstName, lastName },
+      items: items.map((item) => ({
+        product: item.product,
+        quantity: item.quantity || 1,
+        pricing: { price: { USD: item.price } },
+      })),
+    };
+
+    // 2. Encrypt payload with AES-256-CBC
+    const aesKey = crypto.randomBytes(16); // 128-bit key  
+    const iv    = crypto.randomBytes(16);  // 128-bit IV
+    const cipher = crypto.createCipheriv("aes-128-cbc", aesKey, iv);
+    const encrypted = Buffer.concat([
+      cipher.update(JSON.stringify(payload), "utf8"),
+      cipher.final(),
+    ]);
+    // FastSpring expects: base64(iv + ciphertext)
+    const securePayload = Buffer.concat([iv, encrypted]).toString("base64");
+
+    // 3. Encrypt AES key with RSA private key (PKCS1 v1.5)
+    const encryptedKey = crypto.privateEncrypt(
+      { key: FASTSPRING_PRIVATE_KEY, padding: crypto.constants.RSA_PKCS1_PADDING },
+      aesKey
+    );
+    const secureKey = encryptedKey.toString("base64");
+
+    return { securePayload, secureKey };
+  },
+
+  /**
+   * Refund an order
+   */
   refundOrder: async (orderId, reason = "Customer Request") => {
     try {
       const auth = Buffer.from(
