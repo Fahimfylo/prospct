@@ -11,7 +11,8 @@ function ContactPage() {
 
         <div
           id="contacts-section-div"
-          className="flex bg-[#f7f8fa] overflow-y-hidden"
+          className="flex bg-[#f7f8fa] overflow-y-auto"
+          style={{ height: 'calc(100vh - 96px)' }}
         >
           <ContactSidebar />
           <ContactsContainer />

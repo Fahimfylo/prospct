@@ -1,27 +1,5 @@
-const mongoose = require("mongoose");
+// This model has been deprecated in favor of SavedContacts.
+// It was previously used to store saved items for users.
 
-const savedItemSchema = new mongoose.Schema(
-  {
-    userId: {
-      type: mongoose.Schema.Types.ObjectId,
-      ref: "User",
-      required: true,
-    },
-    itemId: {
-      type: mongoose.Schema.Types.ObjectId,
-      required: true,
-      ref: "Contacts_v5",
-    },
-    listIds: [
-      {
-        type: mongoose.Schema.Types.ObjectId,
-        ref: "List",
-      },
-    ],
-  },
-  { timestamps: true }
-);
-
-const SavedItem = mongoose.model("SavedItem", savedItemSchema);
-
-module.exports = SavedItem;
+// Keep this file as a placeholder for history and to avoid missing-file errors
+// in other tools/scripts. It is not referenced by the current application.

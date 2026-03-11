@@ -14,7 +14,7 @@ const useFetchLists = () => {
   useEffect(() => {
     const fetchList = async () => {
       try {
-        const token = Cookies.get("accessToken");
+        const token = localStorage.getItem("accessToken") || Cookies.get("accessToken");
         const response = await axios.get(`${BASE_URL}/api/list`, {
           headers: {
             "Content-Type": "application/json",

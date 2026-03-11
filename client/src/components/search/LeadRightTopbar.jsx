@@ -25,7 +25,7 @@ function LeadRightTopbar({ data, isLoading }) {
     checkedItems,
     toggleAllCheckedItems,
     visibleColumns,
-    savedCount,
+    savedCount: storeSavedCount,
   } = useStore();
 
   const [isLayoutVisible, setIsLayoutVisible] = useState(false);
@@ -42,7 +42,9 @@ function LeadRightTopbar({ data, isLoading }) {
 
   const totalCount =
     data?.counts?.total ?? data?.counts?.onPage ?? data?.results?.length ?? 0;
-  const newCount = Math.max(0, totalCount - savedCount);
+
+  const savedCountDisplay = storeSavedCount;
+  const newCount = savedCountDisplay > 0 ? Math.max(0, totalCount - savedCountDisplay) : 0;
 
   const handleSelectPage = () => {
     if (isAllSelected) {
@@ -179,7 +181,7 @@ function LeadRightTopbar({ data, isLoading }) {
                     {isLoading ? (
                       <ImSpinner9 className="animate-spin " />
                     ) : (
-                      savedCount
+                      savedCountDisplay
                     )}
                     )
                   </div>

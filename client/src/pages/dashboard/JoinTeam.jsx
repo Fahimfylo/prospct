@@ -4,7 +4,7 @@ import { useParams, useNavigate } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
 import API_CONFIG from "../../utils/apiConstant";
-import { toast } from "react-hot-toast";
+import { toast } from "react-toastify";
 
 const JoinTeam = () => {
   const { token } = useParams();

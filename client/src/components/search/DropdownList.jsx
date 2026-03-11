@@ -1,3 +1,5 @@
+import PropTypes from 'prop-types';
+
 const DropdownList = ({ items, selectedList, onSelect, searchQuery }) => {
   const filteredItems = items.filter(
     (item) => !selectedList.includes(item.name)
@@ -31,6 +33,16 @@ const DropdownList = ({ items, selectedList, onSelect, searchQuery }) => {
       )}
     </div>
   );
+};
+
+DropdownList.propTypes = {
+  items: PropTypes.arrayOf(PropTypes.shape({
+    _id: PropTypes.string.isRequired,
+    name: PropTypes.string.isRequired,
+  })).isRequired,
+  selectedList: PropTypes.arrayOf(PropTypes.string).isRequired,
+  onSelect: PropTypes.func.isRequired,
+  searchQuery: PropTypes.string.isRequired,
 };
 
 export default DropdownList;
