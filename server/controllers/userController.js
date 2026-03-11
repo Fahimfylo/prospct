@@ -7,6 +7,7 @@ const Admin = require("../models/Admin");
 const Plan = require("../models/Plans");
 const Subscription = require("../models/Subscription");
 const axios = require("axios");
+const logger = require("../utils/logger");
 
 const userController = {
   getAllUsers: async (req, res) => {
@@ -65,17 +66,20 @@ const userController = {
       if (pageNumber <= 0 || limitNumber <= 0) {
         return res.status(400).json({ success: false, message: "Invalid pagination values." });
       }
+
+      // Sanitize input to prevent Regex-based NoSQL injection
+      const escapeRegex = (string) => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const sanitizedQuery = escapeRegex(searchQuery);
   
       // Define the search condition with case-insensitive regex for multiple fields
-      // Define the search condition with case-insensitive regex for multiple fields
-    const searchConditions = {
-      $or: [
-        { email: { $regex: searchQuery, $options: "i" } },
-        { firstName: { $regex: searchQuery, $options: "i" } },
-        { lastName: { $regex: searchQuery, $options: "i" } },
-        { mobile: { $regex: searchQuery, $options: "i" } }, // Adjust as per field type
-      ],
-    };
+      const searchConditions = {
+        $or: [
+          { email: { $regex: sanitizedQuery, $options: "i" } },
+          { firstName: { $regex: sanitizedQuery, $options: "i" } },
+          { lastName: { $regex: sanitizedQuery, $options: "i" } },
+          { mobile: { $regex: sanitizedQuery, $options: "i" } }, // Adjust as per field type
+        ],
+      };
   
       // Perform the query with pagination
       const skip = (pageNumber - 1) * limitNumber;
@@ -104,7 +108,7 @@ const userController = {
         currentPage: pageNumber,
       });
     } catch (error) {
-      console.error("Error searching users:", error);
+      logger.error(`Error searching users: ${error.message} at ${new Date().toISOString()}`);
       return res.status(500).json({
         success: false,
         message: "An error occurred while searching for users.",
@@ -235,135 +239,50 @@ const userController = {
   },
 
   updateUser: async (req, res) => {
-    const userId = req.params.userId; // Retrieve userId from the URL parameter
-  
+    const userId = req.params.userId;
+    
+    // Security: IDOR & Privilege Escalation protection
+    if (req.user.role !== "admin" && String(req.user._id) !== String(userId)) {
+      logger.error(`IDOR attempt: User ${req.user._id} tried to update profile of ${userId} at ${new Date().toISOString()}`);
+      return res.status(403).json({ message: "Forbidden: You are not authorized to update this profile" });
+    }
+
+    // Whitelist Strategy: Extract only allowed fields
     const {
-      email,
-      password,
       firstName,
       lastName,
-      mobile,
-      countryCode,
-      company,
-      googleId,
-      telegramId,
-      linkedInId,
-      profilePicture,
-      credits, // Handle updates to credits
-      selectedPlan,
-      selectedStatus,
-      selectedBillingCycle,
-      isBlocked, // Update for blocking/unblocking the user
-      role, // Update user role if needed
+      bio,
+      phoneNumber
     } = req.body;
   
     try {
-      // Find the user by ID
-      const existingUser = await User.findById(userId);
-      if (!existingUser) {
+      const updateData = {};
+      if (firstName !== undefined) updateData.firstName = firstName;
+      if (lastName !== undefined) updateData.lastName = lastName;
+      if (bio !== undefined) updateData.bio = bio; 
+      if (phoneNumber !== undefined) updateData.mobile = phoneNumber; // map phoneNumber to mobile field 
+  
+      // Atomic Update logic using findByIdAndUpdate instead of .save() to prevent race conditions
+      const updatedUser = await User.findByIdAndUpdate(
+        userId,
+        { $set: updateData },
+        { new: true, runValidators: true }
+      ).populate("plan").populate("subscription").select("-password -__v");
+  
+      if (!updatedUser) {
+        logger.error(`Failed to update user: ${userId} not found`);
         return res.status(404).json({ message: "User not found" });
       }
   
-      // Check if the email is being updated and ensure it is unique
-      if (email && email !== existingUser.email) {
-        const emailExists = await User.findOne({ email });
-        if (emailExists) {
-          return res.status(400).json({ message: "Email already in use" });
-        }
-      }
-  
-      // Hash the password if provided
-      let updatedPassword = existingUser.password;
-      if (password) {
-        updatedPassword = await bcrypt.hash(password, 10);
-      }
-  
-// Only update plan if provided (avoid creating undefined plans)
-      let plan;
-      if (selectedPlan) {
-        plan = await Plan.findOne({ name: selectedPlan });
-        if (!plan) {
-          plan = new Plan({
-            name: selectedPlan,
-            description: req.body.planDescription || "Default Plan Description",
-            pricing: req.body.pricing || {},
-            duration: req.body.duration || "lifetime",
-            features: req.body.features || {},
-            status: req.body.planStatus || "active",
-            type: req.body.planType || "custom",
-            userId: userId,
-            recommended: req.body.recommended || false,
-          });
-          await plan.save();
-        }
-      }
+      logger.info(`User ${userId} updated successfully at ${new Date().toISOString()}`);
 
-      // Update all provided fields for the user
-      existingUser.email = email || existingUser.email;
-      existingUser.firstName = firstName || existingUser.firstName;
-      existingUser.lastName = lastName || existingUser.lastName;
-      existingUser.mobile = mobile || existingUser.mobile;
-      existingUser.countryCode = countryCode || existingUser.countryCode;
-      existingUser.company = company || existingUser.company;
-      existingUser.googleId = googleId || existingUser.googleId;
-      existingUser.telegramId = telegramId || existingUser.telegramId;
-      existingUser.linkedInId = linkedInId || existingUser.linkedInId;
-
-      // Explicitly allow empty string to clear profile picture
-      if (profilePicture !== undefined) {
-        existingUser.profilePicture = profilePicture;
-      }
-
-      existingUser.password = updatedPassword;
-
-      if (plan) {
-        existingUser.plan = plan._id;
-      }
-
-      existingUser.isBlocked = isBlocked !== undefined ? isBlocked : existingUser.isBlocked;
-      existingUser.role = role || existingUser.role;
-  
-      // Update credits if provided
-      if (credits) {
-        if (credits.emailCredits) {
-          existingUser.credits.emailCredits.current = credits.emailCredits.current || existingUser.credits.emailCredits.current;
-          existingUser.credits.emailCredits.max = credits.emailCredits.max || existingUser.credits.emailCredits.max;
-        }
-        if (credits.phoneCredits) {
-          existingUser.credits.phoneCredits.current = credits.phoneCredits.current || existingUser.credits.phoneCredits.current;
-          existingUser.credits.phoneCredits.max = credits.phoneCredits.max || existingUser.credits.phoneCredits.max;
-        }
-        if (credits.verificationCredits) {
-          existingUser.credits.verificationCredits.current = credits.verificationCredits.current || existingUser.credits.verificationCredits.current;
-          existingUser.credits.verificationCredits.max = credits.verificationCredits.max || existingUser.credits.verificationCredits.max;
-        }
-        if (credits.exportCredits) {
-          existingUser.credits.exportCredits.current = credits.exportCredits.current || existingUser.credits.exportCredits.current;
-          existingUser.credits.exportCredits.max = credits.exportCredits.max || existingUser.credits.exportCredits.max;
-        }
-      }
-  
-      // Save the updated user
-      await existingUser.save();
-  
-      // Update the subscription if it exists
-      const existingSubscription = await Subscription.findOne({ user: existingUser._id });
-      if (existingSubscription) {
-        if (plan) {
-          existingSubscription.plan = plan._id;
-        }
-        existingSubscription.status = selectedStatus || existingSubscription.status;
-        existingSubscription.billingCycle = selectedBillingCycle || existingSubscription.billingCycle;
-        await existingSubscription.save();
-      }
-  
       res.status(200).json({
         success: true,
         message: "User updated successfully",
-        user: existingUser,
+        user: updatedUser,
       });
     } catch (error) {
-      console.error("Error updating user:", error);
+      logger.error(`Error updating user ${userId}: ${error.message} at ${new Date().toISOString()}`);
       res.status(500).json({
         success: false,
         message: "Error updating user",
@@ -382,18 +301,25 @@ const userController = {
         return res.status(400).json({ message: "No file uploaded" });
       }
 
-      const user = await User.findById(userId);
+      // Save the relative URL to the profile picture
+      const profilePictureUrl = `/uploads/images/${file.filename}`;
+      
+      // Atomic update
+      const user = await User.findByIdAndUpdate(
+        userId,
+        { $set: { profilePicture: profilePictureUrl } },
+        { new: true }
+      ).select("-password -__v");
+
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
-
-      // Save the relative URL to the profile picture
-      user.profilePicture = `/uploads/images/${file.filename}`;
-      await user.save();
+      
+      logger.info(`Profile picture updated for user ${userId} at ${new Date().toISOString()}`);
 
       res.status(200).json({ success: true, message: "Profile picture updated", user });
     } catch (error) {
-      console.error("Error uploading profile picture:", error);
+      logger.error(`Error uploading profile picture for ${req.user._id}: ${error.message} at ${new Date().toISOString()}`);
       res.status(500).json({ success: false, message: "Failed to upload profile picture", error: error.message });
     }
   },

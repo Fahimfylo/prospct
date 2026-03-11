@@ -1,8 +1,9 @@
 import PropTypes from "prop-types";
 import { Image } from "lucide-react";
-import { useRef, useState } from "react";
+import { useRef, useState, useEffect } from "react";
 import { updateUserProfile, uploadProfilePicture } from "../../../api/mutation";
 import useStore from "../../../store/store";
+import API_CONFIG from "../../../utils/apiConstant";
 
 const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
   const { user, setUser } = useStore();
@@ -19,6 +20,22 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
   const [message, setMessage] = useState({ type: "", text: "" });
   const [loading, setLoading] = useState(false);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [imageError, setImageError] = useState(false);
+
+  useEffect(() => {
+    if (user?.profilePicture) {
+      setImageError(false); // Reset error state when a new URL arrives
+      //console.log(`[Profile Sync] New Image Detected: ${user.profilePicture}`);
+    }
+  }, [user?.profilePicture]);
+
+  const handleCancel = () => {
+    onInputChange({ target: { name: "firstName", value: user?.firstName || "" } });
+    onInputChange({ target: { name: "lastName", value: user?.lastName || "" } });
+    onInputChange({ target: { name: "email", value: user?.email || "" } });
+    onInputChange({ target: { name: "phoneNumber", value: user?.mobile || "" } });
+    setMessage({ type: "", text: "" });
+  };
 
   const handlePasswordChange = (e) => {
     const { name, value } = e.target;
@@ -115,12 +132,21 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
         return;
       }
 
-      await updateUserProfile(resolvedUserId, {
+      const payload = {
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
         mobile: formData.phoneNumber,
-      });
+        phoneNumber: formData.phoneNumber,
+        bio: formData.bio || "",
+      };
+
+      //console.log("[Profile Update] Initial State:", user);
+      //console.log("[Profile Update] Payload:", payload);
+
+      const res = await updateUserProfile(resolvedUserId, payload);
+      
+      //console.log("[Profile Update] Success:", res);
 
       setMessage({ type: "success", text: "Profile updated successfully" });
       
@@ -130,6 +156,7 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
         onSubmit(e);
       }
     } catch (error) {
+      //console.error("[Profile Update] Error:", error.response?.data || error);
       setMessage({ 
         type: "error", 
         text: error.response?.data?.message || "Error updating profile" 
@@ -155,11 +182,17 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
         <div className="px-4 py-6 border-t border-gray-300">
           <div className="flex items-center">
             <div>
-              {profilePicUrl ? (
+              {profilePicUrl && !imageError ? (
                 <img
-                  src={profilePicUrl}
+                  // Adding the timestamp forces the browser to bypass its cache for the new file
+                  // Prefix with API_ENDPOINT if profilePicUrl is a relative path
+                  src={`${profilePicUrl.startsWith('http') ? profilePicUrl : API_CONFIG.API_ENDPOINT + profilePicUrl}${profilePicUrl.includes('?') ? '&' : '?'}t=${new Date().getTime()}`}
                   alt="Profile"
                   className="w-20 h-20 rounded-full object-cover"
+                  onError={(e) => {
+                    //console.error("[Profile Sync] Image load failed for URL:", profilePicUrl.startsWith('http') ? profilePicUrl : API_CONFIG.API_ENDPOINT + profilePicUrl);
+                    setImageError(true);
+                  }}
                 />
               ) : (
                 <Image className="w-20 h-20 text-gray-200 rounded-full" />
@@ -267,13 +300,24 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
               />
             </div>
 
-            <button 
-              type="submit" 
-              disabled={loading}
-              className="h-10 mt-5 font-medium text-white transition duration-300 ease-in bg-blue-500 rounded w-28 hover:bg-blue-400 hover:ease-out disabled:bg-blue-300 disabled:cursor-not-allowed"
-            >
-              {loading ? "Saving..." : "Save"}
-            </button>
+            <div className="flex items-center gap-4 mt-5">
+              <button 
+                type="submit" 
+                disabled={loading}
+                className="h-10 font-medium text-white transition duration-300 ease-in bg-blue-500 rounded w-28 hover:bg-blue-400 hover:ease-out disabled:bg-blue-300 disabled:cursor-not-allowed"
+              >
+                {loading ? "Saving..." : "Save"}
+              </button>
+
+              <button 
+                type="button" 
+                onClick={handleCancel}
+                disabled={loading}
+                className="h-10 font-medium text-gray-700 transition duration-300 ease-in bg-gray-200 rounded px-6 hover:bg-gray-300 hover:ease-out disabled:bg-gray-100 disabled:cursor-not-allowed"
+              >
+                Cancel
+              </button>
+            </div>
           </div>
         </div>
       </form>
