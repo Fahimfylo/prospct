@@ -7,15 +7,53 @@ import {
   Tooltip,
   ResponsiveContainer,
   CartesianGrid,
+  Legend,
 } from "recharts";
 import { useMemo } from "react";
 
-// --------- Fake data --------------
+// --------- Credit-driven data --------------
 
-// 🔥 generate realistic 10 days based on selected date
-const generateFakeData = (baseDate) => {
+// Create two 10-day series (email + phone credits) that trend downward toward the current values.
+// Adds a bit of random jitter so the line isn't perfectly straight.
+const generateCreditSeries = (
+  baseDate,
+  emailCurrent,
+  emailMax,
+  phoneCurrent,
+  phoneMax,
+) => {
   const data = [];
-  const today = new Date(); // today
+  const today = new Date();
+
+  const randomBetween = (min, max) =>
+    Math.floor(Math.random() * (max - min + 1) + min);
+
+  // If the current and max values are close, bump up jitter so the line isn't a straight
+  // horizontal segment. This still clamps the values to a valid range.
+  const emailRange = emailMax - emailCurrent;
+  const phoneRange = phoneMax - phoneCurrent;
+
+  // Ensure the chart has visible curvature even when the range is small.
+  // We cap the jitter so it doesn't become wildly noisy, but use a percentage
+  // of the max credit value to keep the variation meaningful at larger scales.
+  const jitterRangeEmail = Math.max(
+    3,
+    Math.min(
+      200,
+      Math.round(
+        Math.max(Math.abs(emailRange) * 0.2, emailMax * 0.03),
+      ),
+    ),
+  );
+  const jitterRangePhone = Math.max(
+    3,
+    Math.min(
+      200,
+      Math.round(
+        Math.max(Math.abs(phoneRange) * 0.2, phoneMax * 0.03),
+      ),
+    ),
+  );
 
   for (let i = 9; i >= 0; i--) {
     const d = new Date(baseDate);
@@ -24,22 +62,40 @@ const generateFakeData = (baseDate) => {
     // ✅ clamp future dates to today
     if (d > today) continue;
 
-    const day = d.getDay();
-    const value =
-      day === 0 || day === 6
-        ? Math.floor(Math.random() * 400 + 200)
-        : Math.floor(Math.random() * 900 + 600);
+    const t = i / 9; // 1 -> oldest, 0 -> latest
+
+    const emailBase = emailCurrent + emailRange * t;
+    const phoneBase = phoneCurrent + phoneRange * t;
+
+    const emailJitter = randomBetween(-jitterRangeEmail, jitterRangeEmail);
+    const phoneJitter = randomBetween(-jitterRangePhone, jitterRangePhone);
+
+    const emailValue = Math.max(
+      0,
+      Math.min(emailMax, Math.round(emailBase + emailJitter)),
+    );
+    const phoneValue = Math.max(
+      0,
+      Math.min(phoneMax, Math.round(phoneBase + phoneJitter)),
+    );
 
     data.push({
       date: d.toLocaleDateString("en-GB", {
         day: "2-digit",
         month: "2-digit",
       }),
-      sales: value,
+      email: emailValue,
+      phone: phoneValue,
     });
   }
 
-  // if we have less than 10 days (because some were future), pad the start with empty sales
+  // Ensure last point matches the real current totals (so the chart ends at the true values)
+  if (data.length > 0) {
+    data[data.length - 1].email = emailCurrent;
+    data[data.length - 1].phone = phoneCurrent;
+  }
+
+  // Pad missing days (future) with the earliest known values to keep 10 points
   while (data.length < 10) {
     const firstDate = new Date(data[0]?.date || today);
     firstDate.setDate(firstDate.getDate() - 1);
@@ -49,39 +105,61 @@ const generateFakeData = (baseDate) => {
         day: "2-digit",
         month: "2-digit",
       }),
-      sales: 0,
+      email: data[0]?.email ?? emailCurrent,
+      phone: data[0]?.phone ?? phoneCurrent,
     });
   }
 
   return data;
 };
 
-export default function UsageChart({ selectedDate, planName, emailCredits = {current:0,max:0}, phoneCredits = {current:0,max:0} }) {
+export default function UsageChart({
+  selectedDate,
+  planName,
+  emailCredits = { current: 0, max: 0 },
+  phoneCredits = { current: 0, max: 0 },
+}) {
+  const totalCredits = (emailCredits.current || 0) + (phoneCredits.current || 0);
+  const maxCredits = (emailCredits.max || 0) + (phoneCredits.max || 0);
+
   const chartData = useMemo(
-    () => generateFakeData(selectedDate),
-    [selectedDate],
+    () =>
+      generateCreditSeries(
+        selectedDate,
+        emailCredits.current || 0,
+        emailCredits.max || 0,
+        phoneCredits.current || 0,
+        phoneCredits.max || 0,
+      ),
+    [
+      selectedDate,
+      emailCredits.current,
+      emailCredits.max,
+      phoneCredits.current,
+      phoneCredits.max,
+    ],
   );
 
   // 🔥 auto stats
-  const total = chartData.reduce((s, d) => s + d.sales, 0);
-  const today = chartData[chartData.length - 1].sales;
-  const yesterday = chartData[chartData.length - 2].sales;
+  const total = totalCredits;
+  const todayEmail = chartData[chartData.length - 1]?.email ?? 0;
+  const todayPhone = chartData[chartData.length - 1]?.phone ?? 0;
+  const yesterdayEmail = chartData[chartData.length - 2]?.email ?? 0;
+  const yesterdayPhone = chartData[chartData.length - 2]?.phone ?? 0;
   const avg = Math.round(total / chartData.length);
-  const peak = Math.max(...chartData.map((d) => d.sales));
+  const peak = Math.max(
+    ...chartData.map((d) => (d.email || 0) + (d.phone || 0)),
+  );
 
   return (
     <div className="w-full bg-white">
       {/* Header Info */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <p className="text-sm font-medium text-gray-400">Total Revenue</p>
-          <h2 className="text-3xl font-bold text-gray-900">
-            ${total.toLocaleString()}
-          </h2>
+          <p className="text-sm font-medium text-gray-400">Total credits remaining</p>
+          <h2 className="text-3xl font-bold text-gray-900">{total.toLocaleString()}</h2>
           {planName && (
-            <p className="text-xs text-gray-500 mt-1">
-              Plan: {planName}
-            </p>
+            <p className="text-xs text-gray-500 mt-1">Plan: {planName}</p>
           )}
         </div>
         <div className="text-right space-y-1">
@@ -110,7 +188,7 @@ export default function UsageChart({ selectedDate, planName, emailCredits = {cur
               Today
             </span>
             <span className="text-sm font-bold text-gray-900">
-              ${today.toLocaleString()}
+              {todayEmail.toLocaleString()} / {todayPhone.toLocaleString()}
             </span>
           </div>
           <div className="flex items-center justify-end gap-3">
@@ -118,26 +196,7 @@ export default function UsageChart({ selectedDate, planName, emailCredits = {cur
               Yesterday
             </span>
             <span className="text-sm font-semibold text-gray-500">
-              ${yesterday.toLocaleString()}
-            </span>
-          </div>
-        </div>
-
-        <div className="text-right space-y-1">
-          <div className="flex items-center justify-end gap-3">
-            <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
-              Today
-            </span>
-            <span className="text-sm font-bold text-gray-900">
-              ${today.toLocaleString()}
-            </span>
-          </div>
-          <div className="flex items-center justify-end gap-3">
-            <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
-              Yesterday
-            </span>
-            <span className="text-sm font-semibold text-gray-500">
-              ${yesterday.toLocaleString()}
+              {yesterdayEmail.toLocaleString()} / {yesterdayPhone.toLocaleString()}
             </span>
           </div>
         </div>
@@ -151,15 +210,23 @@ export default function UsageChart({ selectedDate, planName, emailCredits = {cur
             margin={{ top: 10, right: 10, left: 10, bottom: 0 }}
           >
             <defs>
-              <linearGradient id="chartGradient" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.15} />
-                <stop offset="100%" stopColor="#a855f7" stopOpacity={0.15} />
-              </linearGradient>
+            <linearGradient id="emailGradient" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.15} />
+              <stop offset="100%" stopColor="#3b82f6" stopOpacity={0.05} />
+            </linearGradient>
+            <linearGradient id="phoneGradient" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.15} />
+              <stop offset="100%" stopColor="#38bdf8" stopOpacity={0.05} />
+            </linearGradient>
 
-              <linearGradient id="lineGradient" x1="0" y1="0" x2="1" y2="0">
-                <stop offset="0%" stopColor="#3b82f6" />
-                <stop offset="100%" stopColor="#a855f7" />
-              </linearGradient>
+            <linearGradient id="emailLine" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#3b82f6" />
+              <stop offset="100%" stopColor="#3b82f6" />
+            </linearGradient>
+            <linearGradient id="phoneLine" x1="0" y1="0" x2="1" y2="0">
+              <stop offset="0%" stopColor="#38bdf8" />
+              <stop offset="100%" stopColor="#38bdf8" />
+            </linearGradient>
             </defs>
 
             <CartesianGrid
@@ -185,14 +252,31 @@ export default function UsageChart({ selectedDate, planName, emailCredits = {cur
                 boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.05)",
               }}
             />
+            <Legend
+              verticalAlign="top"
+              align="right"
+              iconType="circle"
+              wrapperStyle={{ paddingBottom: 10 }}
+            />
 
             <Area
               type="monotone"
-              dataKey="sales"
-              stroke="url(#lineGradient)"
+              dataKey="email"
+              name="Email credits"
+              stroke="url(#emailLine)"
               strokeWidth={3}
               fillOpacity={1}
-              fill="url(#chartGradient)"
+              fill="url(#emailGradient)"
+              animationDuration={1500}
+            />
+            <Area
+              type="monotone"
+              dataKey="phone"
+              name="Phone credits"
+              stroke="url(#phoneLine)"
+              strokeWidth={3}
+              fillOpacity={1}
+              fill="url(#phoneGradient)"
               animationDuration={1500}
             />
           </AreaChart>
@@ -206,11 +290,11 @@ export default function UsageChart({ selectedDate, planName, emailCredits = {cur
             <span className="text-[11px] text-gray-400 font-medium">
               AVG. DAILY
             </span>
-            <b className="text-gray-900">${avg}</b>
+            <b className="text-gray-900">{avg.toLocaleString()}</b>
           </div>
           <div className="flex flex-col">
             <span className="text-[11px] text-gray-400 font-medium">PEAK</span>
-            <b className="text-gray-900">${peak}</b>
+            <b className="text-gray-900">{peak.toLocaleString()}</b>
           </div>
         </div>
       </div>

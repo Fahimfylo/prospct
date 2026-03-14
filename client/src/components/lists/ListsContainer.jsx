@@ -6,7 +6,7 @@ import ExportContacts from "../contact/ExportContacts";
 import CreateNewContact from "../contact/CreateNewContact";
 import useStore from "../../store/store";
 
-function ListsContainer({ data, onDelete, onDeleteAll }) {
+function ListsContainer({ data, folders = [], showAddListButton = false, onOpenAddListModal, onDelete, onDeleteAll, onUpdate }) {
   const { user } = useStore();
 
   function formatDate(date) {
@@ -50,19 +50,27 @@ function ListsContainer({ data, onDelete, onDeleteAll }) {
           {data.length} list{data.length !== 1 ? "s" : ""}
         </div>
 
-        {data.length > 0 && (
-          <div className="flex gap-2">
+        <div className="flex gap-2">
+          {showAddListButton && (
+            <button
+              onClick={onOpenAddListModal}
+              className="px-3 py-1.5 text-sm bg-sky-600 font-semibold text-white rounded hover:bg-sky-700 transition"
+            >
+              Add list to folder
+            </button>
+          )}
+
+          {data.length > 0 && (
             <button
               onClick={handleDeleteAllLists}
               className="px-3 py-1.5 text-sm bg-red-500 font-semibold text-white rounded hover:bg-red-600 transition"
             >
               Delete all
             </button>
-          </div>
-        )}
+          )}
+        </div>
       </div>
 
-      {/* Table */}
       <div className="overflow-x-scroll">
         <table className="w-full bg-white border border-gray-300">
           <thead>
@@ -75,7 +83,6 @@ function ListsContainer({ data, onDelete, onDeleteAll }) {
               <th className="border w-[150px] py-3 px-4 text-start">
                 Last updated
               </th>
-              <th className="border w-[50px] py-3 px-4 text-start">Folder</th>
               <th className="border w-[150px] py-3 px-4 text-start">Owner</th>
               <th className="border w-[150px] py-3 px-4 text-start">
                 Created at
@@ -85,38 +92,47 @@ function ListsContainer({ data, onDelete, onDeleteAll }) {
           </thead>
 
           <tbody>
-            {data.map((list) => (
-              <tr key={list._id} className="hover:bg-gray-50">
-                <td className="text-center border">
-                  <input type="checkbox" />
-                </td>
-
-                <td className="px-4 py-3 border">{list.name}</td>
-
-                <td className="px-4 py-3 text-center border">3</td>
-
-                <td className="px-4 py-3 border">
-                  {formatDate(list.updatedAt)}
-                </td>
-
-                <td className="px-4 py-3 border">-</td>
-
-                <td className="px-4 py-3 border">{getOwnerName(list)}</td>
-
-                <td className="px-4 py-3 border">
-                  {formatDate(list.createdAt)}
-                </td>
-
-                <td className="px-4 py-3 border text-right">
-                  <button
-                    onClick={() => handleDeleteList(list._id)}
-                    className="text-red-500 hover:text-red-700 transition"
-                  >
-                    <Trash2 size={18} />
-                  </button>
+            {data.length === 0 ? (
+              <tr>
+                <td
+                  colSpan={7}
+                  className="text-center py-12 text-gray-500"
+                >
+                  No lists found.
                 </td>
               </tr>
-            ))}
+            ) : (
+              data.map((list) => (
+                <tr key={list._id} className="hover:bg-gray-50">
+                  <td className="text-center border">
+                    <input type="checkbox" />
+                  </td>
+
+                  <td className="px-4 py-3 border">{list.name}</td>
+
+                  <td className="px-4 py-3 text-center border">3</td>
+
+                  <td className="px-4 py-3 border">
+                    {formatDate(list.updatedAt)}
+                  </td>
+
+                  <td className="px-4 py-3 border">{getOwnerName(list)}</td>
+
+                  <td className="px-4 py-3 border">
+                    {formatDate(list.createdAt)}
+                  </td>
+
+                  <td className="px-4 py-3 border text-right">
+                    <button
+                      onClick={() => handleDeleteList(list._id)}
+                      className="text-red-500 hover:text-red-700 transition"
+                    >
+                      <Trash2 size={18} />
+                    </button>
+                  </td>
+                </tr>
+              ))
+            )}
           </tbody>
         </table>
       </div>

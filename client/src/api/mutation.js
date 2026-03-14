@@ -76,13 +76,18 @@ export const deductCredits = async ({ type, quantity }) => {
 const getAuthToken = () =>
   localStorage.getItem("accessToken") || Cookies.get("accessToken");
 
-export const saveList = async (listName, items = []) => {
+export const saveList = async (listName, items = [], folderId = null) => {
   try {
     const token = getAuthToken();
 
+    const payload = { list: { name: listName, items } };
+    if (folderId) {
+      payload.list.folderId = folderId;
+    }
+
     const response = await axios.post(
       `${BASE_URL}/api/list/add`,
-      { list: { name: listName, items } },
+      payload,
       {
         headers: {
           "Content-Type": "application/json",
@@ -98,6 +103,37 @@ export const saveList = async (listName, items = []) => {
     return response.data;
   } catch (error) {
     console.error("Error:", error);
+    throw error;
+  }
+};
+
+// Update a list (e.g. assign to a folder)
+export const updateList = async (listId, updates) => {
+  try {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new Error("Missing access token");
+    }
+
+    const response = await axios.patch(
+      `${BASE_URL}/api/list/${listId}`,
+      updates,
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      },
+    );
+
+    if (response.status !== 200) {
+      throw new Error("Failed to update list");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error updating list:", error);
     throw error;
   }
 };
@@ -125,6 +161,64 @@ export const deleteList = async (listId) => {
     return response.data;
   } catch (error) {
     console.error("Error deleting list:", error);
+    throw error;
+  }
+};
+
+// Create a folder
+export const createFolder = async (folderName) => {
+  try {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new Error("Missing access token");
+    }
+
+    const response = await axios.post(
+      `${BASE_URL}/api/list/folder`,
+      { name: folderName },
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      },
+    );
+
+    if (response.status !== 200) {
+      throw new Error("Failed to create folder");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error creating folder:", error);
+    throw error;
+  }
+};
+
+// Delete a folder by ID
+export const deleteFolder = async (folderId) => {
+  try {
+    const token = getAuthToken();
+
+    if (!token) {
+      throw new Error("Missing access token");
+    }
+
+    const response = await axios.delete(`${BASE_URL}/api/list/folder/${folderId}`, {
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    });
+
+    if (![200, 204].includes(response.status)) {
+      throw new Error("Failed to delete folder");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error deleting folder:", error);
     throw error;
   }
 };

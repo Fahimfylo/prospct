@@ -492,41 +492,78 @@ const searchController = {
         const batchT = Date.now();
         //console.log(`   [${requestId}] 📦 Batch #${batchNum} | ${hits.length} rows | ${memMB()}`);
 
-        for (const hit of hits) {
+        // Use the Mongo contacts collection (same source as the UI) so that exported fields match the app display
+        const batchIds = hits.map((hit) => hit._id);
+        const docs = await contacts_v5.find({ _id: { $in: batchIds } }).lean();
+        const docsById = new Map(docs.map((d) => [d._id, d]));
+        const hitSourcesById = new Map(
+          hits.map((h) => [h._id, h._source || {}]),
+        );
+
+        for (const id of batchIds) {
           if (clientGone) break;
-          const s = hit._source || {};
+          const doc = docsById.get(id);
+          const mongoSource = doc ? (doc._source || doc) : {};
+          const hitSource = hitSourcesById.get(id) || {};
+          const src = {
+            ...hitSource,
+            ...mongoSource,
+          };
 
           await writeRow({
-            "First Name": s.person_first_name || "N/A",
-            "Last Name": s.person_last_name || "N/A",
-            "Full Name": s.person_name || "N/A",
-            "Job Title": s.person_title || "N/A",
-            Seniority: s.seniority || "N/A",
-            Email: s.person_email || "N/A",
-            "Email Status": s.person_email_status_cd || "N/A",
-            "Direct Phone": s.person_phone || "N/A",
-            "Person LinkedIn": s.person_linkedin_url || "N/A",
-            "Person City": s.person_location_city || "N/A",
-            "Person State": s.person_location_state || "N/A",
-            "Person Country": s.person_location_country || "N/A",
-            Gender: s.gender || "N/A",
-            "Company Name": s.organization_name || "N/A",
-            "Company Website": s.organization_website_url || "N/A",
-            "Company LinkedIn": s.organization_linkedin_url || "N/A",
-            Industry: s.industry || "N/A",
-            "Sub-Industry": s.organization_industry || "N/A",
-            "Employee Count": s.organization_num_current_employees || "N/A",
+            "First Name":
+              src.person_first_name ||
+              (src.person_name ? src.person_name.split(" ")[0] : null) ||
+              "N/A",
+            "Last Name":
+              src.person_last_name ||
+              (src.person_name ? src.person_name.split(" ").slice(1).join(" ") : null) ||
+              "N/A",
+            "Full Name": src.person_name || "N/A",
+            "Job Title": src.person_title || "N/A",
+            Seniority: src.seniority || "N/A",
+            Email: src.person_email || "N/A",
+            "Email Status":
+              src.person_email_status ||
+              src.person_email_status_cd ||
+              src.person_email_status_code ||
+              "N/A",
+            "Direct Phone": src.person_phone || "N/A",
+            "Person LinkedIn": src.person_linkedin_url || "N/A",
+            "Person City": src.person_location_city || "N/A",
+            "Person State": src.person_location_state || "N/A",
+            "Person Country": src.person_location_country || "N/A",
+            Gender: src.gender || "N/A",
+            "Company Name": src.organization_name || "N/A",
+            "Company Website": src.organization_website_url || "N/A",
+            "Company LinkedIn":
+              src.organization_linkedin_numerical_urls?.[0] ||
+              src.organization_linkedin_url ||
+              "N/A",
+            "Company Facebook": src.organization_facebook_url || "N/A",
+            "Company Twitter": src.organization_twitter_url || "N/A",
+            Industry:
+              Array.isArray(src.organization_industries)
+                ? src.organization_industries.join(", ")
+                : src.organization_industries ||
+                  src.industry ||
+                  "N/A",
+            "Sub-Industry": src.organization_industry || "N/A",
+            Keywords: src.organization_relevant_keywords_str || "N/A",
+            "Employee Count": src.organization_num_current_employees || "N/A",
             "Revenue Range":
-              s.revenueRange || s.organization_revenue_range || "N/A",
-            "Company City": s.organization_location_city || "N/A",
-            "Company State": s.organization_location_state || "N/A",
-            "Company Country": s.organization_location_country || "N/A",
-            "Zip Code": s.organization_location_postal_code || "N/A",
-            "Founded Year": s.organization_founded_year || "N/A",
-            Technologies: Array.isArray(s.technologies)
-              ? s.technologies.join(", ")
-              : s.technologies || "N/A",
-            "Company Overview": s.organization_short_description || "N/A",
+              src.revenueRange ||
+              src.organization_revenue_range ||
+              "N/A",
+            "Company City": src.organization_location_city || "N/A",
+            "Company State": src.organization_location_state || "N/A",
+            "Company Country": src.organization_location_country || "N/A",
+            "Zip Code": src.organization_location_postal_code || "N/A",
+            "Founded Year": src.organization_founded_year || "N/A",
+            Technologies: Array.isArray(src.technologies)
+              ? src.technologies.join(", ")
+              : src.technologies || "N/A",
+            "Company Overview": src.organization_short_description || "N/A",
           });
         }
 

@@ -316,6 +316,10 @@ const useStore = create((set) => ({
   // Company page UI state
   companyFilter: "all",
   setCompanyFilter: (value) => set({ companyFilter: value }),
+  companySearchQuery: "",
+  setCompanySearchQuery: (value) => set({ companySearchQuery: value }),
+  companyListId: null,
+  setCompanyListId: (value) => set({ companyListId: value }),
 
   // Plans and Pricing States
   selectedPlan: null,

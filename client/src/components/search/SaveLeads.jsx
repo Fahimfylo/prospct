@@ -15,6 +15,7 @@ import { toast } from "react-toastify";
 import DropdownList from "./DropdownList";
 import useLists from "../../hooks/useList";
 import logger from "../../utils/logger";
+import API_CONFIG from "../../utils/apiConstant";
 
 export default function SaveLeads() {
   const {
@@ -29,6 +30,7 @@ export default function SaveLeads() {
   } = useStore();
   const { lists, refetch: refetchLists } = useLists();
   const queryClient = useQueryClient();
+  const BASE_URL = API_CONFIG.API_ENDPOINT;
 
   const [isAnimatedVisible, setIsAnimatedVisible] = useState(false);
   const [isCheckedVerifiedEmail, setIsCheckedVarifiedEmail] = useState(false);
@@ -139,7 +141,7 @@ export default function SaveLeads() {
 
             // Stream the CSV Securely from Backend
             const token = localStorage.getItem("accessToken");
-            const response = await fetch(`${import.meta.env.VITE_API_ENDPOINT}/api/search/export`, {
+            const response = await fetch(`${BASE_URL}/api/search/export`, {
               method: "POST",
               headers: {
                 "Content-Type": "application/json",
@@ -155,7 +157,14 @@ export default function SaveLeads() {
               if (response.status === 401) {
                 throw new Error("Session expired or invalid token. Please login again.");
               }
-              throw new Error(`Export failed: ${response.statusText}`);
+              let serverMsg = response.statusText;
+              try {
+                const errBody = await response.json();
+                serverMsg = errBody.message || errBody.error || serverMsg;
+              } catch (_) {
+                // Ignore non-JSON responses
+              }
+              throw new Error(`Export failed: ${serverMsg}`);
             }
 
             const blob = await response.blob();

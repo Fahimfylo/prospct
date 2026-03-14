@@ -23,7 +23,7 @@ function ListsHeader() {
         id="second-section-header"
         className="hidden text-xl font-semibold lg:flex"
       >
-        All Contacts
+        All Lists
       </div>
       <div className="flex mx-3">
         

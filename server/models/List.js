@@ -25,6 +25,12 @@ const ListSchema = new mongoose.Schema(
         ref: "SavedContacts",
       },
     ],
+    // Optional folder this list belongs to
+    folderId: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Folder",
+      default: null,
+    },
   },
   { timestamps: true }
 );

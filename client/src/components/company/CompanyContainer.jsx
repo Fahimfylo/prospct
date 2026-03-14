@@ -1,8 +1,8 @@
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import { useQuery } from "@tanstack/react-query";
-import ListsPagination from "./CompanyPagination";
+import Pagination from "../search/Pagination";
 import EditColumns from "../contact/EditColumns";
 import CreateNewProperty from "../contact/CreateNewProperty";
 import ExportContacts from "../contact/ExportContacts";
@@ -12,16 +12,50 @@ import useStore from "../../store/store";
 import { formatContact } from "../../utils/contactFormatter";
 
 function CompanyContainer() {
-  const { companyFilter } = useStore();
-  const [page, setPage] = useState(1);
-  const perPage = 10;
+  const { companyFilter, companySearchQuery, companyListId, filters, setFilters } = useStore();
+
+  const page = filters.currentPage || 1;
+  const perPage = filters.limit || 25;
 
   const BASE_URL = API_CONFIG.API_ENDPOINT;
 
   const { data: response, isLoading, error } = useQuery({
-    queryKey: ["savedCompanies"],
+    queryKey: [
+      "companies",
+      companyFilter,
+      companySearchQuery,
+      companyListId,
+      filters.currentPage,
+      filters.limit,
+    ],
     queryFn: async () => {
       const token = localStorage.getItem("accessToken") || Cookies.get("accessToken");
+
+      // "All companies" should query the full dataset (not just saved items).
+      // "My companies" and related filters continue to work against saved items.
+      if (companyFilter === "all") {
+        const res = await axios.post(
+          `${BASE_URL}/api/search`,
+          {
+            filters: {
+              currentPage: filters.currentPage || 1,
+              limit: filters.limit || 25,
+            },
+          },
+          {
+            headers: {
+              Authorization: `Bearer ${token}`,
+            },
+          },
+        );
+
+        if (res.status !== 200) {
+          throw new Error("Failed to fetch companies");
+        }
+
+        return res.data;
+      }
+
       const res = await axios.get(`${BASE_URL}/api/saved/list`, {
         headers: {
           Authorization: `Bearer ${token}`,
@@ -43,6 +77,13 @@ function CompanyContainer() {
 
   const savedItems = useMemo(() => {
     if (!response) return [];
+
+    // Search endpoint returns { results, counts, page }
+    if (response.results && Array.isArray(response.results)) {
+      return response.results;
+    }
+
+    // Saved list endpoint may return array or { data: [...] }
     if (Array.isArray(response)) return response;
     if (Array.isArray(response.data)) return response.data;
     return [];
@@ -55,8 +96,18 @@ function CompanyContainer() {
         const formatted = raw ? formatContact(raw) : null;
         if (!formatted) return null;
 
+        const listIdsRaw =
+          saved?.listIds ||
+          (saved?.listId ? [saved.listId] : []) ||
+          (Array.isArray(saved?.list) ? saved.list : saved?.list ? [saved.list] : []);
+        const listIds = Array.isArray(listIdsRaw)
+          ? listIdsRaw.map((id) => String(id))
+          : [];
+
         return {
           ...formatted,
+          is_saved: companyFilter === "all" ? Boolean(saved?.is_saved) : true,
+          listIds,
           createdAt: saved.createdAt || saved.updatedAt || null,
           source:
             raw._index ||
@@ -71,21 +122,74 @@ function CompanyContainer() {
   }, [savedItems]);
 
   const filteredCompanies = useMemo(() => {
-    if (!companyFilter || companyFilter === "all") return formattedCompanies;
-    return formattedCompanies.filter(
-      (c) => c.company?.toLowerCase() === companyFilter.toLowerCase(),
-    );
-  }, [formattedCompanies, companyFilter]);
+    if (!companyFilter) return formattedCompanies;
 
-  const totalPages = Math.max(1, Math.ceil(filteredCompanies.length / perPage));
-  const paginatedCompanies = filteredCompanies.slice(
-    (page - 1) * perPage,
-    page * perPage,
-  );
+    if (companyFilter === "list" && companyListId) {
+      return formattedCompanies.filter((company) =>
+        (company.listIds || []).includes(String(companyListId)),
+      );
+    }
+
+    return formattedCompanies.filter((company) => {
+      switch (companyFilter) {
+        case "all":
+          return true;
+        case "my":
+          return company.is_saved;
+        case "custom": {
+          if (!companySearchQuery?.trim()) return true;
+
+          const raw = companySearchQuery.trim();
+          const [field, ...rest] = raw.split(":");
+          const value = rest.join(":").trim().toLowerCase();
+
+          if (!field || !value) return true;
+
+          const fieldValue = (() => {
+            switch (field?.toLowerCase()) {
+              case "domain":
+                return company.organizationWebsite;
+              case "industry":
+                return company.industry;
+              case "location":
+                return company.location;
+              case "name":
+              default:
+                return company.company;
+            }
+          })();
+
+          return String(fieldValue || "").toLowerCase().includes(value);
+        }
+        default:
+          return true;
+      }
+    });
+  }, [formattedCompanies, companyFilter, companySearchQuery, companyListId]);
+
+  const totalItems = response?.counts?.total ?? filteredCompanies.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+
+  // For "all companies" we rely on backend pagination. For saved items we paginate locally.
+  const paginatedCompanies =
+    companyFilter === "all"
+      ? filteredCompanies
+      : filteredCompanies.slice((page - 1) * perPage, page * perPage);
 
   useEffect(() => {
-    setPage(1);
-  }, [companyFilter]);
+    // Reset to first page when any filter changes.
+    setFilters("currentPage", 1);
+  }, [companyFilter, companySearchQuery, companyListId, setFilters]);
+
+  const paginationData = useMemo(() => {
+    const savedCount = filteredCompanies.filter((c) => c.is_saved).length;
+    const newCount = Math.max(0, totalItems - savedCount);
+    return {
+      total: totalItems,
+      saved: savedCount,
+      new: newCount,
+    };
+  }, [filteredCompanies, totalItems]);
 
   return (
     <div className="mx-4 w-full py-4 h-[100%] overflow-y-hidden">
@@ -164,7 +268,7 @@ function CompanyContainer() {
           </tbody>
         </table>
       </div>
-      <ListsPagination totalPages={totalPages} currentPage={page} onPageChange={setPage} />
+      <Pagination data={paginationData} />
       <EditColumns />
       <CreateNewProperty />
       <ExportContacts />

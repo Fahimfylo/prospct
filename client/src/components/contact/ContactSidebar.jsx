@@ -21,6 +21,7 @@ function ContactSidebar() {
     setContactListId,
   } = useStore();
   const [isFilterOpen, setIsFilterOpen] = useState(false);
+  const [filterField, setFilterField] = useState("name");
   const [filterValue, setFilterValue] = useState("");
   const [isListsOpen, setIsListsOpen] = useState(false);
   const [lists, setLists] = useState([]);
@@ -57,10 +58,22 @@ function ContactSidebar() {
     setIsListsOpen(false);
   };
 
-  const applySearchFilter = (value) => {
+  const applySearchFilter = (field, value) => {
+    const trimmedValue = value?.trim();
+
+    // If no value supplied, reset to show all contacts (same as current behavior).
+    if (!trimmedValue) {
+      setContactFilter("all");
+      setContactSearchQuery("");
+      setFilterValue("");
+      return;
+    }
+
     setContactFilter("custom");
-    setContactSearchQuery(value);
     setContactListId(null);
+
+    const query = `${field}:${trimmedValue}`;
+    setContactSearchQuery(query);
     setFilterValue(value);
   };
 
@@ -100,47 +113,67 @@ function ContactSidebar() {
                 : "hover:bg-sky-100 hover:text-sky-400")
             }
             onClick={() => {
-              setIsFilterOpen((prev) => !prev);
+              const nextOpen = !isFilterOpen;
+              setIsFilterOpen(nextOpen);
               setIsListsOpen(false);
-              selectFilter("custom");
+              if (nextOpen) {
+                setContactFilter("custom");
+              }
             }}
           >
             Filter
           </div>
           {isFilterOpen && (
             <div className="mt-2 p-3 border border-gray-200 rounded-sm bg-white">
+              <div className="flex justify-between items-center mb-2">
+                <span
+                  className="text-xs font-medium cursor-pointer clear-filters hover:text-blue-500 hover:underline"
+                  onClick={() => {
+                    setContactFilter("all");
+                    setContactSearchQuery("");
+                    setContactListId(null);
+                    setFilterValue("");
+                  }}
+                >
+                  Clear filter
+                  {(contactFilter === "custom" && filterValue?.trim()) && (
+                    <span className="ml-1 filter-count">(1)</span>
+                  )}
+                </span>
+              </div>
+
+              <div className="flex gap-2 mb-2">
+                <select
+                  value={filterField}
+                  onChange={(e) => setFilterField(e.target.value)}
+                  className="flex-1 rounded border border-gray-300 px-3 py-2 text-sm focus:border-sky-500 focus:ring-2 focus:ring-sky-200 outline-none"
+                >
+                  <option value="name">Name</option>
+                  <option value="email">Email</option>
+                  <option value="title">Job Title</option>
+                  <option value="company">Company</option>
+                  <option value="location">Location</option>
+                </select>
+                <button
+                  type="button"
+                  onClick={() => applySearchFilter(filterField, filterValue)}
+                  className="px-4 py-2 text-sm font-semibold text-white bg-sky-600 rounded hover:bg-sky-700"
+                >
+                  Apply
+                </button>
+              </div>
               <input
                 value={filterValue}
                 onChange={(e) => setFilterValue(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") applySearchFilter(filterValue);
+                  if (e.key === "Enter") applySearchFilter(filterField, filterValue);
                 }}
                 className="w-full py-2 px-3 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-sky-500"
-                placeholder="Search name or email..."
+                placeholder="Enter filter value..."
               />
-              <button
-                type="button"
-                onClick={() => applySearchFilter(filterValue)}
-                className="mt-2 w-full py-2 text-sm font-semibold text-white bg-sky-600 rounded hover:bg-sky-700"
-              >
-                Apply
-              </button>
             </div>
           )}
 
-          <div
-            className="font-semibold hover:bg-sky-100 hover:text-sky-400 transition-colors duration-300 py-2 px-3 rounded-sm cursor-pointer"
-            onClick={() => {
-              const value = window.prompt(
-                "Enter a filter keyword (name or email):",
-              );
-              if (value && value.trim()) {
-                applySearchFilter(value.trim());
-              }
-            }}
-          >
-            Add filter
-          </div>
         </div>
         <div className="mt-4">
           <div

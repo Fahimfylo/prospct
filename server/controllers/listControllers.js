@@ -23,6 +23,7 @@ const listController = {
         name: list.name,
         slug,
         items: Array.isArray(list.items) ? list.items : [],
+        folderId: list.folderId || null,
       });
       await newList.save();
       console.log("[listControllers.addList] created list", {
@@ -62,19 +63,51 @@ const listController = {
     }
   },
 
-  //get lists of a user
+  // Get lists of a user (optionally filtered by folder)
   getListByUserId: async (req, res) => {
     const userId = req.user.userId;
+    const { folderId } = req.query;
+
     try {
-      // Populate user information so the client can display the owner
-      const lists = await List.find({ userId }).populate(
-        "userId",
-        "username firstName lastName email"
-      );
+      const filter = { userId };
+      if (folderId) {
+        filter.folderId = folderId;
+      }
+
+      // Populate user and folder so the client can display owners and folder name
+      const lists = await List.find(filter)
+        .populate("userId", "username firstName lastName email")
+        .populate("folderId", "name");
 
       res.status(200).json(lists);
     } catch (err) {
       res.status(500).json(err);
+    }
+  },
+
+  updateList: async (req, res) => {
+    const userId = req.user.userId;
+    const { id } = req.params;
+    const { folderId } = req.body;
+
+    try {
+      const list = await List.findOne({ _id: id, userId });
+      if (!list) {
+        return res.status(404).json({ message: "List not found" });
+      }
+
+      // Allow unassigning folder by passing null/empty string
+      list.folderId = folderId || null;
+      await list.save();
+
+      const populatedList = await List.findById(id)
+        .populate("userId", "username firstName lastName email")
+        .populate("folderId", "name");
+
+      return res.status(200).json({ message: "List updated", list: populatedList });
+    } catch (error) {
+      console.error("Error updating list:", error);
+      return res.status(500).json({ message: "Internal server error" });
     }
   },
 

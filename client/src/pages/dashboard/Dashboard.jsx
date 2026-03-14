@@ -174,7 +174,9 @@ const Dashboard = () => {
     // Clear any other filters and apply the selected list as a filter
     if (resetFilters) resetFilters();
     setFilters("list", listName);
-    navigate(`/search?list=${encodeURIComponent(listName)}`);
+
+    // Redirect to the lists page (matches the "View all lists" link behavior)
+    navigate("/lists");
   };
 
   const fetchTeams = async () => {

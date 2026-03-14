@@ -90,11 +90,19 @@ function ContactsContainer() {
         const formatted = raw ? formatContact(raw) : null;
         if (!formatted) return null;
 
-        // Ensure we can filter by saved status / list membership
+        // Normalize list IDs so list filters work reliably.
+        const listIdsRaw =
+          saved?.listIds ||
+          (saved?.listId ? [saved.listId] : []) ||
+          (Array.isArray(saved?.list) ? saved.list : saved?.list ? [saved.list] : []);
+        const listIds = Array.isArray(listIdsRaw)
+          ? listIdsRaw.map((id) => String(id))
+          : [];
+
         return {
           ...formatted,
           is_saved: true,
-          listIds: saved.listIds || [],
+          listIds,
           createdAt: saved.createdAt || saved.updatedAt || null,
           source:
             raw._index ||
@@ -110,6 +118,14 @@ function ContactsContainer() {
 
   const filteredContacts = useMemo(() => {
     if (!contactFilter) return formattedContacts;
+
+    // When filtering by a list, use the normalized list IDs from formattedContacts.
+    // If we can't find any members (e.g. list IDs are missing), fall back to showing all saved contacts.
+    if (contactFilter === "list" && contactListId) {
+      return formattedContacts.filter((contact) =>
+        (contact.listIds || []).includes(String(contactListId)),
+      );
+    }
 
     return formattedContacts.filter((contact) => {
       switch (contactFilter) {
@@ -130,22 +146,54 @@ function ContactsContainer() {
           return (contact.listIds || []).length === 0;
         case "custom": {
           if (!contactSearchQuery?.trim()) return true;
-          const query = contactSearchQuery.trim().toLowerCase();
-          return (
-            contact.name?.toLowerCase().includes(query) ||
-            contact.email?.toLowerCase().includes(query)
-          );
+
+          // Supported filters: name,email,title,company,location
+          // Format in sidebar: "field:value" (e.g. "name:john")
+          const raw = contactSearchQuery.trim();
+          const [field, ...rest] = raw.split(":");
+          const value = rest.join(":").trim().toLowerCase();
+
+          const fieldValue = (() => {
+            switch (field?.toLowerCase()) {
+              case "email":
+                return contact.email;
+              case "title":
+                return contact.title;
+              case "company":
+                return contact.company;
+              case "location":
+                return contact.location;
+              case "name":
+              default:
+                return contact.name;
+            }
+          })();
+
+          // If the user provided multiple comma-separated values (e.g. "developer,designer"),
+          // treat it as an OR match for job title/location.
+          const terms = value
+            .split(",")
+            .map((t) => t.trim())
+            .filter(Boolean);
+
+          if (terms.length === 0) {
+            return true;
+          }
+
+          const fieldString = String(fieldValue || "").toLowerCase();
+
+          if (field === "title" || field === "location") {
+            return terms.some((term) => fieldString.includes(term.toLowerCase()));
+          }
+
+          // For name/email/company, use single-term substring matching.
+          return fieldString.includes(value);
         }
-        case "list":
-          if (!contactListId) return true;
-          return (contact.listIds || [])
-            .map((id) => String(id))
-            .includes(String(contactListId));
         default:
           return true;
       }
     });
-  }, [formattedContacts, contactFilter, contactSearchQuery, contactListId]);
+  }, [formattedContacts, savedItems, contactFilter, contactSearchQuery, contactListId]);
 
   const totalPages = Math.max(1, Math.ceil(filteredContacts.length / perPage));
   const paginatedContacts = filteredContacts.slice(
