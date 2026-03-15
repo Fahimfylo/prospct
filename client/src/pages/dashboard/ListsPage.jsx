@@ -9,6 +9,7 @@ import ListsSidebar from "../../components/lists/ListsSidebar";
 import ListsContainer from "../../components/lists/ListsContainer";
 import AddListToFolderModal from "../../components/lists/AddListToFolderModal";
 import CreateFolderModal from "../../components/lists/CreateFolderModal";
+import CreateListModal from "../../components/lists/CreateListModal";
 import MainLayout from "../../components/layout/MainLayout";
 import { useEffect, useState } from "react";
 
@@ -21,6 +22,7 @@ function ListsPage() {
   const [selectedFolderId, setSelectedFolderId] = useState(null);
   const [isCreateFolderModalOpen, setIsCreateFolderModalOpen] = useState(false);
   const [isAddListModalOpen, setIsAddListModalOpen] = useState(false);
+  const [isCreateListModalOpen, setIsCreateListModalOpen] = useState(false);
 
   const fetchLists = async (folderId = null) => {
     try {
@@ -175,6 +177,32 @@ function ListsPage() {
   const handleOpenAddListModal = async () => {
     await fetchAllLists();
     setIsAddListModalOpen(true);
+  };
+
+  const handleOpenCreateListModal = () => {
+    setIsCreateListModalOpen(true);
+  };
+
+  const handleCloseCreateListModal = () => {
+    setIsCreateListModalOpen(false);
+  };
+
+  const handleCreateList = async (listName) => {
+    try {
+      await saveList(listName);
+      toast.success("List created");
+      await fetchLists(selectedFolderId);
+      await fetchAllLists();
+      setIsCreateListModalOpen(false);
+    } catch (err) {
+      console.error("Failed to create list:", err);
+      const message =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        err.message ||
+        "Unable to create list";
+      toast.error(message);
+    }
   };
 
   // CLOSE MODAL
@@ -338,6 +366,7 @@ function ListsPage() {
           <ListsSidebar
             folders={folders}
             selectedFolderId={selectedFolderId}
+            hasAnyData={allLists.length > 0}
             onSelectFolder={setSelectedFolderId}
             onOpenCreateFolder={handleOpenCreateFolderModal}
             onDeleteFolder={handleDeleteFolder}
@@ -346,8 +375,12 @@ function ListsPage() {
           <ListsContainer
             data={lists}
             folders={folders}
+            selectedFolderId={selectedFolderId}
             showAddListButton={!!selectedFolderId}
+            hasAnyData={allLists.length > 0}
             onOpenAddListModal={handleOpenAddListModal}
+            onOpenCreateList={handleOpenCreateListModal}
+            onOpenCreateFolder={handleOpenCreateFolderModal}
             onUpdate={handleUpdateList}
             onDelete={handleDeleteList}
             onDeleteAll={handleDeleteAll}
@@ -357,6 +390,12 @@ function ListsPage() {
             isOpen={isCreateFolderModalOpen}
             onClose={handleCloseCreateFolderModal}
             onCreate={handleCreateFolder}
+          />
+
+          <CreateListModal
+            isOpen={isCreateListModalOpen}
+            onClose={handleCloseCreateListModal}
+            onCreate={handleCreateList}
           />
 
           <AddListToFolderModal

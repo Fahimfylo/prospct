@@ -51,6 +51,18 @@ export default function PackageSection({
     }
   }
 
+  const rawMinPrice = Math.min(
+    pricing?.monthly?.price ?? Infinity,
+    pricing?.yearly?.price ?? Infinity,
+  );
+  const rawMaxPrice = Math.max(
+    pricing?.monthly?.price ?? 0,
+    pricing?.yearly?.price ?? 0,
+  );
+
+  const minPrice = Number.isFinite(rawMinPrice) ? rawMinPrice : 0;
+  const maxPrice = Number.isFinite(rawMaxPrice) ? rawMaxPrice : 0;
+
   return (
     <div
       onClick={onClick}
@@ -64,6 +76,10 @@ export default function PackageSection({
       <h2 className="text-blue-600 font-semibold text-xl mb-2 text-left uppercase tracking-tight">
         {name}
       </h2>
+
+      <p className="text-sm font-medium mb-3 text-gray-500">
+        Price range: ${minPrice.toFixed(2)} - ${maxPrice.toFixed(2)}
+      </p>
 
       <div className="flex items-baseline gap-1 mb-4 text-left">
         <span className="text-4xl font-bold text-gray-900">

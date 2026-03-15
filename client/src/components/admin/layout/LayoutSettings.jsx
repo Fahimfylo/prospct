@@ -33,21 +33,14 @@ export default function LayoutSettings() {
       return;
     }
     try {
-      console.log(
-        "Fetching layout order from:",
-        `${BASE_URL}/api/admin/settings`,
-      );
       const res = await axios.get(`${BASE_URL}/api/admin/settings`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      console.log("Server returned settings:", res.data);
       const settingOrder = res.data.paymentCardOrder || [];
-      console.log("Current payment card order from DB:", settingOrder);
       // build full item list preserving order
       const ordered = settingOrder
         .map((title) => {
           const found = DEFAULT_METHODS.find((m) => m.title === title);
-          console.log(`Mapping saved order "${title}" ->`, found);
           return found;
         })
         .filter(Boolean);
@@ -55,14 +48,8 @@ export default function LayoutSettings() {
       const rest = DEFAULT_METHODS.filter(
         (m) => !settingOrder.includes(m.title),
       );
-      console.log("Final layout order state:", [...ordered, ...rest]);
       setOrder([...ordered, ...rest]);
     } catch (err) {
-      console.error(
-        "Failed to load layout order:",
-        err.message,
-        err.response?.data,
-      );
       toast.error("Could not load payment layout");
     } finally {
       setLoading(false);

@@ -57,6 +57,7 @@ import ViewTransactions from "./components/admin/transactions/ViewTransactions";
 import AddTransaction from "./components/admin/transactions/AddTransaction";
 import UpdateTransaction from "./components/admin/transactions/UpdateTransaction";
 import AdminSettings from "./components/admin/settings/settings";
+import LayoutSettings from "./components/admin/layout/LayoutSettings";
 import RecentSearchesPage from "./pages/dashboard/RecentSearchesPage";
 import SavedSearchesPage from "./pages/dashboard/SavedSearchesPage";
 
@@ -137,6 +138,7 @@ function App() {
                 <Route path="/admin/admins" element={<ViewAdmins />} />
                 <Route path="/admin/admins/add" element={<AddAdmin />} />
                 <Route path="/admin/settings" element={<AdminSettings />} />
+                <Route path="/admin/layout" element={<LayoutSettings />} />
 
                 <Route
                   path="/admin/update-admin/:userId"

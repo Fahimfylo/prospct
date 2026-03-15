@@ -32,6 +32,20 @@ export default function BillingPage() {
 
   const BASE_URL = API_CONFIG.API_ENDPOINT;
 
+  const sortPlansByMinPrice = (plansList) => {
+    return [...plansList].sort((a, b) => {
+      const aMin = Math.min(
+        a.pricing?.monthly?.price ?? Infinity,
+        a.pricing?.yearly?.price ?? Infinity,
+      );
+      const bMin = Math.min(
+        b.pricing?.monthly?.price ?? Infinity,
+        b.pricing?.yearly?.price ?? Infinity,
+      );
+      return aMin - bMin;
+    });
+  };
+
   // Fetch plans only ONCE on component mount
   useEffect(() => {
     const fetchPlans = async () => {
@@ -45,10 +59,11 @@ export default function BillingPage() {
         });
 
         const fetchedPlans = response.data.plans || [];
-        setPlans(fetchedPlans);
+        const sortedPlans = sortPlansByMinPrice(fetchedPlans);
+        setPlans(sortedPlans);
 
-        if (fetchedPlans.length > 0) {
-          const firstPlan = fetchedPlans[0];
+        if (sortedPlans.length > 0) {
+          const firstPlan = sortedPlans[0];
           setSelectedPlan(firstPlan);
           // Initial price setting (defaults to monthly)
           setPayableAmount(firstPlan.pricing.monthly.price);
