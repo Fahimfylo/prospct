@@ -29,6 +29,7 @@ const transactionRoutes = require("./routes/transactionRoutes");
 const dataRoutes = require("./routes/dataRoutes");
 const apiHealthRoutes = require("./routes/apiHealthRoutes");
 const teamRoutes = require("./routes/teamRoutes"); // ✅ NEW
+const importRoutes = require("./routes/importRoutes");
 
 const app = express();
 const PORT = 4000;
@@ -88,6 +89,7 @@ app.use("/api/subscriptions", subscriptionRoutes);
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/data", dataRoutes);
 app.use("/api/team", teamRoutes); 
+app.use("/api/import", importRoutes);
 
 /* -------------------- Root -------------------- */
 app.get("/", (req, res) => res.send("Server is working fine."));

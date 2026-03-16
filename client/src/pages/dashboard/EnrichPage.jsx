@@ -1,16 +1,115 @@
-import { useState } from "react";
+import { useEffect, useState } from "react";
+import axios from "axios";
 import MainLayout from "../../components/layout/MainLayout";
 import { MdGroupAdd, MdEmail } from "react-icons/md";
 import { HiBuildingOffice2 } from "react-icons/hi2";
 import { HiLink } from "react-icons/hi";
 import EnrichProfile from "../../components/enrich/EnrichProfile";
+import API_CONFIG from "../../utils/apiConstant";
+import { formatContact } from "../../utils/contactFormatter";
 
 const EnrichPage = () => {
   const [activeTab, setActiveTab] = useState("lead");
+  const [leadName, setLeadName] = useState("");
+  const [leadDomain, setLeadDomain] = useState("");
+  const [companyName, setCompanyName] = useState("");
+  const [linkedinUrl, setLinkedinUrl] = useState("");
+  const [email, setEmail] = useState("");
 
-  const handleFindLead = async(e) =>{
-    
-  }
+  const [enrichedContact, setEnrichedContact] = useState(null);
+  const [isLoading, setIsLoading] = useState(false);
+  const [error, setError] = useState("");
+
+  const BASE_URL = API_CONFIG.API_ENDPOINT;
+
+  const clearResults = () => {
+    setEnrichedContact(null);
+    setError("");
+    setIsLoading(false);
+  };
+
+  useEffect(() => {
+    clearResults();
+  }, [activeTab]);
+
+  const performEnrichSearch = async (params) => {
+    setError("");
+    setIsLoading(true);
+    try {
+      const token = localStorage.getItem("accessToken");
+      const response = await axios.get(`${BASE_URL}/api/search/enrich/findleads`, {
+        params,
+        timeout: 15000,
+        headers: {
+          Authorization: token ? `Bearer ${token}` : "",
+        },
+      });
+
+      if (!response.data || !Array.isArray(response.data.results)) {
+        setError("Unexpected response from server");
+        setEnrichedContact(null);
+        return;
+      }
+
+      const first = response.data.results[0];
+      if (!first) {
+        setError("No results found.");
+        setEnrichedContact(null);
+        return;
+      }
+
+      setEnrichedContact(formatContact(first));
+    } catch (err) {
+      console.error("Enrich search error", err);
+      const message =
+        err.response?.data?.error ||
+        err.code === "ECONNABORTED"
+          ? "Request timed out. Please try again."
+          : err.message ||
+            "Something went wrong while searching";
+      setError(message);
+      setEnrichedContact(null);
+    } finally {
+      setIsLoading(false);
+    }
+  };
+
+  const handleFindLead = async (e) => {
+    e.preventDefault();
+    if (!leadName && !leadDomain) {
+      setError("Please provide a lead name or domain.");
+      return;
+    }
+
+    await performEnrichSearch({
+      name: leadName || undefined,
+      company: leadDomain || undefined,
+    });
+  };
+
+  const handleFindCompany = async () => {
+    if (!companyName) {
+      setError("Please provide a company name.");
+      return;
+    }
+    await performEnrichSearch({ company: companyName });
+  };
+
+  const handleFindLinkedIn = async () => {
+    if (!linkedinUrl) {
+      setError("Please provide a LinkedIn URL.");
+      return;
+    }
+    await performEnrichSearch({ linkedin: linkedinUrl });
+  };
+
+  const handleFindEmail = async () => {
+    if (!email) {
+      setError("Please provide an email address.");
+      return;
+    }
+    await performEnrichSearch({ email });
+  };
 
   return (
     <MainLayout>
@@ -99,10 +198,13 @@ const EnrichPage = () => {
           {activeTab === "lead" && (
             <form
               id="lead-form"
+              onSubmit={handleFindLead}
               className="items-center justify-between my-5 enrich-sec-form md:flex"
             >
               <input
                 className="box-border w-2/5 h-10 p-3 mr-2 border border-gray-300 rounded-sm lead-box"
+                value={leadName}
+                onChange={(e) => setLeadName(e.target.value)}
                 type="text"
                 name="name"
                 placeholder="Enter lead name"
@@ -112,6 +214,8 @@ const EnrichPage = () => {
               </span>
               <input
                 className="box-border w-2/5 h-10 p-3 mr-2 border border-gray-300 rounded-sm lead-box"
+                value={leadDomain}
+                onChange={(e) => setLeadDomain(e.target.value)}
                 type="text"
                 name="domain"
                 placeholder="Enter domain name"
@@ -131,11 +235,17 @@ const EnrichPage = () => {
             >
               <input
                 className="box-border w-full h-10 p-3 mr-2 border border-gray-300 rounded-md other-box"
+                value={companyName}
+                onChange={(e) => setCompanyName(e.target.value)}
                 type="text"
                 name="name"
                 placeholder="Enter company name"
               />
-              <button className="mt-2 text-white bg-blue-600 rounded-sm cursor-pointer lead-btn h-9 w-36 md:mt-0">
+              <button
+                type="button"
+                onClick={handleFindCompany}
+                className="mt-2 text-white bg-blue-600 rounded-sm cursor-pointer lead-btn h-9 w-36 md:mt-0"
+              >
                 Find Company
               </button>
             </div>
@@ -147,11 +257,17 @@ const EnrichPage = () => {
             >
               <input
                 className="box-border w-full h-10 p-3 mr-2 border border-gray-300 rounded-sm other-box"
+                value={linkedinUrl}
+                onChange={(e) => setLinkedinUrl(e.target.value)}
                 type="text"
                 name="name"
                 placeholder="Enter LinkedIn URL"
               />
-              <button className="mt-2 text-white bg-blue-600 rounded-sm cursor-pointer lead-btn h-9 w-28 md:mt-0">
+              <button
+                type="button"
+                onClick={handleFindLinkedIn}
+                className="mt-2 text-white bg-blue-600 rounded-sm cursor-pointer lead-btn h-9 w-28 md:mt-0"
+              >
                 Find URL
               </button>
             </div>
@@ -163,11 +279,17 @@ const EnrichPage = () => {
             >
               <input
                 className="box-border w-full h-10 p-3 mr-2 border border-gray-300 rounded-sm other-box"
+                value={email}
+                onChange={(e) => setEmail(e.target.value)}
                 type="text"
                 name="name"
                 placeholder="Enter email"
               />
-              <button className="mt-2 text-white bg-blue-600 rounded-sm cursor-pointer lead-btn h-9 w-28 md:mt-0">
+              <button
+                type="button"
+                onClick={handleFindEmail}
+                className="mt-2 text-white bg-blue-600 rounded-sm cursor-pointer lead-btn h-9 w-28 md:mt-0"
+              >
                 Find Email
               </button>
             </div>
@@ -179,7 +301,26 @@ const EnrichPage = () => {
       </div>
 
       <div className="flex w-full justify-center">
-        <EnrichProfile/>
+        <div className="w-full max-w-3xl">
+          {error && (
+            <div className="mb-4 p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded">
+              {error}
+            </div>
+          )}
+          {isLoading && (
+            <div className="mb-4 p-4 text-center text-sm text-gray-700 bg-gray-50 rounded">
+              Searching, please wait...
+            </div>
+          )}
+          {!isLoading && !enrichedContact && (
+            <div className="mb-4 p-4 text-center text-sm text-gray-600 bg-gray-50 rounded">
+              Enter a lookup value and click “Find” to see a lead profile.
+            </div>
+          )}
+          {enrichedContact && (
+            <EnrichProfile contact={enrichedContact} />
+          )}
+        </div>
       </div>
 
     </MainLayout>

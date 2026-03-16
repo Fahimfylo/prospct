@@ -22,6 +22,7 @@ function ContactsContainer() {
     checkedItems,
     toggleCheckedItems,
     toggleAllCheckedItems,
+    visibleColumns,
   } = useStore();
   const [page, setPage] = useState(1);
   const perPage = 10;
@@ -207,15 +208,23 @@ function ContactsContainer() {
     setPage(1);
   }, [contactFilter, contactSearchQuery, contactListId]);
 
-  const columns = [
-    "Name",
-    "Email",
-    "Job Title",
-    "Company",
-    "Location",
-    "Created at",
-    "Source",
-  ];
+  const baseColumns =
+    visibleColumns && visibleColumns.length
+      ? visibleColumns
+      : [
+          "Name",
+          "Email",
+          "Job Title",
+          "Company",
+          "Location",
+          "Phone",
+          "Employees",
+          "Industry",
+          "Keywords",
+        ];
+
+  const columns = [...baseColumns, "Created at", "Source"];
+
 
   const allChecked =
     paginatedContacts.length > 0 &&
@@ -377,12 +386,37 @@ function ContactsContainer() {
                             {contact.industry || "—"}
                           </td>
                         );
-                      case "Keywords":
+                      case "Keywords": {
+                        const rawKeywords = contact.keywords || "";
+                        const keywordString = Array.isArray(rawKeywords)
+                          ? rawKeywords.join(", ")
+                          : String(rawKeywords);
+                        const maxLength = 40;
+                        const truncated =
+                          keywordString.length > maxLength
+                            ? `${keywordString.slice(0, maxLength)}...`
+                            : keywordString;
+
                         return (
                           <td key={column} className="border w-80 py-2 px-4">
-                            {contact.keywords || "—"}
+                            <span
+                              className="block max-w-[260px] truncate cursor-pointer text-ellipsis"
+                              title={
+                                keywordString
+                                  ? `${keywordString} (click to view full)`
+                                  : "No keywords"
+                              }
+                              onClick={() => {
+                                if (keywordString.length > maxLength) {
+                                  window.alert(keywordString);
+                                }
+                              }}
+                            >
+                              {keywordString ? truncated : "—"}
+                            </span>
                           </td>
                         );
+                      }
                       default:
                         return (
                           <td key={column} className="border w-80 py-2 px-4">

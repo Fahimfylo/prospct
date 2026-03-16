@@ -1,16 +1,34 @@
 import { useEffect, useState } from "react";
 import { AlignJustify } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
-import { Link } from "react-router-dom";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import useStore from "../../store/store";
 import Profile from "../../components/common/header/Profile";
+import UsageChart from "../../components/common/header/Usage";
+import NotificationBar from "../../components/common/header/NotificationBar";
 import { getCurrentUser } from "../../api/mutation";
+import Integrations from "../../components/common/Integrations";
 
 function SettingsPage() {
   const [showMenu, setShowMenu] = useState(false);
+  const [activeTab, setActiveTab] = useState("basic");
   const { user, setUser } = useStore();
+  const location = useLocation();
+  const navigate = useNavigate();
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [error, setError] = useState("");
+
+  const isNotificationVisible = activeTab === "notifications";
+
+  const toggleNotificationBar = (value) => {
+    if (typeof value === "boolean" && value === false) {
+      navigate("/settings/basic");
+      return;
+    }
+
+    // If called without a boolean, simply navigate back to basic tab
+    navigate("/settings/basic");
+  };
 
   const [formData, setFormData] = useState({
     email: user?.email || "",
@@ -54,6 +72,15 @@ function SettingsPage() {
     }));
   };
 
+  const handleTabClick = (tab) => {
+    navigate(`/settings/${tab}`);
+  };
+
+  useEffect(() => {
+    const path = location.pathname.replace("/settings", "").replace(/^\//, "");
+    setActiveTab(path || "basic");
+  }, [location.pathname]);
+
   const handleSubmit = (e) => {
     e.preventDefault();
   };
@@ -78,7 +105,14 @@ function SettingsPage() {
 
           <div className="w-52">
             <div>
-              <div className="flex items-center px-3 text-sm font-semibold text-gray-700 rounded-sm cursor-pointer h-11 hover:bg-blue-100 hover:text-blue-400">
+              <div
+                className={`flex items-center px-3 text-sm font-semibold rounded-sm cursor-pointer h-11 ${
+                  activeTab === "basic"
+                    ? "bg-blue-100 text-blue-600"
+                    : "text-gray-700 hover:bg-blue-100 hover:text-blue-400"
+                }`}
+                onClick={() => handleTabClick("basic")}
+              >
                 Basic info
               </div>
 
@@ -89,19 +123,58 @@ function SettingsPage() {
                 Plan & Billings
               </Link>
 
-              <div className="px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold text-gray-700 hover:bg-blue-100 hover:text-blue-400">
+              <div
+                className={`px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold ${
+                  activeTab === "usage"
+                    ? "bg-blue-100 text-blue-600"
+                    : "text-gray-700 hover:bg-blue-100 hover:text-blue-400"
+                }`}
+                onClick={() => handleTabClick("usage")}
+              >
                 Usage
               </div>
 
-              <div className="px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold text-gray-700 hover:bg-blue-100 hover:text-blue-400">
+              <div
+                className={`px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold ${
+                  activeTab === "notifications"
+                    ? "bg-blue-100 text-blue-600"
+                    : "text-gray-700 hover:bg-blue-100 hover:text-blue-400"
+                }`}
+                onClick={() => handleTabClick("notifications")}
+              >
                 Notifications
               </div>
 
-              <div className="px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold text-gray-700 hover:bg-blue-100 hover:text-blue-400">
+              <div
+                className={`px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold ${
+                  activeTab === "api"
+                    ? "bg-blue-100 text-blue-600"
+                    : "text-gray-700 hover:bg-blue-100 hover:text-blue-400"
+                }`}
+                onClick={() => handleTabClick("api")}
+              >
                 API
               </div>
 
-              <div className="px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold text-gray-700 hover:bg-blue-100 hover:text-blue-400">
+              <div
+                className={`px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold ${
+                  activeTab === "integrations"
+                    ? "bg-blue-100 text-blue-600"
+                    : "text-gray-700 hover:bg-blue-100 hover:text-blue-400"
+                }`}
+                onClick={() => handleTabClick("integrations")}
+              >
+                Integrations
+              </div>
+
+              <div
+                className={`px-3 flex items-center h-11 text-sm cursor-pointer rounded-sm font-semibold ${
+                  activeTab === "teams"
+                    ? "bg-blue-100 text-blue-600"
+                    : "text-gray-700 hover:bg-blue-100 hover:text-blue-400"
+                }`}
+                onClick={() => handleTabClick("teams")}
+              >
                 Workspaces & Teams
               </div>
             </div>
@@ -117,12 +190,81 @@ function SettingsPage() {
                 <p className="text-sm text-red-700">{error}</p>
               </div>
             ) : (
-              <Profile
-                formData={formData}
-                onInputChange={handleInputChange}
-                onSubmit={handleSubmit}
-                userId={user?._id}
-              />
+              <div className="mt-6">
+                <div>
+                  {activeTab === "basic" && (
+                    <Profile
+                      formData={formData}
+                      onInputChange={handleInputChange}
+                      onSubmit={handleSubmit}
+                      userId={user?._id}
+                    />
+                  )}
+                </div>
+
+                <div className="m-5">
+                  {activeTab === "usage" && (
+                    <div className="bg-white border border-gray-200 rounded-lg p-6">
+                      <UsageChart
+                        selectedDate={new Date()}
+                        planName={user?.plan?.name ?? ""}
+                        emailCredits={
+                          user?.credits?.email || { current: 0, max: 0 }
+                        }
+                        phoneCredits={
+                          user?.credits?.phone || { current: 0, max: 0 }
+                        }
+                      />
+                    </div>
+                  )}
+                </div>
+
+                <div className="m-5">
+                  {activeTab === "notifications" && (
+                    <NotificationBar
+                      toggleNotificationBar={toggleNotificationBar}
+                      isNotificationVisible={isNotificationVisible}
+                      inline
+                    />
+                  )}
+                </div>
+
+                <div className="m-5">
+                  {activeTab === "api" && (
+                    <div className="bg-white border border-gray-200 rounded-lg p-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                        API
+                      </h3>
+                      <p className="text-sm text-gray-500 mb-4">
+                        Coming soon: API keys and integration settings will
+                        appear here.
+                      </p>
+                    </div>
+                  )}
+                </div>
+
+                <div className="m-5">
+                  {activeTab === "integrations" && (
+                    <div className="p-2">
+                      {/* Notice we removed the extra h3 here because it's in the screenshot headers */}
+                      <Integrations variant="settings" />
+                    </div>
+                  )}
+                </div>
+
+                <div className="m-5">
+                  {activeTab === "teams" && (
+                    <div className="bg-white border border-gray-200 rounded-lg p-6">
+                      <h3 className="text-lg font-semibold text-gray-900 mb-3">
+                        Workspaces &amp; Teams
+                      </h3>
+                      <p className="text-sm text-gray-500 mb-4">
+                        Coming soon: team management, roles, and permissions.
+                      </p>
+                    </div>
+                  )}
+                </div>
+              </div>
             )}
           </div>
         </div>

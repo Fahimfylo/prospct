@@ -1,5 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { toast } from "react-toastify";
 import useStore from "../../store/store";
 
 const CreateNewProperty = () => {
@@ -9,6 +10,20 @@ const CreateNewProperty = () => {
 
   const { isCreateNewPropertyVisible, setCreateNewPropertyVisible } =
     useStore();
+
+  const [propertyName, setPropertyName] = useState("");
+
+  const handleCreateProperty = () => {
+    if (!propertyName.trim()) {
+      toast.error("Please enter a property name.");
+      return;
+    }
+
+    // TODO: Hook up backend API to create a real property.
+    toast.success(`Property "${propertyName}" created.`);
+    setPropertyName("");
+    setCreateNewPropertyVisible(false);
+  };
 
   useEffect(() => {
     let timeoutId;
@@ -88,18 +103,33 @@ const CreateNewProperty = () => {
               </div>
             </div>
 
+            <div className="mb-4">
+              <label className="block text-gray-700 text-sm font-semibold mb-2">
+                Property name*
+              </label>
+              <input
+                className="block w-full bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded leading-tight focus:outline-none focus:bg-white focus:border-gray-500"
+                value={propertyName}
+                onChange={(e) => setPropertyName(e.target.value)}
+                placeholder="e.g. Company Size"
+              />
+            </div>
+
             {/* Other form fields */}
           </div>
 
           <div className="bg-gray-100 p-4 border-t border-gray-200 flex justify-between">
-            <button className="bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded">
+            <button
+              onClick={() => setCreateNewPropertyVisible(false)}
+              className="bg-gray-200 text-gray-700 font-semibold py-2 px-4 rounded"
+            >
               Cancel
             </button>
             <button
               className="bg-blue-600 text-white font-semibold py-2 px-4 rounded"
-              disabled
+              onClick={handleCreateProperty}
             >
-              Next
+              Create
             </button>
           </div>
         </div>

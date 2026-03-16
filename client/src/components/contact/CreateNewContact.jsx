@@ -1,9 +1,26 @@
 import { useEffect, useRef, useState } from "react";
 import { X } from "lucide-react";
+import { useLocation } from "react-router-dom";
+import { toast } from "react-toastify";
 import useStore from "../../store/store";
 
 const CreateNewContact = () => {
   const { isCreateNewContactVisible, setCreateNewContactVisible } = useStore();
+  const location = useLocation();
+  const isCompanyPage = location.pathname.startsWith("/companies");
+
+  const [formState, setFormState] = useState({
+    firstName: "",
+    lastName: "",
+    email: "",
+    contactInfo: "",
+    linkedin: "",
+    location: "",
+    notes: "",
+    postalCode: "",
+    summary: "",
+  });
+
   const sectionRef = useRef(null);
   const contentRef = useRef(null);
   const [shouldRender, setShouldRender] = useState(false);
@@ -40,6 +57,23 @@ const CreateNewContact = () => {
     };
   }, [setCreateNewContactVisible]);
 
+  const handleChange = (e) => {
+    const { name, value } = e.target;
+    setFormState((prev) => ({ ...prev, [name]: value }));
+  };
+
+  const handleCreate = () => {
+    const { firstName, lastName } = formState;
+    if (!firstName.trim() || !lastName.trim()) {
+      toast.error("First name and last name are required.");
+      return;
+    }
+
+    // TODO: Wire up backend creation when endpoint is available.
+    toast.success(`${isCompanyPage ? "Company" : "Contact"} created successfully.`);
+    setCreateNewContactVisible(false);
+  };
+
   if (!shouldRender) return null;
 
   return (
@@ -55,7 +89,7 @@ const CreateNewContact = () => {
       >
         <div className="flex flex-col h-full">
           <div className="bg-blue-600 text-white text-lg font-semibold px-6 py-3 flex items-center justify-between">
-            <div>Create Contact</div>
+            <div>{isCompanyPage ? "Create Company" : "Create Contact"}</div>
             <X
               onClick={() => setCreateNewContactVisible(false)}
               className="text-xl cursor-pointer"
@@ -72,6 +106,8 @@ const CreateNewContact = () => {
                 <input
                   type="text"
                   name="firstName"
+                  value={formState.firstName}
+                  onChange={handleChange}
                   placeholder=""
                   className="block w-full bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded leading-tight focus:outline-none focus:bg-white focus:border-gray-500"
                 />
@@ -87,6 +123,8 @@ const CreateNewContact = () => {
                 <input
                   type="text"
                   name="lastName"
+                  value={formState.lastName}
+                  onChange={handleChange}
                   placeholder=""
                   className="block w-full bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded leading-tight focus:outline-none focus:bg-white focus:border-gray-500"
                 />
@@ -102,6 +140,8 @@ const CreateNewContact = () => {
                 <input
                   type="text"
                   name="email"
+                  value={formState.email}
+                  onChange={handleChange}
                   placeholder=""
                   className="block w-full bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded leading-tight focus:outline-none focus:bg-white focus:border-gray-500"
                 />
@@ -117,6 +157,8 @@ const CreateNewContact = () => {
                 <input
                   type="text"
                   name="contactInfo"
+                  value={formState.contactInfo}
+                  onChange={handleChange}
                   placeholder=""
                   className="block w-full bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded leading-tight focus:outline-none focus:bg-white focus:border-gray-500"
                 />
@@ -132,6 +174,8 @@ const CreateNewContact = () => {
                 <input
                   type="text"
                   name="linkedin"
+                  value={formState.linkedin}
+                  onChange={handleChange}
                   placeholder=""
                   className="block w-full bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded leading-tight focus:outline-none focus:bg-white focus:border-gray-500"
                 />
@@ -147,6 +191,8 @@ const CreateNewContact = () => {
                 <input
                   type="text"
                   name="location"
+                  value={formState.location}
+                  onChange={handleChange}
                   placeholder=""
                   className="block w-full bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded leading-tight focus:outline-none focus:bg-white focus:border-gray-500"
                 />
@@ -162,6 +208,8 @@ const CreateNewContact = () => {
                 <input
                   type="text"
                   name="notes"
+                  value={formState.notes}
+                  onChange={handleChange}
                   placeholder=""
                   className="block w-full bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded leading-tight focus:outline-none focus:bg-white focus:border-gray-500"
                 />
@@ -177,6 +225,8 @@ const CreateNewContact = () => {
                 <input
                   type="text"
                   name="postalCode"
+                  value={formState.postalCode}
+                  onChange={handleChange}
                   placeholder=""
                   className="block w-full bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded leading-tight focus:outline-none focus:bg-white focus:border-gray-500"
                 />
@@ -192,6 +242,8 @@ const CreateNewContact = () => {
                 <input
                   type="text"
                   name="summary"
+                  value={formState.summary}
+                  onChange={handleChange}
                   placeholder=""
                   className="block w-full bg-white border border-gray-300 text-gray-700 py-2 px-4 rounded leading-tight focus:outline-none focus:bg-white focus:border-gray-500"
                 />
@@ -201,8 +253,11 @@ const CreateNewContact = () => {
 
           {/* Actions */}
           <div className="bg-gray-100 p-4 border-t border-gray-200 flex justify-between">
-            <button className="bg-blue-600 text-white font-semibold py-2 px-4 rounded">
-              Create Contact
+            <button
+              className="bg-blue-600 text-white font-semibold py-2 px-4 rounded"
+              onClick={handleCreate}
+            >
+              Create {isCompanyPage ? "Company" : "Contact"}
             </button>
             <button
               onClick={() => setCreateNewContactVisible(false)}

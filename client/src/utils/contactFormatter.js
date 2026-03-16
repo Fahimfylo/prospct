@@ -4,7 +4,8 @@
  * @returns {Object} Formatted contact object
  */
 export const formatContact = (contact) => {
-  const source = contact._source || {};
+  // Support both ElasticSearch hits (with _source) and Mongo documents (flat fields)
+  const source = contact._source || contact || {};
   
   return {
     // Original fields (for backward compatibility)

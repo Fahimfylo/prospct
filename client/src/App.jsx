@@ -119,7 +119,7 @@ function App() {
                 <Route path="/enrich" element={<EnrichPage />} />
                 <Route path="/import" element={<ImportPage />} />
                 <Route path="/verify" element={<VerifyPage />} />
-                <Route path="/settings" element={<SettingsPage />} />
+                <Route path="/settings/*" element={<SettingsPage />} />
                 <Route path="/plans-and-billings" element={<BillingPage />} />
               </Route>
 

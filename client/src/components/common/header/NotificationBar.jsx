@@ -2,11 +2,17 @@ import { useEffect, useRef } from "react";
 import { Bell, X, CheckCircle, AlertTriangle } from "lucide-react";
 import useStore from "../../../store/store";
 
-function NotificationBar({ toggleNotificationBar, isNotificationVisible }) {
+function NotificationBar({
+  toggleNotificationBar,
+  isNotificationVisible,
+  inline = false,
+}) {
   const barRef = useRef(null);
   const { notifications, removeNotification, clearNotifications } = useStore();
 
   useEffect(() => {
+    if (inline) return; // Inline mode does not close on outside clicks
+
     function handleClickOutside(event) {
       if (barRef.current && !barRef.current.contains(event.target)) {
         toggleNotificationBar();
@@ -20,7 +26,7 @@ function NotificationBar({ toggleNotificationBar, isNotificationVisible }) {
     return () => {
       document.removeEventListener("mousedown", handleClickOutside);
     };
-  }, [toggleNotificationBar]);
+  }, [toggleNotificationBar, inline]);
 
   const getIcon = (type) => {
     if (type === "success") return <CheckCircle className="w-5 h-5 text-green-600" />;
@@ -28,16 +34,27 @@ function NotificationBar({ toggleNotificationBar, isNotificationVisible }) {
     return <Bell className="w-5 h-5 text-sky-600" />;
   };
 
+  const baseContainerClass = inline
+    ? "relative w-full max-w-3xl mx-auto mt-6"
+    : "fixed top-0 z-50 right-0 h-screen w-[420px] bg-white shadow-lg transition transform duration-300 ease-in-out";
+
   return (
     <section
       ref={barRef}
-      className={`fixed top-0 z-50 right-0 h-screen w-[420px] bg-white shadow-lg transition transform duration-300 ease-in-out ${
-        isNotificationVisible ? "translate-x-0" : "translate-x-full"
-      }
-      `}
+      className={`${baseContainerClass} ${
+        inline
+          ? ""
+          : isNotificationVisible
+          ? "translate-x-0"
+          : "translate-x-full"
+      }`}
     >
-      <div className="relative flex flex-col h-full">
-        <div className="bg-sky-600 text-white text-lg font-semibold px-6 py-[10px] flex items-center justify-between">
+      <div className={inline ? "flex flex-col" : "relative flex flex-col h-full"}>
+        <div
+          className={`${
+            inline ? "rounded-t-lg" : ""
+          } bg-sky-600 text-white text-lg font-semibold px-6 py-[10px] flex items-center justify-between`}
+        >
           <div className="flex items-center gap-3">
             <Bell />
             <span>Notifications</span>

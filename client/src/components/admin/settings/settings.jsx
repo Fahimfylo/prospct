@@ -258,7 +258,7 @@ export default function AdminSettings() {
 
   return (
     <AdminComponent>
-      <div className="max-w-7xl mx-auto p-8">
+      <div className="max-w-7xl mx-auto px-8">
         <div className="flex justify-between items-center mb-8">
           <div>
             <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-500 via-purple-400 to-skyblue-400 bg-clip-text text-transparent tracking-tight">

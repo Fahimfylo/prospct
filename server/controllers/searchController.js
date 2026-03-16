@@ -354,11 +354,57 @@ const searchController = {
 
   findLeads: async (req, res) => {
     try {
-      // Placeholder implementation
-      //console.log("findLeads called with query:", req.query);
-      res
-        .status(200)
-        .json({ message: "Find leads endpoint (placeholder)", results: [] });
+      const { name, company, linkedin, email } = req.query;
+
+      // Build a MongoDB query based on provided search criteria
+      const query = {};
+      const regexEscape = (value) =>
+        String(value)
+          .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
+          .trim();
+
+      if (name) {
+        const escaped = regexEscape(name);
+        const nameRegex = new RegExp(escaped, "i");
+        query.$or = [
+          { person_name: nameRegex },
+          { person_first_name: nameRegex },
+          { person_last_name: nameRegex },
+        ];
+      }
+
+      if (company) {
+        const escaped = regexEscape(company);
+        const companyRegex = new RegExp(escaped, "i");
+        query.$or = [
+          ...(query.$or || []),
+          { organization_name: companyRegex },
+          { organization_website_url: companyRegex },
+        ];
+      }
+
+      if (linkedin) {
+        const escaped = regexEscape(linkedin);
+        const urlRegex = new RegExp(escaped, "i");
+        query.$or = [
+          ...(query.$or || []),
+          { person_linkedin_url: urlRegex },
+          { organization_linkedin_url: urlRegex },
+        ];
+      }
+
+      if (email) {
+        const escaped = regexEscape(email);
+        query.person_email = new RegExp(`^${escaped}$`, "i");
+      }
+
+      if (!name && !company && !linkedin && !email) {
+        return res.status(400).json({ error: "At least one search criterion is required." });
+      }
+
+      const results = await contacts_v5.find(query).limit(20).lean();
+
+      res.status(200).json({ results });
     } catch (error) {
       console.error("Error in findLeads:", error);
       res.status(500).json({ error: "Internal Server Error" });

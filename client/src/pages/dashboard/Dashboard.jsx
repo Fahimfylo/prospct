@@ -13,6 +13,7 @@ import { deleteList } from "../../api/mutation";
 import RecentSearches from "../../components/search/RecentSearches";
 import SavedSearches from "../../components/search/SavedSearchers";
 import InviteModal from "../../components/common/header/InviteModal";
+import Integrations from "../../components/common/Integrations";
 const Dashboard = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
   const handleDateChange = (e) => {
@@ -583,76 +584,9 @@ const Dashboard = () => {
                     )}
                   </div>
                 </div>
-
                 {/* Integrations */}
-                <div className="w-full md:flex md:w-[48%] lg:w-[49%] xl:w-[305px] bg-white border border-gray-300 rounded-md p-6 flex flex-col mb-4 lg:mb-0">
-                  <div className="mb-4 text-lg font-medium text-gray-700">
-                    Integrations
-                  </div>
-                  <ul className="space-y-2">
-                    {/* Salesforce */}
-                    <li className="flex items-center justify-between px-1 py-2 border-b border-gray-200 cursor-pointer group hover:bg-gray-100">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src="/images/salesforce.png"
-                          alt="image"
-                          className="w-8 h-8"
-                        />
-                        <div>
-                          <div className="text-sm font-medium text-gray-900 group-hover:text-blue-400">
-                            Salesforce
-                          </div>
-                          <div className="text-xs text-gray-600">CRM</div>
-                        </div>
-                      </div>
-                      <Plus
-                        size={18}
-                        className="text-gray-500 group-hover:text-blue-400"
-                      />
-                    </li>
-                    {/* Pipedrive */}
-                    <li className="flex items-center justify-between px-1 py-2 border-b border-gray-200 cursor-pointer group hover:bg-gray-100">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src="/images/pipedrive.png"
-                          alt="image"
-                          className="w-8 h-8"
-                        />
-                        <div>
-                          <div className="text-sm font-medium text-gray-900 group-hover:text-blue-400">
-                            Pipedrive
-                          </div>
-                          <div className="text-xs text-gray-600">CRM</div>
-                        </div>
-                      </div>
-                      <Plus
-                        size={18}
-                        className="text-gray-500 group-hover:text-blue-400"
-                      />
-                    </li>
-                    {/* Hubspot */}
-                    <li className="flex items-center justify-between px-1 py-2 cursor-pointer group hover:bg-gray-100">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src="/images/hubspot.png"
-                          alt="image"
-                          className="w-8 h-8"
-                        />
-                        <div>
-                          <div className="text-sm font-medium text-gray-900 group-hover:text-blue-400">
-                            Hubspot
-                          </div>
-                          <div className="text-xs text-gray-600">
-                            Marketing Automation
-                          </div>
-                        </div>
-                      </div>
-                      <Plus
-                        size={18}
-                        className="text-gray-500 group-hover:text-blue-400"
-                      />
-                    </li>
-                  </ul>
+                <div>
+                  <Integrations />
                 </div>
               </div>
             </div>

@@ -6,30 +6,30 @@ export const exportToCSV = (
   filename = "export_data.csv",
   fields = []
 ) => {
-  const defaultFields = [
-    "person_name",
-    "organization_name",
-    "organization_website_url",
-    "organization_linkedin_numerical_urls",
-    "organization_facebook_url",
-    "organization_twitter_url",
-    "person_email",
-    "person_phone",
-    "person_location_city",
-    "organization_num_current_employees",
-    "organization_industries",
-    "organization_relevant_keywords_str",
-  ];
+  if (!Array.isArray(data) || data.length === 0) {
+    console.warn("No data to export");
+    return;
+  }
+
+  const getSource = (item) => (item && item._source ? item._source : item || {});
+  const sample = getSource(data[0]);
+
+  // Choose which fields to export.
+  // If no fields are passed in, fall back to the shape of the first item.
+  const fieldsToUse =
+    fields.length > 0
+      ? fields
+      : Object.keys(sample).filter(
+          (key) => key !== "_id" && typeof sample[key] !== "object",
+        );
 
   try {
-    // Use default fields if none are provided
-    const fieldsToUse = fields.length > 0 ? fields : defaultFields;
-
     // Select only the fields you want from each data item
     const filteredData = data.map((item) => {
+      const source = getSource(item);
       const filteredItem = {};
       fieldsToUse.forEach((field) => {
-        filteredItem[field] = item._source && item._source[field];
+        filteredItem[field] = source[field];
       });
       return filteredItem;
     });

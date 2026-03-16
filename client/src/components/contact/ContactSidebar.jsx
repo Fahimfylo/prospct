@@ -7,7 +7,6 @@ const CONTACT_FILTERS = [
   { label: "My contacts", value: "my" },
   { label: "All emails", value: "all" },
   { label: "Valid emails", value: "valid" },
-  { label: "Accept all emails", value: "accept_all" },
   { label: "No emails", value: "no_email" },
   { label: "No list", value: "no_list" },
 ];
@@ -136,7 +135,7 @@ function ContactSidebar() {
                   }}
                 >
                   Clear filter
-                  {(contactFilter === "custom" && filterValue?.trim()) && (
+                  {contactFilter === "custom" && filterValue?.trim() && (
                     <span className="ml-1 filter-count">(1)</span>
                   )}
                 </span>
@@ -166,14 +165,14 @@ function ContactSidebar() {
                 value={filterValue}
                 onChange={(e) => setFilterValue(e.target.value)}
                 onKeyDown={(e) => {
-                  if (e.key === "Enter") applySearchFilter(filterField, filterValue);
+                  if (e.key === "Enter")
+                    applySearchFilter(filterField, filterValue);
                 }}
                 className="w-full py-2 px-3 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-sky-500"
                 placeholder="Enter filter value..."
               />
             </div>
           )}
-
         </div>
         <div className="mt-4">
           <div
@@ -196,7 +195,8 @@ function ContactSidebar() {
                 <div className="p-2 text-sm text-gray-500">No lists found.</div>
               ) : (
                 lists.map((list) => {
-                  const isActive = contactFilter === "list" && list._id === contactListId;
+                  const isActive =
+                    contactFilter === "list" && list._id === contactListId;
                   return (
                     <div
                       key={list._id}
