@@ -19,6 +19,7 @@ const DEFAULT_METHODS = [
     src: "/images/payment-method/payproglobal.jfif",
   },
   { title: "Heleket", src: "/images/payment-method/heleket.png" },
+  { title: "Fast Spring", src: "/images/payment-method/fast-spring.png" },
 ];
 
 export default function LayoutSettings() {

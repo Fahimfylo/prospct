@@ -38,9 +38,14 @@ const checkLoginStatus = async () => {
     }
   } catch (error) {
     console.error("Error checking token validity:", error);
-    setIsLoggedIn(false);
-    setUser(null);
-    localStorage.removeItem("accessToken");
+
+    // Only clear auth state when we know the token is invalid/expired.
+    // This prevents temporary network issues from logging the user out.
+    if (error.response?.status === 401) {
+      setIsLoggedIn(false);
+      setUser(null);
+      localStorage.removeItem("accessToken");
+    }
   }
 };
 

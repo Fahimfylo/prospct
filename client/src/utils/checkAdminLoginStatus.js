@@ -39,9 +39,13 @@ const checkAdminLoginStatus = async () => {
     }
   } catch (error) {
     console.error("Error checking token validity:", error);
-    setAdminIsLoggedIn(false);
-    setAdmin(null);
-    Cookies.remove("adminAccessToken");
+
+    // Avoid logging out the admin if the failure was due to a transient network issue.
+    if (error.response?.status === 401) {
+      setAdminIsLoggedIn(false);
+      setAdmin(null);
+      Cookies.remove("adminAccessToken");
+    }
   }
 };
 

@@ -11,7 +11,7 @@ import API_CONFIG from "../../utils/apiConstant";
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function AdminLogin() {
-  const { setAdminIsLoggedIn, setAdmin } = useStore();
+  const { setAdminIsLoggedIn, setAdmin, setIsLoggedIn, setUser } = useStore();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({ email: "", password: "" });

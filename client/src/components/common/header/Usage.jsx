@@ -40,18 +40,14 @@ const generateCreditSeries = (
     3,
     Math.min(
       200,
-      Math.round(
-        Math.max(Math.abs(emailRange) * 0.2, emailMax * 0.03),
-      ),
+      Math.round(Math.max(Math.abs(emailRange) * 0.2, emailMax * 0.03)),
     ),
   );
   const jitterRangePhone = Math.max(
     3,
     Math.min(
       200,
-      Math.round(
-        Math.max(Math.abs(phoneRange) * 0.2, phoneMax * 0.03),
-      ),
+      Math.round(Math.max(Math.abs(phoneRange) * 0.2, phoneMax * 0.03)),
     ),
   );
 
@@ -119,7 +115,8 @@ export default function UsageChart({
   emailCredits = { current: 0, max: 0 },
   phoneCredits = { current: 0, max: 0 },
 }) {
-  const totalCredits = (emailCredits.current || 0) + (phoneCredits.current || 0);
+  const totalCredits =
+    (emailCredits.current || 0) + (phoneCredits.current || 0);
   const maxCredits = (emailCredits.max || 0) + (phoneCredits.max || 0);
 
   const chartData = useMemo(
@@ -156,10 +153,16 @@ export default function UsageChart({
       {/* Header Info */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <p className="text-sm font-medium text-gray-400">Total credits remaining</p>
-          <h2 className="text-3xl font-bold text-gray-900">{total.toLocaleString()}</h2>
+          <p className="text-sm font-medium text-gray-400">
+            Total credits remaining
+          </p>
+          <h2 className="text-5xl font-bold text-gray-900">
+            {total.toLocaleString()}
+          </h2>
           {planName && (
-            <p className="text-xs text-gray-500 mt-1">Plan: {planName}</p>
+            <p className="text-sm text-gray-500 mt-1">
+              Plan : <span className="font-semibold">{planName}</span>
+            </p>
           )}
         </div>
         <div className="text-right space-y-1">
@@ -196,7 +199,8 @@ export default function UsageChart({
               Yesterday
             </span>
             <span className="text-sm font-semibold text-gray-500">
-              {yesterdayEmail.toLocaleString()} / {yesterdayPhone.toLocaleString()}
+              {yesterdayEmail.toLocaleString()} /{" "}
+              {yesterdayPhone.toLocaleString()}
             </span>
           </div>
         </div>
@@ -210,23 +214,23 @@ export default function UsageChart({
             margin={{ top: 10, right: 10, left: 10, bottom: 0 }}
           >
             <defs>
-            <linearGradient id="emailGradient" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.15} />
-              <stop offset="100%" stopColor="#3b82f6" stopOpacity={0.05} />
-            </linearGradient>
-            <linearGradient id="phoneGradient" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.15} />
-              <stop offset="100%" stopColor="#38bdf8" stopOpacity={0.05} />
-            </linearGradient>
+              <linearGradient id="emailGradient" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#3b82f6" stopOpacity={0.15} />
+                <stop offset="100%" stopColor="#3b82f6" stopOpacity={0.05} />
+              </linearGradient>
+              <linearGradient id="phoneGradient" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.15} />
+                <stop offset="100%" stopColor="#38bdf8" stopOpacity={0.05} />
+              </linearGradient>
 
-            <linearGradient id="emailLine" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#3b82f6" />
-              <stop offset="100%" stopColor="#3b82f6" />
-            </linearGradient>
-            <linearGradient id="phoneLine" x1="0" y1="0" x2="1" y2="0">
-              <stop offset="0%" stopColor="#38bdf8" />
-              <stop offset="100%" stopColor="#38bdf8" />
-            </linearGradient>
+              <linearGradient id="emailLine" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#3b82f6" />
+                <stop offset="100%" stopColor="#3b82f6" />
+              </linearGradient>
+              <linearGradient id="phoneLine" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#38bdf8" />
+                <stop offset="100%" stopColor="#38bdf8" />
+              </linearGradient>
             </defs>
 
             <CartesianGrid

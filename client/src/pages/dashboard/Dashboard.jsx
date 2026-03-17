@@ -356,7 +356,7 @@ const Dashboard = () => {
                 {/* Lists */}
                 <ul className="space-y-2">
                   {lists.length === 0 ? (
-                    <li className="flex items-center justify-between px-1 py-2 border-b border-gray-200 text-sm text-gray-500">
+                    <li className="flex items-center justify-between px-1 py-2 border-b border-gray-200 text-sm text-gray-400">
                       No lists created yet
                     </li>
                   ) : (

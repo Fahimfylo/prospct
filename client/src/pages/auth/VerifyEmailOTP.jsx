@@ -2,6 +2,7 @@ import { useState, useEffect } from "react";
 import { useNavigate, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 import axios from "axios";
+import Cookies from "js-cookie";
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
 
@@ -16,7 +17,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 export default function VerifyEmailOTP() {
   const navigate = useNavigate();
   const location = useLocation();
-  const { setIsLoggedIn, setUser } = useStore();
+  const { setIsLoggedIn, setUser, setAdminIsLoggedIn, setAdmin } = useStore();
 
   // Grab data passed from the Login page
   const { tempToken, user: pendingUser } = location.state || {};
@@ -84,6 +85,7 @@ export default function VerifyEmailOTP() {
       );
 
       const { accessToken, user } = res.data;
+
       localStorage.setItem("accessToken", accessToken);
       setUser(user);
       setIsLoggedIn(true);

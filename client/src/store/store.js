@@ -67,7 +67,7 @@ const useStore = create((set) => ({
   user: null,
   setUser: (userData) => set({ user: userData }),
 
-  isAdminLoggedIn: true,
+  isAdminLoggedIn: false,
   setAdminIsLoggedIn: (status) => set({ isAdminLoggedIn: status }),
 
   admin: null,

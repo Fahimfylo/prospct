@@ -4,6 +4,7 @@ import { FaUser } from "react-icons/fa";
 import { Link, useNavigate, useLocation } from "react-router-dom";
 import { toast } from "react-toastify";
 import axios from "axios";
+import Cookies from "js-cookie";
 
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
@@ -14,7 +15,7 @@ import LinkedinLogin from "../../components/authComponents/LinkedinLogin";
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function LoginPage() {
-  const { setIsLoggedIn, setUser } = useStore();
+  const { setIsLoggedIn, setUser, setAdminIsLoggedIn, setAdmin } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from;

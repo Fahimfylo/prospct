@@ -366,9 +366,9 @@ const authController = {
 
       if (!user) return res.status(401).json({ message: "User not found" });
 
-      if (user.token !== token) {
-        return res.status(401).json({ message: "Token mismatch" });
-      }
+      // NOTE: We intentionally do not enforce a server-side "single active token" policy here.
+      //       That approach can force users to be logged out when they log in from another device,
+      //       or when the same user has multiple tabs open. JWT validation is sufficient for auth.
 
       // if the token has less than a day remaining, refresh it
       const now = Math.floor(Date.now() / 1000);
@@ -409,9 +409,9 @@ const authController = {
 
       if (!admin) return res.status(401).json({ message: "Admin not found" });
 
-      if (admin.token !== token) {
-        return res.status(401).json({ message: "Token mismatch" });
-      }
+      // NOTE: We intentionally do not enforce a server-side "single active token" policy here.
+      //       That would cause existing admin sessions to be invalidated when a new login occurs.
+      //       JWT validation is sufficient for auth in our current flow.
 
       // refresh admin token if near expiration
       const now = Math.floor(Date.now() / 1000);

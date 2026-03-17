@@ -71,7 +71,7 @@ const dataController = {
           }
         } else {
           // If no plan is associated, log a warning
-          console.warn("Subscription with no plan:", sub._id);
+          // console.warn("Subscription with no plan:", sub._id);
         }
       });
   

@@ -7,6 +7,7 @@ import { registerUser } from "../../api/mutation";
 import { toast } from "react-toastify";
 import BeatLoader from "react-spinners/BeatLoader";
 import axios from "axios";
+import Cookies from "js-cookie";
 
 import API_CONFIG from "../../utils/apiConstant";
 import { GoogleLogin } from "@react-oauth/google";
@@ -18,7 +19,7 @@ export default function Register() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from;
-  const { setIsLoggedIn, setUser } = useStore();
+  const { setIsLoggedIn, setUser, setAdminIsLoggedIn, setAdmin } = useStore();
   const [step, setStep] = useState(1); // To manage the step-based field appearance
   const [formData, setFormData] = useState({
     email: "",
