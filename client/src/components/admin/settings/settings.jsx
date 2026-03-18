@@ -14,6 +14,7 @@ import {
   FiSettings,
   FiCheckCircle,
 } from "react-icons/fi";
+import { TbCloudDataConnection } from "react-icons/tb";
 import { FaGoogle, FaLinkedin } from "react-icons/fa";
 import { MdOutlinePayment, MdOutlineSecurity } from "react-icons/md";
 import { RiCoinsLine } from "react-icons/ri";
@@ -78,8 +79,10 @@ export default function AdminSettings() {
     }
   };
 
-  const handleChange = (e) => setTempValue(e.target.value);
-
+  const handleChange = (e) => {
+    const value = e.target.type === "checkbox" ? e.target.checked : e.target.value;
+    setTempValue(value);
+  };
   const handleSave = async (field) => {
     const token = Cookies.get("adminAccessToken");
     if (!token) return;
@@ -190,6 +193,14 @@ export default function AdminSettings() {
       if (editableField === name && inputRef.current) inputRef.current.focus();
     }, [editableField]);
 
+    const valueToDisplay = settings[name];
+    const displayText =
+      typeof valueToDisplay === "boolean"
+        ? valueToDisplay
+          ? "Enabled"
+          : "Disabled"
+        : valueToDisplay || "";
+
     return (
       <div className="group flex items-center justify-between p-4 rounded-xl transition-all duration-200 hover:bg-blue-50/50 dark:hover:bg-purple-900/10 border border-transparent hover:border-blue-100 dark:hover:border-purple-800/30">
         <div className="flex-1">
@@ -197,16 +208,31 @@ export default function AdminSettings() {
             {label}
           </label>
           {editableField === name ? (
-            <input
-              ref={inputRef}
-              type={type}
-              value={tempValue}
-              onChange={handleChange}
-              className="w-full bg-white dark:bg-gray-950 border border-purple-400 rounded-lg px-3 py-2 text-sm outline-none shadow-sm shadow-purple-100 dark:shadow-none transition-all"
-            />
+            type === "checkbox" ? (
+              <label className="inline-flex items-center gap-2">
+                <input
+                  ref={inputRef}
+                  type="checkbox"
+                  checked={!!tempValue}
+                  onChange={handleChange}
+                  className="form-checkbox h-5 w-5 text-purple-600"
+                />
+                <span className="text-sm text-gray-700 dark:text-gray-200">
+                  {tempValue ? "Enabled" : "Disabled"}
+                </span>
+              </label>
+            ) : (
+              <input
+                ref={inputRef}
+                type={type}
+                value={tempValue}
+                onChange={handleChange}
+                className="w-full bg-white dark:bg-gray-950 border border-purple-400 rounded-lg px-3 py-2 text-sm outline-none shadow-sm shadow-purple-100 dark:shadow-none transition-all"
+              />
+            )
           ) : (
             <p className="text-gray-800 dark:text-gray-200 text-sm font-medium truncate max-w-md">
-              {settings[name] || (
+              {displayText || (
                 <span className="text-gray-400 italic font-normal text-xs">
                   Not configured
                 </span>
@@ -235,7 +261,7 @@ export default function AdminSettings() {
             <button
               onClick={() => {
                 setEditableField(name);
-                setTempValue(settings[name] || "");
+                setTempValue(settings[name] ?? (type === "checkbox" ? false : ""));
               }}
               className="p-2 text-gray-400 hover:text-purple-500 hover:bg-purple-50 dark:hover:bg-purple-900/30 rounded-lg transition-colors"
             >
@@ -365,6 +391,21 @@ export default function AdminSettings() {
               <SettingInput
                 name="heleketPaymentApiUrl"
                 label="Heleket API URL"
+              />
+            </div>
+
+            {/* SMTP settings stored in database (editable from admin panel) */}
+            <SectionHeader icon={TbCloudDataConnection} title="SMTP" />
+            <div className="grid md:grid-cols-2 gap-4">
+              <SettingInput name="smtpHost" label="SMTP Host" />
+              <SettingInput name="smtpPort" label="SMTP Port" type="number" />
+              <SettingInput name="smtpUser" label="SMTP Username" />
+              <SettingInput name="smtpPass" label="SMTP Password" type="password" />
+              <SettingInput name="smtpFrom" label="SMTP sender email" />
+              <SettingInput
+                name="smtpSecure"
+                label="Use SSL / Secure"
+                type="checkbox"
               />
             </div>
 

@@ -15,7 +15,6 @@ const EnrichPage = () => {
   const [companyName, setCompanyName] = useState("");
   const [linkedinUrl, setLinkedinUrl] = useState("");
   const [email, setEmail] = useState("");
-
   const [enrichedContact, setEnrichedContact] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
@@ -39,7 +38,7 @@ const EnrichPage = () => {
       const token = localStorage.getItem("accessToken");
       const response = await axios.get(`${BASE_URL}/api/search/enrich/findleads`, {
         params,
-        timeout: 15000,
+        timeout: 60000, // allow up to 60s for the request (database queries can be slow)
         headers: {
           Authorization: token ? `Bearer ${token}` : "",
         },
@@ -61,12 +60,16 @@ const EnrichPage = () => {
       setEnrichedContact(formatContact(first));
     } catch (err) {
       console.error("Enrich search error", err);
-      const message =
-        err.response?.data?.error ||
-        err.code === "ECONNABORTED"
-          ? "Request timed out. Please try again."
-          : err.message ||
-            "Something went wrong while searching";
+      let message = "Something went wrong while searching";
+      if (err.response?.data?.error) {
+        message = err.response.data.error;
+      } else if (err.code === "ECONNABORTED") {
+        message = "Request timed out (60s). Please try again or narrow your search.";
+      } else if (err.response?.status) {
+        message = `Server responded with status ${err.response.status}`;
+      } else if (err.message) {
+        message = err.message;
+      }
       setError(message);
       setEnrichedContact(null);
     } finally {

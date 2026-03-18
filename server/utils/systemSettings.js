@@ -13,7 +13,11 @@ const getSetting = async (key) => {
     await loadSettingsToCache();
   }
 
-  return settingsCache?.[key] || null;
+  // Return setting value as stored (including false/empty string), or null if missing
+  if (!settingsCache) return null;
+  return Object.prototype.hasOwnProperty.call(settingsCache, key)
+    ? settingsCache[key]
+    : null;
 };
 
 // Refresh cache after admin updates

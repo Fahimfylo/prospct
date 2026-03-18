@@ -50,16 +50,19 @@ const searchController = {
 
       const limit = Math.min(filters.limit || 25, 100);
       const page = parseInt(filters.currentPage) || parseInt(filters.page) || 1;
+      const debugMode = req.query?.debug === "1";
 
       // 🔍 DEBUG 1: What did the frontend actually send?
       ////console.log("🛠️ [DEBUG] Incoming filters:", JSON.stringify(filters, null, 2));
 
-      // 1. REDIS CACHE CHECK
+      // 1. REDIS CACHE CHECK (skip in debug mode)
       const cacheKey = generateCacheKey(userId, filters, excludedFilters);
-      const cached = await redisClient.get(cacheKey).catch(() => null);
-      if (cached) {
-        ////console.log(`⚡ [CACHE HIT] page=${page} | key=${cacheKey.slice(0, 60)}...`);
-        return res.status(200).json(JSON.parse(cached));
+      if (!debugMode) {
+        const cached = await redisClient.get(cacheKey).catch(() => null);
+        if (cached) {
+          ////console.log(`⚡ [CACHE HIT] page=${page} | key=${cacheKey.slice(0, 60)}...`);
+          return res.status(200).json(JSON.parse(cached));
+        }
       }
 
       // 2. BUILD ELASTICSEARCH QUERY
@@ -81,7 +84,17 @@ const searchController = {
         industry: { type: "keyword", transform: toLower },
         jobTitle: { type: "match_phrase", arrayMode: "should" },
         organizationName: { type: "match_phrase_prefix" },
+        organization_name: { type: "match_phrase_prefix" },
         personName: { type: "match_phrase_prefix" },
+        person_name: { type: "match_phrase_prefix" },
+        // Enrich-specific fields
+        // Email and LinkedIn are stored as raw strings; wildcard matching works more reliably.
+        personEmail: { type: "wildcard" },
+        person_email: { type: "wildcard" },
+        personLinkedinUrl: { type: "wildcard" },
+        person_linkedin_url: { type: "wildcard" },
+        organizationLinkedinUrl: { type: "wildcard" },
+        organization_linkedin_url: { type: "wildcard" },
         revenueThousands: { type: "range" },
         revenueRange: {
           type: "range",
@@ -188,14 +201,27 @@ const searchController = {
             break;
           }
           case "wildcard": {
-            const wildcardQueries = validValues.map((v) => ({
-              wildcard: {
-                [`${key}.keyword`]: {
-                  value: `*${v}*`,
-                  case_insensitive: true,
+            const wildcardQueries = validValues.flatMap((v) => {
+              const queryValue = `*${v}*`;
+              return [
+                {
+                  wildcard: {
+                    [`${key}.keyword`]: {
+                      value: queryValue,
+                      case_insensitive: true,
+                    },
+                  },
                 },
-              },
-            }));
+                {
+                  wildcard: {
+                    [key]: {
+                      value: queryValue,
+                      case_insensitive: true,
+                    },
+                  },
+                },
+              ];
+            });
             filter.push({
               bool: { should: wildcardQueries, minimum_should_match: 1 },
             });
@@ -306,6 +332,14 @@ const searchController = {
         page,
       };
 
+      if (req.query?.debug === "1") {
+        finalResponse.debug = {
+          esQuery,
+          esIds: esIds.slice(0, 10),
+          sampleHit: esHits[0]?._source || null,
+        };
+      }
+
       // ─── PAGINATION DEBUG ───────────────────────────────────────────────────
       //console.log(`🚀 [RESPONSE]   page=${page} | total=${finalResponse.counts.total} | new=${finalResponse.counts.new} | onPage=${finalResponse.counts.onPage}`);
       // ───────────────────────────────────────────────────────────────────────
@@ -355,56 +389,54 @@ const searchController = {
   findLeads: async (req, res) => {
     try {
       const { name, company, linkedin, email } = req.query;
+      console.log("[findLeads] Incoming query:", { name, company, linkedin, email });
 
-      // Build a MongoDB query based on provided search criteria
-      const query = {};
-      const regexEscape = (value) =>
-        String(value)
-          .replace(/[.*+?^${}()|[\]\\]/g, "\\$&")
-          .trim();
+      if (!name && !company && !linkedin && !email) {
+        return res
+          .status(400)
+          .json({ error: "At least one search criterion is required." });
+      }
+
+      const filters = {};
 
       if (name) {
-        const escaped = regexEscape(name);
-        const nameRegex = new RegExp(escaped, "i");
-        query.$or = [
-          { person_name: nameRegex },
-          { person_first_name: nameRegex },
-          { person_last_name: nameRegex },
-        ];
+        // Search for person names using the same logic as /api/search
+        filters.personName = name;
       }
 
       if (company) {
-        const escaped = regexEscape(company);
-        const companyRegex = new RegExp(escaped, "i");
-        query.$or = [
-          ...(query.$or || []),
-          { organization_name: companyRegex },
-          { organization_website_url: companyRegex },
-        ];
+        // Search for company name using the same logic as /api/search
+        filters.organizationName = company;
       }
 
       if (linkedin) {
-        const escaped = regexEscape(linkedin);
-        const urlRegex = new RegExp(escaped, "i");
-        query.$or = [
-          ...(query.$or || []),
-          { person_linkedin_url: urlRegex },
-          { organization_linkedin_url: urlRegex },
-        ];
+        const raw = String(linkedin).trim();
+        const stripped = raw
+          .replace(/^https?:\/\//i, "")
+          .replace(/^www\./i, "")
+          .replace(/\/?$/g, "");
+        const parts = stripped.split("/").filter(Boolean);
+        const username = parts.length > 0 ? parts[parts.length - 1] : stripped;
+
+        const variants = Array.from(
+          new Set([raw, stripped, username].filter(Boolean)),
+        );
+
+        // Use the same fields / wildcard matching that /api/search uses.
+        filters.personLinkedinUrl = variants;
+        filters.organizationLinkedinUrl = variants;
       }
 
       if (email) {
-        const escaped = regexEscape(email);
-        query.person_email = new RegExp(`^${escaped}$`, "i");
+        filters.personEmail = String(email).trim().toLowerCase();
       }
 
-      if (!name && !company && !linkedin && !email) {
-        return res.status(400).json({ error: "At least one search criterion is required." });
-      }
+      // Enrich expects a single result, but /api/search works in pages.
+      // Keep a reasonable limit so we can return multiple matches when available.
+      filters.limit = 20;
 
-      const results = await contacts_v5.find(query).limit(20).lean();
-
-      res.status(200).json({ results });
+      req.body = { ...req.body, filters };
+      return await searchController.search(req, res);
     } catch (error) {
       console.error("Error in findLeads:", error);
       res.status(500).json({ error: "Internal Server Error" });

@@ -1,17 +1,28 @@
 const nodemailer = require("nodemailer");
+const { getSetting } = require("./systemSettings");
 
 /**
  * Creates and returns a configured Nodemailer transporter.
- * Reads credentials from environment variables.
+ * Reads credentials from system settings if available, falling back to env vars.
  */
-const createTransporter = () => {
+const createTransporter = async () => {
+  const host = (await getSetting("smtpHost")) || process.env.SMTP_HOST || "smtp.gmail.com";
+  const port = Number((await getSetting("smtpPort")) || process.env.SMTP_PORT) || 587;
+  const secureSetting = await getSetting("smtpSecure");
+  const secure =
+    typeof secureSetting === "boolean"
+      ? secureSetting
+      : process.env.SMTP_SECURE === "true";
+  const user = (await getSetting("smtpUser")) || process.env.SMTP_USER;
+  const pass = (await getSetting("smtpPass")) || process.env.SMTP_PASS;
+
   return nodemailer.createTransport({
-    host: process.env.SMTP_HOST || "smtp.gmail.com",
-    port: parseInt(process.env.SMTP_PORT || "587"),
-    secure: process.env.SMTP_SECURE === "true", // true for port 465, false for 587
+    host,
+    port,
+    secure,
     auth: {
-      user: process.env.SMTP_USER,
-      pass: process.env.SMTP_PASS,
+      user,
+      pass,
     },
   });
 };
@@ -25,8 +36,13 @@ const createTransporter = () => {
 const sendOtpEmail = async (to, otp, firstName) => {
   const transporter = createTransporter();
 
+  const fromAddress =
+    (await getSetting("smtpFrom")) ||
+    (process.env.SMTP_FROM ||
+      (process.env.SMTP_USER ? `"Prospct" <${process.env.SMTP_USER}>` : ""));
+
   const mailOptions = {
-    from: `"Prospct" <${process.env.SMTP_USER}>`,
+    from: fromAddress,
     to,
     subject: "Verify your Prospct account",
     html: `

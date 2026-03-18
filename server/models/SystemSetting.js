@@ -20,6 +20,19 @@ const SystemSettingSchema = new mongoose.Schema(
     heleketMerchantId: { type: String, default: "" },
     heleketPaymentApiUrl: { type: String, default: "" },
 
+    // SMTP (email delivery) settings
+    smtpHost: { type: String, default: process.env.SMTP_HOST || "" },
+    smtpPort: { type: Number, default: process.env.SMTP_PORT ? parseInt(process.env.SMTP_PORT, 10) : 587 },
+    smtpSecure: { type: Boolean, default: process.env.SMTP_SECURE === "true" },
+    smtpUser: { type: String, default: process.env.SMTP_USER || "" },
+    smtpPass: { type: String, default: process.env.SMTP_PASS || "" },
+    smtpFrom: {
+      type: String,
+      default:
+        process.env.SMTP_FROM ||
+        (process.env.SMTP_USER ? `"Prospct" <${process.env.SMTP_USER}>` : ""),
+    },
+
     // Custom UI text values (editable via admin panel)
     loginHeroStat: { type: String, default: "200,00+" },
     loginSwiperSlides: {

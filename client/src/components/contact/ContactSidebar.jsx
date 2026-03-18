@@ -5,8 +5,6 @@ import API_CONFIG from "../../utils/apiConstant";
 
 const CONTACT_FILTERS = [
   { label: "My contacts", value: "my" },
-  { label: "All emails", value: "all" },
-  { label: "Valid emails", value: "valid" },
   { label: "No emails", value: "no_email" },
   { label: "No list", value: "no_list" },
 ];

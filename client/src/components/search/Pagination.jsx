@@ -23,7 +23,7 @@ export default function Pagination({ data }) {
     ? Math.ceil(totalData / itemPerPage)
     : 1;
 
-  const maxPageForAlert = 10;
+  const maxPageForAlert = 3;
 
   // ─── DEBUG ─────────────────────────────────────────────────────────────────
   useEffect(() => {
@@ -33,7 +33,7 @@ export default function Pagination({ data }) {
 
   const showAlert = () => {
     alert(
-      "You are on a limited version of Prospct which allows viewing up to 10 pages of Prospects."
+      "You are on a limited version of Prospct which allows viewing up to 3 pages of Prospects."
     );
   };
 
