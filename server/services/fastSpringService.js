@@ -1,11 +1,14 @@
 const crypto = require("crypto");
 const axios = require("axios");
 
-const FASTSPRING_API_KEY = process.env.FASTSPRING_API_KEY;
-const FASTSPRING_USERNAME = process.env.FASTSPRING_USERNAME;
+const FASTSPRING_ACCESS_KEY = process.env.FASTSPRING_ACCESS_KEY;
+const FASTSPRING_API_USER = process.env.FASTSPRING_API_USER;
 const FASTSPRING_API_URL = "https://api.fastspring.com";
-const FASTSPRING_STORE_ID = process.env.FASTSPRING_STORE_ID;
-const FASTSPRING_WEBHOOK_SECRET = process.env.FASTSPRING_WEBHOOK_SECRET;
+const FASTSPRING_STOREFRONT = process.env.FASTSPRING_STOREFRONT;
+
+// ── Startup config validation ──
+console.log(`[FastSpring Config] ACCESS_KEY: ${FASTSPRING_ACCESS_KEY ? "LOADED" : "NOT_LOADED"} | API_USER: ${FASTSPRING_API_USER ? "LOADED" : "NOT_LOADED"} | STOREFRONT: ${FASTSPRING_STOREFRONT ? "LOADED" : "NOT_LOADED"} | WEBHOOK_SECRET: ${process.env.FASTSPRING_WEBHOOK_SECRET ? "LOADED" : "NOT_LOADED"}`);
+
 
 const fastSpringService = {
   /**
@@ -19,7 +22,7 @@ const fastSpringService = {
         language: "en",
         email: userEmail,
         items: items.map((item) => ({
-          product: item.productId || `${FASTSPRING_STORE_ID}_${item.name}`,
+          product: item.productId || `${FASTSPRING_STOREFRONT}_${item.name}`,
           quantity: item.quantity || 1,
           sku: item.sku || item.name,
         })),
@@ -29,7 +32,7 @@ const fastSpringService = {
 
       // Create authorization header
       const auth = Buffer.from(
-        `${FASTSPRING_USERNAME}:${FASTSPRING_API_KEY}`
+        `${FASTSPRING_API_USER}:${FASTSPRING_ACCESS_KEY}`
       ).toString("base64");
 
       // Send request to Fast Spring API
@@ -46,7 +49,7 @@ const fastSpringService = {
 
       if (response.data && response.data.id) {
         // Return Fast Spring checkout URL
-        const checkoutUrl = `https://fastspring.com/?product=${FASTSPRING_STORE_ID}&order=${response.data.id}`;
+        const checkoutUrl = `https://fastspring.com/?product=${FASTSPRING_STOREFRONT}&order=${response.data.id}`;
         return {
           orderId: response.data.id,
           checkoutUrl,
@@ -63,19 +66,54 @@ const fastSpringService = {
   },
 
   /**
-   * Validate Fast Spring webhook signature
+   * Validate Fast Spring webhook signature.
+   * Returns false gracefully on missing config — NEVER throws.
    */
   validateWebhookSignature: (signature, body, secret = FASTSPRING_WEBHOOK_SECRET) => {
     try {
+      // ── Fail-safe: missing secret ──
+      if (!secret) {
+        console.error(JSON.stringify({
+          tag: "[PAYMENT_ERROR]",
+          provider: "FastSpring",
+          reason: "CRITICAL: MISSING CONFIG — FASTSPRING_WEBHOOK_SECRET is undefined",
+          secretStatus: "NOT_LOADED",
+          timestamp: new Date().toISOString(),
+        }));
+        return false;
+      }
+
+      // ── Fail-safe: missing or empty signature header ──
+      if (!signature || typeof signature !== "string") {
+        console.warn("[FastSpring] Webhook received without a signature header.");
+        return false;
+      }
+
+      // ── Fail-safe: missing or empty body ──
+      if (!body) {
+        console.warn("[FastSpring] Webhook received with an empty body.");
+        return false;
+      }
+
       // Compute HMAC SHA256
       const computedSignature = crypto
         .createHmac("sha256", secret)
         .update(body)
         .digest("hex");
 
-      return signature === computedSignature;
+      // Timing-safe comparison to prevent timing attacks
+      const sigBuf = Buffer.from(signature, 'utf8');
+      const compBuf = Buffer.from(computedSignature, 'utf8');
+      if (sigBuf.length !== compBuf.length) return false;
+      return crypto.timingSafeEqual(sigBuf, compBuf);
     } catch (error) {
-      console.error("Signature validation error:", error);
+      console.error(JSON.stringify({
+        tag: "[PAYMENT_ERROR]",
+        provider: "FastSpring",
+        reason: "Signature validation threw unexpectedly",
+        error: error.message,
+        timestamp: new Date().toISOString(),
+      }));
       return false;
     }
   },
@@ -88,7 +126,7 @@ const fastSpringService = {
       const eventType = event.type;
       const eventData = event.data;
 
-      console.log(`Processing Fast Spring event: ${eventType}`);
+      console.log(`[FastSpring Service] Processing event: ${eventType} | ID: ${eventData.id || event.id}`);
 
       switch (eventType) {
         case "order.completed":
@@ -145,11 +183,11 @@ const fastSpringService = {
           };
 
         default:
-          console.log(`Unhandled event type: ${eventType}`);
+          console.log(`[FastSpring Service] Unhandled event type: ${eventType} | ID: ${event.id}`);
           return null;
       }
     } catch (error) {
-      console.error("Error processing webhook event:", error);
+      console.error("[FastSpring Service] Error processing webhook event:", error);
       throw error;
     }
   },
@@ -160,7 +198,7 @@ const fastSpringService = {
   getOrderDetails: async (orderId) => {
     try {
       const auth = Buffer.from(
-        `${FASTSPRING_USERNAME}:${FASTSPRING_API_KEY}`
+        `${FASTSPRING_API_USER}:${FASTSPRING_ACCESS_KEY}`
       ).toString("base64");
 
       const response = await axios.get(`${FASTSPRING_API_URL}/order/${orderId}`, {
@@ -200,7 +238,7 @@ const fastSpringService = {
       })),
     };
 
-    // 2. Encrypt payload with AES-256-CBC
+    // 2. Encrypt payload with AES-128-CBC (matching FastSpring SBL expectations)
     const aesKey = crypto.randomBytes(16); // 128-bit key  
     const iv    = crypto.randomBytes(16);  // 128-bit IV
     const cipher = crypto.createCipheriv("aes-128-cbc", aesKey, iv);
@@ -227,7 +265,7 @@ const fastSpringService = {
   refundOrder: async (orderId, reason = "Customer Request") => {
     try {
       const auth = Buffer.from(
-        `${FASTSPRING_USERNAME}:${FASTSPRING_API_KEY}`
+        `${FASTSPRING_API_USER}:${FASTSPRING_ACCESS_KEY}`
       ).toString("base64");
 
       const response = await axios.post(

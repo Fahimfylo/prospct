@@ -135,6 +135,64 @@ const transactionService = {
     }
     return null; // Or throw an error if needed
   },
+
+  /**
+   * Atomically synchronize Subscription and User documents
+   * when FastSpring fires a subscription lifecycle event.
+   *
+   * @param {string} userId  - MongoDB User ObjectId
+   * @param {object} event   - processed event returned by processWebhookEvent
+   */
+  syncSubscriptionState: async (userId, event) => {
+    try {
+      const { status, subscriptionId, metadata } = event;
+
+      if (!subscriptionId) return;
+
+      // Build an atomic update payload for the Subscription document
+      const subscriptionUpdate = {
+        "gateway.status": status,
+        "gateway.responseData": metadata,
+        updatedAt: new Date(),
+      };
+
+      // Map internal status to subscription active flag
+      const isActive = status === "COMPLETED" || status === "TRIALING";
+      subscriptionUpdate.isActive = isActive;
+
+      if (status === "CANCELLED") {
+        subscriptionUpdate.cancelledAt = new Date();
+      }
+
+      // Atomic upsert on Subscription
+      const subscription = await Subscription.findOneAndUpdate(
+        { "gateway.subscriptionId": subscriptionId },
+        { $set: subscriptionUpdate },
+        { new: true, upsert: false } // do NOT create phantom subscriptions
+      );
+
+      if (!subscription) {
+        console.warn(
+          `[syncSubscriptionState] No Subscription found for gateway subscriptionId: ${subscriptionId}`
+        );
+        return;
+      }
+
+      // Reflect active status on User document (single atomic write)
+      await User.findByIdAndUpdate(
+        userId,
+        { $set: { "subscription.isActive": isActive } },
+        { new: true }
+      );
+
+      console.log(
+        `[syncSubscriptionState] User ${userId} | sub ${subscriptionId} → ${status}`
+      );
+    } catch (error) {
+      console.error("[syncSubscriptionState] Error:", error.message);
+      throw error;
+    }
+  },
 };
 
 module.exports = transactionService;

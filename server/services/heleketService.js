@@ -11,10 +11,24 @@ const createHeleketPayment = async ({
 }) => {
   try {
     const API_KEY = process.env.HELEKET_API_KEY;
+    const MERCHANT_ID = process.env.HELEKET_MERCHANT_ID;
+
+    // ── Fail-safe: missing config ──
+    if (!API_KEY || !MERCHANT_ID) {
+      console.error(JSON.stringify({
+        tag: "[PAYMENT_ERROR]",
+        provider: "Heleket",
+        reason: "CRITICAL: MISSING CONFIG",
+        apiKeyStatus: API_KEY ? "LOADED" : "NOT_LOADED",
+        merchantIdStatus: MERCHANT_ID ? "LOADED" : "NOT_LOADED",
+        timestamp: new Date().toISOString(),
+      }));
+      throw new Error("Heleket payment configuration is missing");
+    }
 
     // 1. Build the object exactly as required
     const payload = {
-      merchant_id: process.env.HELEKET_MERCHANT_ID,
+      merchant_id: MERCHANT_ID,
       order_id: String(orderId),
       amount: Number(amount).toFixed(2),
       currency: "USD",
@@ -25,12 +39,11 @@ const createHeleketPayment = async ({
     };
 
     // 2. Generate the JSON string
-    // Heleket usually expects forward slashes to be escaped: / becomes \/
+    // Heleket expects forward slashes to be escaped: / becomes \/
     const jsonString = JSON.stringify(payload).replace(/\//g, "\\/");
 
     // 3. Base64 Encode
     const base64Data = Buffer.from(jsonString).toString("base64");
-
 
     // 4. Create MD5 Sign: MD5(base64 + API_KEY)
     const sign = crypto
@@ -39,16 +52,6 @@ const createHeleketPayment = async ({
       .digest("hex");
 
     // 5. Send the request with headers
-    // Documentation says sign and merchant uuid should be in headers
-
-    // According to search result [1]:
-    // sign header: generated signature
-    // merchant header: merchant UUID
-
-    // And the body should be the original JSON (or base64? Search said "hash is created from Base64 encoded body").
-    // But usually POST body is the JSON.
-    // Let's assume body is JSON, and signature is made from base64(json).
-
     const response = await axios.post(
       "https://api.heleket.com/v1/payment",
       payload,
@@ -56,36 +59,79 @@ const createHeleketPayment = async ({
         headers: {
           "Content-Type": "application/json",
           "sign": sign,
-          "merchant": process.env.HELEKET_MERCHANT_ID
+          "merchant": MERCHANT_ID
         }
       }
     );
 
-    // If they return { url: "..." } directly:
     return response.data.url || response.data;
   } catch (err) {
-    console.error(
-      "Heleket API Error Detail:",
-      err.response?.data || err.message,
-    );
+    console.error(JSON.stringify({
+      tag: "[PAYMENT_ERROR]",
+      provider: "Heleket",
+      reason: "Checkout creation failed",
+      detail: err.response?.data || err.message,
+      timestamp: new Date().toISOString(),
+    }));
     throw new Error(
       err.response?.data?.message || "Heleket payment creation failed",
     );
   }
 };
 
-const validateHeleketSignature = (signature, bodyData) => {
+/**
+ * Validate Heleket IPN signature.
+ * 
+ * @param {string} signature - The signature from the request header.
+ * @param {string} rawBody   - The RAW request body string (NOT the parsed object).
+ *                              Using the raw string preserves the exact byte sequence
+ *                              that Heleket used to compute its hash.
+ * Returns false gracefully on any error — NEVER throws.
+ */
+const validateHeleketSignature = (signature, rawBody) => {
   try {
     const API_KEY = process.env.HELEKET_API_KEY;
-    const base64Payload = Buffer.from(JSON.stringify(bodyData)).toString('base64');
+
+    // ── Fail-safe: missing config ──
+    if (!API_KEY) {
+      console.error(JSON.stringify({
+        tag: "[PAYMENT_ERROR]",
+        provider: "Heleket",
+        reason: "CRITICAL: MISSING CONFIG — HELEKET_API_KEY is undefined",
+        secretStatus: "NOT_LOADED",
+        timestamp: new Date().toISOString(),
+      }));
+      return false;
+    }
+
+    // ── Fail-safe: missing signature ──
+    if (!signature) {
+      console.warn("[Heleket] IPN received without a signature header.");
+      return false;
+    }
+
+    // ── Fail-safe: missing body ──
+    if (!rawBody) {
+      console.warn("[Heleket] IPN received with an empty body.");
+      return false;
+    }
+
+    // Use the raw body string directly — do NOT re-stringify a parsed object
+    const base64Payload = Buffer.from(rawBody).toString('base64');
     const expectedSignature = crypto
-    .createHash('md5')
-    .update(base64Payload + API_KEY)
-    .digest('hex');
+      .createHash('md5')
+      .update(base64Payload + API_KEY)
+      .digest('hex');
 
     return expectedSignature === signature;
   } catch (err) {
-    console.error("Heleket Signature Validation Error:", err);
+    console.error(JSON.stringify({
+      tag: "[PAYMENT_ERROR]",
+      provider: "Heleket",
+      reason: "Signature validation threw unexpectedly",
+      error: err.message,
+      timestamp: new Date().toISOString(),
+    }));
     return false;
   }
 };

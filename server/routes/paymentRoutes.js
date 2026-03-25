@@ -1,69 +1,75 @@
 const express = require("express");
 const paymentController = require("../controllers/paymentController");
 const authMiddleware = require("../middleware/authMiddleware");
+const asyncHandler = require("../utils/asyncHandler");
 
 const router = express.Router();
 
-// stripe
+// ── STRIPE ────────────────────────────────────────────────────────────────────
 router.post(
   "/stripe/create-checkout-session",
-  paymentController.stripeCreateCheckoutSession,
+  asyncHandler(paymentController.stripeCreateCheckoutSession),
 );
 
-// stripe webhook
+// stripe webhook — needs express.raw for Stripe's own signature verification
 router.post(
   "/stripe/webhook",
   express.raw({ type: "application/json" }),
-  paymentController.stripeWebhook,
+  asyncHandler(paymentController.stripeWebhook),
 );
 
-// fastspring checkout
+// ── FASTSPRING ────────────────────────────────────────────────────────────────
 router.post(
   "/fastspring/checkout",
   authMiddleware,
-  paymentController.fastSpringCheckout,
+  asyncHandler(paymentController.fastSpringCheckout),
 );
 
-// fastspring webhook
+// fastspring webhook — uses req.rawBody from global express.json verify hook
 router.post(
   "/fastspring/webhook",
-  paymentController.fastSpringWebhook,
+  asyncHandler(paymentController.fastSpringWebhook),
+);
+
+// fastspring webhook alias (legacy frontend path)
+router.post(
+  "/webhook/fastspring",
+  asyncHandler(paymentController.fastSpringWebhook),
 );
 
 // fastspring secure-payload (authenticated — generates server-signed checkout token)
 router.post(
   "/fastspring/secure-payload",
   authMiddleware,
-  paymentController.fastSpringSecurePayload,
+  asyncHandler(paymentController.fastSpringSecurePayload),
 );
 
-// coinpayments
-router.post("/coinpayments", paymentController.createCoinPaymentsPayment);
-router.post("/coinpayments/ipn", paymentController.coinpaymentsIPN);
+// ── COINPAYMENTS ──────────────────────────────────────────────────────────────
+router.post("/coinpayments", asyncHandler(paymentController.createCoinPaymentsPayment));
+router.post("/coinpayments/ipn", asyncHandler(paymentController.coinpaymentsIPN));
 
-// perfectmoney
+// ── PERFECTMONEY ──────────────────────────────────────────────────────────────
 router.post(
   "/perfectmoney/checkout",
   authMiddleware,
-  paymentController.perfectMoneyCheckout,
+  asyncHandler(paymentController.perfectMoneyCheckout),
 );
 
-// paygobal
+// ── PAYPROGLOBAL ──────────────────────────────────────────────────────────────
 router.post(
   "/payproglobal/checkout",
   authMiddleware,
-  paymentController.payProGlobalCheckout,
+  asyncHandler(paymentController.payProGlobalCheckout),
 );
-// payglobal ipn
-router.post("/payproglobal/ipn", paymentController.PayProGlobalIPN);
+router.post("/payproglobal/ipn", asyncHandler(paymentController.PayProGlobalIPN));
 
-// heleket
+// ── HELEKET ───────────────────────────────────────────────────────────────────
 router.post(
   "/heleket/checkout",
   authMiddleware,
-  paymentController.heleketCheckout,
+  asyncHandler(paymentController.heleketCheckout),
 );
-// heleket ipn
-router.post("/heleket/ipn", paymentController.heleketIPN);
+// heleket IPN — uses req.rawBody from global express.json verify hook
+router.post("/heleket/ipn", asyncHandler(paymentController.heleketIPN));
 
 module.exports = router;

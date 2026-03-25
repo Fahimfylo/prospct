@@ -1,3 +1,5 @@
+require("dotenv").config(); // ── MUST be Line 1 — before any module reads process.env ──
+
 const { loadSettingsToCache } = require("./utils/systemSettings");
 const express = require("express");
 const cors = require("cors");
@@ -5,6 +7,7 @@ const path = require("path");
 const { initSocket } = require("./utils/socket");
 const http = require("http");
 const bodyParser = require("body-parser");
+const globalErrorHandler = require("./middleware/globalErrorHandler");
 
 const connectDB = require("./config/db");
 
@@ -28,7 +31,7 @@ const subscriptionRoutes = require("./routes/subscriptionRoutes");
 const transactionRoutes = require("./routes/transactionRoutes");
 const dataRoutes = require("./routes/dataRoutes");
 const apiHealthRoutes = require("./routes/apiHealthRoutes");
-const teamRoutes = require("./routes/teamRoutes"); // ✅ NEW
+const teamRoutes = require("./routes/teamRoutes");
 const importRoutes = require("./routes/importRoutes");
 
 const app = express();
@@ -43,8 +46,15 @@ connectDB().then(() => {
 });
 
 /* -------------------- Middleware -------------------- */
+// Stripe webhook needs the raw buffer — register BEFORE the JSON parser
 app.use("/payment/stripe/webhook", express.raw({ type: "application/json" }));
-app.use(express.json());
+
+// Global JSON parser with rawBody capture for signature validation
+app.use(express.json({
+  verify: (req, _res, buf) => {
+    req.rawBody = buf.toString("utf8");
+  },
+}));
 app.use(bodyParser.urlencoded({ extended: true }));
 app.use(express.static("public"));
 
@@ -88,7 +98,7 @@ app.use("/api/admin/api-health", apiHealthRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);
 app.use("/api/transactions", transactionRoutes);
 app.use("/api/data", dataRoutes);
-app.use("/api/team", teamRoutes); 
+app.use("/api/team", teamRoutes);
 app.use("/api/import", importRoutes);
 
 /* -------------------- Root -------------------- */
@@ -100,4 +110,36 @@ app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 /* -------------------- Start Server -------------------- */
 server.listen(PORT, () => {
   console.log(`Server running on port ${PORT}`);
+});
+
+/* -------------------- Global Error Handler (Zero-Crash) -------------------- */
+// Must be registered AFTER all routes — 4-argument signature tells Express this is error middleware
+app.use(globalErrorHandler);
+
+/* -------------------- Initialize Queues (Workers) -------------------- */
+require("./queues/fastSpringQueue");
+
+/* -------------------- Process-Level Protections -------------------- */
+// These prevent unhandled async errors and unexpected exceptions from killing the process.
+process.on("unhandledRejection", (reason, promise) => {
+  console.error(JSON.stringify({
+    tag: "[PROCESS_ERROR]",
+    type: "unhandledRejection",
+    reason: reason instanceof Error ? reason.message : String(reason),
+    stack: reason instanceof Error ? reason.stack : undefined,
+    timestamp: new Date().toISOString(),
+  }, null, 2));
+  // Do NOT call process.exit() — keep the server alive.
+});
+
+process.on("uncaughtException", (err) => {
+  console.error(JSON.stringify({
+    tag: "[PROCESS_ERROR]",
+    type: "uncaughtException",
+    reason: err.message,
+    stack: err.stack,
+    timestamp: new Date().toISOString(),
+  }, null, 2));
+  // Do NOT call process.exit() — keep the server alive.
+  // In extreme cases (e.g., out-of-memory), the OS will handle termination.
 });

@@ -7,6 +7,7 @@ const fastSpringService = require("../services/fastSpringService");
 const transactionService = require("../services/transactionService");
 const Transaction = require("../models/Transaction");
 const User = require("../models/User");
+const FastSpringEvent = require("../models/FastSpringEvent");
 
 const paymentController = {
   // ---------------------- STRIPE ----------------------
@@ -80,7 +81,7 @@ const paymentController = {
   fastSpringWebhook: async (req, res) => {
     try {
       const signature = req.headers["x-fs-signature"] || req.headers["x-fastspring-signature"];
-      const rawBody = req.rawBody || JSON.stringify(req.body);
+      const rawBody = req.rawBody;
 
       // Validate webhook signature
       const isValid = fastSpringService.validateWebhookSignature(
@@ -93,39 +94,36 @@ const paymentController = {
         return res.status(400).json({ error: "Invalid signature" });
       }
 
-      // Process the webhook event
+      // ── Acknowledge FastSpring immediately (prevents retries) ──
+      res.json({ received: true });
+
+      // ── Process events asynchronously by adding them to the queue ──
       const events = req.body.events || [];
+      const fastSpringQueue = require('../queues/fastSpringQueue');
 
       for (const event of events) {
-        const processedEvent = await fastSpringService.processWebhookEvent(
-          event
-        );
-
-        if (!processedEvent) continue;
-
-        // Update transaction status based on event
-        if (processedEvent.transactionId) {
-          const transaction = await transactionService.updateTransactionStatus(
-            processedEvent.transactionId,
-            processedEvent.status,
-            event.data
-          );
-
-          // Apply benefits if transaction is completed
-          if (processedEvent.status === "COMPLETED" && transaction) {
-            await transactionService.applyTransactionBenefits(
-              transaction.userId,
-              transaction
-            );
+        // ── Idempotency check: skip already-processed events before queuing ──
+        if (event.id) {
+          const exists = await FastSpringEvent.findOne({ eventId: event.id });
+          if (exists) {
+            console.log(`[FastSpring] Skipping duplicate event: ${event.id}`);
+            continue;
           }
         }
-      }
 
-      res.json({ received: true });
+        // Add to the queue with default retry options
+        await fastSpringQueue.add({ event }, {
+          attempts: 3,
+          backoff: {
+            type: 'exponential',
+            delay: 1000 * 60 // 1 minute delay before first retry
+          }
+        });
+        console.log(`[FastSpring Queue] Added event ${event.id} to queue.`);
+      }
     } catch (error) {
-      console.error("FastSpring Webhook Error:", error);
-      // Always return 200 to acknowledge receipt
-      res.status(200).json({ error: error.message });
+      console.error("FastSpring Webhook Queueing Error:", error);
+      // Response already sent — log only, don't crash
     }
   },
 
@@ -231,14 +229,15 @@ const paymentController = {
 
   heleketIPN: async (req, res) => {
     try {
-      // 1. Signature Enforcement
+      // 1. Signature Enforcement — use raw body string for hash integrity
       const signature = req.headers["x-heleket-signature"] || req.headers["sign"];
-      const bodyData = req.body;
 
       const isValid = heleketService.validateHeleketSignature(
         signature,
-        bodyData,
+        req.rawBody,
       );
+
+      const bodyData = req.body;
 
       if (!isValid) {
         console.warn("[SECURITY] Heleket IPN: 401 Unauthorized signature attempt");

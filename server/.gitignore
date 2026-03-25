@@ -128,3 +128,4 @@ ecosystem.config.js
 
 #upload folder 
 uploads/
+server/debug-key.js
