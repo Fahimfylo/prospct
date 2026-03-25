@@ -46,10 +46,10 @@ const useFastSpringGateway = () => {
         script.type = "text/javascript";
         script.id = scriptId;
         script.src =
-          "https://sbl.onfastspring.com/sbl/1.0.1/fastspring-builder.min.js";
-        script.dataset.storefront = "hostnate.onfastspring.com/popup-prospct";
+          "https://sbl.onfastspring.com/sbl/1.0.6/fastspring-builder.min.js";
+        script.dataset.storefront = "prospct.onfastspring.com/popup-microprokey";
         script.setAttribute("data-popup-closed", "onFSPopupClosed");
-        script.setAttribute("data-access-key", "0I-FQY3JR3-JA8ABFHED8A");
+        script.setAttribute("data-access-key", "U46CRMFZROOYBDPE-XUBUW");
         script.setAttribute(
           "data-popup-webhook-received",
           "fastSpringWebhookCallback",
@@ -91,8 +91,12 @@ const useFastSpringGateway = () => {
       const { securePayload, secureKey } = data;
 
       // Pass the encrypted payload to FastSpring
-      window.fastspring.builder.secure(securePayload, secureKey);
-      window.fastspring.builder.checkout();
+      if (window.fastspring && window.fastspring.builder) {
+        window.fastspring.builder.secure(securePayload, secureKey);
+        window.fastspring.builder.checkout();
+      } else {
+        console.error("FastSpring SBL is not loaded.");
+      }
     } catch (error) {
       console.error("FastSpring checkout error:", error?.response?.data || error.message);
     }

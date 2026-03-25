@@ -53,7 +53,7 @@ const FastspringGateway = ({ selectedPlan, isAnnually, additionalCredits }) => {
         }
         // script.setAttribute("data-data-callback", "fastSpringCallBack");
         script.setAttribute("data-popup-webhook-received", "onFSPopupClosed");
-        script.setAttribute("data-access-key", "0I-FQY3JR3-JA8ABFHED8A");
+        script.setAttribute("data-access-key", "U46CRMFZROOYBDPE-XUBUW");
 
         script.onload = () => {
           console.log("FastSpring script loaded.");
@@ -71,25 +71,29 @@ const FastspringGateway = ({ selectedPlan, isAnnually, additionalCredits }) => {
   }, []);
 
   function pushToFastSpring() {
-    window.fastspring.builder.secure({
-      contact: {
-        email: "myName@email.com",
-        firstName: "John",
-        lastName: "Doe",
-      },
-      items: [
-        {
-          product: "demo-343",
-          quantity: 12,
-          pricing: {
-            price: {
-              USD: 29.0,
+    if (window.fastspring && window.fastspring.builder) {
+      window.fastspring.builder.secure({
+        contact: {
+          email: "myName@email.com",
+          firstName: "John",
+          lastName: "Doe",
+        },
+        items: [
+          {
+            product: "demo-343",
+            quantity: 12,
+            pricing: {
+              price: {
+                USD: 29.0,
+              },
             },
           },
-        },
-      ],
-    });
-    window.fastspring.builder.checkout();
+        ],
+      });
+      window.fastspring.builder.checkout();
+    } else {
+      console.error("FastSpring SBL is not loaded.");
+    }
   }
 
   return (
