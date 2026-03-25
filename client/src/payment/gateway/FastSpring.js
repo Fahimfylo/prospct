@@ -83,12 +83,18 @@ const useFastSpringGateway = () => {
    */
   const pushToFastSpring = async (email, firstName, lastName, items) => {
     try {
+      // ── 1. Format items with 'product' key (required by the backend service) ──
+      // The backend's generateSecurePayload reads item.product to build the
+      // encrypted payload. Using 'path' here caused item.product to become
+      // undefined in the secure payload → FastSpring returned empty-session.
       const formattedItems = items.map((item) => ({
-        path: item.product,
+        product: item.product,   // must be 'product' for the backend
         quantity: item.quantity || 1,
+        price: item.price,
       }));
 
-      // Request the server-signed payload — RSA key stays on the server
+      // ── 2. Exchange items for a server-signed secure payload ──
+      // The RSA private key never leaves the server.
       const { data } = await axios.post(
         `${BASE_URL}/api/payment/fastspring/secure-payload`,
         { items: formattedItems },
@@ -102,32 +108,26 @@ const useFastSpringGateway = () => {
 
       const { securePayload, secureKey } = data;
 
-      // Guard: ensure the backend returned valid tokens before calling checkout
-      /*if (!securePayload || !secureKey) {
-        console.error("FastSpring: server returned empty securePayload or secureKey.");
+      if (!securePayload || !secureKey) {
+        console.error("[FastSpring] Server returned empty securePayload or secureKey.");
         return;
       }
 
-      // Pass the encrypted payload to FastSpring
-      if (window.fastspring && window.fastspring.builder) {
-        window.fastspring.builder.secure(securePayload, secureKey);
-        window.fastspring.builder.checkout();*/
-      if (window.fastspring && window.fastspring.builder) {
-        // 3. SECURE the session first
-        window.fastspring.builder.secure(securePayload, secureKey);
-
-        // 4. PUSH the items to the session (CRITICAL FIX)
-        // Note: SBL push expects 'path' in the products array.
-        window.fastspring.builder.push({
-          products: formattedItems,
-          checkout: true // This triggers the checkout automatically after the push
-        });
-
-      } else {
-        console.error("FastSpring SBL is not loaded.");
+      if (!window.fastspring?.builder) {
+        console.error("[FastSpring] SBL is not loaded yet.");
+        return;
       }
+
+      // ── 3. Secure Checkout sequence (official FastSpring SBL docs) ──
+      // builder.secure() populates the session from the encrypted payload.
+      // builder.checkout() opens the popup using that session.
+      // Do NOT call builder.push() after builder.secure() — it conflicts
+      // and wipes the session, causing variation-not-found / totalValue:0.
+      window.fastspring.builder.secure(securePayload, secureKey);
+      window.fastspring.builder.checkout();
+
     } catch (error) {
-      console.error("FastSpring checkout error:", error?.response?.data || error.message);
+      console.error("[FastSpring] Checkout error:", error?.response?.data || error.message);
     }
   };
 

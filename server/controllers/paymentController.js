@@ -139,17 +139,27 @@ const paymentController = {
   fastSpringSecurePayload: async (req, res) => {
     try {
       const { items } = req.body;
-      const { email, firstName, lastName } = req.user;
+      const userId = req.user.userId;
 
       if (!items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: "items array is required" });
       }
 
+      // ── Fetch user from DB ──
+      // The JWT middleware only decodes userId/role. email, firstName, lastName
+      // are NOT in the token, so we must fetch from the DB to build the
+      // contact block in the encrypted payload. Without this, FastSpring gets
+      // an empty contact and rejects the session with variation-not-found / empty-session.
+      const user = await User.findById(userId).select("email firstName lastName");
+      if (!user) {
+        return res.status(404).json({ error: "User not found" });
+      }
+
       const { securePayload, secureKey } = fastSpringService.generateSecurePayload(
         items,
-        email,
-        firstName,
-        lastName
+        user.email,
+        user.firstName,
+        user.lastName
       );
 
       res.json({ securePayload, secureKey });
