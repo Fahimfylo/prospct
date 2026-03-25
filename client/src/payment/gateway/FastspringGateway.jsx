@@ -44,9 +44,9 @@ const FastspringGateway = ({ selectedPlan, isAnnually, additionalCredits }) => {
         script.id = scriptId;
         script.setAttribute("data-continuous", "true");
         script.src =
-          "https://sbl.onfastspring.com/sbl/1.0.1/fastspring-builder.min.js";
+          "https://sbl.onfastspring.com/sbl/1.0.6/fastspring-builder.min.js";
         script.dataset.storefront =
-          "hostnate.test.onfastspring.com/popup-prospct";
+          "prospct.onfastspring.com/popup-microprokey";
 
         if (typeof window !== "undefined") {
           window.fastSpringCallBack = fastSpringCallBack;

@@ -122,7 +122,7 @@ function LeadRightTopbar({ data, isLoading }) {
     };
   }, []);
 
-  console.log("Counts:", data?.counts);
+  //console.log("Counts:", data?.counts);
   return (
     <div>
       <div className="items-center justify-between block px-2 bg-white border-t lg:flex lead-head border-x">
@@ -217,7 +217,7 @@ function LeadRightTopbar({ data, isLoading }) {
                 if (canShare) {
                   try {
                     const stateToShare = { filters, excludedFilters, visibleColumns };
-                    console.log("Sharing with layout:", stateToShare.visibleColumns);
+                    //console.log("Sharing with layout:", stateToShare.visibleColumns);
                     const result = await saveSearchShareState(
                       stateToShare.filters,
                       stateToShare.excludedFilters,

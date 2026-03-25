@@ -90,7 +90,7 @@ export default function LayoutSettings() {
     }
     try {
       const payload = { paymentCardOrder: order.map((m) => m.title) };
-      console.log("Saving layout order:", payload);
+      //console.log("Saving layout order:", payload);
       const response = await axios.put(
         `${BASE_URL}/api/admin/settings`,
         payload,
@@ -98,11 +98,11 @@ export default function LayoutSettings() {
           headers: { Authorization: `Bearer ${token}` },
         },
       );
-      console.log("Server response after save:", response.data);
-      console.log(
-        "Saved settings paymentCardOrder:",
-        response.data.settings?.paymentCardOrder,
-      );
+      //console.log("Server response after save:", response.data);
+      //console.log(
+      //  "Saved settings paymentCardOrder:",
+      //  response.data.settings?.paymentCardOrder,
+      //);
       toast.success("Checkout layout saved successfully");
     } catch (err) {
       console.error("Failed to save layout:", err.message, err.response?.data);

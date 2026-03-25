@@ -113,7 +113,7 @@ function SingleVerification() {
           })
         );
       } else {
-        console.log("Failed to verify emails");
+        //console.log("Failed to verify emails");
       }
     } catch (error) {
       console.log(error);

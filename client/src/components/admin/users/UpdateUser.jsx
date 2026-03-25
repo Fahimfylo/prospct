@@ -55,7 +55,7 @@ export default function UpdateUser() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      console.log(response.data);
+      //console.log(response.data);
       setPlans(response.data.plans);
     } catch (err) {
       console.error("Error fetching plan data:", err);

@@ -49,7 +49,7 @@ export default function UpdateAdmin() {
       alert("Admin updated successfully");
       navigate("/admin/admins");
     } catch (error) {
-      console.log("Error updating admin:", error);
+      //console.log("Error updating admin:", error);
       alert("Error updating admin");
     }
   };

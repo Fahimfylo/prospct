@@ -50,35 +50,35 @@ const CheckoutModal = ({
   useEffect(() => {
     const loadOrder = async () => {
       try {
-        console.log("Fetching payment order from:", `${BASE_URL}/api/admin/settings/layout-order`);
+        //console.log("Fetching payment order from:", `${BASE_URL}/api/admin/settings/layout-order`);
         const res = await axios.get(
           `${BASE_URL}/api/admin/settings/layout-order`
         );
-        console.log("Payment order response:", res.data);
+        //console.log("Payment order response:", res.data);
         const order = res.data.paymentCardOrder || [];
         if (order.length) {
-          console.log("Reordering cards to:", order);
+          //console.log("Reordering cards to:", order);
           const sorted = order
             .map((title) => {
               const found = DEFAULT_PAYMENT_METHODS.find((m) => m.title === title);
-              console.log(`Mapping "${title}" ->`, found);
+              //console.log(`Mapping "${title}" ->`, found);
               return found;
             })
             .filter(Boolean);
           const rest = DEFAULT_PAYMENT_METHODS.filter(
             (m) => !order.includes(m.title),
           );
-          console.log("Final order:", [...sorted, ...rest]);
+          //console.log("Final order:", [...sorted, ...rest]);
           setOrderedMethods([...sorted, ...rest]);
         } else {
-          console.log("No custom order found, using defaults");
+          //console.log("No custom order found, using defaults");
         }
       } catch (err) {
         console.error("Failed to load payment order:", err.message, err.response?.data);
       }
     };
     if (isModalOpen) {
-      console.log("Modal opened, loading order...");
+      //console.log("Modal opened, loading order...");
       loadOrder();
     }
   }, [isModalOpen]);

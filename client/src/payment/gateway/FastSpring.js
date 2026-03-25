@@ -8,10 +8,10 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 const useFastSpringGateway = () => {
 
   const handleWebhookData = useCallback((data) => {
-    console.log("FastSpring webhook callback invoked");
+//console.log("FastSpring webhook callback invoked");
     try {
       axios.post(
-        `${BASE_URL}/api/payment/webhook/fastspring`,
+        `${BASE_URL}/api/payment/fastspring/webhook`,
         data,
         {
           headers: {

@@ -71,7 +71,7 @@ export default function Register() {
 
   // Destructure isLoading from registerMutation
   const { isPending } = registerMutation;
-  console.log(isPending);
+  //console.log(isPending);
 
   const handleChange = (e) => {
     const { name, value } = e.target;

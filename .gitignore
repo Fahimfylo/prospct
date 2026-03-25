@@ -3,3 +3,4 @@ server/scripts/generateEmbeddings.js
 server/scripts/testPhase1.js
 server/debug.js
 client/src/utils/logger.js
+implementation_plan.md

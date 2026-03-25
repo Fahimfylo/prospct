@@ -26,7 +26,7 @@ function BulkVerification() {
     });
 
     socketRef.current.on("connect", () => {
-      console.log("Socket connected:", socketRef.current.id);
+      //console.log("Socket connected:", socketRef.current.id);
     });
 
     // Clean up socket on unmount
@@ -117,7 +117,7 @@ function BulkVerification() {
       );
 
       if (uploadResponse.status === 200) {
-        console.log("File uploaded successfully:", uploadResponse.data);
+        //console.log("File uploaded successfully:", uploadResponse.data);
 
         // Update the uploadedFiles state with the new file
         setUploadedFiles((prevFiles) => [
@@ -159,13 +159,13 @@ function BulkVerification() {
         }
       );
 
-      console.log(response);
+      //console.log(response);
       // Join the room for this fileId to receive updates
       socketRef.current.emit("joinRoom", file._id);
 
       // Listen for status updates
       socketRef.current.on("verificationUpdate", (data) => {
-        console.log("Real-time update:", data);
+        //console.log("Real-time update:", data);
         // Update the state of uploadedFiles based on the update received
         setUploadedFiles((prevFiles) =>
           prevFiles.map((f) =>

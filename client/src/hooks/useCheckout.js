@@ -158,7 +158,7 @@ const useCheckout = ({
         email: user?.email,
         item_name: "Prospct",
       });
-      console.log(data);
+      //console.log(data);
     } catch (err) {
       console.log(err);
       const msg = err?.response?.data?.message || "CoinPayment failed";
@@ -226,7 +226,7 @@ const useCheckout = ({
 
       setHeleketUrl(data.url); // ✅ open modal with iframe
     } catch (err) {
-      console.log("Heleket error:", err?.response?.data || err.message);
+      //console.log("Heleket error:", err?.response?.data || err.message);
       const msg = "Heleket checkout failed";
       toast.error(msg);
       addNotification({
