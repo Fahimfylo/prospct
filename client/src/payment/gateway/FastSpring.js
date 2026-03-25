@@ -60,6 +60,9 @@ const useFastSpringGateway = () => {
         script.setAttribute("data-access-key", "U46CRMFZROOYBDPE-XUBUW");
         script.setAttribute("data-data-callback", "dataCallback");
         script.setAttribute("data-error-callback", "dataCallback");
+        // data-continuous keeps the SBL session alive between builder.push() calls.
+        // Without it the session is torn down, causing the 400 empty-session error.
+        script.setAttribute("data-continuous", "true");
         script.setAttribute(
           "data-popup-webhook-received",
           "fastSpringWebhookCallback",
@@ -99,6 +102,12 @@ const useFastSpringGateway = () => {
       );
 
       const { securePayload, secureKey } = data;
+
+      // Guard: ensure the backend returned valid tokens before calling checkout
+      if (!securePayload || !secureKey) {
+        console.error("FastSpring: server returned empty securePayload or secureKey.");
+        return;
+      }
 
       // Pass the encrypted payload to FastSpring
       if (window.fastspring && window.fastspring.builder) {

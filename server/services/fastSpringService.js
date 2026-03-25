@@ -223,9 +223,20 @@ const fastSpringService = {
    * AES key with the RSA private key so the browser never sees either.
    */
   generateSecurePayload: (items, email, firstName, lastName) => {
-    const FASTSPRING_PRIVATE_KEY = process.env.FASTSPRING_PRIVATE_KEY;
+    let FASTSPRING_PRIVATE_KEY = process.env.FASTSPRING_PRIVATE_KEY;
     if (!FASTSPRING_PRIVATE_KEY) {
       throw new Error("FASTSPRING_PRIVATE_KEY is not configured");
+    }
+
+    // ── Key normalisation ──────────────────────────────────────────────────────
+    // dotenv stores newlines as the literal two-character sequence \n.
+    // Node's crypto module requires actual newline characters (\u000A).
+    // Without this replacement, privateEncrypt throws "error:09091064" and
+    // the resulting secureKey is empty — causing FastSpring to return 400.
+    FASTSPRING_PRIVATE_KEY = FASTSPRING_PRIVATE_KEY.replace(/\\n/g, "\n");
+
+    if (!FASTSPRING_PRIVATE_KEY.includes("BEGIN")) {
+      throw new Error("FASTSPRING_PRIVATE_KEY appears malformed after normalisation");
     }
 
     // 1. Build the payload FastSpring SBL expects
@@ -238,23 +249,34 @@ const fastSpringService = {
       })),
     };
 
-    // 2. Encrypt payload with AES-128-CBC (matching FastSpring SBL expectations)
-    const aesKey = crypto.randomBytes(16); // 128-bit key  
-    const iv    = crypto.randomBytes(16);  // 128-bit IV
+    console.log("[FastSpring] generateSecurePayload | items:", items.length, "| contact email:", email);
+
+    // 2. Encrypt payload with AES-128-CBC (FastSpring SBL expectation)
+    const aesKey = crypto.randomBytes(16); // 128-bit key
+    const iv     = crypto.randomBytes(16); // 128-bit IV
     const cipher = crypto.createCipheriv("aes-128-cbc", aesKey, iv);
     const encrypted = Buffer.concat([
       cipher.update(JSON.stringify(payload), "utf8"),
       cipher.final(),
     ]);
-    // FastSpring expects: base64(iv + ciphertext)
+    // FastSpring expects: base64( iv || ciphertext )
     const securePayload = Buffer.concat([iv, encrypted]).toString("base64");
 
-    // 3. Encrypt AES key with RSA private key (PKCS1 v1.5)
-    const encryptedKey = crypto.privateEncrypt(
-      { key: FASTSPRING_PRIVATE_KEY, padding: crypto.constants.RSA_PKCS1_PADDING },
-      aesKey
-    );
+    // 3. Sign/wrap the AES key with the RSA private key (PKCS1 v1.5)
+    //    FastSpring decrypts this on their end using your registered public key.
+    let encryptedKey;
+    try {
+      encryptedKey = crypto.privateEncrypt(
+        { key: FASTSPRING_PRIVATE_KEY, padding: crypto.constants.RSA_PKCS1_PADDING },
+        aesKey
+      );
+    } catch (rsaError) {
+      console.error("[FastSpring] RSA privateEncrypt failed — check that FASTSPRING_PRIVATE_KEY is a valid PEM:", rsaError.message);
+      throw new Error("RSA encryption failed: " + rsaError.message);
+    }
     const secureKey = encryptedKey.toString("base64");
+
+    console.log("[FastSpring] Secure payload generated | securePayload length:", securePayload.length, "| secureKey length:", secureKey.length);
 
     return { securePayload, secureKey };
   },
