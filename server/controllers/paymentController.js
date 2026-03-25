@@ -102,12 +102,20 @@ const paymentController = {
       const fastSpringQueue = require('../queues/fastSpringQueue');
 
       for (const event of events) {
-        // ── Idempotency check: skip already-processed events before queuing ──
+        // ── Idempotency: Record immediately to prevent race conditions ──
         if (event.id) {
-          const exists = await FastSpringEvent.findOne({ eventId: event.id });
-          if (exists) {
-            console.log(`[FastSpring] Skipping duplicate event: ${event.id}`);
-            continue;
+          try {
+            await FastSpringEvent.create({
+              eventId: event.id,
+              eventType: event.type,
+            });
+            console.log(`[FastSpring] Recorded new event: ${event.id}`);
+          } catch (dbError) {
+            if (dbError.code === 11000) {
+              console.log(`[FastSpring] Skipping duplicate event: ${event.id}`);
+              continue;
+            }
+            throw dbError;
           }
         }
 

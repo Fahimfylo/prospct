@@ -1,18 +1,4 @@
-/**
- * FastspringGateway.jsx
- *
- * Thin wrapper that wires the useFastSpringGateway hook to a Checkout button.
- * All script-loading, session management, and server communication live in
- * the FastSpring.js hook — this component only exposes the trigger UI.
- *
- * Props:
- *  - email        {string}  buyer's email address
- *  - firstName    {string}  buyer's first name
- *  - lastName     {string}  buyer's last name
- *  - items        {Array}   [{ product, quantity, price }]
- *  - label        {string}  optional button label (default: "Checkout")
- *  - className    {string}  optional extra Tailwind / CSS classes
- */
+
 import useFastSpringGateway from "./FastSpring";
 
 const FastspringGateway = ({

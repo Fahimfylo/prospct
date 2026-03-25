@@ -84,9 +84,8 @@ const useFastSpringGateway = () => {
   const pushToFastSpring = async (email, firstName, lastName, items) => {
     try {
       const formattedItems = items.map((item) => ({
-        product: item.product,
+        path: item.product,
         quantity: item.quantity || 1,
-        price: item.price,
       }));
 
       // Request the server-signed payload — RSA key stays on the server
@@ -104,7 +103,7 @@ const useFastSpringGateway = () => {
       const { securePayload, secureKey } = data;
 
       // Guard: ensure the backend returned valid tokens before calling checkout
-      if (!securePayload || !secureKey) {
+      /*if (!securePayload || !secureKey) {
         console.error("FastSpring: server returned empty securePayload or secureKey.");
         return;
       }
@@ -112,7 +111,18 @@ const useFastSpringGateway = () => {
       // Pass the encrypted payload to FastSpring
       if (window.fastspring && window.fastspring.builder) {
         window.fastspring.builder.secure(securePayload, secureKey);
-        window.fastspring.builder.checkout();
+        window.fastspring.builder.checkout();*/
+      if (window.fastspring && window.fastspring.builder) {
+        // 3. SECURE the session first
+        window.fastspring.builder.secure(securePayload, secureKey);
+
+        // 4. PUSH the items to the session (CRITICAL FIX)
+        // Note: SBL push expects 'path' in the products array.
+        window.fastspring.builder.push({
+          products: formattedItems,
+          checkout: true // This triggers the checkout automatically after the push
+        });
+
       } else {
         console.error("FastSpring SBL is not loaded.");
       }

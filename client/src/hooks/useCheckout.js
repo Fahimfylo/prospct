@@ -25,7 +25,7 @@ const useCheckout = ({
 
   const getProductId = () => {
     if (!selectedPlan) return null;
-    const productId = selectedPlan.name;
+    const productId = selectedPlan.name.toLowerCase().replace(/\s+/g, "-");
     return isAnnually ? `${productId}-annually` : `${productId}-monthly`;
   };
 

@@ -49,14 +49,6 @@ fastSpringQueue.process(async (job) => {
       }
     }
 
-    // Mark event as processed (idempotency record)
-    if (event.id) {
-      await FastSpringEvent.create({
-        eventId: event.id,
-        eventType: event.type,
-      });
-    }
-
     return { success: true };
   } catch (error) {
     console.error(`[FastSpring Queue] Error processing event ${event.id || 'unknown'}:`, error);

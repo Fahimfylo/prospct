@@ -55,8 +55,12 @@ const transactionService = {
   
 
   updateTransactionStatus: async (transactionId, status, responseData) => {
-    const transaction = await Transaction.findByIdAndUpdate(
-      transactionId,
+    // ── Optimistic Update ──
+    // Only update if the transaction is NOT already 'COMPLETED'.
+    // This prevents race conditions where a late-arriving webhook
+    // could overwrite the canonical 'COMPLETED' state or re-trigger benefits.
+    const transaction = await Transaction.findOneAndUpdate(
+      { _id: transactionId, status: { $ne: "COMPLETED" } },
       {
         status,
         "paymentGateway.responseData": responseData,
