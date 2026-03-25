@@ -180,6 +180,7 @@ export default function BillingPage() {
       "Amazon Pay",
       "Google Pay",
       "Credit/Debit Card",
+      "Fast Spring",
     ];
     if (fastSpringMethods.includes(method)) {
       handleFastSpringCheckout();

@@ -19,6 +19,7 @@ const DEFAULT_PAYMENT_METHODS = [
     src: "/images/payment-method/payproglobal.jfif",
   },
   { title: "Heleket", src: "/images/payment-method/heleket.png" },
+  { title: "Fast Spring", src: "/images/payment-method/fast-spring.png" },
 ];
 
 const CheckoutModal = ({
@@ -113,6 +114,11 @@ const CheckoutModal = ({
       case "Heleket":
         setNote(
           "You have selected Heleket. Follow the instructions to complete payment.",
+        );
+        break;
+      case "Fast Spring":
+        setNote(
+          "You have selected Fast Spring. You will be redirected to the Fast Spring checkout.",
         );
         break;
       default:
