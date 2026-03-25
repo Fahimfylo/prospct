@@ -23,10 +23,24 @@ const useCheckout = ({
   const [isPayProModalOpen, setIsPayProModalOpen] = useState(false);
   const [payProCheckoutUrl, setPayProCheckoutUrl] = useState("");
 
+  // ── Product Mapping (FastSpring Dashboard Sync) ───────────────────────────────────
+  // This mapping ensures that the plan names in MongoDB exactly match 
+  // the 'Path' column in the FastSpring Dashboard (Catalog > Products).
+  // Professional recommendation: Always use explicit mappings to avoid slug mismatches.
+  const PRODUCT_PATH_MAP = {
+    "Basic Plan": "basic",
+    "Professional": "professional",
+    "Premium": "premium",
+  };
+
   const getProductId = () => {
     if (!selectedPlan) return null;
-    const productId = selectedPlan.name.toLowerCase().replace(/\s+/g, "-");
-    return isAnnually ? `${productId}-annually` : `${productId}-monthly`;
+    // Fallback to slugification if not in the map
+    const baseSlug =
+      PRODUCT_PATH_MAP[selectedPlan.name] ||
+      selectedPlan.name.toLowerCase().replace(/\s+/g, "-");
+      
+    return isAnnually ? `${baseSlug}-annually` : `${baseSlug}-monthly`;
   };
 
   const createPaymentData = () => {
