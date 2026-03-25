@@ -47,7 +47,7 @@ const useFastSpringGateway = () => {
         script.id = scriptId;
         script.src =
           "https://sbl.onfastspring.com/sbl/1.0.6/fastspring-builder.min.js";
-        script.dataset.storefront = "prospct.onfastspring.com/popup-microprokey";
+        script.dataset.storefront = "prospct.onfastspring.com/popup-prospct";
         script.setAttribute("data-popup-closed", "onFSPopupClosed");
         script.setAttribute("data-access-key", "U46CRMFZROOYBDPE-XUBUW");
         script.setAttribute(

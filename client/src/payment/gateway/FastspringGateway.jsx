@@ -46,7 +46,7 @@ const FastspringGateway = ({ selectedPlan, isAnnually, additionalCredits }) => {
         script.src =
           "https://sbl.onfastspring.com/sbl/1.0.6/fastspring-builder.min.js";
         script.dataset.storefront =
-          "prospct.onfastspring.com/popup-microprokey";
+          "prospct.onfastspring.com/popup-prospct";
 
         if (typeof window !== "undefined") {
           window.fastSpringCallBack = fastSpringCallBack;
