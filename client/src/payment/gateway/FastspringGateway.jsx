@@ -21,6 +21,15 @@ const FastspringGateway = ({ selectedPlan, isAnnually, additionalCredits }) => {
       }
     };
 
+    window.dataCallback = function(data) {
+      try {
+        console.log("FastSpring event triggered:", data);
+      } catch (error) {
+        console.error("Callback error:", error);
+      }
+    };
+
+
     // Redirects upon closing the popup
     window.onFSPopupClosed = function (orderReference) {
       if (window.fastspring && window.fastspring.builder) {
@@ -51,7 +60,8 @@ const FastspringGateway = ({ selectedPlan, isAnnually, additionalCredits }) => {
         if (typeof window !== "undefined") {
           window.fastSpringCallBack = fastSpringCallBack;
         }
-        // script.setAttribute("data-data-callback", "fastSpringCallBack");
+        script.setAttribute("data-data-callback", "dataCallback");
+        script.setAttribute("data-error-callback", "dataCallback");
         script.setAttribute("data-popup-webhook-received", "onFSPopupClosed");
         script.setAttribute("data-access-key", "U46CRMFZROOYBDPE-XUBUW");
 
@@ -72,7 +82,7 @@ const FastspringGateway = ({ selectedPlan, isAnnually, additionalCredits }) => {
 
   function pushToFastSpring() {
     if (window.fastspring && window.fastspring.builder) {
-      window.fastspring.builder.secure({
+      window.fastspring.builder.push({
         contact: {
           email: "myName@email.com",
           firstName: "John",

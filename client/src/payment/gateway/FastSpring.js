@@ -38,6 +38,14 @@ const useFastSpringGateway = () => {
 
     window.fastSpringWebhookCallback = handleWebhookData;
 
+    window.dataCallback = function(data) {
+      try {
+        console.log("FastSpring event triggered:", data);
+      } catch (error) {
+        console.error("Callback error:", error);
+      }
+    };
+
     const addSBL = () => {
       const scriptId = "fsc-api";
       const existingScript = document.getElementById(scriptId);
@@ -50,6 +58,8 @@ const useFastSpringGateway = () => {
         script.dataset.storefront = "prospct.onfastspring.com/popup-prospct";
         script.setAttribute("data-popup-closed", "onFSPopupClosed");
         script.setAttribute("data-access-key", "U46CRMFZROOYBDPE-XUBUW");
+        script.setAttribute("data-data-callback", "dataCallback");
+        script.setAttribute("data-error-callback", "dataCallback");
         script.setAttribute(
           "data-popup-webhook-received",
           "fastSpringWebhookCallback",
