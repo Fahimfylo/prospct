@@ -31,6 +31,7 @@ const useCheckout = ({
     "Basic Plan": "basic",
     "Professional": "professional",
     "Premium": "premium",
+    "Free": "free",
   };
 
   const getProductId = () => {
@@ -71,11 +72,29 @@ const useCheckout = ({
   const productData = createPaymentData();
 
   // ---------------------- FastSpring ----------------------
-  const handleFastSpringCheckout = () => {
+  const handleFastSpringCheckout = async () => {
+    // ── Debug logging ───────────────────────────────────────────────────────────
+    //console.log("[FastSpring Debug] selectedPlan:", selectedPlan);
+    //console.log("[FastSpring Debug] isAnnually:", isAnnually);
+    //console.log("[FastSpring Debug] getProductId():", getProductId());
+    //console.log("[FastSpring Debug] additionalCredits:", additionalCredits);
+
+    // ── Safeguard: Bypass FastSpring for Free Plans ($0) ──────────────────────────
+    // FastSpring ignores $0 checkouts by default. For "Free" plans,
+    // we should simply call the account activation logic directly if available.
+    if (Number(payableAmount) === 0 && selectedPlan?.type === "free") {
+      toast.info("Activating your Free Plan...");
+      // For now, redirect to the internal free activation logic if needed
+      // or simply show a message.
+      return;
+    }
+
     const items = [];
     if (selectedPlan) {
+      const planProductId = getProductId();
+      console.log("[FastSpring Debug] Plan product ID:", planProductId);
       items.push({
-        product: getProductId(),
+        product: planProductId,
         quantity: 1,
         price: isAnnually
           ? selectedPlan.pricing.yearly.price
@@ -83,14 +102,33 @@ const useCheckout = ({
       });
     }
     if (additionalCredits.quantity > 0) {
+      console.log("[FastSpring Debug] Credits product ID: additional-credits");
       items.push({
-        product: "additional-credits",
+        product: "additional-credits", // Ensure this matches your FastSpring Dashboard Path
         quantity: 1,
         price: additionalCredits.price,
       });
     }
 
-    pushToFastSpring(user?.email, user?.firstName, user?.lastName, items);
+    console.log("[FastSpring Debug] Final items array:", JSON.stringify(items, null, 2));
+    console.log("[FastSpring Debug] REMINDER: Product paths must exactly match 'Path' column in FastSpring Dashboard > Catalog > Products");
+
+    setIsLoading(true);
+    toast.info("Preparing secure checkout...");
+    try {
+      await pushToFastSpring(user?.email, user?.firstName, user?.lastName, items);
+    } catch (err) {
+      console.error("[FastSpring] Secure checkout failed:", err);
+      const msg = err?.response?.data?.message || err.message || "FastSpring checkout failed";
+      toast.error(msg);
+      addNotification({
+        title: "Checkout failed",
+        message: msg,
+        type: "error",
+      });
+    } finally {
+      setIsLoading(false);
+    }
   };
 
   // ---------------------- Stripe ----------------------

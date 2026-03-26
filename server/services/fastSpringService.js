@@ -245,16 +245,17 @@ const fastSpringService = {
       items: items.map((item) => ({
         product: item.product,
         quantity: item.quantity || 1,
-        pricing: { price: { USD: item.price } },
+        pricing: { price: { USD: Number(item.price) } },
       })),
     };
 
     console.log("[FastSpring] generateSecurePayload | items:", items.length, "| contact email:", email);
+    console.log("[FastSpring] Payload preview:", JSON.stringify(payload));
 
-    // 2. Encrypt payload with AES-128-CBC (FastSpring SBL expectation)
-    const aesKey = crypto.randomBytes(16); // 128-bit key
+    // 2. Encrypt payload with AES-256-CBC (FastSpring RSA-AES secure session requirement)
+    const aesKey = crypto.randomBytes(32); // 256-bit key
     const iv     = crypto.randomBytes(16); // 128-bit IV
-    const cipher = crypto.createCipheriv("aes-128-cbc", aesKey, iv);
+    const cipher = crypto.createCipheriv("aes-256-cbc", aesKey, iv);
     const encrypted = Buffer.concat([
       cipher.update(JSON.stringify(payload), "utf8"),
       cipher.final(),
@@ -264,6 +265,7 @@ const fastSpringService = {
 
     // 3. Sign/wrap the AES key with the RSA private key (PKCS1 v1.5)
     //    FastSpring decrypts this on their end using your registered public key.
+    //    The key must be encrypted with RSA_PKCS1_PADDING (not OAEP) per FastSpring spec.
     let encryptedKey;
     try {
       encryptedKey = crypto.privateEncrypt(
