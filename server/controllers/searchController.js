@@ -4,6 +4,7 @@ const contacts_v5 = require("../models/Contacts");
 // NOTE: saved contacts are now stored in SavedContacts model (savedcontacts collection)
 const List = require("../models/List");
 const SavedItem = require("../models/SavedItem");
+const SavedContacts = require("../models/SavedContacts");
 const redisClient = require("../redisClient.js");
 const { Client } = require("@elastic/elasticsearch");
 const fastCsv = require("fast-csv");
@@ -59,9 +60,10 @@ const searchController = {
       // 🔍 DEBUG 1: What did the frontend actually send?
       ////console.log("🛠️ [DEBUG] Incoming filters:", JSON.stringify(filters, null, 2));
 
-      // 1. REDIS CACHE CHECK (skip in debug mode)
+      // 1. REDIS CACHE CHECK (skip in debug mode or forced refresh)
       const cacheKey = generateCacheKey(userId, filters, excludedFilters);
-      if (!debugMode) {
+      const forceRefresh = req.query?.refresh === "1" || req.query?.noCache === "1";
+      if (!debugMode && !forceRefresh) {
         const cached = await redisClient.get(cacheKey).catch(() => null);
         if (cached) {
           ////console.log(`⚡ [CACHE HIT] page=${page} | key=${cacheKey.slice(0, 60)}...`);
@@ -244,8 +246,14 @@ const searchController = {
 
       // fetch all saved contact IDs for this user (if any)
       const viewType = (filters.viewType || "total").toLowerCase();
-      const savedDocs = await SavedItem.find({ userId }).select("contactId").lean();
-      const savedContactIds = savedDocs.map((item) => String(item.contactId));
+      const savedItemDocs = await SavedItem.find({ userId }).select("contactId").lean();
+      const savedContactsDocs = await SavedContacts.find({ userId }).select("contactId").lean();
+      const savedContactIds = Array.from(
+        new Set([
+          ...savedItemDocs.map((item) => String(item.contactId)),
+          ...savedContactsDocs.map((item) => String(item.contactId)),
+        ]),
+      );
 
       let effectiveQuery = baseEsQuery;
       if (viewType === "saved") {
@@ -382,19 +390,25 @@ const searchController = {
         savedCount = Math.max(0, totalHits - newCount);
       } else {
         if (savedContactIds.length > 0) {
-          const savedCountResult = await esClient.count({
-            index: "contacts_search",
-            query: {
-              bool: {
-                ...baseEsQuery.bool,
-                filter: [
-                  ...(baseEsQuery.bool.filter || []),
-                  { ids: { values: savedContactIds } },
-                ],
+          try {
+            const savedCountResult = await esClient.count({
+              index: "contacts_search",
+              query: {
+                bool: {
+                  ...baseEsQuery.bool,
+                  filter: [
+                    ...(baseEsQuery.bool.filter || []),
+                    { ids: { values: savedContactIds } },
+                  ],
+                },
               },
-            },
-          });
-          savedCount = savedCountResult.count;
+            });
+            savedCount = savedCountResult.count;
+          } catch (countError) {
+            console.error("Error counting saved items in searchController:", countError);
+            // Fallback to any saved IDs we have locally (unfiltered if ES count fails)
+            savedCount = savedContactIds.length;
+          }
         } else {
           savedCount = 0;
         }
@@ -426,7 +440,7 @@ const searchController = {
       // ───────────────────────────────────────────────────────────────────────
 
       await redisClient.set(cacheKey, JSON.stringify(finalResponse), {
-        EX: 300,
+        EX: 30, // keep recent valid but allow quick propagation after manual DB clear
       });
       res.status(200).json(finalResponse);
     } catch (error) {

@@ -142,6 +142,8 @@ export default function SaveLeads() {
           incrementSavedCount(itemIds.length);
           queryClient.invalidateQueries({ queryKey: ["data"] });
           queryClient.refetchQueries({ queryKey: ["data"] });
+          queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
+          localStorage.removeItem("savedContactsCache");
         }
 
         if (activeTab === "export") {
