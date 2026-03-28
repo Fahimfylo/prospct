@@ -249,8 +249,8 @@ const fastSpringService = {
       })),
     };
 
-    console.log("[FastSpring] generateSecurePayload | items:", items.length, "| contact email:", email);
-    console.log("[FastSpring] Payload preview:", JSON.stringify(payload));
+    //console.log("[FastSpring] generateSecurePayload | items:", items.length, "| contact email:", email);
+    //console.log("[FastSpring] Payload preview:", JSON.stringify(payload));
 
     // 2. Encrypt payload with AES-256-CBC (FastSpring RSA-AES secure session requirement)
     const aesKey = crypto.randomBytes(32); // 256-bit key

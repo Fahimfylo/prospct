@@ -108,6 +108,7 @@ const useFastSpringGateway = () => {
       checkout: true // This triggers the popup automatically after the push
     };
     // Step 2 & 3 — send encrypted payload and immediately trigger checkout
+    console.log("[FastSpring Debug] Pushing to SBL:", sessionData);
     window.fastspring.builder.push(sessionData);
   };
 
