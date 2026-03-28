@@ -1,5 +1,6 @@
 import PropTypes from "prop-types";
 import { useState, useRef } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import {
   ListPlus,
   UserPlus,
@@ -12,7 +13,8 @@ import {
   GripVertical,
 } from "lucide-react";
 import useStore from "../../store/store";
-import { saveList } from "../../api/mutation";
+import { useMutation } from "@tanstack/react-query";
+import { saveList, saveItemToDatabase } from "../../api/mutation";
 import { toast } from "react-toastify";
 import DropdownList from "./DropdownList";
 import CreateListModal from "../lists/CreateListModal";
@@ -26,6 +28,7 @@ export default function SaveLeads() {
     user,
     checkedItems,
     clearCheckedItems,
+    incrementSavedCount,
   } = useStore();
 
   const ownerName = user
@@ -60,6 +63,7 @@ export default function SaveLeads() {
   const [pendingCreateListName, setPendingCreateListName] = useState("");
 
   const inputRef = useRef(null);
+  const queryClient = useQueryClient();
 
   const handleClose = () => {
     setSaveLeadsVisible(false);
@@ -88,12 +92,22 @@ export default function SaveLeads() {
     const trimmed = listName?.trim();
     if (!trimmed) return;
 
-    setSelectedList((prev) => (prev.includes(trimmed) ? prev : [...prev, trimmed]));
+    setSelectedList((prev) =>
+      prev.includes(trimmed) ? prev : [...prev, trimmed],
+    );
     setIsCreateListModalOpen(false);
     setPendingCreateListName("");
     setSearchQuery("");
     setIsDropdownOpen(false);
   };
+
+  const saveItemsMutation = useMutation({
+    mutationFn: saveItemToDatabase,
+    onError: (error) => {
+      console.error("Save leads to database failed:", error);
+      toast.error(error?.response?.data?.message || "Failed to save leads.");
+    },
+  });
 
   const handleConfirm = async () => {
     try {
@@ -113,31 +127,52 @@ export default function SaveLeads() {
       // 1. Create missing lists
       toast.success("Save leads confirmed.");
 
-      // 2. Export selected leads from checkedItems
+      // 2. Save selected leads to SavedItems DB (if checkedItems exist)
       if (checkedItems && checkedItems.length > 0) {
-        const mappedExportData = checkedItems.map((item) => {
-          const src = item._source || item || {};
-          return {
-            Name: src.person_name || "",
-            Company: src.organization_name || "",
-            Email: src.person_email || "",
-            Phone: src.person_phone || "",
-            Location:
-              [src.person_location_city, src.person_location_state, src.person_location_country]
-                .filter(Boolean)
-                .join(", ") || "",
-            Employees: src.organization_num_current_employees || "",
-            Industry: Array.isArray(src.organization_industries)
-              ? src.organization_industries.join(", ")
-              : src.organization_industries || src.industry || "",
-            Keywords: src.organization_relevant_keywords_str || "",
-          };
-        });
+        const itemIds = checkedItems.map((item) =>
+          item._id ? item._id : item,
+        );
 
-        const fileName = `saved_leads_${Date.now()}.${exportFormat.toLowerCase()}`;
-        const fieldsToExport = exportPropertyType === "all" ? [] : exportColumns;
+        if (itemIds.length > 0) {
+          await saveItemsMutation.mutateAsync({
+            savedItems: itemIds,
+            listNames: selectedList,
+          });
 
-        exportToCSV(mappedExportData, fileName, fieldsToExport);
+          incrementSavedCount(itemIds.length);
+          queryClient.invalidateQueries({ queryKey: ["data"] });
+          queryClient.refetchQueries({ queryKey: ["data"] });
+        }
+
+        if (activeTab === "export") {
+          const mappedExportData = checkedItems.map((item) => {
+            const src = item._source || item || {};
+            return {
+              Name: src.person_name || "",
+              Company: src.organization_name || "",
+              Email: src.person_email || "",
+              Phone: src.person_phone || "",
+              Location:
+                [
+                  src.person_location_city,
+                  src.person_location_state,
+                  src.person_location_country,
+                ]
+                  .filter(Boolean)
+                  .join(", ") || "",
+              Employees: src.organization_num_current_employees || "",
+              Industry: Array.isArray(src.organization_industries)
+                ? src.organization_industries.join(", ")
+                : src.organization_industries || src.industry || "",
+              Keywords: src.organization_relevant_keywords_str || "",
+            };
+          });
+
+          const fileName = `saved_leads_${Date.now()}.${exportFormat.toLowerCase()}`;
+          const fieldsToExport =
+            exportPropertyType === "all" ? [] : exportColumns;
+          exportToCSV(mappedExportData, fileName, fieldsToExport);
+        }
       }
 
       // 3. Clean up state
@@ -331,157 +366,162 @@ export default function SaveLeads() {
         initialName={pendingCreateListName}
       />
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
-      <div className="bg-white w-full max-w-[750px] rounded-lg shadow-2xl overflow-hidden flex flex-col relative">
-        {/* Header */}
-        <div className="bg-[#2b6cb0] px-6 py-4 flex justify-between items-center">
-          <h2 className="text-white font-semibold text-lg">Save leads</h2>
-          <button
-            onClick={handleClose}
-            className="text-white/80 hover:text-white transition-colors"
-          >
-            <X size={24} />
-          </button>
-        </div>
+        <div className="bg-white w-full max-w-[750px] rounded-lg shadow-2xl overflow-hidden flex flex-col relative">
+          {/* Header */}
+          <div className="bg-[#2b6cb0] px-6 py-4 flex justify-between items-center">
+            <h2 className="text-white font-semibold text-lg">Save leads</h2>
+            <button
+              onClick={handleClose}
+              className="text-white/80 hover:text-white transition-colors"
+            >
+              <X size={24} />
+            </button>
+          </div>
 
-        {/* Column Selector Overlay (Screenshot 6) */}
-        {showColumnSelector && (
-          <div className="absolute inset-0 z-20 bg-white flex flex-col animate-in slide-in-from-bottom-4 duration-200">
-            <div className="bg-[#2b6cb0] px-6 py-4 flex justify-between items-center">
-              <h2 className="text-white font-semibold text-lg">Exported columns</h2>
-              <button
-                onClick={() => setShowColumnSelector(false)}
-                className="text-white/80 hover:text-white"
-              >
-                <X size={24} />
-              </button>
-            </div>
-
-            <div className="p-4 flex flex-col h-full overflow-hidden">
-              <div className="relative mb-4">
-                <Search className="absolute left-3 top-2.5 text-gray-400" size={16} />
-                <input
-                  type="text"
-                  placeholder="Search properties..."
-                  value={columnSearch}
-                  onChange={(e) => setColumnSearch(e.target.value)}
-                  className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all outline-none"
-                />
-              </div>
-
-              <div className="flex-1 overflow-y-auto custom-scrollbar pr-2">
-                {exportFields
-                  .filter((field) =>
-                    field.toLowerCase().includes(columnSearch.toLowerCase()),
-                  )
-                  .map((field) => (
-                    <div
-                      key={field}
-                      className="flex items-center justify-between py-3 px-2 border-b border-gray-50 hover:bg-gray-50 transition-colors group"
-                    >
-                      <div className="flex items-center gap-3">
-                        <GripVertical
-                          size={16}
-                          className="text-gray-300 group-hover:text-gray-400 cursor-grab"
-                        />
-                        <span className="text-sm text-gray-700">{field}</span>
-                      </div>
-                      <label className="relative inline-flex items-center cursor-pointer">
-                        <input
-                          type="checkbox"
-                          className="sr-only peer"
-                          checked={exportColumns.includes(field)}
-                          onChange={() =>
-                            setExportColumns((prev) =>
-                              prev.includes(field)
-                                ? prev.filter((item) => item !== field)
-                                : [...prev, field],
-                            )
-                          }
-                        />
-                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
-                      </label>
-                    </div>
-                  ))}
-              </div>
-
-              <div className="flex justify-between items-center pt-4 mt-2 border-t">
+          {/* Column Selector Overlay (Screenshot 6) */}
+          {showColumnSelector && (
+            <div className="absolute inset-0 z-20 bg-white flex flex-col animate-in slide-in-from-bottom-4 duration-200">
+              <div className="bg-[#2b6cb0] px-6 py-4 flex justify-between items-center">
+                <h2 className="text-white font-semibold text-lg">
+                  Exported columns
+                </h2>
                 <button
-                  type="button"
-                  onClick={() => {
-                    setExportColumns(exportFields);
-                    setColumnSearch("");
-                  }}
-                  className="text-gray-500 text-sm font-medium hover:text-gray-700"
+                  onClick={() => setShowColumnSelector(false)}
+                  className="text-white/80 hover:text-white"
                 >
-                  Reset to default
+                  <X size={24} />
                 </button>
-                <div className="flex gap-2">
+              </div>
+
+              <div className="p-4 flex flex-col h-full overflow-hidden">
+                <div className="relative mb-4">
+                  <Search
+                    className="absolute left-3 top-2.5 text-gray-400"
+                    size={16}
+                  />
+                  <input
+                    type="text"
+                    placeholder="Search properties..."
+                    value={columnSearch}
+                    onChange={(e) => setColumnSearch(e.target.value)}
+                    className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all outline-none"
+                  />
+                </div>
+
+                <div className="flex-1 overflow-y-auto custom-scrollbar pr-2">
+                  {exportFields
+                    .filter((field) =>
+                      field.toLowerCase().includes(columnSearch.toLowerCase()),
+                    )
+                    .map((field) => (
+                      <div
+                        key={field}
+                        className="flex items-center justify-between py-3 px-2 border-b border-gray-50 hover:bg-gray-50 transition-colors group"
+                      >
+                        <div className="flex items-center gap-3">
+                          <GripVertical
+                            size={16}
+                            className="text-gray-300 group-hover:text-gray-400 cursor-grab"
+                          />
+                          <span className="text-sm text-gray-700">{field}</span>
+                        </div>
+                        <label className="relative inline-flex items-center cursor-pointer">
+                          <input
+                            type="checkbox"
+                            className="sr-only peer"
+                            checked={exportColumns.includes(field)}
+                            onChange={() =>
+                              setExportColumns((prev) =>
+                                prev.includes(field)
+                                  ? prev.filter((item) => item !== field)
+                                  : [...prev, field],
+                              )
+                            }
+                          />
+                          <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                        </label>
+                      </div>
+                    ))}
+                </div>
+
+                <div className="flex justify-between items-center pt-4 mt-2 border-t">
                   <button
                     type="button"
-                    onClick={() => setShowColumnSelector(false)}
-                    className="px-5 py-2 bg-[#2b6cb0] text-white rounded-md text-sm font-medium hover:bg-blue-700 shadow-sm transition-all"
+                    onClick={() => {
+                      setExportColumns(exportFields);
+                      setColumnSearch("");
+                    }}
+                    className="text-gray-500 text-sm font-medium hover:text-gray-700"
                   >
-                    Done
+                    Reset to default
                   </button>
+                  <div className="flex gap-2">
+                    <button
+                      type="button"
+                      onClick={() => setShowColumnSelector(false)}
+                      className="px-5 py-2 bg-[#2b6cb0] text-white rounded-md text-sm font-medium hover:bg-blue-700 shadow-sm transition-all"
+                    >
+                      Done
+                    </button>
+                  </div>
                 </div>
               </div>
             </div>
+          )}
+
+          {/* Main Body */}
+          <div className="flex flex-1 min-h-[400px]">
+            {/* Left Navigation */}
+            <div className="w-1/3 border-r p-4 space-y-2">
+              <NavItem
+                icon={<ListPlus size={18} />}
+                label="Add to list"
+                active={activeTab === "list"}
+                onClick={() => setActiveTab("list")}
+              />
+              <NavItem
+                icon={<UserPlus size={18} />}
+                label="Assign owner"
+                active={activeTab === "assign"}
+                onClick={() => setActiveTab("assign")}
+                checked
+              />
+              <NavItem
+                icon={<Phone size={18} />}
+                label="Phone numbers"
+                active={activeTab === "phone"}
+                onClick={() => setActiveTab("phone")}
+              />
+              <NavItem
+                icon={<Download size={18} />}
+                label="Export"
+                active={activeTab === "export"}
+                onClick={() => setActiveTab("export")}
+              />
+            </div>
+
+            {/* Right Content */}
+            <div className="flex-1 p-6 bg-white">{renderRightPanel()}</div>
           </div>
-        )}
 
-        {/* Main Body */}
-        <div className="flex flex-1 min-h-[400px]">
-          {/* Left Navigation */}
-          <div className="w-1/3 border-r p-4 space-y-2">
-            <NavItem
-              icon={<ListPlus size={18} />}
-              label="Add to list"
-              active={activeTab === "list"}
-              onClick={() => setActiveTab("list")}
-            />
-            <NavItem
-              icon={<UserPlus size={18} />}
-              label="Assign owner"
-              active={activeTab === "assign"}
-              onClick={() => setActiveTab("assign")}
-              checked
-            />
-            <NavItem
-              icon={<Phone size={18} />}
-              label="Phone numbers"
-              active={activeTab === "phone"}
-              onClick={() => setActiveTab("phone")}
-            />
-            <NavItem
-              icon={<Download size={18} />}
-              label="Export"
-              active={activeTab === "export"}
-              onClick={() => setActiveTab("export")}
-            />
+          {/* Footer */}
+          <div className="p-4 border-t flex justify-start gap-3 bg-white">
+            <button
+              onClick={handleConfirm}
+              className="px-8 py-2.5 bg-blue-500 text-white rounded-md font-semibold hover:bg-blue-600 shadow-md transition-all"
+            >
+              Confirm
+            </button>
+            <button
+              onClick={handleClose}
+              className="px-8 py-2.5 border border-gray-300 text-gray-600 rounded-md font-semibold hover:bg-gray-50 transition-all"
+            >
+              Cancel
+            </button>
           </div>
-
-          {/* Right Content */}
-          <div className="flex-1 p-6 bg-white">{renderRightPanel()}</div>
-        </div>
-
-        {/* Footer */}
-        <div className="p-4 border-t flex justify-start gap-3 bg-white">
-          <button
-            onClick={handleConfirm}
-            className="px-8 py-2.5 bg-blue-500 text-white rounded-md font-semibold hover:bg-blue-600 shadow-md transition-all"
-          >
-            Confirm
-          </button>
-          <button
-            onClick={handleClose}
-            className="px-8 py-2.5 border border-gray-300 text-gray-600 rounded-md font-semibold hover:bg-gray-50 transition-all"
-          >
-            Cancel
-          </button>
         </div>
       </div>
-    </div>
-  </>
+    </>
   );
 }
 

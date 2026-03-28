@@ -49,7 +49,10 @@ const searchController = {
       const { userId } = req.user;
       const { filters = {}, excludedFilters = {} } = req.body;
 
-      const limit = Math.min(filters.limit || 25, 100);
+      const limit = Math.min(
+        filters.viewType === "saved" ? 1000 : filters.limit || 25,
+        1000,
+      );
       const page = parseInt(filters.currentPage) || parseInt(filters.page) || 1;
       const debugMode = req.query?.debug === "1";
 
