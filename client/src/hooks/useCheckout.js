@@ -24,24 +24,25 @@ const useCheckout = ({
   const [payProCheckoutUrl, setPayProCheckoutUrl] = useState("");
 
   // ── Product Mapping (FastSpring Dashboard Sync) ───────────────────────────────────
-  // This mapping ensures that the plan names in MongoDB exactly match 
-  // the 'Path' column in the FastSpring Dashboard (Catalog > Products).
-  // Professional recommendation: Always use explicit mappings to avoid slug mismatches.
+  // CRITICAL: These paths must EXACTLY match the 'Path' column in 
+  // FastSpring Dashboard > Catalog > Products (case-sensitive)
+  // Test URL: https://prospct.test.onfastspring.com/basic
   const PRODUCT_PATH_MAP = {
-    "Basic Plan": "basic",
-    "Professional": "professional",
-    "Premium": "premium",
-    "Free": "free",
+    "Basic Plan": "basic",           // Path in FS Dashboard: basic
+    "Professional": "professional", // Path in FS Dashboard: professional
+    "Premium": "premium",           // Path in FS Dashboard: premium
+    "Free": "free",                 // Path in FS Dashboard: free
   };
 
   const getProductId = () => {
     if (!selectedPlan) return null;
-    // Fallback to slugification if not in the map
-    const baseSlug =
-      PRODUCT_PATH_MAP[selectedPlan.name] ||
-      selectedPlan.name.toLowerCase().replace(/\s+/g, "-");
-      
-    return isAnnually ? `${baseSlug}-annually` : `${baseSlug}-monthly`;
+    // Get base path from mapping - these are the exact FastSpring Dashboard paths
+    const basePath = PRODUCT_PATH_MAP[selectedPlan.name];
+    if (basePath) {
+      return basePath; // Use exact mapped path (e.g., "basic")
+    }
+    // Fallback to slugification only for unmapped plans
+    return selectedPlan.name.toLowerCase().replace(/\s+/g, "-");
   };
 
   const createPaymentData = () => {
