@@ -96,9 +96,19 @@ const useFastSpringGateway = () => {
       throw new Error("SBL not loaded. Ensure the script tag is mounted.");
     }
 
-    // Step 2 & 3 — send encrypted payload and immediately trigger checkout
+    // 1. Apply the security signature
     window.fastspring.builder.secure(securePayload, secureKey);
-    window.fastspring.builder.checkout();
+    // 2. Prepare the session data (Note: use 'path', not 'product')
+    const sessionData = {
+      reset: true,
+      products: items.map(item => ({
+        path: item.product, // MUST match the 'Path' in FS Dashboard
+        quantity: item.quantity || 1
+      })),
+      checkout: true // This triggers the popup automatically after the push
+    };
+    // Step 2 & 3 — send encrypted payload and immediately trigger checkout
+    window.fastspring.builder.push(sessionData);
   };
 
   return { pushToFastSpring };
