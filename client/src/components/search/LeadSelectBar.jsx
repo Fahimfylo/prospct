@@ -248,16 +248,16 @@ function LeadSelectBar({ data }) {
           if (checkedItems.length === 0) {
             toast.warn("Please select at least one item to export.");
           } else {
-            filters.viewType === "saved"
-              ? setExportLeadsVisible(true)
-              : setSaveLeadsVisible(true);
+            setExportLeadsVisible(true);
           }
         }}
       >
         <span>
           <FolderUp size={17} className="mr-2" />
         </span>
-        <span>Export leads</span>
+        <span>
+          Export leads{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+        </span>
       </button>
     </div>
   );

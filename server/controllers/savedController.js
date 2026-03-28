@@ -1,4 +1,4 @@
-const SavedContacts = require("../models/SavedContacts");
+const SavedItem = require("../models/SavedItem");
 const Contacts_V5 = require("../models/Contacts");
 const User = require("../models/User");
 const List = require("../models/List");
@@ -49,7 +49,7 @@ const savedController = {
       });
 
       // Step 3: Execute bulk operation
-      const result = await SavedContacts.bulkWrite(bulkOps);
+      const result = await SavedItem.bulkWrite(bulkOps);
 
       res.status(200).json({
         message: "Items saved successfully",
@@ -72,7 +72,7 @@ const savedController = {
       }
 
       // Fetch all saved contacts for the user
-      const savedItems = await SavedContacts.find({ userId }).populate("contactId");
+      const savedItems = await SavedItem.find({ userId }).populate("contactId");
 
       const totalSavedItems = savedItems.length;
 

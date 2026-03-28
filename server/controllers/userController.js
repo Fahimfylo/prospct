@@ -226,7 +226,7 @@ const userController = {
         return res.status(401).json({ success: false, message: "Unauthorized" });
       }
 
-      const user = await User.findById(userId).select("-password");
+      const user = await User.findById(userId).select("-password").populate("plan");
       if (!user) {
         return res.status(404).json({ success: false, message: "User not found" });
       }
