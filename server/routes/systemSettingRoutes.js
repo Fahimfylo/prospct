@@ -7,7 +7,7 @@ const {
   getPublicSettings,
   uploadSlideImage,
 } = require("../controllers/systemSettingController");
-const authMiddleware = require("../middleware/authMiddleware");
+const adminMiddleware = require("../middleware/adminMiddleware");
 const { imageUpload } = require("../config/multerConfig");
 
 // public endpoints
@@ -17,13 +17,13 @@ router.get("/public", getPublicSettings);
 // admin upload endpoints
 router.post(
   "/upload-slide-image",
-  authMiddleware,
+  adminMiddleware,
   imageUpload.single("image"),
   uploadSlideImage,
 );
 
 // admin-protected settings endpoints
-router.get("/", authMiddleware, getSettings);
-router.put("/", authMiddleware, updateSettings);
+router.get("/", adminMiddleware, getSettings);
+router.put("/", adminMiddleware, updateSettings);
 
 module.exports = router;
