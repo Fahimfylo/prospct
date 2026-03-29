@@ -47,7 +47,39 @@ const SystemSettingSchema = new mongoose.Schema(
       default: [],
     },
 
-    // array of payment method titles in preferred order for checkout
+    // arr of payment methods with title and image for checkout
+    paymentMethods: {
+      type: [
+        {
+          title: { type: String, required: true },
+          src: { type: String, required: true },
+        },
+      ],
+      default: [
+        {
+          title: "Credit/Debit Card (alternative)",
+          src: "/images/payment-method/Visa-Mastercard.webp",
+        },
+        {
+          title: "Perfect Money",
+          src: "/images/payment-method/perfect-money.png",
+        },
+        {
+          title: "Pay Pro Global",
+          src: "/images/payment-method/payproglobal.jfif",
+        },
+        {
+          title: "Heleket",
+          src: "/images/payment-method/heleket.png",
+        },
+        {
+          title: "Fast Spring",
+          src: "/images/payment-method/fast-spring.png",
+        },
+      ],
+    },
+
+    // Keep this for backward compatibility
     paymentCardOrder: { type: [String], default: [] },
   },
   { timestamps: true },

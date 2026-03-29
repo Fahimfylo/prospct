@@ -1,4 +1,5 @@
 import { useEffect, useState, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import {
   ListPlus,
   UserPlus,
@@ -12,6 +13,7 @@ import useStore from "../../store/store";
 import { saveList } from "../../api/mutation";
 
 export default function ExportLeads() {
+  const navigate = useNavigate();
   const containerRef = useRef(null);
   const {
     isExportLeadsVisible,
@@ -248,6 +250,7 @@ export default function ExportLeads() {
                   Continue without phone lookup
                 </button>
                 <button
+                  onClick={() => navigate("/plans-and-billings")}
                   className="w-full bg-blue-500 text-white px-6 py-2 rounded font-semibold text-sm hover:bg-blue-600 transition-colors shadow-md"
                 >
                   Buy more credits

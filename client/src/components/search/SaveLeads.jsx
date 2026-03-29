@@ -1,5 +1,6 @@
 import PropTypes from "prop-types";
 import { useState, useRef } from "react";
+import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
   ListPlus,
@@ -22,6 +23,7 @@ import useLists from "../../hooks/useList";
 import { exportToCSV } from "../../utils/export";
 
 export default function SaveLeads() {
+  const navigate = useNavigate();
   const {
     isSaveLeadsVisible,
     setSaveLeadsVisible,
@@ -280,7 +282,10 @@ export default function SaveLeads() {
               Premium users are 219% more likely to connect with prospects via
               the phone when they call the direct line.
             </p>
-            <button className="w-full py-2.5 bg-blue-500 text-white font-semibold rounded-md hover:bg-blue-600 transition-colors">
+            <button
+              onClick={() => navigate("/plans-and-billings")}
+              className="w-full py-2.5 bg-blue-500 text-white font-semibold rounded-md hover:bg-blue-600 transition-colors"
+            >
               Buy more credits
             </button>
           </div>
