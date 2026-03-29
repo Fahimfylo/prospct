@@ -9,133 +9,39 @@ import {
   CartesianGrid,
   Legend,
 } from "recharts";
-import { useMemo } from "react";
-
-// --------- Credit-driven data --------------
-
-// Create two 10-day series (email + phone credits) that trend downward toward the current values.
-// Adds a bit of random jitter so the line isn't perfectly straight.
-const generateCreditSeries = (
-  baseDate,
-  emailCurrent,
-  emailMax,
-  phoneCurrent,
-  phoneMax,
-) => {
-  const data = [];
-  const today = new Date();
-
-  const randomBetween = (min, max) =>
-    Math.floor(Math.random() * (max - min + 1) + min);
-
-  // If the current and max values are close, bump up jitter so the line isn't a straight
-  // horizontal segment. This still clamps the values to a valid range.
-  const emailRange = emailMax - emailCurrent;
-  const phoneRange = phoneMax - phoneCurrent;
-
-  // Ensure the chart has visible curvature even when the range is small.
-  // We cap the jitter so it doesn't become wildly noisy, but use a percentage
-  // of the max credit value to keep the variation meaningful at larger scales.
-  const jitterRangeEmail = Math.max(
-    3,
-    Math.min(
-      200,
-      Math.round(Math.max(Math.abs(emailRange) * 0.2, emailMax * 0.03)),
-    ),
-  );
-  const jitterRangePhone = Math.max(
-    3,
-    Math.min(
-      200,
-      Math.round(Math.max(Math.abs(phoneRange) * 0.2, phoneMax * 0.03)),
-    ),
-  );
-
-  for (let i = 9; i >= 0; i--) {
-    const d = new Date(baseDate);
-    d.setDate(d.getDate() - i);
-
-    // ✅ clamp future dates to today
-    if (d > today) continue;
-
-    const t = i / 9; // 1 -> oldest, 0 -> latest
-
-    const emailBase = emailCurrent + emailRange * t;
-    const phoneBase = phoneCurrent + phoneRange * t;
-
-    const emailJitter = randomBetween(-jitterRangeEmail, jitterRangeEmail);
-    const phoneJitter = randomBetween(-jitterRangePhone, jitterRangePhone);
-
-    const emailValue = Math.max(
-      0,
-      Math.min(emailMax, Math.round(emailBase + emailJitter)),
-    );
-    const phoneValue = Math.max(
-      0,
-      Math.min(phoneMax, Math.round(phoneBase + phoneJitter)),
-    );
-
-    data.push({
-      date: d.toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "2-digit",
-      }),
-      email: emailValue,
-      phone: phoneValue,
-    });
-  }
-
-  // Ensure last point matches the real current totals (so the chart ends at the true values)
-  if (data.length > 0) {
-    data[data.length - 1].email = emailCurrent;
-    data[data.length - 1].phone = phoneCurrent;
-  }
-
-  // Pad missing days (future) with the earliest known values to keep 10 points
-  while (data.length < 10) {
-    const firstDate = new Date(data[0]?.date || today);
-    firstDate.setDate(firstDate.getDate() - 1);
-
-    data.unshift({
-      date: firstDate.toLocaleDateString("en-GB", {
-        day: "2-digit",
-        month: "2-digit",
-      }),
-      email: data[0]?.email ?? emailCurrent,
-      phone: data[0]?.phone ?? phoneCurrent,
-    });
-  }
-
-  return data;
-};
+import { useState, useEffect } from "react";
+import axios from "axios";
+import Cookies from "js-cookie";
+import API_CONFIG from "../../../utils/apiConstant";
 
 export default function UsageChart({
   selectedDate,
   planName,
-  emailCredits = { current: 0, max: 0 },
-  phoneCredits = { current: 0, max: 0 },
+  emailCredits = { total: 0, max: 0 },
+  phoneCredits = { total: 0, max: 0 },
 }) {
   const totalCredits =
-    (emailCredits.current || 0) + (phoneCredits.current || 0);
+    (emailCredits.total || 0) + (phoneCredits.total || 0);
   const maxCredits = (emailCredits.max || 0) + (phoneCredits.max || 0);
 
-  const chartData = useMemo(
-    () =>
-      generateCreditSeries(
-        selectedDate,
-        emailCredits.current || 0,
-        emailCredits.max || 0,
-        phoneCredits.current || 0,
-        phoneCredits.max || 0,
-      ),
-    [
-      selectedDate,
-      emailCredits.current,
-      emailCredits.max,
-      phoneCredits.current,
-      phoneCredits.max,
-    ],
-  );
+  const [chartData, setChartData] = useState([]);
+
+  useEffect(() => {
+    const fetchHistory = async () => {
+      try {
+        const token = localStorage.getItem("accessToken") || Cookies.get("accessToken");
+        const headers = { Authorization: `Bearer ${token}` };
+        const res = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/credits/history`, {
+          headers,
+          params: { endDate: selectedDate.toISOString() },
+        });
+        setChartData(res.data);
+      } catch (err) {
+        console.error("Failed to fetch credit history:", err);
+      }
+    };
+    fetchHistory();
+  }, [selectedDate, emailCredits.total, phoneCredits.total]);
 
   // 🔥 auto stats
   const total = totalCredits;
@@ -143,10 +49,14 @@ export default function UsageChart({
   const todayPhone = chartData[chartData.length - 1]?.phone ?? 0;
   const yesterdayEmail = chartData[chartData.length - 2]?.email ?? 0;
   const yesterdayPhone = chartData[chartData.length - 2]?.phone ?? 0;
-  const avg = Math.round(total / chartData.length);
-  const peak = Math.max(
-    ...chartData.map((d) => (d.email || 0) + (d.phone || 0)),
-  );
+  
+  const avg = chartData.length > 0 
+    ? Math.round(chartData.reduce((acc, d) => acc + (d.email || 0) + (d.phone || 0), 0) / chartData.length) 
+    : 0;
+    
+  const peak = chartData.length > 0 
+    ? Math.max(...chartData.map((d) => (d.email || 0) + (d.phone || 0))) 
+    : 0;
 
   return (
     <div className="w-full bg-white">
@@ -172,7 +82,7 @@ export default function UsageChart({
                 Email credits
               </span>
               <span className="text-sm font-bold text-gray-900">
-                {emailCredits.current} / {emailCredits.max}
+                {emailCredits.total} / {emailCredits.max}
               </span>
             </div>
           )}
@@ -182,13 +92,13 @@ export default function UsageChart({
                 Phone credits
               </span>
               <span className="text-sm font-bold text-gray-900">
-                {phoneCredits.current} / {phoneCredits.max}
+                {phoneCredits.total} / {phoneCredits.max}
               </span>
             </div>
           )}
           <div className="flex items-center justify-end gap-3">
             <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
-              Today
+              Selected Date
             </span>
             <span className="text-sm font-bold text-gray-900">
               {todayEmail.toLocaleString()} / {todayPhone.toLocaleString()}
@@ -196,7 +106,7 @@ export default function UsageChart({
           </div>
           <div className="flex items-center justify-end gap-3">
             <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
-              Yesterday
+              Previous Day
             </span>
             <span className="text-sm font-semibold text-gray-500">
               {yesterdayEmail.toLocaleString()} /{" "}

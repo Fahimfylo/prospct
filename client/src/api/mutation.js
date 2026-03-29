@@ -66,9 +66,12 @@ export const deductCredits = async ({ type, quantity }) => {
     return response.data;
   } catch (error) {
     console.error("Error deducting credits:", error);
-    throw new Error(
+    // Preserve the full error response for the component to handle
+    const enhancedError = new Error(
       error.response?.data?.message || "Error deducting credits."
     );
+    enhancedError.response = error.response;
+    throw enhancedError;
   }
 };
 

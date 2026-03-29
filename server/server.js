@@ -1,6 +1,7 @@
 require("dotenv").config(); // ── MUST be Line 1 — before any module reads process.env ──
 
 const { loadSettingsToCache } = require("./utils/systemSettings");
+const observeUserCredits = require("./services/userObserver");
 const express = require("express");
 const cors = require("cors");
 const path = require("path");
@@ -15,7 +16,6 @@ const connectDB = require("./config/db");
 const authRoutes = require("./routes/authRoutes");
 const searchRoutes = require("./routes/searchRoutes");
 const savedRoutes = require("./routes/savedRoutes");
-const recentSearchRoutes = require("./routes/recentSearchRoutes");
 const creditRoutes = require("./routes/creditRoutes");
 const listRoutes = require("./routes/listRoutes");
 const folderRoutes = require("./routes/folderRoutes");
@@ -33,6 +33,7 @@ const dataRoutes = require("./routes/dataRoutes");
 const apiHealthRoutes = require("./routes/apiHealthRoutes");
 const teamRoutes = require("./routes/teamRoutes");
 const importRoutes = require("./routes/importRoutes");
+const recentSearchRoutes = require("./routes/recentSearchRoutes");
 
 const app = express();
 const PORT = 4000;
@@ -40,6 +41,7 @@ const PORT = 4000;
 /* -------------------- DB & System Settings -------------------- */
 connectDB().then(() => {
   console.log("MongoDB connected ✅");
+  observeUserCredits(); // Start observing user credit changes
   loadSettingsToCache()
     .then(() => console.log("System settings loaded into cache ✅"))
     .catch((err) => console.error("Failed to load system settings:", err));

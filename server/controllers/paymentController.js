@@ -109,10 +109,10 @@ const paymentController = {
               eventId: event.id,
               eventType: event.type,
             });
-            console.log(`[FastSpring] Recorded new event: ${event.id}`);
+            //console.log(`[FastSpring] Recorded new event: ${event.id}`);
           } catch (dbError) {
             if (dbError.code === 11000) {
-              console.log(`[FastSpring] Skipping duplicate event: ${event.id}`);
+              //console.log(`[FastSpring] Skipping duplicate event: ${event.id}`);
               continue;
             }
             throw dbError;
@@ -127,7 +127,7 @@ const paymentController = {
             delay: 1000 * 60 // 1 minute delay before first retry
           }
         });
-        console.log(`[FastSpring Queue] Added event ${event.id} to queue.`);
+        //console.log(`[FastSpring Queue] Added event ${event.id} to queue.`);
       }
     } catch (error) {
       console.error("FastSpring Webhook Queueing Error:", error);
@@ -206,7 +206,7 @@ const paymentController = {
   },
 
   coinpaymentsIPN: async (req, res) => {
-    console.log("CoinPayments IPN:", req.body);
+    //console.log("CoinPayments IPN:", req.body);
     res.json({ received: true });
   },
 
@@ -265,7 +265,7 @@ const paymentController = {
       const { order_id, status, payment_amount, uuid, txid } = bodyData;
 
       // Log the uuid and txid provided by Heleket for audit trails
-      console.log(`[Heleket IPN Audit] Webhook received. Order ID: ${order_id} | UUID: ${uuid} | TXID: ${txid} | Status: ${status}`);
+      //console.log(`[Heleket IPN Audit] Webhook received. Order ID: ${order_id} | UUID: ${uuid} | TXID: ${txid} | Status: ${status}`);
 
       // 2. Data Selection: Use Transaction model with findById
       const transaction = await Transaction.findById(order_id);
@@ -277,7 +277,7 @@ const paymentController = {
 
       // 3. Idempotency Check
       if (transaction.status === "COMPLETED") {
-        console.log(`Heleket IPN Idempotency: Transaction ${order_id} is already COMPLETED. Ignoring duplicate IPN.`);
+        //console.log(`Heleket IPN Idempotency: Transaction ${order_id} is already COMPLETED. Ignoring duplicate IPN.`);
         return res.status(200).send("OK");
       }
 
@@ -314,7 +314,7 @@ const paymentController = {
                transaction.userId,
                { $inc: { "credits.verificationCredits.current": creditQuantity } }
              );
-             console.log(`[Heleket IPN] Atomically added ${creditQuantity} verification credits to User ${transaction.userId}`);
+             //console.log(`[Heleket IPN] Atomically added ${creditQuantity} verification credits to User ${transaction.userId}`);
           }
           
           // Apply any remaining benefits (like plan upgrades) if applicable

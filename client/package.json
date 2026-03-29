@@ -32,7 +32,7 @@
     "react-toastify": "^10.0.5",
     "recharts": "^3.7.0",
     "serve": "^14.2.5",
-    "socket.io-client": "^4.8.0",
+    "socket.io-client": "^4.8.3",
     "sweetalert2": "^11.26.21",
     "swiper": "^11.1.14",
     "zustand": "^4.5.5"

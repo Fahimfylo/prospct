@@ -1,4 +1,6 @@
 import { create } from "zustand";
+import Cookies from "js-cookie";
+import API_CONFIG from "../utils/apiConstant";
 
 // Define initial filter state separately for reusability and clarity
 const initialFilters = {
@@ -66,6 +68,26 @@ const useStore = create((set) => ({
 
   user: null,
   setUser: (userData) => set({ user: userData }),
+
+  updateCredits: (credits) => set((state) => ({
+    user: state.user ? { ...state.user, credits } : null
+  })),
+
+  refreshUser: async () => {
+    try {
+      const token = localStorage.getItem("accessToken") || Cookies.get("accessToken");
+      if (!token) return;
+      const response = await fetch(`${API_CONFIG.API_ENDPOINT}/api/auth/me`, {
+        headers: { Authorization: `Bearer ${token}` }
+      });
+      if (response.ok) {
+        const userData = await response.json();
+        set({ user: userData });
+      }
+    } catch (error) {
+      console.error("Failed to refresh user:", error);
+    }
+  },
 
   isAdminLoggedIn: false,
   setAdminIsLoggedIn: (status) => set({ isAdminLoggedIn: status }),

@@ -43,9 +43,28 @@ const userSchema = new mongoose.Schema({
   },
   credits: {
     emailCredits: {
-      current: {
+      freeBalance: {
         type: Number,
         default: 100,
+        min: [0, "Free credit balance cannot be negative"],
+        validate: {
+          validator: Number.isInteger,
+          message: "{VALUE} is not an integer value"
+        }
+      },
+      purchasedBalance: {
+        type: Number,
+        default: 0,
+        min: [0, "Purchased credit balance cannot be negative"],
+        validate: {
+          validator: Number.isInteger,
+          message: "{VALUE} is not an integer value"
+        }
+      },
+      current: {
+        type: Number,
+        default: 0,
+        min: [0, "Credit balance cannot be negative"],
       },
       max: {
         type: Number,
@@ -53,9 +72,28 @@ const userSchema = new mongoose.Schema({
       },
     },
     phoneCredits: {
-      current: {
+      freeBalance: {
         type: Number,
         default: 30,
+        min: [0, "Free credit balance cannot be negative"],
+        validate: {
+          validator: Number.isInteger,
+          message: "{VALUE} is not an integer value"
+        }
+      },
+      purchasedBalance: {
+        type: Number,
+        default: 0,
+        min: [0, "Purchased credit balance cannot be negative"],
+        validate: {
+          validator: Number.isInteger,
+          message: "{VALUE} is not an integer value"
+        }
+      },
+      current: {
+        type: Number,
+        default: 0,
+        min: [0, "Credit balance cannot be negative"],
       },
       max: {
         type: Number,
@@ -63,9 +101,28 @@ const userSchema = new mongoose.Schema({
       },
     },
     verificationCredits: {
-      current: {
+      freeBalance: {
         type: Number,
         default: 50,
+        min: [0, "Free credit balance cannot be negative"],
+        validate: {
+          validator: Number.isInteger,
+          message: "{VALUE} is not an integer value"
+        }
+      },
+      purchasedBalance: {
+        type: Number,
+        default: 0,
+        min: [0, "Purchased credit balance cannot be negative"],
+        validate: {
+          validator: Number.isInteger,
+          message: "{VALUE} is not an integer value"
+        }
+      },
+      current: {
+        type: Number,
+        default: 0,
+        min: [0, "Credit balance cannot be negative"],
       },
       max: {
         type: Number,
@@ -73,9 +130,28 @@ const userSchema = new mongoose.Schema({
       },
     },
     exportCredits: {
+      freeBalance: {
+        type: Number,
+        default: 0,
+        min: [0, "Free credit balance cannot be negative"],
+        validate: {
+          validator: Number.isInteger,
+          message: "{VALUE} is not an integer value"
+        }
+      },
+      purchasedBalance: {
+        type: Number,
+        default: 0,
+        min: [0, "Purchased credit balance cannot be negative"],
+        validate: {
+          validator: Number.isInteger,
+          message: "{VALUE} is not an integer value"
+        }
+      },
       current: {
         type: Number,
         default: 0,
+        min: [0, "Credit balance cannot be negative"],
       },
       max: {
         type: Number,
@@ -122,6 +198,39 @@ const userSchema = new mongoose.Schema({
     default: Date.now,
   },
 });
+
+// Virtual property to get total credits (free + purchased + legacy current for backward compatibility)
+userSchema.virtual('credits.emailCredits.total').get(function() {
+  const free = this.credits?.emailCredits?.freeBalance || 0;
+  const purchased = this.credits?.emailCredits?.purchasedBalance || 0;
+  const legacy = this.credits?.emailCredits?.current || 0;
+  return free + purchased + legacy;
+});
+
+userSchema.virtual('credits.phoneCredits.total').get(function() {
+  const free = this.credits?.phoneCredits?.freeBalance || 0;
+  const purchased = this.credits?.phoneCredits?.purchasedBalance || 0;
+  const legacy = this.credits?.phoneCredits?.current || 0;
+  return free + purchased + legacy;
+});
+
+userSchema.virtual('credits.verificationCredits.total').get(function() {
+  const free = this.credits?.verificationCredits?.freeBalance || 0;
+  const purchased = this.credits?.verificationCredits?.purchasedBalance || 0;
+  const legacy = this.credits?.verificationCredits?.current || 0;
+  return free + purchased + legacy;
+});
+
+userSchema.virtual('credits.exportCredits.total').get(function() {
+  const free = this.credits?.exportCredits?.freeBalance || 0;
+  const purchased = this.credits?.exportCredits?.purchasedBalance || 0;
+  const legacy = this.credits?.exportCredits?.current || 0;
+  return free + purchased + legacy;
+});
+
+// Ensure virtuals are included in JSON output
+userSchema.set('toJSON', { virtuals: true });
+userSchema.set('toObject', { virtuals: true });
 
 const User = mongoose.model("User", userSchema);
 module.exports = User;

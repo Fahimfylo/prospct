@@ -825,6 +825,29 @@ const authController = {
     }
   },
 
+  getMe: async (req, res) => {
+    try {
+      const user = await User.findById(req.user.userId)
+        .select("-password")
+        .populate("plan", "name");
+
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
+      const userData = {
+        ...user.toObject(),
+        username: fullName || user.email,
+      };
+
+      res.status(200).json(userData);
+    } catch (error) {
+      console.error("[getMe Error]", error);
+      res.status(500).json({ error: "Something went wrong" });
+    }
+  },
+
   linkedinLogin: (req, res) => {
     // LinkedIn credentials must be configured in environment or system settings.
     if (!LINKEDIN_CLIENT_ID || !LINKEDIN_CLIENT_SECRET) {
