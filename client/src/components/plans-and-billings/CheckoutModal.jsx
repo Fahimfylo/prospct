@@ -1,23 +1,21 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useMemo } from "react";
 import axios from "axios";
+import { motion, AnimatePresence } from "framer-motion";
+import { X, ShieldCheck, Info } from "lucide-react";
 import ModalStepOne from "./ModalStepOne";
 import ModalStepTwo from "./ModalStepTwo";
-import HeleketCard from "./HeleketCard"; // Heleket modal
+import HeleketCard from "./HeleketCard";
 import API_CONFIG from "../../utils/apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
-// fallback / default methods
 const DEFAULT_PAYMENT_METHODS = [
   {
     title: "Credit/Debit Card (alternative)",
     src: "/images/payment-method/Visa-Mastercard.webp",
   },
   { title: "Perfect Money", src: "/images/payment-method/perfect-money.png" },
-  {
-    title: "Pay Pro Global",
-    src: "/images/payment-method/payproglobal.jfif",
-  },
+  { title: "Pay Pro Global", src: "/images/payment-method/payproglobal.jfif" },
   { title: "Heleket", src: "/images/payment-method/heleket.png" },
   { title: "Fast Spring", src: "/images/payment-method/fast-spring.png" },
 ];
@@ -42,108 +40,75 @@ const CheckoutModal = ({
   const [selectedMethod, setSelectedMethod] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
   const [note, setNote] = useState("");
-
-  // ordered methods from server or defaults
   const [orderedMethods, setOrderedMethods] = useState(DEFAULT_PAYMENT_METHODS);
+  const [heleketUrl, setHeleketUrl] = useState("");
 
-  // load order whenever the modal opens so changes take effect immediately
+  // --- Professional Note Mapping ---
+  // Using a lookup object handles string mismatches better than a switch
+  const getMethodNote = (methodName) => {
+    const name = methodName.toLowerCase();
+    if (name.includes("card") || name.includes("visa"))
+      return "Ensure your credit or debit card is enabled for international transactions.";
+    if (name.includes("paypal"))
+      return "This transaction will appear on your statement as FS*Prospect.";
+    if (name.includes("perfect money"))
+      return "Please ensure you have sufficient balance in your Perfect Money USD wallet.";
+    if (name.includes("pay pro") || name.includes("paypro"))
+      return "Securely processed via PayPro Global encryption.";
+    if (name.includes("heleket"))
+      return "Follow the on-screen instructions in the Heleket portal to complete your transfer.";
+    if (name.includes("fast spring") || name.includes("fastspring"))
+      return "You will be redirected to FastSpring's secure checkout.";
+    return "";
+  };
+
   useEffect(() => {
     const loadOrder = async () => {
       try {
-        //console.log("Fetching payment methods from:", `${BASE_URL}/api/admin/settings/layout-order`);
         const res = await axios.get(
-          `${BASE_URL}/api/admin/settings/layout-order`
+          `${BASE_URL}/api/admin/settings/layout-order`,
         );
-        //console.log("Payment methods response:", res.data);
-        
-        // Use new paymentMethods structure
-        const methods = res.data.paymentMethods || res.data.paymentCardOrder || [];
-        
+        const methods =
+          res.data.paymentMethods || res.data.paymentCardOrder || [];
+
         if (Array.isArray(methods) && methods.length > 0) {
-          // Check if it's the new format (objects with {title, src})
-          if (methods[0] && typeof methods[0] === 'object' && methods[0].src) {
-            //console.log("Using new paymentMethods format:", methods);
+          if (methods[0]?.src) {
             setOrderedMethods(methods);
           } else {
-            // Old format (just titles) - map back to full objects
-            //console.log("Converting old format to new:", methods);
             const sorted = methods
-              .map((title) => {
-                const found = DEFAULT_PAYMENT_METHODS.find((m) => m.title === title);
-                return found;
-              })
+              .map((t) => DEFAULT_PAYMENT_METHODS.find((m) => m.title === t))
               .filter(Boolean);
             const rest = DEFAULT_PAYMENT_METHODS.filter(
               (m) => !methods.includes(m.title),
             );
             setOrderedMethods([...sorted, ...rest]);
           }
-        } else {
-          //console.log("No custom methods found, using defaults");
         }
       } catch (err) {
-        console.error("Failed to load payment methods:", err.message, err.response?.data);
+        console.error("Method Load Error:", err.message);
       }
     };
+
     if (isModalOpen) {
-      //console.log("Modal opened, loading methods...");
       loadOrder();
+      setCurrentStep(1); // Reset to step 1 on open
     }
   }, [isModalOpen]);
 
-  // Heleket modal
-  const [heleketUrl, setHeleketUrl] = useState("");
-
-  const closeModal = () => setIsModalOpen(false);
-
-  const goToNextStep = () => {
-    if (currentStep === 2 && selectedMethod) setCurrentStep(3);
-    else setCurrentStep(2);
-  };
-
-  const goToPreviousStep = () => {
-    setCurrentStep((prev) => (prev > 1 ? prev - 1 : prev));
-  };
-
-  const handleSelectMethod = (method) => {
-    setSelectedMethod(method);
-    switch (method) {
-      case "credit_card":
-        setNote("You have selected Credit Card. Ensure your card is ready.");
-        break;
-      case "Paypal":
-        setNote(
-          "This transaction will appear on your card statement as FS*Prospect",
-        );
-        break;
-      case "Amazon Pay":
-        setNote("You have selected Amazon Pay. Please use your bank details.");
-        break;
-      case "Heleket":
-        setNote(
-          "You have selected Heleket. Follow the instructions to complete payment.",
-        );
-        break;
-      case "Fast Spring":
-        setNote(
-          "You have selected Fast Spring. You will be redirected to the Fast Spring checkout.",
-        );
-        break;
-      default:
-        setNote("");
-    }
+  const handleSelectMethod = (methodTitle) => {
+    setSelectedMethod(methodTitle);
+    setNote(getMethodNote(methodTitle));
   };
 
   const handleCheckout = async (method) => {
     if (!method) return;
     setIsProcessing(true);
-
     try {
       if (method === "Heleket") {
         const url = await onCheckOut("Heleket");
-        if (url) setHeleketUrl(url); // open Heleket iframe modal
+        if (url) setHeleketUrl(url);
       } else {
-        await onCheckOut(method); // other payments
+        await onCheckOut(method);
       }
     } catch (err) {
       console.error("Checkout error:", err);
@@ -161,7 +126,7 @@ const CheckoutModal = ({
             isAnnually={isAnnually}
             payableAmount={payableAmount}
             additionalCredits={additionalCredits}
-            goToNextStep={goToNextStep}
+            goToNextStep={() => setCurrentStep(2)}
             setPayableAmount={setPayableAmount}
             loading={loading}
             error={error}
@@ -177,7 +142,7 @@ const CheckoutModal = ({
             paymentMethods={orderedMethods}
             selectedMethod={selectedMethod}
             handleSelectMethod={handleSelectMethod}
-            goToPreviousStep={goToPreviousStep}
+            goToPreviousStep={() => setCurrentStep(1)}
             onCheckOut={handleCheckout}
             isProcessing={isProcessing}
             note={note}
@@ -189,36 +154,70 @@ const CheckoutModal = ({
   };
 
   return (
-    <div>
-      {isModalOpen && (
-        <div className="fixed inset-0 z-50 flex items-center justify-center">
-          <div
-            className="fixed inset-0 bg-black bg-opacity-50"
-            onClick={closeModal}
-          ></div>
-          <div className="relative w-full max-w-xl p-6 mx-4 bg-white rounded-lg shadow-lg sm:mx-auto">
-            <button
-              className="absolute text-2xl text-gray-500 top-3 right-3 hover:text-red-700"
-              onClick={closeModal}
+    <>
+      <AnimatePresence>
+        {isModalOpen && (
+          <div className="fixed inset-0 z-50 flex items-center justify-center p-4">
+            {/* Backdrop */}
+            <motion.div
+              initial={{ opacity: 0 }}
+              animate={{ opacity: 1 }}
+              exit={{ opacity: 0 }}
+              onClick={() => setIsModalOpen(false)}
+              className="fixed inset-0 bg-slate-900/60 backdrop-blur-sm"
+            />
+
+            {/* Modal Body */}
+            <motion.div
+              initial={{ scale: 0.9, opacity: 0, y: 20 }}
+              animate={{ scale: 1, opacity: 1, y: 0 }}
+              exit={{ scale: 0.9, opacity: 0, y: 20 }}
+              className="relative w-full max-w-xl bg-white dark:bg-slate-900 rounded-3xl shadow-2xl overflow-hidden"
             >
-              &times;
-            </button>
+              {/* Header Branding */}
+              <div className="px-8 pt-8 pb-4 flex items-center justify-between">
+                <div className="flex items-center gap-2">
+                  <div className="p-2 bg-blue-100 dark:bg-blue-900/30 rounded-lg">
+                    <ShieldCheck className="w-5 h-5 text-blue-600" />
+                  </div>
+                  <div>
+                    <h2 className="text-xl font-bold text-slate-900 dark:text-white">
+                      Secure Checkout
+                    </h2>
+                    <p className="text-xs text-slate-500 font-medium">
+                      Step {currentStep} of 2
+                    </p>
+                  </div>
+                </div>
+                <button
+                  onClick={() => setIsModalOpen(false)}
+                  className="p-2 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-full transition-colors text-slate-400"
+                >
+                  <X size={20} />
+                </button>
+              </div>
 
-            <h2 className="mb-4 text-lg font-bold text-center text-blue-600">
-              Checkout
-            </h2>
-            {renderModalContent()}
+              {/* Progress Bar */}
+              <div className="h-1 w-full bg-slate-100 dark:bg-slate-800">
+                <motion.div
+                  initial={{ width: "50%" }}
+                  animate={{ width: currentStep === 1 ? "50%" : "100%" }}
+                  className="h-full bg-blue-500"
+                />
+              </div>
+
+              <div className="p-8">{renderModalContent()}</div>
+            </motion.div>
           </div>
-        </div>
-      )}
+        )}
+      </AnimatePresence>
 
-      {/* Heleket Modal */}
       <HeleketCard
         isOpen={!!heleketUrl}
         onClose={() => setHeleketUrl("")}
         checkoutUrl={heleketUrl}
       />
-    </div>
+    </>
   );
 };
 

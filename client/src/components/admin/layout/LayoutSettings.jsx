@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import AdminComponent from "../AdminComponent";
@@ -32,8 +32,6 @@ export default function LayoutSettings() {
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMethod, setEditingMethod] = useState(null);
-  
-  const menuRef = useRef(null);
 
   const fetchCurrentOrder = async () => {
     setLoading(true);
@@ -160,7 +158,11 @@ export default function LayoutSettings() {
   // ✅ CLOSE MENU WHEN CLICKING OUTSIDE
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
+      // Check if click is on a menu button or within any menu dropdown
+      const isMenuButton = e.target.closest('button[title="Update or delete"]');
+      const isMenuDropdown = e.target.closest('[class*="absolute"][class*="right-0"]');
+      
+      if (!isMenuButton && !isMenuDropdown) {
         setOpenMenuIdx(null);
       }
     };
@@ -246,7 +248,7 @@ export default function LayoutSettings() {
               </p>
 
               {/* drag hint + actions menu */}
-              <div className="ml-auto relative" ref={menuRef}>
+              <div className="ml-auto relative">
                 <button
                   onClick={() =>
                     setOpenMenuIdx(openMenuIdx === idx ? null : idx)
@@ -287,7 +289,7 @@ export default function LayoutSettings() {
             className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:opacity-90 transition font-semibold"
             onClick={handleSave}
           >
-            💾 Save order
+            Save order
           </button>
         </div>
 

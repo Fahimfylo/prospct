@@ -1,154 +1,203 @@
-import { useState, useEffect } from "react";
-import { FiCheckCircle, FiX } from "react-icons/fi";
+import React, { useState, useEffect } from "react";
+import { motion, AnimatePresence } from "framer-motion";
+import {
+  X,
+  CheckCircle2,
+  Image as ImageIcon,
+  Loader2,
+  AlertCircle,
+} from "lucide-react";
 
 export default function CheckoutUpdateModal({
   isOpen,
   onClose,
   onSave,
   method,
-  mode = "edit", // 'edit' or 'add'
+  mode = "edit",
 }) {
   const [formData, setFormData] = useState({ title: "", src: "" });
   const [imageError, setImageError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
+  const [errors, setErrors] = useState({});
 
-  // Initialize form data when modal opens or method changes
   useEffect(() => {
-    if (isOpen && method) {
-      setFormData({ title: method.title || "", src: method.src || "" });
+    if (isOpen) {
+      setFormData({
+        title: mode === "edit" ? method?.title || "" : "",
+        src: mode === "edit" ? method?.src || "" : "",
+      });
       setImageError(false);
-    } else if (isOpen && mode === "add") {
-      setFormData({ title: "", src: "" });
-      setImageError(false);
+      setErrors({});
     }
   }, [isOpen, method, mode]);
 
-  const handleChange = (e) => {
-    const { name, value } = e.target;
-    setFormData((prev) => ({ ...prev, [name]: value }));
+  const validate = () => {
+    const newErrors = {};
+    if (!formData.title.trim()) newErrors.title = "Method name is required";
+    if (!formData.src.trim()) newErrors.src = "Image URL is required";
+    setErrors(newErrors);
+    return Object.keys(newErrors).length === 0;
   };
 
   const handleSave = async () => {
-    if (!formData.title.trim() || !formData.src.trim()) {
-      alert("Title and image URL are required");
-      return;
-    }
+    if (!validate()) return;
 
     setIsSaving(true);
     try {
       await onSave(formData, method);
+      onClose();
+    } catch (err) {
+      console.error("Save failed", err);
     } finally {
       setIsSaving(false);
     }
   };
 
-  if (!isOpen) return null;
-
   return (
-    <div className="fixed inset-0 bg-black bg-opacity-50 flex items-center justify-center z-50 p-4">
-      <div className="bg-white dark:bg-gray-900 rounded-2xl shadow-2xl max-w-md w-full max-h-[90vh] overflow-y-auto">
-        {/* Header */}
-        <div className="sticky top-0 bg-gradient-to-r from-blue-50 to-purple-50 dark:from-gray-800 dark:to-purple-900/30 px-6 py-4 border-b border-gray-200 dark:border-gray-700 flex items-center justify-between">
-          <div>
-            <h2 className="text-xl font-bold text-gray-800 dark:text-gray-100">
-              {mode === "edit" ? "Update Payment Method" : "Add Payment Method"}
-            </h2>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              {mode === "edit"
-                ? "Modify the payment method details"
-                : "Create a new payment method"}
-            </p>
-          </div>
-          <button
+    <AnimatePresence>
+      {isOpen && (
+        <div className="fixed inset-0 z-50 flex items-center justify-center p-4 sm:p-6">
+          {/* Backdrop */}
+          <motion.div
+            initial={{ opacity: 0 }}
+            animate={{ opacity: 1 }}
+            exit={{ opacity: 0 }}
             onClick={onClose}
-            className="p-2 hover:bg-gray-200 dark:hover:bg-gray-700 rounded-lg transition"
-            disabled={isSaving}
+            className="absolute inset-0 bg-slate-900/60 backdrop-blur-sm"
+          />
+
+          {/* Modal Card */}
+          <motion.div
+            initial={{ opacity: 0, scale: 0.95, y: 20 }}
+            animate={{ opacity: 1, scale: 1, y: 0 }}
+            exit={{ opacity: 0, scale: 0.95, y: 20 }}
+            className="relative w-full max-w-lg overflow-hidden bg-white shadow-2xl dark:bg-slate-900 rounded-2xl border border-slate-200 dark:border-slate-800"
           >
-            <FiX size={20} />
-          </button>
-        </div>
-
-        {/* Body */}
-        <div className="p-6 space-y-5">
-          {/* Title Input */}
-          <div>
-            <label className="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2 uppercase tracking-wider">
-              Method Title
-            </label>
-            <input
-              type="text"
-              name="title"
-              value={formData.title}
-              onChange={handleChange}
-              placeholder="e.g., Credit Card / PayPal / Bitcoin"
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-purple-500 transition"
-            />
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              Name of the payment method users will see
-            </p>
-          </div>
-
-          {/* Image URL Input */}
-          <div>
-            <label className="block text-sm font-bold text-gray-700 dark:text-gray-200 mb-2 uppercase tracking-wider">
-              Image URL / Path
-            </label>
-            <input
-              type="text"
-              name="src"
-              value={formData.src}
-              onChange={(e) => {
-                handleChange(e);
-                setImageError(false);
-              }}
-              placeholder="e.g., /images/payment-method/card.png"
-              className="w-full px-4 py-2 border border-gray-300 dark:border-gray-600 rounded-lg bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 focus:outline-none focus:ring-2 focus:ring-blue-500 dark:focus:ring-purple-500 transition"
-            />
-            <p className="text-xs text-gray-500 dark:text-gray-400 mt-1">
-              Full path or URL to the payment method logo
-            </p>
-          </div>
-
-          {/* Image Preview */}
-          {formData.src && (
-            <div className="p-4 bg-gradient-to-br from-gray-50 to-gray-100 dark:from-gray-800 dark:to-gray-900 rounded-lg border-2 border-dashed border-gray-300 dark:border-gray-600 flex flex-col items-center justify-center min-h-24">
-              <p className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-2">
-                Preview
-              </p>
-              <img
-                src={formData.src}
-                alt="Method preview"
-                className="max-h-14 object-contain"
-                onError={() => setImageError(true)}
-              />
-              {imageError && (
-                <p className="text-xs text-red-500 font-semibold mt-2">
-                  Image failed to load
-                </p>
-              )}
+            {/* Header */}
+            <div className="relative px-6 py-5 border-b border-slate-100 dark:border-slate-800">
+              <div className="flex items-center justify-between">
+                <div>
+                  <h2 className="text-xl font-semibold text-slate-900 dark:text-white">
+                    {mode === "edit"
+                      ? "Edit Payment Method"
+                      : "New Payment Method"}
+                  </h2>
+                  <p className="mt-1 text-sm text-slate-500 dark:text-slate-400">
+                    Configure how customers see this payment option.
+                  </p>
+                </div>
+                <button
+                  onClick={onClose}
+                  className="p-2 transition-colors rounded-full text-slate-400 hover:bg-slate-100 dark:hover:bg-slate-800 hover:text-slate-600"
+                >
+                  <X size={20} />
+                </button>
+              </div>
             </div>
-          )}
-        </div>
 
-        {/* Footer */}
-        <div className="sticky bottom-0 bg-gray-50 dark:bg-gray-800/50 px-6 py-4 border-t border-gray-200 dark:border-gray-700 flex items-center gap-3 justify-end">
-          <button
-            onClick={onClose}
-            disabled={isSaving}
-            className="px-5 py-2 bg-gray-200 dark:bg-gray-700 text-gray-800 dark:text-gray-100 rounded-lg hover:bg-gray-300 dark:hover:bg-gray-600 font-semibold text-sm transition disabled:opacity-50"
-          >
-            Cancel
-          </button>
-          <button
-            onClick={handleSave}
-            disabled={isSaving}
-            className="flex items-center gap-2 px-5 py-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:opacity-90 font-semibold text-sm transition disabled:opacity-50 shadow-lg"
-          >
-            <FiCheckCircle size={16} />
-            {isSaving ? "Saving..." : mode === "edit" ? "Update" : "Add"}
-          </button>
+            {/* Content */}
+            <div className="p-6 space-y-6">
+              {/* Title Input */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium leading-none text-slate-700 dark:text-slate-300">
+                  Method Display Name
+                </label>
+                <input
+                  type="text"
+                  placeholder="e.g. Stripe, PayPal, Wire Transfer"
+                  value={formData.title}
+                  onChange={(e) =>
+                    setFormData({ ...formData, title: e.target.value })
+                  }
+                  className={`w-full px-4 py-2.5 bg-slate-50 dark:bg-slate-950 border rounded-xl transition-all outline-none focus:ring-2 
+                    ${
+                      errors.title
+                        ? "border-red-500 focus:ring-red-200 dark:focus:ring-red-900/30"
+                        : "border-slate-200 dark:border-slate-700 focus:border-blue-500 focus:ring-blue-100 dark:focus:ring-blue-900/20"
+                    }`}
+                />
+                {errors.title && (
+                  <p className="flex items-center gap-1 text-xs font-medium text-red-500">
+                    <AlertCircle size={12} /> {errors.title}
+                  </p>
+                )}
+              </div>
+
+              {/* Image URL Input */}
+              <div className="space-y-2">
+                <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                  Logo Asset URL
+                </label>
+                <div className="relative">
+                  <div className="absolute inset-y-0 left-0 flex items-center pl-3 pointer-events-none text-slate-400">
+                    <ImageIcon size={18} />
+                  </div>
+                  <input
+                    type="text"
+                    placeholder="https://cdn.example.com/logo.svg"
+                    value={formData.src}
+                    onChange={(e) => {
+                      setFormData({ ...formData, src: e.target.value });
+                      setImageError(false);
+                    }}
+                    className="w-full pl-10 pr-4 py-2.5 bg-slate-50 dark:bg-slate-950 border border-slate-200 dark:border-slate-700 rounded-xl outline-none focus:ring-2 focus:ring-blue-100 dark:focus:ring-blue-900/20 focus:border-blue-500 transition-all"
+                  />
+                </div>
+              </div>
+
+              {/* Enhanced Image Preview */}
+              <div className="relative group overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-8 flex flex-col items-center justify-center min-h-[120px]">
+                <span className="absolute top-2 left-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
+                  Preview
+                </span>
+                {formData.src && !imageError ? (
+                  <img
+                    src={formData.src}
+                    alt="Preview"
+                    className="max-h-16 w-auto object-contain transition-transform duration-300 group-hover:scale-110"
+                    onError={() => setImageError(true)}
+                  />
+                ) : (
+                  <div className="flex flex-col items-center text-slate-400">
+                    <ImageIcon size={32} strokeWidth={1.5} />
+                    <p className="mt-2 text-xs">No valid image provided</p>
+                  </div>
+                )}
+              </div>
+            </div>
+
+            {/* Footer */}
+            <div className="flex items-center justify-end gap-3 px-6 py-5 bg-slate-50/50 dark:bg-slate-800/30 border-t border-slate-100 dark:border-slate-800">
+              <button
+                onClick={onClose}
+                disabled={isSaving}
+                className="px-4 py-2 text-sm font-semibold transition-colors rounded-xl text-slate-600 dark:text-slate-300 hover:bg-slate-200/50 dark:hover:bg-slate-800"
+              >
+                Cancel
+              </button>
+              <button
+                onClick={handleSave}
+                disabled={isSaving}
+                className="relative flex items-center justify-center gap-2 px-6 py-2 text-sm font-semibold text-white transition-all bg-blue-600 rounded-xl hover:bg-blue-700 disabled:opacity-70 disabled:cursor-not-allowed shadow-md shadow-blue-500/20 active:scale-[0.98]"
+              >
+                {isSaving ? (
+                  <>
+                    <Loader2 className="w-4 h-4 animate-spin" />
+                    <span>Processing...</span>
+                  </>
+                ) : (
+                  <>
+                    <CheckCircle2 className="w-4 h-4" />
+                    <span>
+                      {mode === "edit" ? "Save Changes" : "Create Method"}
+                    </span>
+                  </>
+                )}
+              </button>
+            </div>
+          </motion.div>
         </div>
-      </div>
-    </div>
+      )}
+    </AnimatePresence>
   );
 }
