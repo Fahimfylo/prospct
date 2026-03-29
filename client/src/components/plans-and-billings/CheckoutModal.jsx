@@ -50,35 +50,43 @@ const CheckoutModal = ({
   useEffect(() => {
     const loadOrder = async () => {
       try {
-        //console.log("Fetching payment order from:", `${BASE_URL}/api/admin/settings/layout-order`);
+        //console.log("Fetching payment methods from:", `${BASE_URL}/api/admin/settings/layout-order`);
         const res = await axios.get(
           `${BASE_URL}/api/admin/settings/layout-order`
         );
-        //console.log("Payment order response:", res.data);
-        const order = res.data.paymentCardOrder || [];
-        if (order.length) {
-          //console.log("Reordering cards to:", order);
-          const sorted = order
-            .map((title) => {
-              const found = DEFAULT_PAYMENT_METHODS.find((m) => m.title === title);
-              //console.log(`Mapping "${title}" ->`, found);
-              return found;
-            })
-            .filter(Boolean);
-          const rest = DEFAULT_PAYMENT_METHODS.filter(
-            (m) => !order.includes(m.title),
-          );
-          //console.log("Final order:", [...sorted, ...rest]);
-          setOrderedMethods([...sorted, ...rest]);
+        //console.log("Payment methods response:", res.data);
+        
+        // Use new paymentMethods structure
+        const methods = res.data.paymentMethods || res.data.paymentCardOrder || [];
+        
+        if (Array.isArray(methods) && methods.length > 0) {
+          // Check if it's the new format (objects with {title, src})
+          if (methods[0] && typeof methods[0] === 'object' && methods[0].src) {
+            //console.log("Using new paymentMethods format:", methods);
+            setOrderedMethods(methods);
+          } else {
+            // Old format (just titles) - map back to full objects
+            //console.log("Converting old format to new:", methods);
+            const sorted = methods
+              .map((title) => {
+                const found = DEFAULT_PAYMENT_METHODS.find((m) => m.title === title);
+                return found;
+              })
+              .filter(Boolean);
+            const rest = DEFAULT_PAYMENT_METHODS.filter(
+              (m) => !methods.includes(m.title),
+            );
+            setOrderedMethods([...sorted, ...rest]);
+          }
         } else {
-          //console.log("No custom order found, using defaults");
+          //console.log("No custom methods found, using defaults");
         }
       } catch (err) {
-        console.error("Failed to load payment order:", err.message, err.response?.data);
+        console.error("Failed to load payment methods:", err.message, err.response?.data);
       }
     };
     if (isModalOpen) {
-      //console.log("Modal opened, loading order...");
+      //console.log("Modal opened, loading methods...");
       loadOrder();
     }
   }, [isModalOpen]);

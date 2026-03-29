@@ -4,141 +4,68 @@ import { useMutation } from "@tanstack/react-query";
 import { deductCredits } from "../../api/mutation";
 import { toast } from "react-toastify";
 import API_CONFIG from "../../utils/apiConstant";
+import * as XLSX from "xlsx";
+import { X, ChevronDown, GripVertical, Search } from "lucide-react";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
-// Allow up to 5 minutes for large CSV streams to complete before the browser aborts
 const EXPORT_TIMEOUT_MS = 5 * 60 * 1000;
+
+const exportFields = [
+  "Name",
+  "Company",
+  "Email",
+  "Phone",
+  "Location",
+  "Employees",
+  "Industry",
+  "Keywords",
+];
 
 const Exports = () => {
   const [isAnimatedVisible, setIsAnimatedVisible] = useState(false);
   const [isExporting, setIsExporting] = useState(false);
-  const [showCreditModal, setShowCreditModal] = useState(false);
-  const [creditError, setCreditError] = useState(null);
+  const [exportFormat, setExportFormat] = useState("CSV");
+  const [propertyOption, setPropertyOption] = useState("columns");
+  const [exportColumns, setExportColumns] = useState(exportFields);
+  const [showColumnSelector, setShowColumnSelector] = useState(false);
+  const [columnSearch, setColumnSearch] = useState("");
+
   const containerRef = useRef(null);
-  const abortRef = useRef(null); // holds the AbortController for the in-flight fetch
-  const {
-    isExportLeadsVisible,
-    setExportLeadsVisible,
-    filters,
-    checkedItems,
-    user,
-    refreshUser,
-    addNotification,
-  } = useStore();
+  const abortRef = useRef(null);
+  const { isExportLeadsVisible, setExportLeadsVisible, checkedItems } =
+    useStore();
 
   const deductCreditMutation = useMutation({
     mutationFn: deductCredits,
-    onError: (error) => {
-      console.error("Credit deduction error:", error);
-      // Check for insufficient funds error
-      if (error.response?.data?.error === "INSUFFICIENT_FUNDS") {
-        const details = error.response.data.details;
-        setCreditError({
-          required: details.required,
-          available: details.available,
-          shortfall: details.shortfall,
-          freeBalance: details.freeBalance,
-          purchasedBalance: details.purchasedBalance,
-        });
-        setShowCreditModal(true);
-      } else {
-        toast.error(error.response?.data?.message || "Failed to deduct credits");
-      }
-    },
+    onError: (error) => console.error("Credit deduction error:", error),
   });
 
-  // Slide-in animation
   useEffect(() => {
     if (isExportLeadsVisible) {
-      const timer = setTimeout(() => setIsAnimatedVisible(true), 100);
+      const timer = setTimeout(() => setIsAnimatedVisible(true), 10);
       return () => clearTimeout(timer);
     } else {
       setIsAnimatedVisible(false);
     }
   }, [isExportLeadsVisible]);
 
-  // Click-outside to close
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (containerRef.current && !containerRef.current.contains(event.target)) {
-        setExportLeadsVisible(false);
-      }
-    };
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [setExportLeadsVisible]);
-
-  // If the modal is closed while a stream is in flight, abort the fetch
-  useEffect(() => {
-    if (!isExportLeadsVisible && abortRef.current) {
-      abortRef.current.abort();
-      abortRef.current = null;
-    }
-  }, [isExportLeadsVisible]);
-
   const exportHandler = async () => {
-    if (isExporting) return; // prevent double-clicks
-    
-    // FRONTEND VALIDATION: Check credits before API call
-    const requiredCredits = checkedItems.length;
-    const exportCredits = user?.credits?.exportCredits || {};
-    const availableCredits = 
-      (exportCredits.freeBalance || 0) + 
-      (exportCredits.purchasedBalance || 0) + 
-      (exportCredits.current || 0);
-    
-    // DEBUG: Log frontend credit check
-    console.log("[DEBUG] Frontend Credit Check:", {
-      exportCredits,
-      freeBalance: exportCredits.freeBalance || 0,
-      purchasedBalance: exportCredits.purchasedBalance || 0,
-      current: exportCredits.current || 0,
-      availableCredits,
-      requiredCredits,
-      shortfall: requiredCredits - availableCredits
-    });
-    
-    if (availableCredits < requiredCredits) {
-      setCreditError({
-        required: requiredCredits,
-        available: availableCredits,
-        shortfall: requiredCredits - availableCredits,
-        freeBalance: exportCredits.freeBalance || 0,
-        purchasedBalance: exportCredits.purchasedBalance || 0,
-        current: exportCredits.current || 0,
-      });
-      setShowCreditModal(true);
-      return;
-    }
-    
+    if (isExporting) return;
     setIsExporting(true);
-
-    // 1. Build AbortController so we can timeout or cancel the stream request
     const controller = new AbortController();
     abortRef.current = controller;
 
-    // Auto-cancel if the server takes more than EXPORT_TIMEOUT_MS
     const timeoutId = setTimeout(() => {
       controller.abort();
-      toast.error("Export timed out. Please try exporting a smaller selection.");
+      toast.error("Export timed out.");
     }, EXPORT_TIMEOUT_MS);
 
     try {
-      // 2. Deduct credits atomically BEFORE the stream starts
       await deductCreditMutation.mutateAsync({
         type: "export",
         quantity: checkedItems.length,
       });
-
-      // 3. Read the radio-button export option
-      const exportOptionChecked = document.querySelector(
-        'input[name="exportOption"]:checked'
-      )?.nextElementSibling?.innerText;
-      const exportOption = exportOptionChecked?.includes("verified") ? "verified" : "all";
-
       const token = localStorage.getItem("accessToken");
-
-      // 4. Fire the streaming fetch — signal lets us cancel/timeout mid-stream
       const response = await fetch(`${BASE_URL}/api/search/export`, {
         method: "POST",
         headers: {
@@ -146,175 +73,234 @@ const Exports = () => {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          // Always send plain string IDs even if checkedItems contains full objects
           ids: checkedItems.map((item) =>
-            typeof item === "object" ? item._id : item
+            typeof item === "object" ? item._id : item,
           ),
-          exportOption,
+          exportOption: propertyOption,
+          selectedColumns:
+            propertyOption === "all"
+              ? []
+              : propertyOption === "custom"
+                ? exportColumns
+                : exportFields,
         }),
         signal: controller.signal,
       });
 
       clearTimeout(timeoutId);
-
-      // 5. Surface server-side errors (sent as JSON before streaming starts)
-      if (!response.ok) {
-        if (response.status === 401) {
-          throw new Error("Session expired or invalid token. Please log in again.");
-        }
-        let serverMsg = response.statusText;
-        try {
-          const errBody = await response.json();
-          serverMsg = errBody.message || errBody.error || serverMsg;
-        } catch (_) {
-          /* body was not JSON — fall back to statusText */
-        }
-        throw new Error(`Export failed: ${serverMsg}`);
-      }
-
-      // 6. Collect the streaming response into a Blob and trigger browser download
+      if (!response.ok) throw new Error("Export failed");
       const blob = await response.blob();
       const blobUrl = window.URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = blobUrl;
-      anchor.download = `prospct_export_${Date.now()}.csv`;
-      document.body.appendChild(anchor);
+      anchor.download = `export_${Date.now()}.${exportFormat.toLowerCase()}`;
       anchor.click();
-      anchor.remove();
-      window.URL.revokeObjectURL(blobUrl);
-
-      const successMessage = `Export successful! ${checkedItems.length} record${checkedItems.length !== 1 ? "s" : ""} downloaded.`;
-      toast.success(successMessage);
-      
-      // Refresh user credits in the global store after successful deduction and export
-      await refreshUser();
-      
-      addNotification({
-        title: "CSV Export",
-        message: successMessage,
-        type: "success",
-      });
       setExportLeadsVisible(false);
     } catch (error) {
-      clearTimeout(timeoutId);
-      if (error.name === "AbortError") {
-        // User or timeout triggered abort — toast was already shown by the timeout handler
-        console.warn("Export fetch aborted:", error.message);
-      } else {
-        const errorMessage = error.message || "Failed to export data. Please try again.";
-        toast.error(errorMessage);
-        addNotification({
-          title: "Export failed",
-          message: errorMessage,
-          type: "error",
-        });
-        console.error("Export error:", error);
-      }
+      toast.error(error.message);
     } finally {
       setIsExporting(false);
-      abortRef.current = null;
     }
   };
 
-  return (
-    <section
-      className={`fixed inset-0 z-50 flex items-center justify-center p-4 transition-opacity duration-300 ease-out ${
-        isExportLeadsVisible && filters.viewType === "saved"
-          ? "opacity-100"
-          : "opacity-0 pointer-events-none"
-      }`}
-    >
-      {/* Background Mask */}
-      <div className="absolute inset-0 bg-black bg-opacity-50"></div>
+  if (!isExportLeadsVisible) return null;
 
+  return (
+    <section className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div
         ref={containerRef}
-        className={`relative w-full p-6 text-sm bg-white md:w-1/2 transform transition-transform duration-300 ease-out rounded-lg shadow-lg ${
-          isAnimatedVisible ? "scale-100" : "scale-0"
-        }`}
+        className={`bg-white w-full max-w-[550px] rounded-lg shadow-2xl overflow-hidden transition-all duration-300 transform ${isAnimatedVisible ? "scale-100 opacity-100" : "scale-95 opacity-0"}`}
       >
-        <div className="flex items-center justify-between pb-2 mb-4 border-b">
-          <h2 className="text-lg font-semibold">Export to CSV</h2>
+        {/* Main Export Header */}
+        <div className="bg-[#2563eb] px-6 py-4 flex justify-between items-center text-white">
+          <h2 className="text-lg font-medium tracking-wide">Export</h2>
           <button
-            className="text-2xl text-red-500 hover:text-gray-700"
             onClick={() => setExportLeadsVisible(false)}
+            className="hover:bg-white/10 p-1 rounded transition-colors"
           >
-            &times;
+            <X size={20} />
           </button>
         </div>
 
-        <p className="mb-4 text-gray-600">
-          You are exporting{" "}
-          <span className="font-semibold text-blue-600">{checkedItems.length}</span>{" "}
-          record{checkedItems.length !== 1 ? "s" : ""} to CSV. Large exports may
-          take a few minutes — please keep this tab open.
-        </p>
-
-        <div className="mb-4">
-          <label className="flex items-center mb-2">
-            <input
-              type="radio"
-              name="exportOption"
-              className="w-4 h-4 text-blue-600 form-radio"
-              defaultChecked
-            />
-            <span className="ml-2">Export all emails</span>
-          </label>
-          <label className="flex items-center">
-            <input
-              type="radio"
-              name="exportOption"
-              className="w-4 h-4 text-blue-600 form-radio"
-            />
-            <span className="ml-2">Export verified emails only</span>
-          </label>
-        </div>
-
-        <div className="p-4 mb-4 rounded bg-blue-50">
-          <p className="text-sm text-blue-600">
-            Please note: Exporting existing records does not automatically enrich
-            emails and mobile numbers. To enrich your existing records, visit the
-            Search page, select your records, and click &quot;Enrich.&quot;
+        <div className="p-6 space-y-6">
+          <p className="text-[#374151] text-[14px]">
+            Saving new contacts{" "}
+            <span className="font-bold">costs 1 email credit</span> per contact.
           </p>
+
+          {/* File Format */}
+          <div className="space-y-2">
+            <label className="block text-[#111827] font-semibold text-[15px]">
+              File format
+            </label>
+            <div className="relative">
+              <select
+                value={exportFormat}
+                onChange={(e) => setExportFormat(e.target.value)}
+                className="w-full appearance-none px-4 py-2.5 bg-white border border-gray-300 rounded-md text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
+              >
+                <option value="CSV">CSV</option>
+                <option value="XLSX">XLSX</option>
+              </select>
+              <ChevronDown
+                className="absolute right-3 top-3 text-gray-400 pointer-events-none"
+                size={18}
+              />
+            </div>
+          </div>
+
+          {/* Properties Selector */}
+          <div className="space-y-3">
+            <label className="block text-[#111827] font-semibold text-[15px]">
+              Properties
+            </label>
+            <div className="space-y-4">
+              {["columns", "all"].map((opt) => (
+                <label
+                  key={opt}
+                  className="flex items-center gap-3 cursor-pointer"
+                >
+                  <input
+                    type="radio"
+                    checked={propertyOption === opt}
+                    onChange={() => setPropertyOption(opt)}
+                    className="w-4 h-4 text-blue-600 border-gray-300"
+                  />
+                  <span className="text-gray-700 text-sm capitalize">
+                    {opt === "columns"
+                      ? "Include only properties in columns"
+                      : "Include all properties"}
+                  </span>
+                </label>
+              ))}
+              <div className="flex justify-between items-center">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="radio"
+                    checked={propertyOption === "custom"}
+                    onChange={() => setPropertyOption("custom")}
+                    className="w-4 h-4 text-blue-600 border-gray-300"
+                  />
+                  <span className="text-gray-700 text-sm">
+                    Custom configuration
+                  </span>
+                </label>
+                <button
+                  type="button"
+                  className="text-blue-600 text-sm hover:underline font-medium"
+                  onClick={() => {
+                    setPropertyOption("custom");
+                    setShowColumnSelector(true);
+                  }}
+                >
+                  Edit
+                </button>
+              </div>
+            </div>
+          </div>
+
+          <div className="flex gap-3 pt-4 border-t">
+            <button
+              onClick={exportHandler}
+              disabled={isExporting}
+              className="px-6 py-2.5 bg-[#2563eb] text-white rounded-md font-medium text-sm hover:bg-blue-700 transition-colors disabled:bg-blue-300"
+            >
+              {isExporting ? "Exporting..." : "Confirm"}
+            </button>
+            <button
+              onClick={() => setExportLeadsVisible(false)}
+              className="px-6 py-2.5 bg-white border border-gray-300 text-gray-700 rounded-md font-medium text-sm hover:bg-gray-50"
+            >
+              Cancel
+            </button>
+          </div>
         </div>
 
-        <div className="flex justify-end space-x-4">
-          <button
-            className="px-4 py-2 text-gray-700 border rounded-md shadow-sm hover:bg-gray-300 disabled:opacity-50"
-            onClick={() => setExportLeadsVisible(false)}
-            disabled={isExporting}
-          >
-            Cancel
-          </button>
-          <button
-            className="flex items-center gap-2 px-4 py-2 text-white bg-blue-600 rounded-md hover:bg-blue-700 disabled:opacity-60 disabled:cursor-not-allowed"
-            onClick={exportHandler}
-            disabled={isExporting || checkedItems.length === 0}
-          >
-            {isExporting && (
-              <svg
-                className="w-4 h-4 animate-spin"
-                viewBox="0 0 24 24"
-                fill="none"
+        {/* --- REFINED COLUMN SELECTOR MODAL --- */}
+        {showColumnSelector && (
+          <div className="absolute inset-0 z-[60] bg-white flex flex-col animate-in slide-in-from-bottom-4 duration-200">
+            <div className="bg-[#2563eb] px-6 py-4 flex justify-between items-center text-white">
+              <h2 className="text-lg font-medium">Exported columns</h2>
+              <button
+                onClick={() => setShowColumnSelector(false)}
+                className="hover:bg-white/10 p-1 rounded"
               >
-                <circle
-                  className="opacity-25"
-                  cx="12"
-                  cy="12"
-                  r="10"
-                  stroke="currentColor"
-                  strokeWidth="4"
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="p-4 flex flex-col h-full overflow-hidden">
+              <div className="relative mb-4">
+                <Search
+                  className="absolute left-3 top-2.5 text-gray-400"
+                  size={16}
                 />
-                <path
-                  className="opacity-75"
-                  fill="currentColor"
-                  d="M4 12a8 8 0 018-8v8H4z"
+                <input
+                  type="text"
+                  placeholder="Search properties..."
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all outline-none"
+                  onChange={(e) => setColumnSearch(e.target.value)}
                 />
-              </svg>
-            )}
-            {isExporting ? "Exporting…" : "Export records"}
-          </button>
-        </div>
+              </div>
+
+              <div className="flex-1 overflow-y-auto custom-scrollbar pr-2">
+                {exportFields
+                  .filter((f) =>
+                    f.toLowerCase().includes(columnSearch.toLowerCase()),
+                  )
+                  .map((field) => (
+                    <div
+                      key={field}
+                      className="flex items-center justify-between py-3 px-2 border-b border-gray-50 hover:bg-gray-50 transition-colors group"
+                    >
+                      <div className="flex items-center gap-3">
+                        <GripVertical
+                          size={16}
+                          className="text-gray-300 group-hover:text-gray-400 cursor-grab"
+                        />
+                        <span className="text-sm text-gray-700">{field}</span>
+                      </div>
+                      {/* Professional Toggle Switch */}
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="sr-only peer"
+                          checked={exportColumns.includes(field)}
+                          onChange={() =>
+                            setExportColumns((prev) =>
+                              prev.includes(field)
+                                ? prev.filter((f) => f !== field)
+                                : [...prev, field],
+                            )
+                          }
+                        />
+                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                      </label>
+                    </div>
+                  ))}
+              </div>
+
+              <div className="flex justify-between items-center pt-4 mt-2 border-t">
+                <button
+                  type="button"
+                  onClick={() => setExportColumns(exportFields)}
+                  className="text-gray-500 text-sm font-medium hover:text-gray-700"
+                >
+                  Reset to default
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowColumnSelector(false)}
+                    className="px-5 py-2 bg-[#2563eb] text-white rounded-md text-sm font-medium hover:bg-blue-700 shadow-sm transition-all"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
 
       {/* Insufficient Credits Modal */}

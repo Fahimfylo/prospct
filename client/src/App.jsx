@@ -67,10 +67,14 @@ const queryClient = new QueryClient();
 function App() {
   const { isLoggedIn, isAdminLoggedIn } = useStore();
 
+  // ✅ CRITICAL FIX: Run each check independently on mount only to prevent race conditions
   useEffect(() => {
     checkLoginStatus();
+  }, []); // Only run on mount for user session
+
+  useEffect(() => {
     checkAdminLoginStatus();
-  }, [isLoggedIn, isAdminLoggedIn]);
+  }, []); // Only run on mount for admin session
 
   return (
     <GoogleOAuthProvider clientId={clientId}>

@@ -1,17 +1,17 @@
 const express = require("express");
 const adminController = require("../controllers/adminController");
 const planController = require("../controllers/planController");
-const authMiddleware = require("../middleware/authMiddleware");
+const adminMiddleware = require("../middleware/adminMiddleware");
 
 const router = express.Router();
 
 
-router.get("/", authMiddleware, adminController.getAllAdmins);
-router.get("/search", authMiddleware, adminController.getAdminBySearch);
-router.post("/addAdmin", authMiddleware, adminController.addAdmin);
-router.post("/delete", authMiddleware, adminController.deleteAllAdmins);
-router.delete("/delete/:adminId", authMiddleware, adminController.deleteAdmin);
-router.put("/update/:adminId", authMiddleware, adminController.updateAdmin);
+router.get("/", adminMiddleware, adminController.getAllAdmins);
+router.get("/search", adminMiddleware, adminController.getAdminBySearch);
+router.post("/addAdmin", adminMiddleware, adminController.addAdmin);
+router.post("/delete", adminMiddleware, adminController.deleteAllAdmins);
+router.delete("/delete/:adminId", adminMiddleware, adminController.deleteAdmin);
+router.put("/update/:adminId", adminMiddleware, adminController.updateAdmin);
 
 
 

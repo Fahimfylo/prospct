@@ -43,8 +43,9 @@ function LeadRightTopbar({ data, isLoading }) {
   const totalCount =
     data?.counts?.total ?? data?.counts?.onPage ?? data?.results?.length ?? 0;
 
-  const savedCountDisplay = storeSavedCount;
-  const newCount = savedCountDisplay > 0 ? Math.max(0, totalCount - savedCountDisplay) : 0;
+  const savedCountDisplay = data?.counts?.saved ?? storeSavedCount;
+  const newCount = data?.counts?.new ?? Math.max(0, totalCount - savedCountDisplay);
+  const totalCountFix = totalCount || (data?.counts?.total ?? 0);
 
   const handleSelectPage = () => {
     if (isAllSelected) {
@@ -162,7 +163,7 @@ function LeadRightTopbar({ data, isLoading }) {
                     {isLoading ? (
                       <ImSpinner9 className="animate-spin" />
                     ) : (
-                      totalCount
+                      totalCountFix
                     )}
                     )
                   </div>

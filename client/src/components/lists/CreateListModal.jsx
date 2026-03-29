@@ -1,9 +1,16 @@
-import { useState } from "react";
+import PropTypes from "prop-types";
+import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
-export default function CreateListModal({ isOpen, onClose, onCreate }) {
-  const [name, setName] = useState("");
+export default function CreateListModal({ isOpen, onClose, onCreate, initialName = "" }) {
+  const [name, setName] = useState(initialName);
   const [creating, setCreating] = useState(false);
+
+  useEffect(() => {
+    if (isOpen) {
+      setName(initialName || "");
+    }
+  }, [isOpen, initialName]);
 
   if (!isOpen) return null;
 
@@ -19,7 +26,7 @@ export default function CreateListModal({ isOpen, onClose, onCreate }) {
   };
 
   return (
-    <div className="fixed inset-0 z-50 flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
+    <div className="fixed inset-0 z-[210] flex items-center justify-center p-4 bg-slate-900/60 backdrop-blur-sm">
       <div className="bg-white rounded-xl shadow-2xl w-full max-w-md overflow-hidden animate-in fade-in zoom-in duration-200">
         <div className="flex items-center justify-between px-6 py-4 border-b border-gray-100">
           <h2 className="text-lg font-semibold text-slate-900">Create list</h2>
@@ -101,3 +108,10 @@ export default function CreateListModal({ isOpen, onClose, onCreate }) {
     </div>
   );
 }
+
+CreateListModal.propTypes = {
+  isOpen: PropTypes.bool.isRequired,
+  onClose: PropTypes.func.isRequired,
+  onCreate: PropTypes.func.isRequired,
+  initialName: PropTypes.string,
+};

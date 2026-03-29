@@ -33,7 +33,7 @@ export default function LeadProfile({ dataItem }) {
       </div>
 
       {activeDiv === 1 && <LeadProfileProspect item={dataItem} />}
-      {activeDiv === 2 && <LeadProfileContacts />}
+      {activeDiv === 2 && <LeadProfileContacts dataItem={dataItem} />}
       {activeDiv === 3 && <LeadProfileActions />}
 
       <div className="absolute bottom-0 flex justify-between w-full p-4 bg-white">

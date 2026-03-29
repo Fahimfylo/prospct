@@ -8,7 +8,7 @@ export default function AdminDashboard() {
   const [totalAmount, setTotalAmount] = useState(null);
   const [subscriptionData, setSubscriptionData] = useState(null);
   const [loading, setLoading] = useState(true);
-  const [error, setError] = useState("");
+  const [setError] = useState("");
 
   useEffect(() => {
     const fetchData = async () => {

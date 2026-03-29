@@ -292,6 +292,8 @@ const LeadRightSec = ({
     onSuccess: () => {
       // Refetch search results so saved flags and counts can update
       queryClient.invalidateQueries({ queryKey: ["data"] });
+      queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
+      localStorage.removeItem("savedContactsCache");
     },
   });
 

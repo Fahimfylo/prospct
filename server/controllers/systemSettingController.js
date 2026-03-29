@@ -10,31 +10,61 @@ exports.getSettings = async (req, res) => {
       // create a default settings document if it doesn't exist
       console.log("[getSettings] Creating new settings document");
       settings = new SystemSetting({
-        paymentCardOrder: [
-          "Credit/Debit Card (alternative)",
-          "Perfect Money",
-          "Pay Pro Global",
-          "Heleket",
-          "Fast Spring"
+        paymentMethods: [
+          {
+            title: "Credit/Debit Card (alternative)",
+            src: "/images/payment-method/Visa-Mastercard.webp",
+          },
+          {
+            title: "Perfect Money",
+            src: "/images/payment-method/perfect-money.png",
+          },
+          {
+            title: "Pay Pro Global",
+            src: "/images/payment-method/payproglobal.jfif",
+          },
+          {
+            title: "Heleket",
+            src: "/images/payment-method/heleket.png",
+          },
+          {
+            title: "Fast Spring",
+            src: "/images/payment-method/fast-spring.png",
+          },
         ],
       });
       await settings.save();
     }
 
-    // ensure paymentCardOrder is always set
-    if (!settings.paymentCardOrder || !Array.isArray(settings.paymentCardOrder)) {
-      console.log("[getSettings] Initializing default paymentCardOrder");
-      settings.paymentCardOrder = [
-        "Credit/Debit Card (alternative)",
-        "Perfect Money",
-        "Pay Pro Global",
-        "Heleket",
-        "Fast Spring"
+    // ensure paymentMethods is always set
+    if (!settings.paymentMethods || !Array.isArray(settings.paymentMethods)) {
+      console.log("[getSettings] Initializing default paymentMethods");
+      settings.paymentMethods = [
+        {
+          title: "Credit/Debit Card (alternative)",
+          src: "/images/payment-method/Visa-Mastercard.webp",
+        },
+        {
+          title: "Perfect Money",
+          src: "/images/payment-method/perfect-money.png",
+        },
+        {
+          title: "Pay Pro Global",
+          src: "/images/payment-method/payproglobal.jfif",
+        },
+        {
+          title: "Heleket",
+          src: "/images/payment-method/heleket.png",
+        },
+        {
+          title: "Fast Spring",
+          src: "/images/payment-method/fast-spring.png",
+        },
       ];
       await settings.save();
     }
 
-    console.log("[getSettings] Returning current paymentCardOrder:", settings.paymentCardOrder);
+    console.log("[getSettings] Returning paymentMethods:", settings.paymentMethods);
     // send the document as JSON
     res.json(settings);
   } catch (err) {
@@ -84,32 +114,62 @@ exports.getLayoutOrder = async (req, res) => {
     if (!settings) {
       console.log("[getLayoutOrder] No settings found, creating default");
       settings = new SystemSetting({
-        paymentCardOrder: [
-          "Credit/Debit Card (alternative)",
-          "Perfect Money",
-          "Pay Pro Global",
-          "Heleket",
-          "Fast Spring"
+        paymentMethods: [
+          {
+            title: "Credit/Debit Card (alternative)",
+            src: "/images/payment-method/Visa-Mastercard.webp",
+          },
+          {
+            title: "Perfect Money",
+            src: "/images/payment-method/perfect-money.png",
+          },
+          {
+            title: "Pay Pro Global",
+            src: "/images/payment-method/payproglobal.jfif",
+          },
+          {
+            title: "Heleket",
+            src: "/images/payment-method/heleket.png",
+          },
+          {
+            title: "Fast Spring",
+            src: "/images/payment-method/fast-spring.png",
+          },
         ],
       });
       await settings.save();
     }
 
-    // ensure paymentCardOrder is always set and non-empty
-    if (!settings.paymentCardOrder || !Array.isArray(settings.paymentCardOrder) || settings.paymentCardOrder.length === 0) {
-      console.log("[getLayoutOrder] paymentCardOrder missing or empty, setting defaults");
-      settings.paymentCardOrder = [
-        "Credit/Debit Card (alternative)",
-        "Perfect Money",
-        "Pay Pro Global",
-        "Heleket",
-        "Fast Spring"
+    // ensure paymentMethods is always set and non-empty
+    if (!settings.paymentMethods || !Array.isArray(settings.paymentMethods) || settings.paymentMethods.length === 0) {
+      console.log("[getLayoutOrder] paymentMethods missing or empty, setting defaults");
+      settings.paymentMethods = [
+        {
+          title: "Credit/Debit Card (alternative)",
+          src: "/images/payment-method/Visa-Mastercard.webp",
+        },
+        {
+          title: "Perfect Money",
+          src: "/images/payment-method/perfect-money.png",
+        },
+        {
+          title: "Pay Pro Global",
+          src: "/images/payment-method/payproglobal.jfif",
+        },
+        {
+          title: "Heleket",
+          src: "/images/payment-method/heleket.png",
+        },
+        {
+          title: "Fast Spring",
+          src: "/images/payment-method/fast-spring.png",
+        },
       ];
       await settings.save();
     }
 
-    console.log("[getLayoutOrder] Returning order:", settings.paymentCardOrder);
-    return res.json({ paymentCardOrder: settings.paymentCardOrder });
+    console.log("[getLayoutOrder] Returning methods:", settings.paymentMethods);
+    return res.json({ paymentMethods: settings.paymentMethods });
   } catch (err) {
     console.error("[getLayoutOrder] Error:", err);
     res.status(500).json({ message: "Failed to fetch layout order" });
@@ -119,22 +179,81 @@ exports.getLayoutOrder = async (req, res) => {
 // PUT update settings
 exports.updateSettings = async (req, res) => {
   try {
-    const updates = req.body; // { stripeSecretKey: "...", googleClientId: "...", paymentCardOrder: [...] }
+    const updates = req.body; // { paymentMethods: [...], stripeSecretKey: "...", etc }
     console.log("[updateSettings] Received updates:", updates);
 
     // Update the only document
-    const settings = await SystemSetting.findOne({});
-    if (!settings)
-      return res.status(404).json({ message: "No settings found" });
-
-    for (const key in updates) {
-      console.log(`[updateSettings] Setting ${key} to:`, updates[key]);
-      settings[key] = updates[key];
+    let settings = await SystemSetting.findOne({});
+    if (!settings) {
+      console.log("[updateSettings] No settings found, creating new one");
+      settings = new SystemSetting({
+        paymentMethods: [
+          {
+            title: "Credit/Debit Card (alternative)",
+            src: "/images/payment-method/Visa-Mastercard.webp",
+          },
+          {
+            title: "Perfect Money",
+            src: "/images/payment-method/perfect-money.png",
+          },
+          {
+            title: "Pay Pro Global",
+            src: "/images/payment-method/payproglobal.jfif",
+          },
+          {
+            title: "Heleket",
+            src: "/images/payment-method/heleket.png",
+          },
+          {
+            title: "Fast Spring",
+            src: "/images/payment-method/fast-spring.png",
+          },
+        ],
+      });
     }
 
-    console.log("[updateSettings] Before save, paymentCardOrder:", settings.paymentCardOrder);
+    for (const key in updates) {
+      if (key === "paymentCardOrder") {
+        // Backward compatibility: convert old format to new format
+        console.log(`[updateSettings] Updating via old paymentCardOrder format`);
+        const defaultMethods = [
+          {
+            title: "Credit/Debit Card (alternative)",
+            src: "/images/payment-method/Visa-Mastercard.webp",
+          },
+          {
+            title: "Perfect Money",
+            src: "/images/payment-method/perfect-money.png",
+          },
+          {
+            title: "Pay Pro Global",
+            src: "/images/payment-method/payproglobal.jfif",
+          },
+          {
+            title: "Heleket",
+            src: "/images/payment-method/heleket.png",
+          },
+          {
+            title: "Fast Spring",
+            src: "/images/payment-method/fast-spring.png",
+          },
+        ];
+
+        // Reorder paymentMethods based on paymentCardOrder
+        const orderedMethods = updates[key]
+          .map((title) => defaultMethods.find((m) => m.title === title))
+          .filter(Boolean);
+
+        settings.paymentMethods = orderedMethods;
+      } else {
+        console.log(`[updateSettings] Setting ${key} to:`, updates[key]);
+        settings[key] = updates[key];
+      }
+    }
+
+    console.log("[updateSettings] Before save, paymentMethods:", settings.paymentMethods);
     await settings.save();
-    console.log("[updateSettings] After save, paymentCardOrder:", settings.paymentCardOrder);
+    console.log("[updateSettings] After save, paymentMethods:", settings.paymentMethods);
     await refreshSettingsCache();
 
     res.json({ message: "Settings updated successfully", settings });
