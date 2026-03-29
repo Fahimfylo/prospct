@@ -16,11 +16,11 @@ const authMiddleware = (req, res, next) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-    // Attach decoded user info to the request object
+    // Attach decoded user/admin info to the request object
     req.user = {
       _id: decoded.userId || decoded._id || decoded.id,
       userId: decoded.userId || decoded._id || decoded.id,
-      role: decoded.role, // Add other necessary fields
+      role: decoded.role,
     };
 
     // Proceed to the next middleware or route handler

@@ -1,8 +1,16 @@
-import React, { useState, useEffect } from "react";
+/* eslint-disable react/prop-types */
+import { useState, useEffect } from "react";
+import axios from "axios";
+import Cookies from "js-cookie";
+import { toast } from "react-toastify";
+import API_CONFIG from "../../utils/apiConstant";
+import useLists from "../../hooks/useList";
 import { MdEmail, MdOutlineDescription } from "react-icons/md";
 import { FaPhoneAlt, FaList, FaBriefcase, FaCalendar } from "react-icons/fa";
 import { ClipLoader } from "react-spinners";
 import { Link } from "react-router-dom";
+
+const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function LeadProfileProspect({ item }) {
   // State for loading a new item
@@ -19,17 +27,64 @@ export default function LeadProfileProspect({ item }) {
   // State for Organization Description
   const [showFullDescription, setShowFullDescription] = useState(false);
 
+  const [isDropdownOpen, setDropdownOpen] = useState(false);
+  const [selectedList, setSelectedList] = useState(null);
+  const [saving, setSaving] = useState(false);
+
+  const { lists, isLoading: listsLoading, error: listsError, refetch } = useLists();
+
   useEffect(() => {
-    // Simulate fetching new item
     setLoadingItem(true);
     setShowEmail(false); // Reset email visibility
     setShowPhone(false); // Reset phone visibility
+    setSelectedList(null); // reset list selection on item change
 
-    // Simulating the fetch process delay
     setTimeout(() => {
-      setLoadingItem(false); // Stop loading when the item is loaded
+      setLoadingItem(false);
     }, 1000); // Adjust delay as necessary
   }, [item]);
+
+  const handleListChange = (e) => {
+    setSelectedList(e.target.value);
+  };
+
+  const handleAddToList = async () => {
+    if (!selectedList) {
+      toast.error("Please select a list first.");
+      return;
+    }
+
+    const token = localStorage.getItem("accessToken") || Cookies.get("accessToken");
+    if (!token) {
+      toast.error("Please log in to save contacts.");
+      return;
+    }
+
+    if (!item?._id && !item?._source?._id && !item?._source?.person_email) {
+      toast.error("Cannot save this item: missing identifiers.");
+      return;
+    }
+
+    const contactId = item._id || item._source?._id || item._source?.person_email;
+
+    setSaving(true);
+    try {
+      await axios.post(
+        `${BASE_URL}/api/saved/add`,
+        { savedItems: [contactId], listNames: [selectedList] },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      toast.success("Contact added to list successfully.");
+      setDropdownOpen(false);
+      setSelectedList(null);
+      refetch();
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.message || "Failed to add contact to list");
+    } finally {
+      setSaving(false);
+    }
+  };
 
   // Handler to Show Email
   const handleShowEmail = () => {
@@ -142,9 +197,51 @@ export default function LeadProfileProspect({ item }) {
           </div>
 
           {/* Add to List Section */}
-          <div className="flex items-center ml-3 mb-2">
-            <FaList className="text-gray-400" />
-            <div className="ml-3 text-sm text-blue-500 cursor-pointer">Add to list</div>
+          <div className="ml-3 mb-3 w-full">
+            <button
+              type="button"
+              onClick={() => setDropdownOpen((prev) => !prev)}
+              className="flex items-center gap-2 text-sm text-blue-500 hover:text-blue-700"
+            >
+              <FaList className="text-gray-500" />
+              {isDropdownOpen ? "Close list menu" : "Add to list"}
+            </button>
+
+            {isDropdownOpen && (
+              <div className="mt-2 space-y-2 p-3 border border-gray-200 bg-gray-50 rounded">
+                {listsLoading && <div className="text-sm text-gray-500">Loading lists...</div>}
+                {listsError && <div className="text-sm text-red-500">Failed to load lists.</div>}
+                {!listsLoading && !listsError && lists.length === 0 && (
+                  <div className="text-sm text-gray-600">No lists found. Create one first.</div>
+                )}
+
+                {!listsLoading && !listsError && lists.length > 0 && (
+                  <select
+                    value={selectedList || ""}
+                    onChange={handleListChange}
+                    className="w-full px-2 py-1 border border-gray-300 rounded"
+                  >
+                    <option value="" disabled>
+                      Select a list
+                    </option>
+                    {lists.map((list) => (
+                      <option key={list._id} value={list.name}>
+                        {list.name}
+                      </option>
+                    ))}
+                  </select>
+                )}
+
+                <button
+                  type="button"
+                  onClick={handleAddToList}
+                  disabled={saving || !selectedList}
+                  className="w-full px-2 py-1 bg-blue-500 text-white rounded disabled:opacity-50"
+                >
+                  {saving ? "Saving..." : "Save to list"}
+                </button>
+              </div>
+            )}
           </div>
           <hr className="mt-5" />
 

@@ -1,71 +1,240 @@
-import { MdEmail, MdOutlineDescription } from "react-icons/md";
-import { FaPhoneAlt, FaList, FaBriefcase, FaCalendar } from "react-icons/fa";
-import { Link } from "react-router-dom";
+import { useEffect, useMemo, useState } from "react";
+import PropTypes from "prop-types";
+import axios from "axios";
+import Cookies from "js-cookie";
+import API_CONFIG from "../../utils/apiConstant";
+import { MdEmail } from "react-icons/md";
 
-export default function LeadProfileContacts() {
-    return(
-        <div className="user-profile flex-1 overflow-y-auto pb-[80px]">
-        <div className="flex justify-between items-center w-full">
+const BASE_URL = API_CONFIG.API_ENDPOINT;
 
-          <div className="font-semibold text-sm cursor-pointer w-1/2 text-center py-2 border-b-2">All Contacts</div>
-          <div className="font-semibold text-sm cursor-pointer w-1/2 text-center py-2 border-b-2">Saved Contacts</div>
+// Format location from city and country
+const formatLocation = (source) => {
+  const city = source?.person_location_city || '';
+  const country = source?.person_location_country || '';
+  
+  if (city && country) {
+    return `${city}, ${country}`;
+  }
+  return city || country || 'N/A';
+};
+
+export default function LeadProfileContacts({ dataItem }) {
+  const [activeTab, setActiveTab] = useState("all");
+  const [searchTerm, setSearchTerm] = useState("");
+  const [allContacts, setAllContacts] = useState([]);
+  const [savedContacts, setSavedContacts] = useState([]);
+  const [loading, setLoading] = useState(true);
+  const [error, setError] = useState(null);
+  const [visibleEmails, setVisibleEmails] = useState({});
 
 
+
+  const fetchSavedContacts = async () => {
+    try {
+      const token = localStorage.getItem("accessToken") || Cookies.get("accessToken");
+      const res = await axios.get(`${BASE_URL}/api/saved/list`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const rawItems = res.data?.data || [];
+
+      const normalized = rawItems.map((item) => {
+        const contact = item.contactId || item;
+        const source = contact._source || contact;
+        return {
+          id: contact._id || (source && source._id) || Math.random().toString(36).slice(2),
+          name: source?.person_name || source?.name || "Unknown",
+          title: source?.person_title || source?.title || "-",
+          company: source?.organization_name || source?.company || "-",
+          location: formatLocation(source),
+          email: source?.person_email || source?.email || "-",
+        };
+      });
+
+      setSavedContacts(normalized);
+      setAllContacts(normalized);
+    } catch (err) {
+      console.error("Failed to fetch saved contacts", err);
+      setError("Failed to load saved contacts.");
+    }
+  };
+
+  useEffect(() => {
+    setLoading(true);
+    setError(null);
+
+    const load = async () => {
+      await fetchSavedContacts();
+      setLoading(false);
+    };
+
+    load();
+  }, []);
+
+
+
+  const displayedContacts = useMemo(() => {
+    // Format the current dataItem (person being viewed)
+    const currentPerson = dataItem ? {
+      id: dataItem._id || dataItem._source?._id || "current",
+      name: dataItem._source?.person_name || dataItem.person_name || "Unknown",
+      title: dataItem._source?.person_title || dataItem.person_title || "-",
+      company: dataItem._source?.organization_name || dataItem.organization_name || "-",
+      location: formatLocation(dataItem._source || dataItem),
+      email: dataItem._source?.person_email || dataItem.person_email || "-",
+    } : null;
+
+    const query = searchTerm.trim();
+    let contacts = [];
+
+    const isQuery = Boolean(query);
+    if (isQuery) {
+      contacts = (activeTab === "saved" ? savedContacts : allContacts).filter((c) =>
+        [c.name, c.title, c.company, c.location]
+          .join(" ")
+          .toLowerCase()
+          .includes(query.toLowerCase()),
+      );
+    } else if (activeTab === "saved") {
+      contacts = savedContacts;
+    } else {
+      contacts = allContacts;
+    }
+
+    // Prioritize current person (if exists)
+    if (currentPerson) {
+      const matchesCurrent = [currentPerson.name, currentPerson.title, currentPerson.company, currentPerson.location]
+        .join(" ")
+        .toLowerCase()
+        .includes(query.toLowerCase());
+
+      if (!query || matchesCurrent) {
+        contacts = [currentPerson, ...contacts.filter((c) => c.id !== currentPerson.id)];
+      }
+    }
+
+    // Default display limit for non-search mode
+    if (!query && contacts.length > 25) {
+      contacts = contacts.slice(0, 25);
+    }
+
+    return contacts;
+  }, [activeTab, allContacts, savedContacts, searchTerm, dataItem]);
+
+  return (
+    <div className="user-profile flex-1 overflow-y-auto pb-[80px]">
+      <div className="flex justify-between items-center w-full border-b border-gray-200">
+        <button
+          className={`w-1/2 py-2 font-semibold text-sm ${
+            activeTab === "all" ? "text-blue-500 border-b-2 border-blue-500" : "text-gray-600"
+          }`}
+          onClick={() => setActiveTab("all")}
+        >
+          All contacts
+        </button>
+        <button
+          className={`w-1/2 py-2 font-semibold text-sm ${
+            activeTab === "saved" ? "text-blue-500 border-b-2 border-blue-500" : "text-gray-600"
+          }`}
+          onClick={() => setActiveTab("saved")}
+        >
+          Saved contacts
+        </button>
       </div>
 
-      <div className="mt-6 px-4">
-        {/* Search Input */}
-        <div className="flex items-center mb-1">
+      <div className="mt-4 px-4">
+        <div className="flex items-center mb-3 gap-2">
           <input
-            type="text"
-            placeholder="Search by name, position, location"
-            className="w-full px-2 text-gray-800 border border-gray-300 rounded-sm outline-none"
+            value={searchTerm}
+            onChange={(e) => setSearchTerm(e.target.value)}
+            placeholder="Search by name, title, company, or location"
+            className="w-full px-2 py-2 text-gray-800 border border-gray-300 rounded-sm outline-none"
           />
-          <div className="ml-2 text-gray-400 cursor-pointer">
-            
-          </div>
+          <button
+            className="px-3 py-2 bg-blue-500 text-white rounded disabled:opacity-50"
+            disabled={loading}
+            onClick={() => setSearchTerm("")}
+          >
+            Clear
+          </button>
         </div>
 
-        {/* Contacts List */}
-        <div className="">
-          {/* Contact 1 */}
-          <div className="flex flex-col py-3 border-b border-gray-200">
-            <span className="font-semibold text-sm cursor-pointer pb-1">Jamie Sutherland</span>
-            <span className=" text-sm pb-1">Co-Founder & CEO</span>
-            <span className=" text-sm text-gray-400">United States</span>
+        {loading ? (
+          <div className="text-center py-10 text-gray-500">Loading contacts...</div>
+        ) : error ? (
+          <div className="text-center py-10 text-red-500">{error}</div>
+        ) : displayedContacts.length === 0 ? (
+          <div className="text-center py-10 text-gray-500">No contacts found.</div>
+        ) : (
+          <div className="space-y-3">
+            {displayedContacts.map((contact) => (
+              <div
+                key={contact.id}
+                className="p-3 border border-gray-200 rounded hover:bg-gray-50"
+              >
+                {/* Name */}
+                <div className="font-semibold text-sm mb-1">
+                  {contact.name}
+                </div>
+
+                {/* Job Title */}
+                <div className="text-xs text-gray-700 mb-1">
+                  {contact.title}
+                </div>
+
+                {/* Company */}
+                <div className="text-xs text-gray-600 mb-1">
+                  {contact.company}
+                </div>
+
+                {/* Location */}
+                <div className="text-xs text-gray-600 mb-2">
+                  {contact.location}
+                </div>
+
+                {/* Email */}
+                <div className="flex items-center gap-2">
+                  <MdEmail className="text-gray-400" size={14} />
+                  {visibleEmails[contact.id] ? (
+                    <span className="text-xs text-blue-500">{contact.email}</span>
+                  ) : (
+                    <button
+                      type="button"
+                      onClick={() =>
+                        setVisibleEmails((prev) => ({
+                          ...prev,
+                          [contact.id]: true,
+                        }))
+                      }
+                      className="text-xs text-blue-500 hover:underline"
+                    >
+                      Show email
+                    </button>
+                  )}
+                </div>
+              </div>
+            ))}
           </div>
-
-          {/* Contact 2 */}
-          <div className="flex flex-col py-3 border-b border-gray-200">
-            <span className="font-semibold text-sm cursor-pointer pb-1">Jamie Sutherland</span>
-            <span className=" text-sm pb-1">Co-Founder & CEO</span>
-            <span className=" text-sm text-gray-400">United States</span>
-          </div>
-
-          {/* Contact 3 */}
-          <div className="flex flex-col py-3 border-b border-gray-200">
-            <span className="font-semibold text-sm cursor-pointer pb-1">Jamie Sutherland</span>
-            <span className=" text-sm pb-1">Co-Founder & CEO</span>
-            <span className=" text-sm text-gray-400">United States</span>
-          </div>
-
-
-          {/* Contact 5 */}
-          <div className="flex flex-col py-3 border-b border-gray-200">
-            <span className="font-semibold text-sm cursor-pointer pb-1">Jamie Sutherland</span>
-            <span className=" text-sm pb-1">Co-Founder & CEO</span>
-            <span className=" text-sm text-gray-400">United States</span>
-          </div>
-
-          {/* Contact 6 */}
-          <div className="flex flex-col py-3 border-b border-gray-200">
-            <span className="font-semibold text-sm cursor-pointer pb-1">Jamie Sutherland</span>
-            <span className=" text-sm pb-1">Co-Founder & CEO</span>
-            <span className=" text-sm text-gray-400">United States</span>
-          </div>
-
-        </div>
+        )}
       </div>
-      </div>
-    )
+    </div>
+  );
 }
+
+LeadProfileContacts.propTypes = {
+  dataItem: PropTypes.shape({
+    _id: PropTypes.string,
+    person_name: PropTypes.string,
+    person_title: PropTypes.string,
+    organization_name: PropTypes.string,
+    person_email: PropTypes.string,
+    _source: PropTypes.shape({
+      _id: PropTypes.string,
+      person_name: PropTypes.string,
+      person_title: PropTypes.string,
+      organization_name: PropTypes.string,
+      person_email: PropTypes.string,
+      person_location_city: PropTypes.string,
+      person_location_country: PropTypes.string,
+    }),
+  }),
+};

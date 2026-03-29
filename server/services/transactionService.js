@@ -1,6 +1,8 @@
 const Transaction = require("../models/Transaction");
 const User = require("../models/User");
 const Subscription = require("../models/Subscription");
+const CreditLedger = require("../models/CreditLedger");
+const mongoose = require("mongoose");
 
 const { upgradeUserPlan, upgradeUserCredits } = require("./userService");
 
@@ -70,7 +72,7 @@ const transactionService = {
     return transaction;
   },
 
-  //Apply transaction benefit
+  //Apply transaction benefit with ACID transaction support
   applyTransactionBenefits: async (userId, transaction) => {
     // Check if transaction has already been processed
     if (transaction.status !== "COMPLETED") {
@@ -78,11 +80,17 @@ const transactionService = {
       return;
     }
 
+    const session = await mongoose.startSession();
+    
     try {
-      const user = await User.findById(userId);
+      session.startTransaction();
+
+      const user = await User.findById(userId).session(session);
       if (!user) {
         throw new Error("User not found");
       }
+
+      const ledgerEntries = [];
 
       // Handle plan upgrades
       if (
@@ -92,6 +100,8 @@ const transactionService = {
         const planItem = transaction.items.find((item) => item?.plan);
         if (planItem) {
           const { planId, billingCycle } = planItem.plan;
+          // Note: upgradeUserPlan now handles its own transaction internally
+          // We call it without session and let it manage its own ACID boundaries
           await upgradeUserPlan(userId, planId, billingCycle);
         }
       }
@@ -107,19 +117,58 @@ const transactionService = {
         );
 
         for (const item of creditItems) {
-          await upgradeUserCredits(
-            userId,
-            "verification",
-            item.credit.quantity
+          const creditType = "verification"; // Default type for purchased credits
+          const quantity = item.credit.quantity;
+          
+          const fieldName = `${creditType}Credits`;
+          const oldBalance = user.credits[fieldName].purchasedBalance;
+          
+          // Atomic increment
+          await User.findOneAndUpdate(
+            { _id: userId },
+            { 
+              $inc: { 
+                [`credits.${fieldName}.purchasedBalance`]: quantity,
+                [`credits.${fieldName}.max`]: quantity 
+              } 
+            },
+            { session, runValidators: true }
           );
+
+          // Record ledger entry
+          ledgerEntries.push({
+            userId,
+            creditType: "VERIFICATION",
+            transactionType: "PURCHASE",
+            amount: quantity,
+            balanceAfter: oldBalance + quantity,
+            balanceType: "PURCHASED",
+            referenceId: transaction._id.toString(),
+            metadata: { 
+              transactionType: transaction.type,
+              itemName: item.credit.name,
+              previousBalance: oldBalance 
+            },
+            createdAt: new Date()
+          });
         }
       }
 
-      const updatedUser = await user.save();
+      // Save ledger entries
+      if (ledgerEntries.length > 0) {
+        await CreditLedger.insertMany(ledgerEntries, { session });
+      }
+
+      await session.commitTransaction();
+
+      const updatedUser = await User.findById(userId).session(session);
       return updatedUser;
     } catch (error) {
+      await session.abortTransaction();
       console.error("Error applying transaction benefits:", error);
       throw new Error(`Failed to apply transaction benefits: ${error.message}`);
+    } finally {
+      session.endSession();
     }
   },
 

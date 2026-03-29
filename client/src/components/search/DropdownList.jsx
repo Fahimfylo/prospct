@@ -1,34 +1,56 @@
-import PropTypes from 'prop-types';
+import PropTypes from "prop-types";
+import { Plus } from "lucide-react"; // Matches the plus icon in the screenshot
 
-const DropdownList = ({ items, selectedList, onSelect, searchQuery }) => {
+const DropdownList = ({
+  items,
+  selectedList,
+  onSelect,
+  onCreate,
+  searchQuery,
+  isLoading,
+}) => {
   const filteredItems = items.filter(
-    (item) => !selectedList.includes(item.name)
+    (item) => !selectedList.includes(item.name),
   );
 
   return (
-    <div className="w-full mt-1 border rounded-md bg-gray-50">
-      {searchQuery.length === 0 ? (
-        filteredItems.length > 0 ? (
-          <ul>
-            {filteredItems.map((item) => (
-              <li
-                key={item._id}
-                onClick={() => onSelect(item.name)}
-                className="px-2 py-1 border-b cursor-pointer hover:bg-gray-200"
-              >
-                {item.name}
-              </li>
-            ))}
-          </ul>
+    <div className="w-full bg-white border border-gray-200 rounded-md shadow-lg overflow-hidden">
+      {isLoading ? (
+        <div className="p-3 text-sm text-gray-500 text-center italic">
+          Loading lists...
+        </div>
+      ) : searchQuery.length === 0 ? (
+        items.length > 0 ? (
+          filteredItems.length > 0 ? (
+            <ul className="max-h-60 overflow-y-auto">
+              {filteredItems.map((item) => (
+                <li
+                  key={item._id}
+                  onClick={() => onSelect(item.name)}
+                  className="px-4 py-2 text-sm text-gray-700 cursor-pointer hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                >
+                  {item.name}
+                </li>
+              ))}
+            </ul>
+          ) : (
+            <div className="p-4 text-sm text-gray-500 text-center">
+              No available lists to select right now.
+            </div>
+          )
         ) : (
-          <div className="p-2 text-gray-500">No lists available.</div>
+          <div className="p-4 text-sm text-gray-500 text-center">
+            <div className="mb-1 text-gray-400">Create or add new lists in the top-right</div>
+          </div>
         )
       ) : (
+        /* Create List Option - Matches Screenshot 8 */
         <div
-          onClick={() => onSelect(searchQuery)}
-          className="px-2 py-1 text-gray-500 cursor-pointer hover:bg-gray-100"
+          onClick={() => onCreate?.(searchQuery)}
+          className="flex items-center gap-2 px-4 py-2.5 text-blue-500 text-sm cursor-pointer hover:bg-blue-50 border-t border-gray-100 first:border-t-0"
         >
-          {`Create new list "${searchQuery}"`}
+          <Plus size={18} className="text-blue-500" />
+          <span>Create list &quot;{searchQuery}&quot;</span>
         </div>
       )}
     </div>
@@ -36,13 +58,17 @@ const DropdownList = ({ items, selectedList, onSelect, searchQuery }) => {
 };
 
 DropdownList.propTypes = {
-  items: PropTypes.arrayOf(PropTypes.shape({
-    _id: PropTypes.string.isRequired,
-    name: PropTypes.string.isRequired,
-  })).isRequired,
+  items: PropTypes.arrayOf(
+    PropTypes.shape({
+      _id: PropTypes.string.isRequired,
+      name: PropTypes.string.isRequired,
+    }),
+  ).isRequired,
   selectedList: PropTypes.arrayOf(PropTypes.string).isRequired,
   onSelect: PropTypes.func.isRequired,
+  onCreate: PropTypes.func,
   searchQuery: PropTypes.string.isRequired,
+  isLoading: PropTypes.bool,
 };
 
 export default DropdownList;

@@ -360,6 +360,11 @@ const authController = {
     try {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+      // ✅ CRITICAL FIX: Ensure this is a USER token, not an admin token
+      if (decoded.role === "admin") {
+        return res.status(403).json({ message: "Invalid token: User role required. Please use user login" });
+      }
+
       const user = await User.findById(decoded.userId)
         .select("-password")
         .populate("plan", "name");
@@ -405,6 +410,11 @@ const authController = {
     try {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
+      // ✅ CRITICAL FIX: Ensure this is an ADMIN token, not a user token
+      if (decoded.role !== "admin") {
+        return res.status(403).json({ message: "Invalid token: Admin role required" });
+      }
+
       const admin = await Admin.findById(decoded.userId).select("-password");
 
       if (!admin) return res.status(401).json({ message: "Admin not found" });
@@ -438,8 +448,15 @@ const authController = {
     try {
       const token = req.headers["authorization"]?.split(" ")[1];
       if (!token) return res.status(401).json({ message: "No token provided" });
+      
       // Decode the token to get user id
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      
+      // ✅ CRITICAL FIX: Only allow user tokens to logout as users
+      if (decoded.role === "admin") {
+        return res.status(403).json({ message: "Use admin logout endpoint for admin accounts" });
+      }
+      
       await User.findByIdAndUpdate(decoded.userId, { token: null });
 
       res.status(200).json({ message: "Logout successful" });
@@ -453,8 +470,15 @@ const authController = {
     try {
       const token = req.headers["authorization"]?.split(" ")[1];
       if (!token) return res.status(401).json({ message: "No token provided" });
-      // Decode the token to get user id
+      
+      // Decode the token to get admin id
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
+      
+      // ✅ CRITICAL FIX: Only allow admin tokens to logout as admins
+      if (decoded.role !== "admin") {
+        return res.status(403).json({ message: "Use regular logout endpoint for user accounts" });
+      }
+      
       await Admin.findByIdAndUpdate(decoded.userId, { token: null });
 
       res.status(200).json({ message: "Logout successful" });
@@ -822,6 +846,29 @@ const authController = {
       res
         .status(500)
         .json({ error: "Something went wrong during Telegram authentication" });
+    }
+  },
+
+  getMe: async (req, res) => {
+    try {
+      const user = await User.findById(req.user.userId)
+        .select("-password")
+        .populate("plan", "name");
+
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
+      const userData = {
+        ...user.toObject(),
+        username: fullName || user.email,
+      };
+
+      res.status(200).json(userData);
+    } catch (error) {
+      console.error("[getMe Error]", error);
+      res.status(500).json({ error: "Something went wrong" });
     }
   },
 

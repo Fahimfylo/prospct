@@ -2,7 +2,6 @@ import LeadSearchFilter from "./LeadSearchFilter";
 import LeadRightSec from "./LeadRightSec";
 import SaveLeads from "./SaveLeads";
 import { useState } from "react";
-import ExportLeads from "./ExportLeads";
 import Exports from "./Exports";
 import LeadProfile from "./LeadProfile";
 

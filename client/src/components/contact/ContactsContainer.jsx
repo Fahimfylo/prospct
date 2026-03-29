@@ -8,6 +8,7 @@ import EditColumns from "./EditColumns";
 import CreateNewProperty from "./CreateNewProperty";
 import ExportContacts from "./ExportContacts";
 import CreateNewContact from "./CreateNewContact";
+import EmptyPage from "../common/EmptyPage";
 import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
 import { formatContact } from "../../utils/contactFormatter";
@@ -66,11 +67,21 @@ function ContactsContainer() {
       return res.data;
     },
     enabled: isLoggedIn,
-    staleTime: 5 * 60_000, // 5 min
-    cacheTime: 30 * 60_000, // 30 min
-    keepPreviousData: true,
-    refetchOnWindowFocus: false,
+    staleTime: 0,
+    cacheTime: 5 * 60_000,
+    keepPreviousData: false,
+    refetchOnWindowFocus: true,
     initialData: cachedSavedContacts,
+    onSuccess: (data) => {
+      try {
+        localStorage.setItem("savedContactsCache", JSON.stringify(data));
+      } catch {
+        // ignore localStorage failures
+      }
+    },
+    onError: () => {
+      localStorage.removeItem("savedContactsCache");
+    },
   });
 
   const savedItems = useMemo(() => {
@@ -232,6 +243,8 @@ function ContactsContainer() {
       checkedItems.some((item) => item._id === contact._id),
     );
 
+  const isContactEmpty = !isLoading && !error && paginatedContacts.length === 0;
+
   const handleToggleAll = () => {
     toggleAllCheckedItems(allChecked ? [] : paginatedContacts);
   };
@@ -239,6 +252,17 @@ function ContactsContainer() {
   const handleToggleRow = (contact) => {
     toggleCheckedItems(contact);
   };
+
+  if (isContactEmpty) {
+    return (
+      <div className="mx-4 w-full py-4 h-full overflow-y-auto">
+        <EmptyPage
+          title="No contacts to display."
+          description="No saved contacts match your criteria. Try changing filters or add new contacts."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-4 w-full py-4 h-full overflow-y-auto">

@@ -4,6 +4,7 @@ import useStore from "../../store/store";
 import { Link, useNavigate } from "react-router-dom";
 import Usage from "../../components/common/header/Usage";
 import { useState, useEffect } from "react";
+import { io } from "socket.io-client";
 
 import axios from "axios";
 import Cookies from "js-cookie";
@@ -21,6 +22,8 @@ const Dashboard = () => {
   };
   const {
     user,
+    refreshUser,
+    updateCredits,
     setFilters,
     resetFilters,
     lastSavedUpdate,
@@ -41,8 +44,10 @@ const Dashboard = () => {
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [inviteLink, setInviteLink] = useState("");
 
-  const emailCredits = user?.credits?.emailCredits || { current: 0, max: 0 };
-  const phoneCredits = user?.credits?.phoneCredits || { current: 0, max: 0 };
+  const emailCredits = user?.credits?.emailCredits || { total: 0, max: 0 };
+  const phoneCredits = user?.credits?.phoneCredits || { total: 0, max: 0 };
+  const exportCredits = user?.credits?.exportCredits || { total: 0, max: 30 };
+  const verificationCredits = user?.credits?.verificationCredits || { total: 0, max: 50 };
 
   const fetchRecentAndSavedSearches = async () => {
     try {
@@ -198,10 +203,36 @@ const Dashboard = () => {
   };
 
   useEffect(() => {
+    refreshUser();
     fetchRecentAndSavedSearches();
     fetchTeams();
     fetchLists();
   }, [lastSavedUpdate, lastListUpdate]); // Re-fetch when saved searches or lists change
+
+  // Setup Socket.io for Real-time Credits Updates
+  useEffect(() => {
+    if (!user?._id) return;
+
+    // Connect to the specific user's room
+    const socket = io(API_CONFIG.API_ENDPOINT, {
+      query: { userId: user._id },
+    });
+
+    socket.on("connect", () => {
+      console.log(`[Socket] Connected for real-time updates: ${socket.id}`);
+    });
+
+    socket.on("creditsUpdated", (newCredits) => {
+      console.log("[Socket] Received real-time credit update:", newCredits);
+      updateCredits(newCredits);
+      // Optional: use toast to notify user of credit change
+      // toast.info("Credits updated");
+    });
+
+    return () => {
+      socket.disconnect();
+    };
+  }, [user?._id, updateCredits]);
 
   const handleInviteMember = async () => {
     try {
@@ -296,9 +327,9 @@ const Dashboard = () => {
                     </span>
                   </div>
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
-                    <span>Credits</span>
+                    <span>Email credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {emailCredits.current}
+                      {emailCredits.total}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {emailCredits.max}
@@ -306,12 +337,32 @@ const Dashboard = () => {
                     </span>
                   </div>
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
-                    <span>Phone number credits</span>
+                    <span>Phone credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {phoneCredits.current}
+                      {phoneCredits.total}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {phoneCredits.max}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="flex justify-between mb-3 text-xs text-gray-400">
+                    <span>Export credits</span>
+                    <span className="text-xs font-semibold text-gray-700">
+                      {exportCredits.total}
+                      <span className="text-xs font-semibold text-gray-400">
+                        {" "}
+                        / {exportCredits.max}
+                      </span>
+                    </span>
+                  </div>
+                  <div className="flex justify-between mb-3 text-xs text-gray-400">
+                    <span>Verification credits</span>
+                    <span className="text-xs font-semibold text-gray-700">
+                      {verificationCredits.total}
+                      <span className="text-xs font-semibold text-gray-400">
+                        {" "}
+                        / {verificationCredits.max}
                       </span>
                     </span>
                   </div>
@@ -338,11 +389,10 @@ const Dashboard = () => {
 
                   <Link
                     to="/lists"
-                    className={`text-sm hover:underline ${
-                      lists.length === 0
+                    className={`text-sm hover:underline ${lists.length === 0
                         ? "text-gray-400 cursor-not-allowed"
                         : "text-blue-600"
-                    }`}
+                      }`}
                     onClick={(e) => {
                       if (lists.length === 0) {
                         e.preventDefault();
@@ -396,21 +446,19 @@ const Dashboard = () => {
                 <div className="flex justify-between mb-5">
                   <div className="flex items-center gap-4">
                     <span
-                      className={`pb-2 text-lg font-medium cursor-pointer ${
-                        activeTab === "recent"
+                      className={`pb-2 text-lg font-medium cursor-pointer ${activeTab === "recent"
                           ? "text-gray-600 border-b-2 border-b-blue-400"
                           : "text-gray-400 hover:text-gray-600"
-                      }`}
+                        }`}
                       onClick={() => setActiveTab("recent")}
                     >
                       Recent search
                     </span>
                     <span
-                      className={`pb-2 text-lg font-medium cursor-pointer ${
-                        activeTab === "saved"
+                      className={`pb-2 text-lg font-medium cursor-pointer ${activeTab === "saved"
                           ? "text-gray-600 border-b-2 border-b-blue-400"
                           : "text-gray-400 hover:text-gray-600"
-                      }`}
+                        }`}
                       onClick={() => setActiveTab("saved")}
                     >
                       Saved search

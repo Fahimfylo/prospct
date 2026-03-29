@@ -8,6 +8,7 @@ import EditColumns from "../contact/EditColumns";
 import CreateNewProperty from "../contact/CreateNewProperty";
 import ExportContacts from "../contact/ExportContacts";
 import CreateNewContact from "../contact/CreateNewContact";
+import EmptyPage from "../common/EmptyPage";
 
 import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
@@ -195,6 +196,8 @@ function CompanyContainer() {
       ? filteredCompanies
       : filteredCompanies.slice((page - 1) * perPage, page * perPage);
 
+  const isCompanyEmpty = !isLoading && !error && paginatedCompanies.length === 0;
+
   const allChecked =
     paginatedCompanies.length > 0 &&
     paginatedCompanies.every((company) =>
@@ -224,6 +227,17 @@ function CompanyContainer() {
       new: newCount,
     };
   }, [filteredCompanies, totalItems]);
+
+  if (isCompanyEmpty) {
+    return (
+      <div className="mx-4 w-full py-10 h-full overflow-y-hidden">
+        <EmptyPage
+          title="No companies to display"
+          description="No saved companies match your filter criteria. Please adjust filters or add new companies."
+        />
+      </div>
+    );
+  }
 
   return (
     <div className="mx-4 w-full py-4 h-full overflow-y-hidden">

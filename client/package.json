@@ -17,6 +17,7 @@
     "@tanstack/react-query": "^5.51.23",
     "axios": "^1.7.4",
     "crypto-js": "^4.2.0",
+    "framer-motion": "^12.38.0",
     "js-cookie": "^3.0.5",
     "jsencrypt": "^3.3.2",
     "lucide-react": "^0.574.0",
@@ -32,9 +33,10 @@
     "react-toastify": "^10.0.5",
     "recharts": "^3.7.0",
     "serve": "^14.2.5",
-    "socket.io-client": "^4.8.0",
+    "socket.io-client": "^4.8.3",
     "sweetalert2": "^11.26.21",
     "swiper": "^11.1.14",
+    "xlsx": "^0.18.5",
     "zustand": "^4.5.5"
   },
   "devDependencies": {

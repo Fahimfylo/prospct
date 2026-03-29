@@ -1,7 +1,9 @@
+const SavedItem = require("../models/SavedItem");
 const SavedContacts = require("../models/SavedContacts");
 const Contacts_V5 = require("../models/Contacts");
 const User = require("../models/User");
 const List = require("../models/List");
+const redisClient = require("../redisClient");
 
 const savedController = {
   // Save or update items for a user
@@ -48,8 +50,42 @@ const savedController = {
         };
       });
 
-      // Step 3: Execute bulk operation
-      const result = await SavedContacts.bulkWrite(bulkOps);
+      // Step 3: Execute bulk operation (main save path)
+      const result = await SavedItem.bulkWrite(bulkOps);
+
+      // (Optional) Keep legacy /contacts backing store in sync by writing to SavedContacts too.
+      try {
+        const savedContactsOps = itemsToSave.map((item) => {
+          const contactId = typeof item === "object" && item._id ? item._id : String(item);
+          return {
+            updateOne: {
+              filter: { userId, contactId },
+              update: {
+                $setOnInsert: { userId, contactId },
+                $addToSet: { listIds: { $each: listIds } },
+              },
+              upsert: true,
+            },
+          };
+        });
+
+        if (savedContactsOps.length > 0) {
+          await SavedContacts.bulkWrite(savedContactsOps);
+        }
+      } catch (syncErr) {
+        console.error("Failed to sync saved items to SavedContacts:", syncErr);
+      }
+
+      // Invalidate search cache for this user so saved counts/flags update immediately
+      try {
+        const pattern = `search:v2:${userId}:*`;
+        const keys = await redisClient.keys(pattern);
+        if (keys && keys.length > 0) {
+          await redisClient.del(keys);
+        }
+      } catch (cacheError) {
+        console.error("Failed to clear search cache after saving items:", cacheError);
+      }
 
       res.status(200).json({
         message: "Items saved successfully",
@@ -71,7 +107,7 @@ const savedController = {
         return res.status(400).json({ error: "User ID is required" });
       }
 
-      // Fetch all saved contacts for the user
+      // Fetch all saved contacts for the user (contact page path uses SavedContacts)
       const savedItems = await SavedContacts.find({ userId }).populate("contactId");
 
       const totalSavedItems = savedItems.length;
@@ -85,6 +121,38 @@ const savedController = {
       res.status(500).json({ error: "Failed to get saved items" });
     }
   },
+
+  // Delete saved items for a user (by contact IDs) and clear cache
+  deleteSavedItems: async (req, res) => {
+    try {
+      const userId = req.user.userId;
+      const { contactIds = [] } = req.body;
+
+      if (!userId) {
+        return res.status(400).json({ error: "User ID is required" });
+      }
+
+      if (!Array.isArray(contactIds) || contactIds.length === 0) {
+        return res.status(400).json({ error: "contactIds must be a non-empty array" });
+      }
+
+      const contactObjectIds = contactIds.map((id) => String(id));
+
+      await SavedItem.deleteMany({ userId, contactId: { $in: contactObjectIds } });
+      await SavedContacts.deleteMany({ userId, contactId: { $in: contactObjectIds } });
+
+      const pattern = `search:v2:${userId}:*`;
+      const keys = await redisClient.keys(pattern);
+      if (keys && keys.length > 0) await redisClient.del(keys);
+
+      res.status(200).json({
+        message: "Saved items removed successfully",
+      });
+    } catch (error) {
+      console.log("Error deleting saved items:", error);
+      res.status(500).json({ error: "Failed to delete saved items" });
+    }
+  }
 };
 
 module.exports = savedController;

@@ -34,18 +34,24 @@ const createTransporter = async () => {
  * @param {string} firstName - Recipient's first name for personalization
  */
 const sendOtpEmail = async (to, otp, firstName) => {
-  const transporter = createTransporter();
+  console.log(`[SMTP Debug] Initiating sendOtpEmail to: ${to}`);
+  try {
+    console.log(`[SMTP Debug] Creating transporter...`);
+    const transporter = await createTransporter();
+    console.log(`[SMTP Debug] Transporter created successfully.`);
 
-  const fromAddress =
-    (await getSetting("smtpFrom")) ||
-    (process.env.SMTP_FROM ||
-      (process.env.SMTP_USER ? `"Prospct" <${process.env.SMTP_USER}>` : ""));
+    const fromAddress =
+      (await getSetting("smtpFrom")) ||
+      (process.env.SMTP_FROM ||
+        (process.env.SMTP_USER ? `"Prospct" <${process.env.SMTP_USER}>` : ""));
+    
+    console.log(`[SMTP Debug] Resolved from address: ${fromAddress}`);
 
-  const mailOptions = {
-    from: fromAddress,
-    to,
-    subject: "Verify your Prospct account",
-    html: `
+    const mailOptions = {
+      from: fromAddress,
+      to,
+      subject: "Verify your Prospct account",
+      html: `
       <!DOCTYPE html>
       <html lang="en">
       <head>
@@ -87,9 +93,15 @@ const sendOtpEmail = async (to, otp, firstName) => {
       </body>
       </html>
     `,
-  };
+    };
 
-  await transporter.sendMail(mailOptions);
+    console.log(`[SMTP Debug] Calling sendMail...`);
+    const info = await transporter.sendMail(mailOptions);
+    console.log(`[SMTP Debug] Email sent successfully! Message ID: ${info.messageId}`);
+  } catch (error) {
+    console.error(`[SMTP Debug Error] Failed to send OTP email:`, error);
+    throw error;
+  }
 };
 
 module.exports = { sendOtpEmail };

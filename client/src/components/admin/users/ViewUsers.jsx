@@ -1,12 +1,12 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
-import { RiExpandUpDownFill } from "react-icons/ri";
+import { toast } from "react-toastify";
+import { RiExpandUpDownFill, RiSearchLine, RiAddLine, RiArrowLeftLine, RiUserLine } from "react-icons/ri";
 import { HiDotsVertical } from "react-icons/hi";
+import { TbPlayerTrackPrevFilled, TbPlayerTrackNextFilled } from "react-icons/tb";
 import { Link, useNavigate } from "react-router-dom";
 import AdminComponent from "../AdminComponent";
-import { TbPlayerTrackPrevFilled } from "react-icons/tb";
-import { TbPlayerTrackNextFilled } from "react-icons/tb";
 import API_CONFIG from "../../../utils/apiConstant.js";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
@@ -14,457 +14,322 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 export default function ViewUsers() {
   const [users, setUsers] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState("");
-  const [limit2, setLimit] = useState(10);
+  const [limit] = useState(10);
   const [totalCount, setTotalCount] = useState(0);
-  const [currentPage, setCurrentPage] = useState(1); // Current page state
-  const [totalPages, setTotalPages] = useState(0); // Total number of pages
-  const [activeId, setActiveId] = useState(null); // State to track active user
-  const navigate = useNavigate();
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [activeId, setActiveId] = useState(null);
   const [selectedUser, setSelectedUser] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  const fetchUserData = async (page = currentPage, limit = limit2) => {
+  const navigate = useNavigate();
+  const dropdownRef = useRef(null);
+
+  // --- API Functions ---
+  const fetchUserData = useCallback(async (page = 1, search = "", isSearch = false) => {
+    if (isSearch) {
+      setIsSearching(true);
+    } else {
+      setLoading(true);
+    }
     const token = Cookies.get("adminAccessToken");
     if (!token) {
-      setError("No token found, please log in.");
-      setLoading(false);
+      setError("Session expired. Please log in.");
+      if (isSearch) setIsSearching(false);
+      else setLoading(false);
       return;
     }
 
     try {
-      const response = await axios.get(`${BASE_URL}/api/users/`, {
-        params: { page, limit },
+      let endpoint = `${BASE_URL}/api/users/`;
+      const params = { page, limit };
+
+      if (search && search.trim()) {
+        endpoint = `${BASE_URL}/api/users/search`;
+        params.searchQuery = search.trim();
+      }
+
+      const response = await axios.get(endpoint, {
+        params,
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      setUsers(response.data.users);
-      setTotalCount(response.data.totalCount);
-      setTotalPages(response.data.totalPages);
+      const data = response.data;
+      setUsers(data.users || []);
+      setTotalCount(data.totalCount || 0);
+      setTotalPages(data.totalPages || 1);
+      setError("");
     } catch (err) {
-      console.error("Error fetching user data:", err);
-      console.error("Error response:", err.response);
-      setError(
-        err?.response?.data?.message ||
-          err?.message ||
-          "An error occurred while fetching user data."
-      );
+      setError(err.response?.data?.message || "Error fetching users.");
+      console.error("Fetch error:", err);
     } finally {
-      setLoading(false);
+      if (isSearch) setIsSearching(false);
+      else setLoading(false);
     }
-  };
+  }, [limit]);
 
-  const handleNextPage = () => {
-    if (currentPage < totalPages) {
-      setCurrentPage((prevPage) => prevPage + 1);
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      if (searchTerm.trim()) {
+        // Reset to page 1 when searching
+        setCurrentPage(1);
+        fetchUserData(1, searchTerm, true); // isSearch = true
+      } else if (currentPage === 1) {
+        // If on page 1 and search cleared, fetch immediately
+        fetchUserData(1, "", false); // isSearch = false
+      }
+    }, 500);
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchTerm, currentPage, fetchUserData]);
+
+  // Handle pagination changes separately
+  useEffect(() => {
+    if (!searchTerm.trim() && currentPage > 1) {
+      fetchUserData(currentPage, "", false); // isSearch = false
     }
-  };
+  }, [currentPage, searchTerm, fetchUserData]);
 
-  const handlePreviousPage = () => {
-    if (currentPage > 1) {
-      setCurrentPage((prevPage) => prevPage - 1);
-    }
-  };
-
-  const handleJumpToPage = (pageNumber) => {
-    if (pageNumber >= 1 && pageNumber <= totalPages) {
-      setCurrentPage(pageNumber);
-    }
-  };
-
-  const dropdownRef = useRef(null);
-  const toggleDropdown = (id, event) => {
-    event.stopPropagation(); // Stops the click event from bubbling up
-    setActiveId(activeId === id ? null : id); // Toggle dropdown state
+  // --- Handlers ---
+  const handleDelete = (e, id) => {
+    e.stopPropagation();
+    toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Delete this user?
+        </p>
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss()}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={async () => {
+              toast.dismiss();
+              const token = Cookies.get("adminAccessToken");
+              try {
+                await axios.delete(`${BASE_URL}/api/users/delete/${id}`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                toast.success("User deleted successfully!");
+                setActiveId(null);
+                // Refetch with current page/search params
+                if (searchTerm.trim()) {
+                  fetchUserData(1, searchTerm, true);
+                } else {
+                  fetchUserData(currentPage, "", false);
+                }
+              } catch (err) {
+                toast.error(err?.response?.data?.message || "Delete failed.");
+              }
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, icon: false }
+    );
   };
 
   useEffect(() => {
-    const handleOutsideClick = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setActiveId(null);
-      }
+    const handleOutsideClick = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) setActiveId(null);
     };
-
     document.addEventListener("mousedown", handleOutsideClick);
-    return () => {
-      document.removeEventListener("mousedown", handleOutsideClick);
-    };
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
-  const handleSearch = async (searchQuery) => {
-    if (!searchQuery.trim()) {
-      // Fetch all users if search query is empty
-      fetchUserData();
-      return;
-    }
+  // --- UI Helpers ---
+  const StatusBadge = ({ isBlocked }) => (
+    <span className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-tighter ${isBlocked ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}`}>
+      {isBlocked ? 'Blocked' : 'Active'}
+    </span>
+  );
 
-    try {
-      setLoading(true);
-      const token = Cookies.get("adminAccessToken");
-
-      // Correct the endpoint to use 'searchQuery' parameter correctly in the URL
-      const response = await axios.get(
-        `${BASE_URL}/api/users/search?searchQuery=${encodeURIComponent(
-          searchQuery
-        )}`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        }
-      );
-
-      setUsers(response.data.users); // Assuming your backend returns an array of users
-      setError(""); // Clear any previous error messages
-    } catch (err) {
-      console.error("Error searching users:", err);
-      setError(
-        err.response?.data?.message ||
-          "An error occurred while searching for users."
-      );
-      // Fetch all users again in case of an error
-      fetchUserData();
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSearchChange = (event) => {
-    const query = event.target.value;
-    setSearchTerm(query);
-    handleSearch(query); // Perform search as the user types
-  };
-
-  useEffect(() => {
-    // Fetch data when the component is first mounted and whenever currentPage changes
-    fetchUserData(currentPage, limit2, searchTerm);
-  }, [currentPage]);
-
-  const handleNavigateToUpdate = (user, e) => {
-    e.stopPropagation();
-    navigate(`/admin/update-user/${user._id}`, { state: { user } }); // Navigate with user state
-  };
-
-  const handleRowClick = (user) => {
-    setSelectedUser(user);
-  };
-
-  const handleDelete = async (e, id) => {
-
-    e.stopPropagation();
-
-    // return;
-    const token = Cookies.get("adminAccessToken"); // Get token from cookies
-
-    try {
-      // Send DELETE request to the backend to delete the user
-      await axios.delete(`${BASE_URL}/api/users/delete/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      // Optionally, you can refresh the list after deleting
-      alert("User deleted successfully");
-
-      fetchUserData();
-
-      // You can re-fetch the user list or navigate away
-      // Example: navigate("/view-users");
-      // Or call a method to re-fetch data here (e.g., fetching users again)
-    } catch (error) {
-      console.error("Error deleting user:", error);
-      alert("Error deleting user");
-    }
-  };
+  const CreditBar = ({ current, max, label }) => (
+    <div className="w-full">
+      <div className="flex justify-between text-[10px] text-gray-400 mb-1">
+        <span>{label}</span>
+        <span>{current}/{max}</span>
+      </div>
+      <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden">
+        <div
+          className="bg-sky-500 h-full transition-all"
+          style={{ width: `${Math.min((current / max) * 100, 100)}%` }}
+        />
+      </div>
+    </div>
+  );
 
   return (
     <AdminComponent>
-      <div className="flex mb-5">
-        <Link
-          to="/admin/users"
-          className="bg-sky-500 text-white rounded-sm text-sm py-1.5 px-3"
-        >
-          View All User
-        </Link>
-        <Link
-          to="/admin/users/add"
-          className="bg-sky-500 text-white rounded-sm text-sm py-1.5 px-3 ml-2"
-        >
-          Add User
-        </Link>
+      <div className="max-w-7xl mx-auto p-4 md:p-6">
 
-        <input
-          type="text"
-          className="border px-4 py-[4px] text-sm ml-3"
-          placeholder="Search here"
-          value={searchTerm}
-          onChange={handleSearchChange}
-        />
-      </div>
-      {loading && <p className="text-gray-500">Loading user data...</p>}
-      {error && <div className="text-red-500">{error}</div>}
-      {!loading && !error && (
-        <>
-          {!selectedUser ? (
-            <div className="overflow-x-auto w-full rounded-sm border">
-              <table className="min-w-full bg-white dark:bg-transparent dark:border-white text-sm rounded-sm">
-                <thead>
-                  <tr className="bg-sky-500 dark:bg-gray-600 text-xs text-white">
-   
-                    <th className="py-1.5 w-36 px-4 border-y border-gray-300 text-start font-semibold">
-                      <div className="flex items-center">
-                        <span>Name</span>
-                        <RiExpandUpDownFill className="ml-1.5" />
-                      </div>
-                    </th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">
-                      <div className="flex items-center">
-                        <span>Email</span>
-                        <RiExpandUpDownFill className="ml-1.5" />
-                      </div>
-                    </th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">
-                      <div className="flex items-center">
-                        <span>Mobile</span>
-                        <RiExpandUpDownFill className="ml-1.5" />
-                      </div>
-                    </th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">
-                      <div className="flex items-center">
-                        <span>Plan</span>
-                        <RiExpandUpDownFill className="ml-1.5" />
-                      </div>
-                    </th>
-
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">
-                      <div className="flex items-center">
-                        <span>Duration</span>
-                        <RiExpandUpDownFill className="ml-1.5" />
-                      </div>
-                    </th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">
-                      <div className="flex items-center">
-                        <span>Status</span>
-                        <RiExpandUpDownFill className="ml-1.5" />
-                      </div>
-                    </th>
-                    <th className="sticky-col py-1.5 px-4 border-y border-gray-300 text-start font-semibold"></th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {users.map((user) => (
-                    <tr
-                      key={user._id}
-                      className="hover:bg-gray-50 dark:hover:bg-gray-800"
-                      onClick={() => handleRowClick(user)}
-                    >
-
-                      <td className="py-2 cursor-pointer px-4 border-b">
-                        {user.firstName} {user.lastName}
-                      </td>
-                      <td className="py-2 cursor-pointer px-4 border-b">
-                        {user.email}
-                      </td>
-                      <td className="py-2 cursor-pointer px-4 border-b">
-                        {user.mobile}
-                      </td>
-                      <td className="py-2 cursor-pointer px-4 border-b">
-                        {user.plan ? user.plan.name : "No Plan"}
-                      </td>
-                      <td className="py-2 cursor-pointer px-4 border-b">
-                        {user.subscription
-                          ? user.subscription.billingCycle
-                          : "Not Set"}
-                      </td>
-                      <td className="py-2 cursor-pointer px-4 border-b">
-                        {user.isBlocked ? (
-                          <div className="text-red-500">Blocked</div>
-                        ) : (
-                          <div className="text-green-500">Unblocked</div>
-                        )}
-                      </td>
-
-                      <td className=" py-2 cursor-pointer px-4 border-b">
-                        <div
-                          className="relative cursor-pointer flex "
-                          onClick={(event) => toggleDropdown(user._id, event)}
-                        >
-                          <HiDotsVertical />
-                        </div>
-
-                        {activeId === user._id && (
-                          <div className="action-div border font-semibold absolute shadow-md right-10 bg-gray-50 z-20 mt-1"
-                          ref={dropdownRef}>
-                            <div
-                              className="text-green-700 py-1.5 px-6 hover:bg-gray-100 cursor-pointer"
-                              
-                              onClick={(e) => handleNavigateToUpdate(user , e )}
-                            >
-                              Update
-                            </div>
-                            <div
-                              className="text-red-700 py-1.5 px-6 hover:bg-gray-100 cursor-pointer"
-                              onClick={(e) => handleDelete(e, user._id)}
-                            >
-                              Delete
-                            </div>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              <div className="pagination-controls mt-4 w-full flex justify-center items-center ">
-                {/* <span className="mr-2  text-sm">
-              Page <span className="text-sky-800">{currentPage}</span> of {totalPages}
-            </span> */}
-
-                <button
-                  onClick={handlePreviousPage}
-                  disabled={currentPage === 1}
-                  className="bg-gray-50 px-3 py-1.5 rounded-sm mr-2 shadow-md text-gray-800 border text-sm"
-                >
-                  <TbPlayerTrackPrevFilled />
-                </button>
-
-                <input
-                  type="number"
-                  value={currentPage}
-                  onChange={(e) => handleJumpToPage(Number(e.target.value))}
-                  className="border px-2 py-[3px] w-12  text-sm"
-                  min="1"
-                  max={totalPages}
-                />
-
-                <button
-                  onClick={handleNextPage}
-                  disabled={currentPage === totalPages}
-                  className="bg-gray-50 px-3 py-1.5 rounded-sm ml-2 shadow-md text-gray-800 border text-sm"
-                >
-                  <TbPlayerTrackNextFilled />
-                </button>
+        {/* Loading Overlay */}
+        {loading && !isSearching && (
+          <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-40">
+            <div className="text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
+                <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
               </div>
+              <p className="text-gray-600 font-medium">Loading users...</p>
             </div>
-          ) : (
-            <div className="mt-4 p-4 border rounded bg-gray-50 dark:bg-gray-800">
-              <button
-                className="mb-4 py-1 px-3 bg-sky-500 text-sm text-white rounded-sm hover:bg-blue-600"
-                onClick={() => setSelectedUser(null)}
-              >
-                Back to List
-              </button>
-              <h2 className="text-lg font-semibold mb-2">
-                Detailed Information for {selectedUser.firstName}{" "}
-                {selectedUser.lastName}
-              </h2>
-              <p>
-                <strong>Email:</strong> {selectedUser.email}
-              </p>
-              <p>
-                <strong>Company:</strong> {selectedUser.company || "N/A"}
-              </p>
-              <p>
-                <strong>First Name:</strong> {selectedUser.firstName}
-              </p>
-              <p>
-                <strong>Last Name:</strong> {selectedUser.lastName}
-              </p>
-              <p>
-                <strong>Mobile:</strong> {selectedUser.mobile || "N/A"}
-              </p>
-              <p>
-                <strong>Country Code:</strong>{" "}
-                {selectedUser.countryCode || "N/A"}
-              </p>
-              <p>
-                <strong>Google ID:</strong> {selectedUser.googleId || "N/A"}
-              </p>
-              <p>
-                <strong>Telegram ID:</strong> {selectedUser.telegramId || "N/A"}
-              </p>
-              <p>
-                <strong>LinkedIn ID:</strong> {selectedUser.linkedInId || "N/A"}
-              </p>
-              <p>
-                <strong>Profile Picture:</strong>{" "}
-                {selectedUser.profilePicture ? (
-                  <img
-                    src={selectedUser.profilePicture}
-                    alt="Profile"
-                    style={{
-                      width: "100px",
-                      height: "100px",
-                      borderRadius: "50%",
-                    }}
-                  />
-                ) : (
-                  "N/A"
+          </div>
+        )}
+
+        {/* Header Area */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-800 tracking-tight">User Directory</h1>
+            <p className="text-sm text-gray-500">Overview of all registered platform users and their subscription status</p>
+          </div>
+
+          {!selectedUser && (
+            <div className="flex items-center gap-3">
+              <div className="relative group">
+                <RiSearchLine className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-sky-500" />
+                <input
+                  type="text"
+                  className="pl-10 pr-4 py-2 bg-white border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none w-64"
+                  placeholder="Search name, email, or ID..."
+                  value={searchTerm}
+                  onChange={(e) => setSearchTerm(e.target.value)}
+                />
+                {isSearching && (
+                  <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                    <div className="w-4 h-4 border-2 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+                  </div>
                 )}
-              </p>
-              <p>
-                <strong>Email Credits (Current):</strong>{" "}
-                {selectedUser.credits?.emailCredits?.current}
-              </p>
-              <p>
-                <strong>Email Credits (Max):</strong>{" "}
-                {selectedUser.credits?.emailCredits?.max}
-              </p>
-              <p>
-                <strong>Phone Credits (Current):</strong>{" "}
-                {selectedUser.credits?.phoneCredits?.current}
-              </p>
-              <p>
-                <strong>Phone Credits (Max):</strong>{" "}
-                {selectedUser.credits?.phoneCredits?.max}
-              </p>
-              <p>
-                <strong>Verification Credits (Current):</strong>{" "}
-                {selectedUser.credits?.verificationCredits?.current}
-              </p>
-              <p>
-                <strong>Verification Credits (Max):</strong>{" "}
-                {selectedUser.credits?.verificationCredits?.max}
-              </p>
-              <p>
-                <strong>Export Credits (Current):</strong>{" "}
-                {selectedUser.credits?.exportCredits?.current || "N/A"}
-              </p>
-              <p>
-                <strong>Export Credits (Max):</strong>{" "}
-                {selectedUser.credits?.exportCredits?.max}
-              </p>
-              <p>
-                <strong>Plan:</strong> {selectedUser.plan?.name || "N/A"}
-              </p>
-              <p>
-                <strong>Subscription status:</strong>{" "}
-                {selectedUser.subscription?.status || "N/A"}
-              </p>
-              <p>
-                <strong>Subscription status:</strong>{" "}
-                {selectedUser.subscription?.billingCycle || "N/A"}
-              </p>
-              <p>
-                <strong>Subscription Created At:</strong>{" "}
-                {new Date(
-                  selectedUser.subscription?.createdAt
-                ).toLocaleString()}
-              </p>
-              {/* <p><strong>Token:</strong> {selectedUser.token || "N/A"}</p> */}
-              <p>
-                <strong>Role:</strong> {selectedUser.role}
-              </p>
-              <p>
-                <strong>Is Blocked:</strong>{" "}
-                {selectedUser.isBlocked ? "Yes" : "No"}
-              </p>
-              <p>
-                <strong>Created At:</strong>{" "}
-                {new Date(selectedUser.createdAt).toLocaleString()}
-              </p>
+              </div>
+              <Link to="/admin/users/add" className="flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-sm">
+                <RiAddLine size={18} /> Add User
+              </Link>
             </div>
           )}
-        </>
-      )}
+        </div>
+
+        {!selectedUser ? (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-gray-50/50 border-b border-gray-100">
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">User</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Plan</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Billing</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {users.length > 0 ? (
+                    users.map((user) => (
+                      <tr key={user._id} onClick={() => setSelectedUser(user)} className="hover:bg-sky-50/30 transition-colors cursor-pointer">
+                        <td className="px-6 py-4">
+                          <div className="font-medium text-gray-900">{user.firstName} {user.lastName}</div>
+                          <div className="text-xs text-gray-500">{user.email}</div>
+                        </td>
+                        <td className="px-6 py-4">
+                          <span className="text-sm font-medium text-sky-700 bg-sky-50 px-2 py-0.5 rounded">
+                            {user.plan?.name || "Free Tier"}
+                          </span>
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-600">
+                          {user.subscription?.billingCycle || "N/A"}
+                        </td>
+                        <td className="px-6 py-4">
+                          <StatusBadge isBlocked={user.isBlocked} />
+                        </td>
+                        <td className="px-6 py-4 text-right relative">
+                          <button onClick={(e) => { e.stopPropagation(); setActiveId(activeId === user._id ? null : user._id); }} className="p-2 hover:bg-white rounded-full transition-colors">
+                            <HiDotsVertical className="text-gray-400" />
+                          </button>
+                          {activeId === user._id && (
+                            <div ref={dropdownRef} className="absolute right-6 top-10 w-32 bg-white border shadow-xl rounded-lg z-30 py-1">
+                              <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/update-user/${user._id}`, { state: { user } }); }} className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-sky-50">Update</button>
+                              <button onClick={(e) => handleDelete(e, user._id)} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Delete</button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  ) : !loading ? (
+                    <tr><td colSpan="5" className="px-6 py-12 text-center text-gray-400">No users found.</td></tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+
+            {/* Pagination */}
+            <div className="px-6 py-4 bg-gray-50/50 flex items-center justify-between border-t">
+              <span className="text-xs text-gray-500">Page {currentPage} of {totalPages}</span>
+              <div className="flex gap-2">
+                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackPrevFilled size={12} /></button>
+                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackNextFilled size={12} /></button>
+              </div>
+            </div>
+          </div>
+        ) : (
+          /* Detailed User View */
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="p-6 border-b flex items-center justify-between bg-gray-50/50">
+              <button onClick={() => setSelectedUser(null)} className="flex items-center gap-2 text-gray-500 hover:text-sky-600 transition-colors text-sm font-medium">
+                <RiArrowLeftLine /> Back to Directory
+              </button>
+              <StatusBadge isBlocked={selectedUser.isBlocked} />
+            </div>
+
+            <div className="p-8 grid md:grid-cols-3 gap-8">
+              {/* Profile Card */}
+              <div className="text-center md:text-left border-b md:border-b-0 md:border-r pb-8 md:pb-0 md:pr-8">
+                <div className="w-24 h-24 mx-auto md:mx-0 bg-sky-100 rounded-2xl flex items-center justify-center mb-4 overflow-hidden shadow-inner">
+                  {selectedUser.profilePicture ? (
+                    <img src={selectedUser.profilePicture} alt="User" className="w-full h-full object-cover" />
+                  ) : (
+                    <RiUserLine size={40} className="text-sky-500" />
+                  )}
+                </div>
+                <h2 className="text-xl font-bold text-gray-900 leading-tight">{selectedUser.firstName} {selectedUser.lastName}</h2>
+                <p className="text-sm text-gray-500 mb-4">{selectedUser.email}</p>
+                <div className="space-y-2">
+                  <div className="text-xs text-gray-400 font-semibold uppercase tracking-widest">Company</div>
+                  <p className="text-sm font-medium">{selectedUser.company || "Independent"}</p>
+                </div>
+              </div>
+
+              {/* Data Grid */}
+              <div className="md:col-span-2 space-y-8">
+                <div className="grid grid-cols-2 gap-6">
+                  <div><label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Mobile</label><p className="text-sm font-medium">{selectedUser.mobile || "N/A"}</p></div>
+                  <div><label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Country</label><p className="text-sm font-medium">{selectedUser.countryCode || "N/A"}</p></div>
+                  <div><label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Account ID</label><p className="text-[10px] font-mono bg-gray-50 px-2 py-1 rounded inline-block">{selectedUser._id}</p></div>
+                  <div><label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Joined</label><p className="text-sm font-medium">{new Date(selectedUser.createdAt).toLocaleDateString()}</p></div>
+                </div>
+
+                <div className="bg-gray-50 p-6 rounded-xl border border-gray-100">
+                  <h3 className="text-xs font-bold text-gray-500 uppercase mb-4 tracking-widest">Credit Utilization</h3>
+                  <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                    <CreditBar label="Email Credits" current={selectedUser.credits?.emailCredits?.current} max={selectedUser.credits?.emailCredits?.max} />
+                    <CreditBar label="Verification Credits" current={selectedUser.credits?.verificationCredits?.current} max={selectedUser.credits?.verificationCredits?.max} />
+                    <CreditBar label="Phone Credits" current={selectedUser.credits?.phoneCredits?.current} max={selectedUser.credits?.phoneCredits?.max} />
+                    <CreditBar label="Export Credits" current={selectedUser.credits?.exportCredits?.current} max={selectedUser.credits?.exportCredits?.max} />
+                  </div>
+                </div>
+
+                <div className="flex gap-4">
+                  <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/update-user/${selectedUser._id}`, { state: { user: selectedUser } }); }} className="flex-1 bg-sky-600 text-white py-2.5 rounded-lg font-semibold hover:bg-sky-700 transition-shadow shadow-md">Update User Profile</button>
+                  <button onClick={(e) => { handleDelete(e, selectedUser._id); setSelectedUser(null); }} className="px-6 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium">Delete</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </AdminComponent>
   );
 }

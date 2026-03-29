@@ -138,19 +138,30 @@ function ListsContainer({
             </p>
 
             <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-              <button
-                onClick={onOpenCreateList}
-                className="px-5 py-2.5 text-sm font-medium bg-sky-600 text-white rounded-lg hover:bg-sky-700 shadow-md shadow-sky-100 transition-all active:scale-95"
-              >
-                Create new list
-              </button>
+              {selectedFolderId ? (
+                <button
+                  onClick={onOpenAddListModal}
+                  className="px-5 py-2.5 text-sm font-medium bg-sky-600 text-white rounded-lg hover:bg-sky-700 shadow-md shadow-sky-100 transition-all active:scale-95"
+                >
+                  Add list
+                </button>
+              ) : (
+                <>
+                  <button
+                    onClick={onOpenCreateList}
+                    className="px-5 py-2.5 text-sm font-medium bg-sky-600 text-white rounded-lg hover:bg-sky-700 shadow-md shadow-sky-100 transition-all active:scale-95"
+                  >
+                    Create new list
+                  </button>
 
-              <button
-                onClick={onOpenCreateFolder}
-                className="px-5 py-2.5 text-sm font-medium bg-white text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50 transition-all active:scale-95"
-              >
-                New folder
-              </button>
+                  <button
+                    onClick={onOpenCreateFolder}
+                    className="px-5 py-2.5 text-sm font-medium bg-white text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50 transition-all active:scale-95"
+                  >
+                    New folder
+                  </button>
+                </>
+              )}
             </div>
           </div>
         </div>

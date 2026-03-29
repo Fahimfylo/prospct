@@ -29,6 +29,13 @@ export default function Pagination({ data }) {
   useEffect(() => {
     //console.log("📊 [Pagination] counts =", data);
   }, [currentPage, totalData, totalPages, itemPerPage, data, filters.viewType]);
+
+  // Force all users to 25 items per page
+  useEffect(() => {
+    if (filters.limit !== 25) {
+      setFilters("limit", 25);
+    }
+  }, [filters.limit, setFilters]);
   // ──────────────────────────────────────────────────────────────────────────
 
   const showAlert = () => {
@@ -48,10 +55,8 @@ export default function Pagination({ data }) {
   };
 
   const handleItemsPerPageChange = (e) => {
-    const newLimit = Number(e.target.value);
-    setFilters("limit", newLimit);
-    setFilters("currentPage", 1); // reset to page 1 when changing page size
-    //console.log(`⚙️ [Pagination] limit changed to ${newLimit}`);
+    // All users are limited to 25 items per page
+    return;
   };
 
   // ─── Windowed page numbers ─────────────────────────────────────────────────
@@ -88,13 +93,12 @@ export default function Pagination({ data }) {
       <div className="flex items-center gap-2 text-sm text-gray-500">
         <span>Show</span>
         <select
-          value={itemPerPage}
-          onChange={handleItemsPerPageChange}
+          value={25}
           className="px-2 py-1 text-sm border border-gray-300 rounded-sm focus:outline-none focus:border-blue-500 hover:border-blue-400"
         >
           <option value={25}>25</option>
-          <option value={50}>50</option>
-          <option value={100}>100</option>
+          <option value={50} disabled className="text-gray-400">50</option>
+          <option value={100} disabled className="text-gray-400">100</option>
         </select>
         <span>per page</span>
         {totalData !== undefined && (

@@ -4,6 +4,8 @@ import Cookies from "js-cookie";
 import AdminComponent from "../AdminComponent";
 import { toast } from "react-toastify";
 import API_CONFIG from "../../../utils/apiConstant";
+import { FiEdit } from "react-icons/fi";
+import CheckoutUpdateModal from "./CheckoutUpdateModal";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -25,6 +27,11 @@ const DEFAULT_METHODS = [
 export default function LayoutSettings() {
   const [loading, setLoading] = useState(true);
   const [order, setOrder] = useState([]);
+  const [openMenuIdx, setOpenMenuIdx] = useState(null);
+  
+  // Modal state
+  const [isModalOpen, setIsModalOpen] = useState(false);
+  const [editingMethod, setEditingMethod] = useState(null);
 
   const fetchCurrentOrder = async () => {
     setLoading(true);
@@ -37,21 +44,16 @@ export default function LayoutSettings() {
       const res = await axios.get(`${BASE_URL}/api/admin/settings`, {
         headers: { Authorization: `Bearer ${token}` },
       });
-      const settingOrder = res.data.paymentCardOrder || [];
-      // build full item list preserving order
-      const ordered = settingOrder
-        .map((title) => {
-          const found = DEFAULT_METHODS.find((m) => m.title === title);
-          return found;
-        })
-        .filter(Boolean);
-      // append any new items that weren't yet in the saved order
-      const rest = DEFAULT_METHODS.filter(
-        (m) => !settingOrder.includes(m.title),
-      );
-      setOrder([...ordered, ...rest]);
+
+      // Use new paymentMethods structure
+      const methods = res.data.paymentMethods || [];
+      setOrder(Array.isArray(methods) && methods.length > 0 ? methods : DEFAULT_METHODS);
+      
+      console.log("[fetchCurrentOrder] Loaded methods:", order);
     } catch (err) {
+      console.error("[fetchCurrentOrder] Error:", err);
       toast.error("Could not load payment layout");
+      setOrder(DEFAULT_METHODS);
     } finally {
       setLoading(false);
     }
@@ -82,6 +84,61 @@ export default function LayoutSettings() {
     setDraggedIdx(null);
   };
 
+  // ✅ OPEN UPDATE MODAL
+  const handleOpenUpdate = (method) => {
+    setEditingMethod(method);
+    setIsModalOpen(true);
+    setOpenMenuIdx(null);
+  };
+
+  // ✅ SAVE (UPDATE) PAYMENT METHOD
+  const handleModalSave = async (formData, originalMethod) => {
+    const token = Cookies.get("adminAccessToken");
+    if (!token) {
+      toast.error("No admin session found");
+      return;
+    }
+
+    try {
+      // Update existing method
+      const updatedMethods = order.map((m) =>
+        m.title === originalMethod.title
+          ? { title: formData.title, src: formData.src }
+          : m
+      );
+
+      setOrder(updatedMethods);
+      setIsModalOpen(false);
+      setEditingMethod(null);
+
+      // Save to database
+      const payload = { paymentMethods: updatedMethods };
+      await axios.put(`${BASE_URL}/api/admin/settings`, payload, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      toast.success("Payment method updated successfully");
+    } catch (err) {
+      console.error("Failed to save method:", err);
+      toast.error("Could not update payment method");
+    }
+  };
+
+  // ✅ CLOSE MENU WHEN CLICKING OUTSIDE
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      // Check if click is on a menu button or within any menu dropdown
+      const isMenuButton = e.target.closest('button[title="Update or delete"]');
+      const isMenuDropdown = e.target.closest('[class*="absolute"][class*="right-0"]');
+      
+      if (!isMenuButton && !isMenuDropdown) {
+        setOpenMenuIdx(null);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   const handleSave = async () => {
     const token = Cookies.get("adminAccessToken");
     if (!token) {
@@ -89,8 +146,9 @@ export default function LayoutSettings() {
       return;
     }
     try {
-      const payload = { paymentCardOrder: order.map((m) => m.title) };
-      //console.log("Saving layout order:", payload);
+      const payload = { paymentMethods: order };
+      console.log("[handleSave] Saving payload:", payload);
+
       const response = await axios.put(
         `${BASE_URL}/api/admin/settings`,
         payload,
@@ -98,11 +156,8 @@ export default function LayoutSettings() {
           headers: { Authorization: `Bearer ${token}` },
         },
       );
-      //console.log("Server response after save:", response.data);
-      //console.log(
-      //  "Saved settings paymentCardOrder:",
-      //  response.data.settings?.paymentCardOrder,
-      //);
+
+      console.log("[handleSave] Server response:", response.data);
       toast.success("Checkout layout saved successfully");
     } catch (err) {
       console.error("Failed to save layout:", err.message, err.response?.data);
@@ -161,30 +216,56 @@ export default function LayoutSettings() {
                 {method.title}
               </p>
 
-              {/* drag hint */}
-              <div className="ml-auto opacity-0 group-hover:opacity-60 transition">
-                <span className="text-gray-400 text-lg">⋮⋮</span>
+              {/* drag hint + actions menu */}
+              <div className="ml-auto relative">
+                <button
+                  onClick={() =>
+                    setOpenMenuIdx(openMenuIdx === idx ? null : idx)
+                  }
+                  className="p-2 hover:bg-gray-100 rounded-lg transition text-gray-400 hover:text-gray-600"
+                  title="Update or delete"
+                >
+                  <span className="text-lg">⋮⋮</span>
+                </button>
+
+                {/* Dropdown Menu */}
+                {openMenuIdx === idx && (
+                  <div className="absolute right-0 top-10 bg-white border border-gray-200 rounded-lg shadow-lg z-10 min-w-max">
+                    <button
+                      onClick={() => handleOpenUpdate(method)}
+                      className="flex items-center gap-2 w-full px-4 py-2 hover:bg-blue-50 text-blue-600 text-sm rounded-lg"
+                    >
+                      <FiEdit size={16} />
+                      Update
+                    </button>
+                  </div>
+                )}
               </div>
             </div>
           ))}
         </div>
 
         {/* ACTION BUTTONS */}
-        <div className="flex items-center gap-4 mt-8">
+        <div className="flex items-center gap-4 mt-8 flex-wrap">
           <button
-            className="px-5 py-2.5 bg-blue-500 text-white rounded-lg hover:bg-blue-600 transition"
+            className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:opacity-90 transition font-semibold"
             onClick={handleSave}
           >
             Save order
           </button>
-
-          <button
-            className="px-5 py-2.5 bg-gray-100 text-gray-700 rounded-lg hover:bg-gray-200 transition"
-            onClick={() => setOrder(DEFAULT_METHODS)}
-          >
-            Reset default
-          </button>
         </div>
+
+        {/* ✅ REUSABLE CHECKOUT UPDATE MODAL */}
+        <CheckoutUpdateModal
+          isOpen={isModalOpen}
+          onClose={() => {
+            setIsModalOpen(false);
+            setEditingMethod(null);
+          }}
+          onSave={handleModalSave}
+          method={editingMethod}
+          mode="edit"
+        />
       </div>
     </AdminComponent>
   );
