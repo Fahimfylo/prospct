@@ -4,3 +4,5 @@ server/scripts/testPhase1.js
 server/debug.js
 client/src/utils/logger.js
 implementation_plan.md
+client/src/search-overhaul.css
+server/scripts/test_upgrade_user.js
