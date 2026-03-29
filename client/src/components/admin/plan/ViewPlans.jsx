@@ -1,284 +1,260 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
-import { RiExpandUpDownFill } from "react-icons/ri";
+import { toast } from "react-toastify";
+import { RiExpandUpDownFill, RiSearchLine, RiAddLine, RiArrowLeftLine, RiPriceTag3Line } from "react-icons/ri";
 import { HiDotsVertical } from "react-icons/hi";
 import { Link, useNavigate } from "react-router-dom";
 import AdminComponent from "../AdminComponent";
-import { TbPlayerTrackPrevFilled } from "react-icons/tb";
-import { TbPlayerTrackNextFilled } from "react-icons/tb";
 import API_CONFIG from "../../../utils/apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function ViewPlans() {
-  const [plans, setplans] = useState([]);
+  const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [limit2, setLimit] = useState(10);
   const [totalCount, setTotalCount] = useState(0);
-  const [currentPage, setCurrentPage] = useState(1);
-  const [totalPages, setTotalPages] = useState(0);
   const [activeId, setActiveId] = useState(null);
-  const navigate = useNavigate();
-  const [selectedplan, setSelectedplan] = useState(null);
-  const [searchTerm, setSearchTerm] = useState("");
+  const [selectedPlan, setSelectedPlan] = useState(null);
 
+  const navigate = useNavigate();
   const dropdownRef = useRef(null);
 
-  const fetchplanData = async (page = currentPage, limit = limit2) => {
+  const fetchplanData = useCallback(async () => {
+    setLoading(true);
     const token = Cookies.get("adminAccessToken");
     if (!token) {
-      setError("No token found, please log in.");
+      setError("Session expired. Please log in.");
       setLoading(false);
       return;
     }
 
     try {
       const response = await axios.get(`${BASE_URL}/api/plans/`, {
-        params: { page, limit },
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      setplans(response.data.plans);
-      setTotalCount(response.data.totalCount);
-      setTotalPages(response.data.totalPages);
+      setPlans(response.data.plans || []);
+      setTotalCount(response.data.totalCount || 0);
+      setError("");
     } catch (err) {
       console.error("Error fetching plan data:", err);
       setError(
         err?.response?.data?.message ||
-          err?.message ||
-          "An error occurred while fetching plan data.",
+        err?.message ||
+        "An error occurred while fetching plan data.",
       );
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
-  // Handle Delete Functionality
-  const handleDelete = async (e, id) => {
+  useEffect(() => {
+    fetchplanData();
+  }, [fetchplanData]);
+
+  const handleDelete = (e, id) => {
     e.stopPropagation();
+    toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Delete this plan?
+        </p>
 
-    // 1. Added confirmation for better UX
-    if (!window.confirm("Are you sure you want to delete this plan?")) return;
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss()}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
 
-    const token = Cookies.get("adminAccessToken");
-
-    try {
-      // 2. Updated to use dynamic BASE_URL instead of hardcoded localhost
-      await axios.delete(`${BASE_URL}/api/plans/delete/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      alert("Plan deleted successfully");
-
-      // 3. Clear active dropdown and refresh data
-      setActiveId(null);
-      fetchplanData();
-    } catch (error) {
-      console.error("Error deleting plan:", error);
-      alert(error.response?.data?.message || "Error deleting plan");
-    }
-  };
-
-  const handleNextPage = () => {
-    if (currentPage < totalPages) setCurrentPage((prev) => prev + 1);
-  };
-
-  const handlePreviousPage = () => {
-    if (currentPage > 1) setCurrentPage((prev) => prev - 1);
-  };
-
-  const handleJumpToPage = (pageNumber) => {
-    if (pageNumber >= 1 && pageNumber <= totalPages) {
-      setCurrentPage(pageNumber);
-    }
-  };
-
-  const toggleDropdown = (id, event) => {
-    event.stopPropagation();
-    setActiveId(activeId === id ? null : id);
+          <button
+            onClick={async () => {
+              toast.dismiss();
+              const token = Cookies.get("adminAccessToken");
+              try {
+                await axios.delete(`${BASE_URL}/api/plans/delete/${id}`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                toast.success("Plan deleted successfully!");
+                setActiveId(null);
+                fetchplanData();
+              } catch (err) {
+                toast.error(err?.response?.data?.message || "Delete failed.");
+              }
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, icon: false }
+    );
   };
 
   useEffect(() => {
-    const handleOutsideClick = (event) => {
-      if (dropdownRef.current && !dropdownRef.current.contains(event.target)) {
-        setActiveId(null);
-      }
+    const handleOutsideClick = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) setActiveId(null);
     };
     document.addEventListener("mousedown", handleOutsideClick);
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
 
-  useEffect(() => {
-    fetchplanData(currentPage, limit2);
-  }, [currentPage]);
-
-  const handleNavigateToUpdate = (plan, e) => {
-    e.stopPropagation();
-    navigate(`/admin/update-plan/${plan._id}`, { state: { plan } });
-  };
-
-  const handleRowClick = (plan) => {
-    setSelectedplan(plan);
-  };
+  const StatusBadge = ({ status }) => (
+    <span className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-tighter ${status !== 'active' ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}`}>
+      {status === 'active' ? 'Active' : 'Inactive'}
+    </span>
+  );
 
   return (
     <AdminComponent>
-      <div className="flex mb-5">
-        <Link
-          to="/admin/plans"
-          className="bg-sky-500 text-white rounded-sm text-sm py-1.5 px-3"
-        >
-          View All plan
-        </Link>
-        <Link
-          to="/admin/plans/add"
-          className="bg-sky-500 text-white rounded-sm text-sm py-1.5 px-3 ml-2"
-        >
-          Add plan
-        </Link>
-      </div>
+      <div className="max-w-7xl mx-auto p-4 md:p-6">
 
-      {loading && <p className="text-gray-500">Loading plan data...</p>}
-      {error && <div className="text-red-500 mb-4">{error}</div>}
-
-      {!loading && !error && (
-        <>
-          {!selectedplan ? (
-            <div className="overflow-x-auto w-full rounded-sm border">
-              <table className="min-w-full bg-white dark:bg-transparent text-sm">
-                <thead>
-                  <tr className="bg-sky-500 dark:bg-gray-600 text-xs text-white">
-                    <th className="py-2 px-4 text-start font-semibold">Name</th>
-                    <th className="py-2 px-4 text-start font-semibold">
-                      Monthly Price
-                    </th>
-                    <th className="py-2 px-4 text-start font-semibold">
-                      Yearly Price
-                    </th>
-                    <th className="py-2 px-4 text-start font-semibold">
-                      Duration
-                    </th>
-                    <th className="py-2 px-4 text-start font-semibold">
-                      Status
-                    </th>
-                    <th className="py-2 px-4 text-start font-semibold">
-                      Actions
-                    </th>
-                  </tr>
-                </thead>
-                <tbody>
-                  {plans.map((plan) => (
-                    <tr
-                      key={plan._id}
-                      className="hover:bg-gray-50 dark:hover:bg-gray-800 border-b cursor-pointer"
-                      onClick={() => handleRowClick(plan)}
-                    >
-                      <td className="py-2 px-4">{plan.name}</td>
-                      <td className="py-2 px-4">
-                        ${plan.pricing?.monthly?.price}
-                      </td>
-                      <td className="py-2 px-4">
-                        ${plan.pricing?.yearly?.price}
-                      </td>
-                      <td className="py-2 px-4">{plan.duration}</td>
-                      <td className="py-2 px-4">{plan.status}</td>
-                      <td className="py-2 px-4 relative">
-                        <div
-                          className="p-1 inline-block"
-                          onClick={(e) => toggleDropdown(plan._id, e)}
-                        >
-                          <HiDotsVertical />
-                        </div>
-
-                        {activeId === plan._id && (
-                          <div
-                            className="absolute right-10 top-0 border shadow-md bg-white dark:bg-gray-700 z-50 rounded-md py-1"
-                            ref={dropdownRef}
-                            onClick={(e) => e.stopPropagation()} // Prevent closing when clicking inside
-                          >
-                            <div
-                              className="text-green-600 py-1.5 px-6 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer font-semibold"
-                              onClick={(e) => handleNavigateToUpdate(plan, e)}
-                            >
-                              Update
-                            </div>
-                            <div
-                              className="text-red-600 py-1.5 px-6 hover:bg-gray-100 dark:hover:bg-gray-600 cursor-pointer font-semibold"
-                              onClick={(e) => handleDelete(e, plan._id)}
-                            >
-                              Delete
-                            </div>
-                          </div>
-                        )}
-                      </td>
-                    </tr>
-                  ))}
-                </tbody>
-              </table>
-
-              {/* Pagination */}
-              <div className="pagination-controls mt-4 pb-4 w-full flex justify-center items-center">
-                <button
-                  onClick={handlePreviousPage}
-                  disabled={currentPage === 1}
-                  className="bg-gray-50 px-3 py-1.5 rounded-sm mr-2 shadow-sm border disabled:opacity-50"
-                >
-                  <TbPlayerTrackPrevFilled />
-                </button>
-                <input
-                  type="number"
-                  value={currentPage}
-                  onChange={(e) => handleJumpToPage(Number(e.target.value))}
-                  className="border px-2 py-1 w-12 text-center text-sm"
-                  min="1"
-                  max={totalPages}
-                />
-                <button
-                  onClick={handleNextPage}
-                  disabled={currentPage === totalPages}
-                  className="bg-gray-50 px-3 py-1.5 rounded-sm ml-2 shadow-sm border disabled:opacity-50"
-                >
-                  <TbPlayerTrackNextFilled />
-                </button>
+        {/* Loading Overlay */}
+        {loading && (
+          <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-40">
+            <div className="text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
+                <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
               </div>
+              <p className="text-gray-600 font-medium">Loading plans...</p>
             </div>
-          ) : (
-            <div className="mt-4 p-4 border rounded bg-gray-50 dark:bg-gray-800">
-              <button
-                className="mb-4 py-1 px-3 bg-sky-500 text-sm text-white rounded-sm hover:bg-blue-600"
-                onClick={() => setSelectedplan(null)}
-              >
-                Back to List
-              </button>
-              <h2 className="text-lg font-bold mb-2">{selectedplan.name}</h2>
-              <div className="grid grid-cols-1 md:grid-cols-2 gap-2 text-sm">
-                <p>
-                  <strong>Description:</strong> {selectedplan.description}
-                </p>
-                <p>
-                  <strong>Duration:</strong> {selectedplan.duration}
-                </p>
-                <p>
-                  <strong>Monthly Price:</strong> $
-                  {selectedplan.pricing?.monthly?.price}
-                </p>
-                <p>
-                  <strong>Yearly Price:</strong> $
-                  {selectedplan.pricing?.yearly?.price}
-                </p>
-                <p>
-                  <strong>Status:</strong> {selectedplan.status}
-                </p>
-                <p>
-                  <strong>Type:</strong> {selectedplan.type}
-                </p>
-              </div>
+          </div>
+        )}
+
+        {/* Header Area */}
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-800 tracking-tight">Plan Directory</h1>
+            <p className="text-sm text-gray-500">Overview of all active and inactive subscription plans</p>
+          </div>
+
+          {!selectedPlan && (
+            <div className="flex items-center gap-3">
+              {totalCount >= 4 ? (
+                <button
+                  disabled
+                  title="A maximum of 4 subscription plans can be active at a time."
+                  className="flex items-center gap-2 bg-sky-400 cursor-not-allowed text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-sm opacity-70"
+                >
+                  <RiAddLine size={18} /> Add Plan
+                </button>
+              ) : (
+                <Link to="/admin/plans/add" className="flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-sm">
+                  <RiAddLine size={18} /> Add Plan
+                </Link>
+              )}
             </div>
           )}
-        </>
-      )}
+        </div>
+
+        {!selectedPlan ? (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
+                <thead>
+                  <tr className="bg-gray-50/50 border-b border-gray-100">
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Plan Name</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Monthly</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Yearly</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Duration</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase text-right">Actions</th>
+                  </tr>
+                </thead>
+                <tbody className="divide-y divide-gray-50">
+                  {plans.length > 0 ? (
+                    plans.map((plan) => (
+                      <tr key={plan._id} onClick={() => setSelectedPlan(plan)} className="hover:bg-sky-50/30 transition-colors cursor-pointer">
+                        <td className="px-6 py-4">
+                          <div className="font-medium text-gray-900">{plan.name}</div>
+                          <div className="text-xs text-gray-500 truncate max-w-[200px]">{plan.description}</div>
+                        </td>
+                        <td className="px-6 py-4 text-sm font-medium text-gray-700">
+                          ${plan.pricing?.monthly?.price || 0}
+                        </td>
+                        <td className="px-6 py-4 text-sm font-medium text-gray-700">
+                          ${plan.pricing?.yearly?.price || 0}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-600 capitalize">
+                          {plan.duration}
+                        </td>
+                        <td className="px-6 py-4">
+                          <StatusBadge status={plan.status} />
+                        </td>
+                        <td className="px-6 py-4 text-right relative">
+                          <button onClick={(e) => { e.stopPropagation(); setActiveId(activeId === plan._id ? null : plan._id); }} className="p-2 hover:bg-white rounded-full transition-colors">
+                            <HiDotsVertical className="text-gray-400" />
+                          </button>
+                          {activeId === plan._id && (
+                            <div ref={dropdownRef} className="absolute right-6 top-10 w-32 bg-white border shadow-xl rounded-lg z-30 py-1">
+                              <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/update-plan/${plan._id}`, { state: { plan } }); }} className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-sky-50">Update</button>
+                              <button onClick={(e) => handleDelete(e, plan._id)} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Delete</button>
+                            </div>
+                          )}
+                        </td>
+                      </tr>
+                    ))
+                  ) : !loading ? (
+                    <tr><td colSpan="6" className="px-6 py-12 text-center text-gray-400">No plans found.</td></tr>
+                  ) : null}
+                </tbody>
+              </table>
+            </div>
+
+
+          </div>
+        ) : (
+          /* Detailed Plan View */
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="p-6 border-b flex items-center justify-between bg-gray-50/50">
+              <button onClick={() => setSelectedPlan(null)} className="flex items-center gap-2 text-gray-500 hover:text-sky-600 transition-colors text-sm font-medium">
+                <RiArrowLeftLine /> Back to Directory
+              </button>
+              <StatusBadge status={selectedPlan.status} />
+            </div>
+
+            <div className="p-8 grid md:grid-cols-3 gap-8">
+              {/* Profile Card */}
+              <div className="text-center md:text-left border-b md:border-b-0 md:border-r pb-8 md:pb-0 md:pr-8">
+                <div className="w-24 h-24 mx-auto md:mx-0 bg-sky-100 rounded-2xl flex items-center justify-center mb-4 overflow-hidden shadow-inner">
+                  <RiPriceTag3Line size={40} className="text-sky-500" />
+                </div>
+                <h2 className="text-xl font-bold text-gray-900 leading-tight">{selectedPlan.name}</h2>
+                <div className="mt-2 text-xs font-semibold text-gray-500 uppercase tracking-widest">{selectedPlan.type} Plan</div>
+                <p className="text-sm text-gray-500 mt-4 leading-relaxed">{selectedPlan.description}</p>
+              </div>
+
+              {/* Data Grid */}
+              <div className="md:col-span-2 space-y-8">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
+                  <div><label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Monthly Base</label><p className="text-lg font-bold text-gray-900">${selectedPlan.pricing?.monthly?.price || 0}</p></div>
+                  <div><label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Yearly Base</label><p className="text-lg font-bold text-gray-900">${selectedPlan.pricing?.yearly?.price || 0}</p></div>
+                  <div><label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Duration</label><p className="text-sm font-medium capitalize mt-1">{selectedPlan.duration}</p></div>
+                </div>
+
+                <div className="bg-gray-50 p-6 rounded-xl border border-gray-100">
+                  <h3 className="text-xs font-bold text-gray-500 uppercase mb-4 tracking-widest">Resource Allocation</h3>
+                  <div className="grid grid-cols-2 gap-4">
+                    <div className="flex justify-between items-center text-sm"><span className="text-gray-500">Email Credits</span><span className="font-semibold text-gray-900">{selectedPlan.features?.emailCredits?.max || 0}</span></div>
+                    <div className="flex justify-between items-center text-sm"><span className="text-gray-500">Phone Credits</span><span className="font-semibold text-gray-900">{selectedPlan.features?.phoneCredits?.max || 0}</span></div>
+                    <div className="flex justify-between items-center text-sm"><span className="text-gray-500">Verification</span><span className="font-semibold text-gray-900">{selectedPlan.features?.verificationCredits?.max || 0}</span></div>
+                    <div className="flex justify-between items-center text-sm"><span className="text-gray-500">Export</span><span className="font-semibold text-gray-900">{selectedPlan.features?.exportCredits?.max || 0}</span></div>
+                  </div>
+                </div>
+
+                <div className="flex gap-4">
+                  <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/update-plan/${selectedPlan._id}`, { state: { plan: selectedPlan } }); }} className="flex-1 bg-sky-600 text-white py-2.5 rounded-lg font-semibold hover:bg-sky-700 transition-shadow shadow-md">Update Plan Details</button>
+                  <button onClick={(e) => { handleDelete(e, selectedPlan._id); setSelectedPlan(null); }} className="px-6 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium">Delete</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </AdminComponent>
   );
 }

@@ -92,25 +92,48 @@ export default function ViewUsers() {
   }, [currentPage, searchTerm, fetchUserData]);
 
   // --- Handlers ---
-  const handleDelete = async (e, id) => {
+  const handleDelete = (e, id) => {
     e.stopPropagation();
-    if (!window.confirm("Permanent Action: Delete this user?")) return;
-    const token = Cookies.get("adminAccessToken");
-    try {
-      await axios.delete(`${BASE_URL}/api/users/delete/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-      toast.success("User deleted successfully!");
-      setActiveId(null);
-      // Refetch with current page/search params
-      if (searchTerm.trim()) {
-        fetchUserData(1, searchTerm, true);
-      } else {
-        fetchUserData(currentPage, "", false);
-      }
-    } catch (err) {
-      toast.error(err?.response?.data?.message || "Delete failed.");
-    }
+    toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Delete this user?
+        </p>
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss()}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={async () => {
+              toast.dismiss();
+              const token = Cookies.get("adminAccessToken");
+              try {
+                await axios.delete(`${BASE_URL}/api/users/delete/${id}`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                toast.success("User deleted successfully!");
+                setActiveId(null);
+                // Refetch with current page/search params
+                if (searchTerm.trim()) {
+                  fetchUserData(1, searchTerm, true);
+                } else {
+                  fetchUserData(currentPage, "", false);
+                }
+              } catch (err) {
+                toast.error(err?.response?.data?.message || "Delete failed.");
+              }
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, icon: false }
+    );
   };
 
   useEffect(() => {
@@ -135,8 +158,8 @@ export default function ViewUsers() {
         <span>{current}/{max}</span>
       </div>
       <div className="w-full bg-gray-100 h-1.5 rounded-full overflow-hidden">
-        <div 
-          className="bg-sky-500 h-full transition-all" 
+        <div
+          className="bg-sky-500 h-full transition-all"
           style={{ width: `${Math.min((current / max) * 100, 100)}%` }}
         />
       </div>
@@ -146,7 +169,7 @@ export default function ViewUsers() {
   return (
     <AdminComponent>
       <div className="max-w-7xl mx-auto p-4 md:p-6">
-        
+
         {/* Loading Overlay */}
         {loading && !isSearching && (
           <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-40">
@@ -158,14 +181,14 @@ export default function ViewUsers() {
             </div>
           </div>
         )}
-        
+
         {/* Header Area */}
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl font-bold text-gray-800 tracking-tight">User Directory</h1>
             <p className="text-sm text-gray-500">Overview of all registered platform users and their subscription status</p>
           </div>
-          
+
           {!selectedUser && (
             <div className="flex items-center gap-3">
               <div className="relative group">
@@ -246,8 +269,8 @@ export default function ViewUsers() {
             <div className="px-6 py-4 bg-gray-50/50 flex items-center justify-between border-t">
               <span className="text-xs text-gray-500">Page {currentPage} of {totalPages}</span>
               <div className="flex gap-2">
-                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackPrevFilled size={12}/></button>
-                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackNextFilled size={12}/></button>
+                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackPrevFilled size={12} /></button>
+                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackNextFilled size={12} /></button>
               </div>
             </div>
           </div>
@@ -260,7 +283,7 @@ export default function ViewUsers() {
               </button>
               <StatusBadge isBlocked={selectedUser.isBlocked} />
             </div>
-            
+
             <div className="p-8 grid md:grid-cols-3 gap-8">
               {/* Profile Card */}
               <div className="text-center md:text-left border-b md:border-b-0 md:border-r pb-8 md:pb-0 md:pr-8">
