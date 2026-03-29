@@ -59,18 +59,21 @@ const userController = {
     try {
       // Extract search query, page, and limit from request query params
       const { searchQuery = "", page = 1, limit = 10 } = req.query;
-  
+
       // Ensure valid pagination values
       const pageNumber = parseInt(page, 10) || 1;
       const limitNumber = parseInt(limit, 10) || 10;
       if (pageNumber <= 0 || limitNumber <= 0) {
-        return res.status(400).json({ success: false, message: "Invalid pagination values." });
+        return res
+          .status(400)
+          .json({ success: false, message: "Invalid pagination values." });
       }
 
       // Sanitize input to prevent Regex-based NoSQL injection
-      const escapeRegex = (string) => string.replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const escapeRegex = (string) =>
+        string.replace(/[.*+?^${}()|[\]\\]/g, "\\$&");
       const sanitizedQuery = escapeRegex(searchQuery);
-  
+
       // Define the search condition with case-insensitive regex for multiple fields
       const searchConditions = {
         $or: [
@@ -80,7 +83,7 @@ const userController = {
           { mobile: { $regex: sanitizedQuery, $options: "i" } }, // Adjust as per field type
         ],
       };
-  
+
       // Perform the query with pagination
       const skip = (pageNumber - 1) * limitNumber;
       const users = await User.find(searchConditions)
@@ -90,15 +93,20 @@ const userController = {
         .populate("plan") // Populate referenced fields
         .populate("subscription")
         .exec();
-  
+
       // Count total documents matching the search conditions
       const totalCount = await User.countDocuments(searchConditions);
-  
+
       // Handle no matching users
       if (users.length === 0) {
-        return res.status(404).json({ success: false, message: "No users found matching your search." });
+        return res
+          .status(404)
+          .json({
+            success: false,
+            message: "No users found matching your search.",
+          });
       }
-  
+
       // Return paginated and filtered users
       return res.status(200).json({
         success: true,
@@ -108,7 +116,9 @@ const userController = {
         currentPage: pageNumber,
       });
     } catch (error) {
-      logger.error(`Error searching users: ${error.message} at ${new Date().toISOString()}`);
+      logger.error(
+        `Error searching users: ${error.message} at ${new Date().toISOString()}`,
+      );
       return res.status(500).json({
         success: false,
         message: "An error occurred while searching for users.",
@@ -116,9 +126,6 @@ const userController = {
       });
     }
   },
-  
-
-
 
   addUser: async (req, res) => {
     const {
@@ -139,36 +146,48 @@ const userController = {
       selectedBillingCycle = "monthly",
       role = "user",
     } = req.body;
-  
+
     try {
       // Check for existing user
       const existingUser = await User.findOne({ email });
       if (existingUser) {
         return res.status(400).json({ message: "Email already in use." });
       }
-  
+
       // Validate role
       if (!["user", "admin"].includes(role)) {
         return res.status(400).json({ message: "Invalid role specified." });
       }
-  
+
       // Hash password if provided
       const hashedPassword = password ? await bcrypt.hash(password, 10) : null;
-  
+
       // Fetch the plan
       const plan = await Plan.findOne({ name: selectedPlan });
       if (!plan) {
         return res.status(400).json({ message: "Invalid plan selected." });
       }
-  
+
       // Set dynamic credits based on the selected plan
       const userCredits = credits || {
-        emailCredits: { current: 0, max: plan.features?.emailCredits?.max || 0 },
-        phoneCredits: { current: 0, max: plan.features?.phoneCredits?.max || 0 },
-        verificationCredits: { current: 0, max: plan.features?.verificationCredits?.max || 0 },
-        exportCredits: { current: 0, max: plan.features?.exportCredits?.max || 0 },
+        emailCredits: {
+          current: 0,
+          max: plan.features?.emailCredits?.max || 0,
+        },
+        phoneCredits: {
+          current: 0,
+          max: plan.features?.phoneCredits?.max || 0,
+        },
+        verificationCredits: {
+          current: 0,
+          max: plan.features?.verificationCredits?.max || 0,
+        },
+        exportCredits: {
+          current: 0,
+          max: plan.features?.exportCredits?.max || 0,
+        },
       };
-  
+
       // Create user
       const newUser = new User({
         email,
@@ -186,8 +205,8 @@ const userController = {
         plan: plan._id,
         role,
       });
-  
-          const savedUser = await newUser.save();
+
+      const savedUser = await newUser.save();
 
       // Create a free subscription for the user
       const startDate = new Date();
@@ -209,72 +228,100 @@ const userController = {
       // Update the user with the subscription _id
       savedUser.subscription = savedSubscription._id;
       await savedUser.save();
-  
-      res.status(201).json({ success: true, message: "User created successfully.", user: newUser });
+
+      res
+        .status(201)
+        .json({
+          success: true,
+          message: "User created successfully.",
+          user: newUser,
+        });
     } catch (error) {
       console.error("Error creating user:", error);
-      res.status(500).json({ success: false, message: "Error creating user.", error: error.message });
+      res
+        .status(500)
+        .json({
+          success: false,
+          message: "Error creating user.",
+          error: error.message,
+        });
     }
   },
-  
-  
 
   getCurrentUser: async (req, res) => {
     try {
       const userId = req.user?._id;
       if (!userId) {
-        return res.status(401).json({ success: false, message: "Unauthorized" });
+        return res
+          .status(401)
+          .json({ success: false, message: "Unauthorized" });
       }
 
-      const user = await User.findById(userId).select("-password").populate("plan");
+      const user = await User.findById(userId)
+        .select("-password")
+        .populate("plan");
       if (!user) {
-        return res.status(404).json({ success: false, message: "User not found" });
+        return res
+          .status(404)
+          .json({ success: false, message: "User not found" });
       }
 
       return res.status(200).json({ success: true, user });
     } catch (error) {
       console.error("Error fetching current user:", error);
-      return res.status(500).json({ success: false, message: "Error fetching current user", error: error.message });
+      return res
+        .status(500)
+        .json({
+          success: false,
+          message: "Error fetching current user",
+          error: error.message,
+        });
     }
   },
 
   updateUser: async (req, res) => {
     const userId = req.params.userId;
-    
+
     // Security: IDOR & Privilege Escalation protection
     if (req.user.role !== "admin" && String(req.user._id) !== String(userId)) {
-      logger.error(`IDOR attempt: User ${req.user._id} tried to update profile of ${userId} at ${new Date().toISOString()}`);
-      return res.status(403).json({ message: "Forbidden: You are not authorized to update this profile" });
+      logger.error(
+        `IDOR attempt: User ${req.user._id} tried to update profile of ${userId} at ${new Date().toISOString()}`,
+      );
+      return res
+        .status(403)
+        .json({
+          message: "Forbidden: You are not authorized to update this profile",
+        });
     }
 
     // Whitelist Strategy: Extract only allowed fields
-    const {
-      firstName,
-      lastName,
-      bio,
-      phoneNumber
-    } = req.body;
-  
+    const { firstName, lastName, bio, phoneNumber } = req.body;
+
     try {
       const updateData = {};
       if (firstName !== undefined) updateData.firstName = firstName;
       if (lastName !== undefined) updateData.lastName = lastName;
-      if (bio !== undefined) updateData.bio = bio; 
-      if (phoneNumber !== undefined) updateData.mobile = phoneNumber; // map phoneNumber to mobile field 
-  
+      if (bio !== undefined) updateData.bio = bio;
+      if (phoneNumber !== undefined) updateData.mobile = phoneNumber; // map phoneNumber to mobile field
+
       // Atomic Update logic using findByIdAndUpdate instead of .save() to prevent race conditions
       const updatedUser = await User.findByIdAndUpdate(
         userId,
         { $set: updateData },
-        { new: true, runValidators: true }
-      ).populate("plan").populate("subscription").select("-password -__v");
-  
+        { new: true, runValidators: true },
+      )
+        .populate("plan")
+        .populate("subscription")
+        .select("-password -__v");
+
       if (!updatedUser) {
         logger.error(`Failed to update user: ${userId} not found`);
         return res.status(404).json({ message: "User not found" });
       }
-  
-      logger.info(`User ${userId} updated successfully at ${new Date().toISOString()}`);
+
+      logger.info(
+        `User ${userId} updated successfully at ${new Date().toISOString()}`,
+      );
 
       res.status(200).json({
         success: true,
@@ -282,7 +329,9 @@ const userController = {
         user: updatedUser,
       });
     } catch (error) {
-      logger.error(`Error updating user ${userId}: ${error.message} at ${new Date().toISOString()}`);
+      logger.error(
+        `Error updating user ${userId}: ${error.message} at ${new Date().toISOString()}`,
+      );
       res.status(500).json({
         success: false,
         message: "Error updating user",
@@ -303,41 +352,53 @@ const userController = {
 
       // Save the relative URL to the profile picture
       const profilePictureUrl = `/uploads/images/${file.filename}`;
-      
+
       // Atomic update
       const user = await User.findByIdAndUpdate(
         userId,
         { $set: { profilePicture: profilePictureUrl } },
-        { new: true }
+        { new: true },
       ).select("-password -__v");
 
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
-      
-      logger.info(`Profile picture updated for user ${userId} at ${new Date().toISOString()}`);
 
-      res.status(200).json({ success: true, message: "Profile picture updated", user });
+      logger.info(
+        `Profile picture updated for user ${userId} at ${new Date().toISOString()}`,
+      );
+
+      res
+        .status(200)
+        .json({ success: true, message: "Profile picture updated", user });
     } catch (error) {
-      logger.error(`Error uploading profile picture for ${req.user._id}: ${error.message} at ${new Date().toISOString()}`);
-      res.status(500).json({ success: false, message: "Failed to upload profile picture", error: error.message });
+      logger.error(
+        `Error uploading profile picture for ${req.user._id}: ${error.message} at ${new Date().toISOString()}`,
+      );
+      res
+        .status(500)
+        .json({
+          success: false,
+          message: "Failed to upload profile picture",
+          error: error.message,
+        });
     }
   },
 
   deleteUser: async (req, res) => {
     const { userId } = req.params;
-  
+
     try {
       // Find and delete the user
       const deletedUser = await User.findByIdAndDelete(userId);
-  
+
       if (!deletedUser) {
         return res.status(404).json({
           success: false,
           message: "User not found",
         });
       }
-  
+
       res.status(200).json({
         success: true,
         message: "User deleted successfully",
@@ -356,7 +417,7 @@ const userController = {
     try {
       // Delete all users in the collection
       await User.deleteMany({});
-  
+
       res.status(200).json({
         success: true,
         message: "All users deleted successfully",
@@ -373,22 +434,23 @@ const userController = {
   toggleIsBlocked: async (req, res) => {
     const { userId } = req.params;
     const { isBlocked } = req.body; // Optional: Can be set to true or false
-  
+
     try {
       // Find user by ID
       const user = await User.findById(userId);
-  
+
       if (!user) {
         return res.status(404).json({
           success: false,
           message: "User not found",
         });
       }
-  
+
       // Toggle `isBlocked` status or set it explicitly if provided
-      user.isBlocked = typeof isBlocked !== "undefined" ? isBlocked : !user.isBlocked;
+      user.isBlocked =
+        typeof isBlocked !== "undefined" ? isBlocked : !user.isBlocked;
       const updatedUser = await user.save();
-  
+
       res.status(200).json({
         success: true,
         message: "User isBlocked status updated successfully",
@@ -406,25 +468,25 @@ const userController = {
 
   updateUserWithField: async (req, res) => {
     const { userId, updates } = req.body;
-  
+
     try {
       const updatedUser = await User.findByIdAndUpdate(userId, updates, {
         new: true,
         runValidators: true,
       });
-  
+
       if (!updatedUser) {
         return res.status(404).json({ error: "User not found" });
       }
-  
+
       res.status(200).json(updatedUser);
     } catch (error) {
       res.status(500).json({ error: error.message });
     }
   },
 
-   // Count total users
-   countTotalUsers: async (req, res) => {
+  // Count total users
+  countTotalUsers: async (req, res) => {
     try {
       const totalUsers = await User.countDocuments();
 
@@ -441,10 +503,7 @@ const userController = {
         error: error.message,
       });
     }
-  }
-  
-      
-  
+  },
 };
 
 module.exports = userController;

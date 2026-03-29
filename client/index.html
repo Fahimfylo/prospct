@@ -8,21 +8,15 @@
   <title>Prospct</title>
 
   <!-- FastSpring SBL (Storefront Builder Library) -->
-  <script 
-    id="fsc-api"
-    src="https://sbl.onfastspring.com/sbl/1.0.6/fastspring-builder.min.js"
-    type="text/javascript"
-    data-storefront="prospct.test.onfastspring.com"
-    data-access-key="U46CRMFZROOYBDPE-XUBUW"
-    data-data-callback="dataCallback"
-    data-error-callback="fsErrorCallback"
-    data-popup-closed="onFSPopupClosed"
+  <script id="fsc-api" src="https://sbl.onfastspring.com/sbl/1.0.6/fastspring-builder.min.js" type="text/javascript"
+    data-storefront="prospct.onfastspring.com" data-access-key="U46CRMFZROOYBDPE-XUBUW"
+    data-data-callback="dataCallback" data-error-callback="fsErrorCallback" data-popup-closed="onFSPopupClosed"
     data-continuous="true">
-  </script>
+    </script>
 
   <!-- FastSpring Global Callbacks (must be defined before React mounts) -->
   <script>
-    window.dataCallback = function(data) {
+    window.dataCallback = function (data) {
       console.log("[FastSpring] totalValue:", data.totalValue, "| currency:", data.currency);
       if (data.totalValue > 0) {
         console.log("[FastSpring] ✓ Session valid with value:", data.totalValue);
@@ -30,10 +24,10 @@
         console.warn("[FastSpring] ✗ Session empty - check product paths");
       }
     };
-    window.fsErrorCallback = function(code, url) {
+    window.fsErrorCallback = function (code, url) {
       console.error("[FastSpring] SBL error:", code, url);
     };
-    window.onFSPopupClosed = function(orderRef) {
+    window.onFSPopupClosed = function (orderRef) {
       if (orderRef?.id) window.location.replace("/dashboard");
     };
   </script>

@@ -2,16 +2,36 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
+import { toast } from "react-toastify";
+import {
+  RiUserSharedLine,
+  RiArrowLeftLine,
+  RiShieldUserLine,
+  RiSettings4Line,
+  RiBuildingLine,
+} from "react-icons/ri";
 import AdminComponent from "../AdminComponent";
 import API_CONFIG from "../../../utils/apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
+// Moved OUTSIDE to prevent focus loss during typing
+const InputWrapper = ({ label, children }) => (
+  <div className="flex flex-col gap-1.5">
+    <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+      {label}
+    </label>
+    {children}
+  </div>
+);
+
 export default function UpdateUser() {
   const location = useLocation();
   const navigate = useNavigate();
   const user = location.state?.user || {};
+
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [plans, setPlans] = useState([]);
 
@@ -34,42 +54,30 @@ export default function UpdateUser() {
       exportCredits: { current: 0, max: 0 },
     },
     selectedPlan: user.plan?.name || "",
-    selectedStatus: user.selectedStatus || "",
-    selectedBillingCycle: user.selectedBillingCycle || "",
     isBlocked: user.isBlocked || false,
-    role: user.role || "",
-    password: "",
+    role: user.role || "user",
+    password: "", // Leave blank for no change
   });
 
-  const fetchPlanData = async () => {
-    const token = Cookies.get("adminAccessToken");
-
-    if (!token) {
-      setError("No token found, please log in.");
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const response = await axios.get(`${BASE_URL}/api/plans/`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      //console.log(response.data);
-      setPlans(response.data.plans);
-    } catch (err) {
-      console.error("Error fetching plan data:", err);
-      setError(
-        err?.response?.data?.message ||
-          err?.message ||
-          "An error occurred while fetching plan data."
-      );
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
+    const fetchPlanData = async () => {
+      const token = Cookies.get("adminAccessToken");
+      if (!token) {
+        setError("Session expired. Please log in.");
+        setLoading(false);
+        return;
+      }
+      try {
+        const response = await axios.get(`${BASE_URL}/api/plans/`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setPlans(response.data.plans || []);
+      } catch (err) {
+        setError("Failed to load subscription plans.");
+      } finally {
+        setLoading(false);
+      }
+    };
     fetchPlanData();
   }, []);
 
@@ -78,292 +86,311 @@ export default function UpdateUser() {
     const selectedPlan = plans.find((plan) => plan.name === value);
 
     if (selectedPlan) {
-      // Preserve the current credits and only update the max credits
-      const updatedCredits = {
-        emailCredits: {
-          ...formData.credits.emailCredits,
-          max: selectedPlan.features.emailCredits?.max || 0,
-        },
-        phoneCredits: {
-          ...formData.credits.phoneCredits,
-          max: selectedPlan.features.phoneCredits?.max || 0,
-        },
-        verificationCredits: {
-          ...formData.credits.verificationCredits,
-          max: selectedPlan.features.verificationCredits?.max || 0,
-        },
-        exportCredits: {
-          ...formData.credits.exportCredits,
-          max: selectedPlan.features.exportCredits?.max || 0,
-        },
-      };
-
-      setFormData((prevData) => ({
-        ...prevData,
+      setFormData((prev) => ({
+        ...prev,
         selectedPlan: value,
-        credits: updatedCredits,
+        credits: {
+          emailCredits: {
+            ...prev.credits.emailCredits,
+            max: selectedPlan.features.emailCredits?.max || 0,
+          },
+          phoneCredits: {
+            ...prev.credits.phoneCredits,
+            max: selectedPlan.features.phoneCredits?.max || 0,
+          },
+          verificationCredits: {
+            ...prev.credits.verificationCredits,
+            max: selectedPlan.features.verificationCredits?.max || 0,
+          },
+          exportCredits: {
+            ...prev.credits.exportCredits,
+            max: selectedPlan.features.exportCredits?.max || 0,
+          },
+        },
       }));
+    } else {
+      setFormData((prev) => ({ ...prev, selectedPlan: value }));
     }
   };
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
-  
+
     if (name.startsWith("credits.")) {
-      const [_, creditType, creditField] = name.split(".");
-  
-      // When credits change, set the plan to "custom"
-      setFormData((prevData) => {
-        const updatedCredits = { ...prevData.credits };
-        updatedCredits[creditType] = {
-          ...updatedCredits[creditType],
-          [creditField]: value ? Number(value) : 0,
-        };
-  
-        return {
-          ...prevData,
-          credits: updatedCredits,
-          selectedPlan: "custom",  // Change plan to "custom" when credits are updated
-        };
-      });
+      const [_, type, field] = name.split(".");
+      setFormData((prev) => ({
+        ...prev,
+        selectedPlan: "custom",
+        credits: {
+          ...prev.credits,
+          [type]: {
+            ...prev.credits[type],
+            [field]: value === "" ? 0 : Number(value),
+          },
+        },
+      }));
     } else {
-      setFormData((prevData) => ({ ...prevData, [name]: value }));
+      setFormData((prev) => ({ ...prev, [name]: value }));
     }
-  };
-
-  const handleBlockToggle = () => {
-    setFormData((prevData) => ({
-      ...prevData,
-      isBlocked: !prevData.isBlocked,
-    }));
-  };
-
-  const handleCancel = () => {
-    navigate(-1); // Navigates back to the previous page
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitting(true);
     const token = Cookies.get("adminAccessToken");
-
     try {
       await axios.put(
         `${BASE_URL}/api/users/update/${formData._id}`,
         formData,
-        { headers: { Authorization: `Bearer ${token}` } }
+        {
+          headers: { Authorization: `Bearer ${token}` },
+        },
       );
-      alert("User updated successfully");
-      navigate("/admin/users");
-    } catch (error) {
-      console.error("Error updating user:", error);
-      alert("Error updating user");
+      toast.success("User updated successfully!");
+      setTimeout(() => navigate("/admin/users"), 1500);
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Error updating user.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
+  if (loading)
+    return (
+      <AdminComponent>
+        <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm">
+          <div className="text-center">
+            <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
+              <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+            </div>
+            <p className="text-gray-600 font-medium">Loading user data...</p>
+          </div>
+        </div>
+      </AdminComponent>
+    );
+
   return (
     <AdminComponent>
-      <div className="max-w-2xl mx-auto p-4">
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 px-6 py-8 border border-gray-300 rounded bg-white shadow-lg"
-        >
-          <h2 className="text-2xl font-bold mb-4">Update User</h2>
-
-          {/* Name Fields */}
-          <div className="flex space-x-4">
-            <div className="w-1/2">
-              <label className="block text-sm font-medium mb-2">
-                First Name:
-              </label>
-              <input
-                type="text"
-                name="firstName"
-                value={formData.firstName}
-                onChange={handleInputChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-                required
-              />
-            </div>
-            <div className="w-1/2">
-              <label className="block text-sm font-medium mb-2">
-                Last Name:
-              </label>
-              <input
-                type="text"
-                name="lastName"
-                value={formData.lastName}
-                onChange={handleInputChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-                required
-              />
-            </div>
-          </div>
-
-          {/* Email Field */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Email:</label>
-            <input
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              required
-            />
-          </div>
-
-          {/* Mobile Field */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Mobile:</label>
-            <input
-              type="text"
-              name="mobile"
-              value={formData.mobile}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-            />
-          </div>
-
-          {/* Country Code */}
-          <div>
-            <label className="block text-sm font-medium mb-2">
-              Country Code:
-            </label>
-            <input
-              type="text"
-              name="countryCode"
-              value={formData.countryCode}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-            />
-          </div>
-
-          {/* Company */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Company:</label>
-            <input
-              type="text"
-              name="company"
-              value={formData.company}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-            />
-          </div>
-
-          {/* Plan Selection */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Plan:</label>
-            {loading && <p className="text-gray-500">Loading plans...</p>}
-            {error && <div className="text-red-500">{error}</div>}
-            {!loading && !error && (
-              <select
-                name="selectedPlan"
-                value={formData.selectedPlan}
-                onChange={handlePlanChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-              >
-                {plans.map((plan) => (
-                  <option key={plan._id} value={plan.name}>
-                    {plan.name}
-                  </option>
-                ))}
-
-                <option key="custom" value='custom'>
-                    Custom
-                  </option>
-
-              </select>
-            )}
-            
-          </div>
-
-          {/* Credit Fields */}
-          <div>
-            <h3 className="text-lg font-semibold mb-2">Credits</h3>
-            {Object.keys(formData.credits).map((creditType) => (
-              <div key={creditType} className="space-y-2">
-                <label className="block text-sm font-medium">
-                  {creditType} Credits:
-                </label>
-                <div className="flex space-x-4">
-                  <input
-                    type="number"
-                    name={`credits.${creditType}.current`}
-                    value={formData.credits[creditType]?.current || 0}
-                    onChange={handleInputChange}
-                    className="w-full p-2 border border-gray-300 rounded-md"
-                    required
-                  />
-                  <input
-                    type="number"
-                    name={`credits.${creditType}.max`}
-                    value={formData.credits[creditType]?.max || 0}
-                    onChange={handleInputChange}
-                    className="w-full p-2 border border-gray-300 rounded-md"
-                    required
-                  />
-                </div>
-              </div>
-            ))}
-          </div>
-
-          {/* Block/Unblock Button */}
+      <div className="max-w-4xl mx-auto p-4 md:p-6">
+        {/* Header */}
+        <div className="flex items-center justify-between mb-8">
           <div>
             <button
-              type="button"
-              onClick={handleBlockToggle}
-              className={`w-full p-2 text-white ${
-                formData.isBlocked ? "bg-red-500" : "bg-green-500"
-              } rounded-md`}
+              onClick={() => navigate(-1)}
+              className="flex items-center gap-1 text-sm text-sky-600 font-medium hover:underline mb-2"
             >
-              {formData.isBlocked ? "Unblock User" : "Block User"}
+              <RiArrowLeftLine /> Back to Users
             </button>
+            <h1 className="text-2xl font-bold text-gray-800 tracking-tight flex items-center gap-2">
+              <RiUserSharedLine className="text-sky-500" /> Update User Profile
+            </h1>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Account Information Section */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
+              <RiShieldUserLine className="text-gray-400" />
+              <h2 className="font-semibold text-gray-700">
+                Account Information
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <InputWrapper label="First Name">
+                <input
+                  type="text"
+                  name="firstName"
+                  required
+                  value={formData.firstName}
+                  onChange={handleInputChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+
+              <InputWrapper label="Last Name">
+                <input
+                  type="text"
+                  name="lastName"
+                  required
+                  value={formData.lastName}
+                  onChange={handleInputChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+
+              <InputWrapper label="Email Address">
+                <input
+                  type="email"
+                  name="email"
+                  required
+                  value={formData.email}
+                  onChange={handleInputChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+
+              <InputWrapper label="Update Password">
+                <input
+                  type="password"
+                  name="password"
+                  placeholder="Leave blank to keep current"
+                  value={formData.password}
+                  onChange={handleInputChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+            </div>
           </div>
 
-          {/* Role and Password */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Role:</label>
-            <select
-              name="role"
-              value={formData.role}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              required
+          {/* Subscription & Credits Section */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
+              <RiSettings4Line className="text-gray-400" />
+              <h2 className="font-semibold text-gray-700">
+                Subscription & Credits
+              </h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5 mb-8">
+              <InputWrapper label="Subscription Plan">
+                <select
+                  name="selectedPlan"
+                  value={formData.selectedPlan}
+                  onChange={handlePlanChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                >
+                  <option value="">Select Plan</option>
+                  {plans.map((p) => (
+                    <option key={p._id} value={p.name}>
+                      {p.name}
+                    </option>
+                  ))}
+                  <option value="custom">Custom Allocation</option>
+                </select>
+              </InputWrapper>
+
+              <InputWrapper label="Account Role">
+                <select
+                  name="role"
+                  value={formData.role}
+                  onChange={handleInputChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                >
+                  <option value="user">User</option>
+                  <option value="admin">Admin</option>
+                </select>
+              </InputWrapper>
+
+              <InputWrapper label="Account Status">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData((p) => ({ ...p, isBlocked: !p.isBlocked }))
+                  }
+                  className={`py-2 px-4 rounded-lg font-medium border transition-all ${
+                    formData.isBlocked
+                      ? "bg-red-50 border-red-200 text-red-600 hover:bg-red-100"
+                      : "bg-green-50 border-green-200 text-green-600 hover:bg-green-100"
+                  }`}
+                >
+                  {formData.isBlocked ? "Blocked / Inactive" : "Active"}
+                </button>
+              </InputWrapper>
+            </div>
+
+            {/* Nested Credits Grid */}
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 bg-gray-50/50 p-6 rounded-xl border border-gray-100">
+              {Object.keys(formData.credits).map((type) => (
+                <div key={type} className="grid grid-cols-2 gap-4">
+                  <InputWrapper
+                    label={`${type.replace("Credits", "")} Current`}
+                  >
+                    <input
+                      type="number"
+                      name={`credits.${type}.current`}
+                      value={formData.credits[type].current}
+                      onChange={handleInputChange}
+                      className="px-4 py-1.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-sky-500/20 outline-none"
+                    />
+                  </InputWrapper>
+                  <InputWrapper label={`${type.replace("Credits", "")} Max`}>
+                    <input
+                      type="number"
+                      name={`credits.${type}.max`}
+                      value={formData.credits[type].max}
+                      onChange={handleInputChange}
+                      className="px-4 py-1.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-sky-500/20 outline-none"
+                    />
+                  </InputWrapper>
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Professional Details Section */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
+              <RiBuildingLine className="text-gray-400" />
+              <h2 className="font-semibold text-gray-700">
+                Professional Details
+              </h2>
+            </div>
+            <div className="grid grid-cols-1 md:grid-cols-3 gap-5">
+              <InputWrapper label="Company">
+                <input
+                  type="text"
+                  name="company"
+                  value={formData.company}
+                  onChange={handleInputChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-sky-500/20"
+                />
+              </InputWrapper>
+              <InputWrapper label="Mobile">
+                <input
+                  type="text"
+                  name="mobile"
+                  value={formData.mobile}
+                  onChange={handleInputChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-sky-500/20"
+                />
+              </InputWrapper>
+              <InputWrapper label="Country Code">
+                <input
+                  type="text"
+                  name="countryCode"
+                  value={formData.countryCode}
+                  onChange={handleInputChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-sky-500/20"
+                />
+              </InputWrapper>
+            </div>
+          </div>
+
+          {/* Form Actions */}
+          <div className="flex items-center justify-end gap-4 pt-4">
+            <button
+              type="button"
+              onClick={() => navigate(-1)}
+              disabled={submitting}
+              className="px-6 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50"
             >
-              <option value="admin">Admin</option>
-              <option value="user">User</option>
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-2">Password:</label>
-            <input
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              placeholder="Enter New password"
-            />
-            <small className="text-gray-500">
-              Leave blank to keep the current password.
-            </small>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex">
+              Discard Changes
+            </button>
             <button
               type="submit"
-              className="bg-blue-500 text-white px-4 py-1.5 rounded-sm"
+              disabled={submitting}
+              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md shadow-sky-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
-              Update User
-            </button>
-            <button
-              type="button"
-              onClick={handleCancel}
-              className="bg-gray-500 text-white px-4 py-1.5 rounded-sm ml-3"
-            >
-              Cancel
+              {submitting ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-sky-200 rounded-full animate-spin"></div>
+                  <span>Saving...</span>
+                </>
+              ) : (
+                "Save Changes"
+              )}
             </button>
           </div>
         </form>

@@ -1,10 +1,10 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import AdminComponent from "../AdminComponent";
 import { toast } from "react-toastify";
 import API_CONFIG from "../../../utils/apiConstant";
-import { FiEdit, FiTrash2 } from "react-icons/fi";
+import { FiEdit } from "react-icons/fi";
 import CheckoutUpdateModal from "./CheckoutUpdateModal";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
@@ -32,8 +32,6 @@ export default function LayoutSettings() {
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMethod, setEditingMethod] = useState(null);
-  
-  const menuRef = useRef(null);
 
   const fetchCurrentOrder = async () => {
     setLoading(true);
@@ -86,37 +84,6 @@ export default function LayoutSettings() {
     setDraggedIdx(null);
   };
 
-  // ✅ DELETE payment method
-  const handleDelete = async (methodTitle) => {
-    if (!window.confirm(`Delete "${methodTitle}"?`)) return;
-
-    const token = Cookies.get("adminAccessToken");
-    if (!token) {
-      toast.error("No admin session found");
-      return;
-    }
-
-    try {
-      // Remove from the order array
-      const updatedMethods = order.filter((m) => m.title !== methodTitle);
-      setOrder(updatedMethods);
-      setOpenMenuIdx(null);
-
-      // Save updated methods to database
-      const payload = { paymentMethods: updatedMethods };
-      await axios.put(`${BASE_URL}/api/admin/settings`, payload, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      toast.success(`"${methodTitle}" deleted successfully`);
-    } catch (err) {
-      console.error("Failed to delete method:", err);
-      toast.error("Could not delete payment method");
-      // Revert on error
-      fetchCurrentOrder();
-    }
-  };
-
   // ✅ OPEN UPDATE MODAL
   const handleOpenUpdate = (method) => {
     setEditingMethod(method);
@@ -160,7 +127,11 @@ export default function LayoutSettings() {
   // ✅ CLOSE MENU WHEN CLICKING OUTSIDE
   useEffect(() => {
     const handleClickOutside = (e) => {
-      if (menuRef.current && !menuRef.current.contains(e.target)) {
+      // Check if click is on a menu button or within any menu dropdown
+      const isMenuButton = e.target.closest('button[title="Update or delete"]');
+      const isMenuDropdown = e.target.closest('[class*="absolute"][class*="right-0"]');
+      
+      if (!isMenuButton && !isMenuDropdown) {
         setOpenMenuIdx(null);
       }
     };
@@ -246,7 +217,7 @@ export default function LayoutSettings() {
               </p>
 
               {/* drag hint + actions menu */}
-              <div className="ml-auto relative" ref={menuRef}>
+              <div className="ml-auto relative">
                 <button
                   onClick={() =>
                     setOpenMenuIdx(openMenuIdx === idx ? null : idx)
@@ -262,17 +233,10 @@ export default function LayoutSettings() {
                   <div className="absolute right-0 top-10 bg-white border border-gray-200 rounded-lg shadow-lg z-10 min-w-max">
                     <button
                       onClick={() => handleOpenUpdate(method)}
-                      className="flex items-center gap-2 w-full px-4 py-2 hover:bg-blue-50 text-blue-600 text-sm border-b border-gray-100"
+                      className="flex items-center gap-2 w-full px-4 py-2 hover:bg-blue-50 text-blue-600 text-sm rounded-lg"
                     >
                       <FiEdit size={16} />
                       Update
-                    </button>
-                    <button
-                      onClick={() => handleDelete(method.title)}
-                      className="flex items-center gap-2 w-full px-4 py-2 hover:bg-red-50 text-red-600 text-sm"
-                    >
-                      <FiTrash2 size={16} />
-                      Delete
                     </button>
                   </div>
                 )}
@@ -287,7 +251,7 @@ export default function LayoutSettings() {
             className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:opacity-90 transition font-semibold"
             onClick={handleSave}
           >
-            💾 Save order
+            Save order
           </button>
         </div>
 
