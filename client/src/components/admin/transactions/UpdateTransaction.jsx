@@ -2,17 +2,35 @@ import { useEffect, useState } from "react";
 import { useLocation, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
+import { toast } from "react-toastify";
+import {
+  RiShieldCheckLine,
+  RiArrowLeftLine,
+  RiInformationLine,
+  RiStackLine,
+  RiMoneyDollarCircleLine,
+} from "react-icons/ri";
 import AdminComponent from "../AdminComponent";
 import API_CONFIG from "../../../utils/apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
+const InputWrapper = ({ label, children }) => (
+  <div className="flex flex-col gap-1.5">
+    <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+      {label}
+    </label>
+    {children}
+  </div>
+);
+
 export default function UpdateTransaction() {
   const { transactionId } = useParams();
   const location = useLocation();
   const navigate = useNavigate();
-  const transaction = location.state?.transaction || {};  // Assuming transaction data is passed through state
+  const transaction = location.state?.transaction || {};
   const [loading, setLoading] = useState(true);
+  const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [plans, setPlans] = useState([]);
 
@@ -21,7 +39,7 @@ export default function UpdateTransaction() {
     status: transaction.status || "",
     totalAmount: transaction.totalAmount || 0,
     items: transaction.items || [],
-    paymentGateway: transaction.paymentGateway || { name: "" },  // Store the entire object
+    paymentGateway: transaction.paymentGateway || { name: "" },
     createdAt: transaction.createdAt || "",
     updatedAt: transaction.updatedAt || "",
   });
@@ -30,7 +48,7 @@ export default function UpdateTransaction() {
     const token = Cookies.get("adminAccessToken");
 
     if (!token) {
-      setError("No token found, please log in.");
+      setError("Session expired. Please log in.");
       setLoading(false);
       return;
     }
@@ -40,13 +58,12 @@ export default function UpdateTransaction() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      setPlans(response.data.plans);
+      setPlans(response.data.plans || []);
+      setError("");
     } catch (err) {
-      setError(
-        err?.response?.data?.message ||
-          err?.message ||
-          "An error occurred while fetching plan data."
-      );
+      const errorMsg = err?.response?.data?.message || err?.message || "An error occurred while fetching plan data.";
+      setError(errorMsg);
+      toast.error(errorMsg);
     } finally {
       setLoading(false);
     }
@@ -113,6 +130,7 @@ export default function UpdateTransaction() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitting(true);
     const token = Cookies.get("adminAccessToken");
 
     try {
@@ -121,164 +139,234 @@ export default function UpdateTransaction() {
         formData,
         { headers: { Authorization: `Bearer ${token}` } }
       );
-      alert("Transaction updated successfully");
-      navigate("/admin/transactions");
+      toast.success("Transaction updated successfully!");
+      setTimeout(() => navigate("/admin/transactions"), 1500);
     } catch (error) {
       console.error("Error updating transaction:", error);
-      alert("Error updating transaction");
+      toast.error(error?.response?.data?.message || "Error updating transaction.");
+    } finally {
+      setSubmitting(false);
     }
   };
 
+  if (loading) {
+    return (
+      <AdminComponent>
+        <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-40">
+          <div className="text-center">
+            <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
+              <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+            </div>
+            <p className="text-gray-600 font-medium">Loading data...</p>
+          </div>
+        </div>
+      </AdminComponent>
+    );
+  }
+
   return (
     <AdminComponent>
-      <div className="max-w-2xl mx-auto p-4">
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 px-6 py-8 border border-gray-300 rounded bg-white shadow-lg"
-        >
-          <h2 className="text-2xl font-bold mb-4">Update Transaction</h2>
-
-          {/* Type Field */}
+      <div className="max-w-4xl mx-auto p-4 md:p-6">
+        <div className="flex items-center justify-between mb-8">
           <div>
-            <label className="block text-sm font-medium mb-2">Transaction Type:</label>
-            <input
-              type="text"
-              name="type"
-              value={formData.type}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              required
-            />
-          </div>
-
-          {/* Status Field */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Status:</label>
-            <select
-              name="status"
-              value={formData.status}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-            >
-              <option value="PENDING">Pending</option>
-              <option value="COMPLETED">Completed</option>
-              <option value="CANCELLED">Cancelled</option>
-            </select>
-          </div>
-
-          {/* Total Amount Field */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Total Amount:</label>
-            <input
-              type="number"
-              name="totalAmount"
-              value={formData.totalAmount}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              required
-            />
-          </div>
-
-          {/* Items (Plan or Credit) */}
-          <div>
-            <h3 className="text-lg font-semibold mb-2">Items</h3>
-            {formData.items.map((item, index) => (
-              <div key={index} className="space-y-2">
-                <label className="block text-sm font-medium mb-2">
-                  Item {index + 1}:
-                </label>
-
-                {/* Plan Details */}
-                {item.plan && (
-                  <div className="space-y-2">
-                    <input
-                      type="text"
-                      name={`items.${index}.plan.name`}
-                      value={item.plan.name}
-                      onChange={handleInputChange}
-                      className="w-full p-2 border border-gray-300 rounded-md"
-                    />
-                    <input
-                      type="number"
-                      name={`items.${index}.plan.price`}
-                      value={item.plan.price}
-                      onChange={handleInputChange}
-                      className="w-full p-2 border border-gray-300 rounded-md"
-                    />
-                    <input
-                      type="text"
-                      name={`items.${index}.plan.billingCycle`}
-                      value={item.plan.billingCycle}
-                      onChange={handleInputChange}
-                      className="w-full p-2 border border-gray-300 rounded-md"
-                    />
-                    <input
-                      type="number"
-                      name={`items.${index}.plan.quantity`}
-                      value={item.plan.quantity}
-                      onChange={handleInputChange}
-                      className="w-full p-2 border border-gray-300 rounded-md"
-                    />
-                  </div>
-                )}
-
-                {/* Credit Details */}
-                {item.credit && (
-                  <div className="space-y-2">
-                    <input
-                      type="text"
-                      name={`items.${index}.credit.name`}
-                      value={item.credit.name}
-                      onChange={handleInputChange}
-                      className="w-full p-2 border border-gray-300 rounded-md"
-                    />
-                    <input
-                      type="number"
-                      name={`items.${index}.credit.quantity`}
-                      value={item.credit.quantity}
-                      onChange={handleInputChange}
-                      className="w-full p-2 border border-gray-300 rounded-md"
-                    />
-                    <input
-                      type="number"
-                      name={`items.${index}.credit.packagePrice`}
-                      value={item.credit.packagePrice}
-                      onChange={handleInputChange}
-                      className="w-full p-2 border border-gray-300 rounded-md"
-                    />
-                  </div>
-                )}
-              </div>
-            ))}
-          </div>
-
-          {/* Payment Gateway */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Payment Gateway:</label>
-            <input
-              type="text"
-              name="paymentGateway.name"
-              value={formData.paymentGateway.name}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              required
-            />
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex">
             <button
-              type="submit"
-              className="bg-blue-500 text-white px-4 py-1.5 rounded-sm"
+              onClick={() => navigate(-1)}
+              className="flex items-center gap-1 text-sm text-sky-600 font-medium hover:underline mb-2"
             >
-              Update Transaction
+              <RiArrowLeftLine /> Back to Transactions
             </button>
+            <h1 className="text-2xl font-bold text-gray-800 tracking-tight flex items-center gap-2">
+              <RiShieldCheckLine className="text-sky-500" /> Update Transaction
+            </h1>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Basic Information */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
+              <RiInformationLine className="text-gray-400" />
+              <h2 className="font-semibold text-gray-700">Basic Information</h2>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <InputWrapper label="Transaction Type">
+                <select
+                  name="type"
+                  value={formData.type}
+                  onChange={handleInputChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all bg-white cursor-pointer"
+                >
+                  <option value="PLAN & CREDIT PURCHASE">Plan & Credit Purchase</option>
+                  <option value="REFUND">Refund</option>
+                  <option value="CHARGE">Charge</option>
+                </select>
+              </InputWrapper>
+              <InputWrapper label="Status">
+                <select
+                  name="status"
+                  value={formData.status}
+                  onChange={handleInputChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all bg-white cursor-pointer"
+                >
+                  <option value="PENDING">Pending</option>
+                  <option value="COMPLETED">Completed</option>
+                  <option value="CANCELLED">Cancelled</option>
+                </select>
+              </InputWrapper>
+            </div>
+          </div>
+
+          {/* Items Configuration */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
+              <RiStackLine className="text-gray-400" />
+              <h2 className="font-semibold text-gray-700">Items Configuration</h2>
+            </div>
+
+            <div className="space-y-6">
+              {formData.items.map((item, index) => (
+                <div key={index} className="bg-gray-50 rounded-lg p-5 border border-gray-100">
+                  <h3 className="font-medium text-gray-700 mb-4">Item {index + 1}</h3>
+
+                  {item.plan && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <InputWrapper label="Plan Name">
+                        <input
+                          type="text"
+                          name={`items.${index}.plan.name`}
+                          value={item.plan.name}
+                          onChange={handleInputChange}
+                          className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                        />
+                      </InputWrapper>
+                      <InputWrapper label="Plan Price">
+                        <input
+                          type="number"
+                          name={`items.${index}.plan.price`}
+                          value={item.plan.price}
+                          onChange={handleInputChange}
+                          step="0.01"
+                          className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                        />
+                      </InputWrapper>
+                      <InputWrapper label="Billing Cycle">
+                        <input
+                          type="text"
+                          name={`items.${index}.plan.billingCycle`}
+                          value={item.plan.billingCycle}
+                          onChange={handleInputChange}
+                          className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                        />
+                      </InputWrapper>
+                      <InputWrapper label="Quantity">
+                        <input
+                          type="number"
+                          name={`items.${index}.plan.quantity`}
+                          value={item.plan.quantity}
+                          onChange={handleInputChange}
+                          min="1"
+                          className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                        />
+                      </InputWrapper>
+                    </div>
+                  )}
+
+                  {item.credit && (
+                    <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+                      <InputWrapper label="Credit Name">
+                        <input
+                          type="text"
+                          name={`items.${index}.credit.name`}
+                          value={item.credit.name}
+                          onChange={handleInputChange}
+                          className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                        />
+                      </InputWrapper>
+                      <InputWrapper label="Quantity">
+                        <input
+                          type="number"
+                          name={`items.${index}.credit.quantity`}
+                          value={item.credit.quantity}
+                          onChange={handleInputChange}
+                          min="0"
+                          className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                        />
+                      </InputWrapper>
+                      <InputWrapper label="Package Price">
+                        <input
+                          type="number"
+                          name={`items.${index}.credit.packagePrice`}
+                          value={item.credit.packagePrice}
+                          onChange={handleInputChange}
+                          step="0.01"
+                          min="0"
+                          className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                        />
+                      </InputWrapper>
+                    </div>
+                  )}
+                </div>
+              ))}
+            </div>
+          </div>
+
+          {/* Payment Details */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
+              <RiMoneyDollarCircleLine className="text-gray-400" />
+              <h2 className="font-semibold text-gray-700">Payment Details</h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <InputWrapper label="Total Amount">
+                <div className="flex items-center">
+                  <span className="text-gray-500 mr-2">$</span>
+                  <input
+                    type="number"
+                    name="totalAmount"
+                    value={formData.totalAmount}
+                    onChange={handleInputChange}
+                    step="0.01"
+                    min="0"
+                    className="flex-1 px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  />
+                </div>
+              </InputWrapper>
+              <InputWrapper label="Payment Gateway">
+                <input
+                  type="text"
+                  name="paymentGateway.name"
+                  value={formData.paymentGateway.name}
+                  onChange={handleInputChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+            </div>
+          </div>
+
+          <div className="flex items-center justify-end gap-4 pt-4">
             <button
               type="button"
               onClick={() => navigate(-1)}
-              className="bg-gray-500 text-white px-4 py-1.5 rounded-sm ml-3"
+              disabled={submitting}
+              className="px-6 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50"
             >
               Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md shadow-sky-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {submitting ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-sky-200 rounded-full animate-spin"></div>
+                  <span>Updating...</span>
+                </>
+              ) : (
+                "Update Transaction"
+              )}
             </button>
           </div>
         </form>

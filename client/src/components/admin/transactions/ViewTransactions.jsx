@@ -1,11 +1,13 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
+import { toast } from "react-toastify";
+import { RiSearchLine, RiAddLine, RiArrowLeftLine } from "react-icons/ri";
 import { HiDotsVertical } from "react-icons/hi";
+import { TbPlayerTrackPrevFilled, TbPlayerTrackNextFilled } from "react-icons/tb";
 import { Link, useNavigate } from "react-router-dom";
 import AdminComponent from "../AdminComponent";
-import { TbPlayerTrackPrevFilled } from "react-icons/tb";
-import { TbPlayerTrackNextFilled } from "react-icons/tb";
+import EmptyState from "../EmptyState";
 import API_CONFIG from "../../../utils/apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
@@ -23,34 +25,36 @@ export default function ViewTransactions() {
   const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
 
-  const fetchTransactionData = async (page = currentPage, limit = limit2) => {
+  const fetchTransactionData = useCallback(async (page = 1, query = "") => {
+    setLoading(true);
     const token = Cookies.get("adminAccessToken");
     if (!token) {
-      setError("No token found, please log in.");
+      setError("Session expired. Please log in.");
       setLoading(false);
       return;
     }
 
     try {
       const response = await axios.get(`${BASE_URL}/api/transactions/`, {
-        params: { page, limit },
+        params: { page, searchQuery: query },
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      setTransactions(response.data.transactions);
-      setTotalCount(response.data.totalCount);
-      setTotalPages(response.data.totalPages);
+      setTransactions(response.data.transactions || []);
+      setTotalCount(response.data.totalCount || 0);
+      setTotalPages(response.data.totalPages || 1);
+      setError("");
     } catch (err) {
       console.error("Error fetching transaction data:", err);
       setError(
         err?.response?.data?.message ||
           err?.message ||
-          "An error occurred while fetching transaction data.",
+          "An error occurred while fetching transaction data."
       );
     } finally {
       setLoading(false);
     }
-  };
+  }, []);
 
   const handleNavigateToUpdate = (transaction, e) => {
     e.stopPropagation();
@@ -96,7 +100,7 @@ export default function ViewTransactions() {
     };
   }, []);
 
-  const handleSearch = async (searchQuery, page = 1, limit = 10) => {
+  const handleSearch = async (searchQuery) => {
     if (!searchQuery.trim()) {
       fetchTransactionData();
       return;
@@ -107,166 +111,153 @@ export default function ViewTransactions() {
       const token = Cookies.get("adminAccessToken");
 
       const response = await axios.get(
-        `${BASE_URL}/api/transactions/find/search?searchQuery=${encodeURIComponent(searchQuery)}&page=${page}&limit=${limit}`,
+        `${BASE_URL}/api/transactions/find/search?searchQuery=${encodeURIComponent(searchQuery)}`,
         {
           headers: { Authorization: `Bearer ${token}` },
         },
       );
 
-      setTransactions(response.data.transactions); // Update transactions with search results
-      setTotalCount(response.data.totalCount); // Update total count for pagination
-      setTotalPages(response.data.totalPages); // Update total pages
-      setCurrentPage(response.data.currentPage); // Update current page
-      setError(""); // Clear previous errors
+      setTransactions(response.data.transactions);
+      setTotalCount(response.data.totalCount);
+      setTotalPages(response.data.totalPages);
+      setError("");
     } catch (err) {
       console.error("Error searching transactions:", err);
       setError(
         err.response?.data?.message ||
           "An error occurred while searching for transactions.",
       );
-      fetchTransactionData(); // Fallback to fetching all transactions
+      fetchTransactionData();
     } finally {
       setLoading(false);
     }
   };
 
   const handleSearchChange = (event) => {
-    const query = event.target.value;
-    setSearchTerm(query);
-    handleSearch(query); // Perform search as the user types
+    setSearchTerm(event.target.value);
+    setCurrentPage(1);
   };
 
   useEffect(() => {
-    // Fetch data when the component is first mounted and whenever currentPage changes
-    fetchTransactionData(currentPage, limit2, searchTerm);
-  }, [currentPage]);
+    fetchTransactionData(currentPage, searchTerm);
+  }, [fetchTransactionData, currentPage, searchTerm]);
 
   const handleRowClick = (transaction) => {
     setSelectedTransaction(transaction);
   };
 
-  const handleDelete = async (e, id) => {
+  const handleDelete = (e, id) => {
     e.stopPropagation();
-
-    const token = Cookies.get("adminAccessToken");
-
-    try {
-      // Send DELETE request to the backend to delete the transaction
-      await axios.delete(`${BASE_URL}/api/transactions/delete/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      alert("Transaction deleted successfully");
-      fetchTransactionData();
-    } catch (error) {
-      console.error("Error deleting transaction:", error);
-      alert("Error deleting transaction");
-    }
+    toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Delete this transaction?
+        </p>
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss()}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={async () => {
+              toast.dismiss();
+              const token = Cookies.get("adminAccessToken");
+              try {
+                await axios.delete(`${BASE_URL}/api/transactions/delete/${id}`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                toast.success("Transaction deleted successfully!");
+                setActiveId(null);
+                fetchTransactionData(currentPage, searchTerm);
+              } catch (err) {
+                toast.error(err?.response?.data?.message || "Delete failed.");
+              }
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, icon: false }
+    );
   };
 
   return (
     <AdminComponent>
-      <div className="flex mb-5">
-        <Link
-          to="/admin/transactions"
-          className="bg-sky-500 text-white rounded-sm text-sm py-1.5 px-3"
-        >
-          View Transactions
-        </Link>
-        <Link
-          to="/admin/transactions/add"
-          className="bg-sky-500 text-white rounded-sm text-sm py-1.5 px-3 ml-2"
-        >
-          Add Transaction
-        </Link>
-        <input
-          type="text"
-          className="border px-4 py-[4px] text-sm ml-3"
-          placeholder="Search here"
-          value={searchTerm}
-          onChange={handleSearchChange}
-        />
-      </div>
-      {loading && <p className="text-gray-500">Loading transaction data...</p>}
-      {error && <div className="text-red-500">{error}</div>}
-      {!loading && !error && (
-        <>
-          {!selectedTransaction ? (
-            <div className="overflow-x-auto w-full rounded-sm border">
-              <table className="min-w-full bg-white dark:bg-transparent dark:border-white text-sm rounded-sm">
+      <div className="max-w-7xl mx-auto p-4 md:p-6">
+        {/* Loading Overlay */}
+        {loading && (
+          <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-40">
+            <div className="text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
+                <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+              </div>
+              <p className="text-gray-600 font-medium">Loading transactions...</p>
+            </div>
+          </div>
+        )}
+
+        {/* Header Area */}
+        {!selectedTransaction && transactions.length > 0 && (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-800 tracking-tight">Transactions</h1>
+            <p className="text-sm text-gray-500">Track all payment transactions and order history</p>
+          </div>
+
+          <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
+            <div className="flex-1 md:flex-none relative">
+              <RiSearchLine className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
+              <input
+                type="text"
+                placeholder="Search transactions..."
+                value={searchTerm}
+                onChange={handleSearchChange}
+                className="w-full md:w-64 pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none text-sm"
+              />
+            </div>
+            <Link to="/admin/transactions/add" className="flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-sm whitespace-nowrap">
+              <RiAddLine size={18} /> Add Transaction
+            </Link>
+          </div>
+        </div>
+        )}
+
+        {!selectedTransaction ? (
+          transactions.length > 0 ? (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            {/* Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-sky-500 dark:bg-gray-600 text-xs text-white">
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">
-                      User
-                    </th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">
-                      Type
-                    </th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">
-                      Status
-                    </th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">
-                      Total Amount
-                    </th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">
-                      Payment Gateway
-                    </th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold"></th>
+                  <tr className="bg-gray-50/50 border-b border-gray-100">
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">User</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Type</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Amount</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Gateway</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-gray-50">
                   {transactions.map((transaction) => (
-                    <tr
-                      key={transaction._id}
-                      className="hover:bg-gray-50 dark:hover:bg-gray-800"
-                      onClick={() => handleRowClick(transaction)}
-                    >
-                      <td className="py-2 px-4 border-b">
-                        {transaction.userId
-                          ? `${transaction.userId.firstName} ${transaction.userId.lastName}`
-                          : "Unknown User"}
-                      </td>
-                      <td className="py-2 px-4 border-b cursor-pointer">
-                        {transaction.type}
-                      </td>
-                      <td className="py-2 px-4 border-b cursor-pointer">
-                        {transaction.status}
-                      </td>
-                      <td className="py-2 px-4 border-b cursor-pointer">
-                        ${transaction.totalAmount}
-                      </td>
-                      <td className="py-2 px-4 border-b cursor-pointer">
-                        {transaction.paymentGateway.name}
-                      </td>
-                      <td className="py-2 px-4 border-b cursor-pointer">
-                        <div
-                          className="relative cursor-pointer flex"
-                          onClick={(event) =>
-                            toggleDropdown(transaction._id, event)
-                          }
-                        >
-                          <HiDotsVertical />
-                        </div>
-
+                    <tr key={transaction._id} onClick={() => setSelectedTransaction(transaction)} className="hover:bg-sky-50/30 transition-colors cursor-pointer">
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">{transaction.userId ? `${transaction.userId.firstName} ${transaction.userId.lastName}` : "Unknown User"}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600">{transaction.type}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600">{transaction.status}</td>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900">${transaction.totalAmount}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600">{transaction.paymentGateway.name}</td>
+                      <td className="px-6 py-4 text-right relative">
+                        <button onClick={(e) => { e.stopPropagation(); setActiveId(activeId === transaction._id ? null : transaction._id); }} className="p-2 hover:bg-white rounded-full transition-colors">
+                          <HiDotsVertical className="text-gray-400" />
+                        </button>
                         {activeId === transaction._id && (
-                          <div
-                            className="action-div border font-semibold absolute shadow-md right-10 bg-gray-50 z-20 mt-1"
-                            ref={dropdownRef}
-                          >
-                            <div
-                              className="text-green-700 py-1.5 px-6 hover:bg-gray-100 cursor-pointer"
-                              onClick={(e) =>
-                                handleNavigateToUpdate(transaction, e)
-                              }
-                            >
-                              Update
-                            </div>
-                            <div
-                              className="text-red-700 py-1.5 px-6 hover:bg-gray-100 cursor-pointer"
-                              onClick={(e) => handleDelete(e, transaction._id)}
-                            >
-                              Delete
-                            </div>
+                          <div ref={dropdownRef} className="absolute right-6 top-10 w-32 bg-white border shadow-xl rounded-lg z-30 py-1">
+                            <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/update-transaction/${transaction._id}`, { state: { transaction } }); }} className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-sky-50">Update</button>
+                            <button onClick={(e) => handleDelete(e, transaction._id)} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Delete</button>
                           </div>
                         )}
                       </td>
@@ -274,112 +265,99 @@ export default function ViewTransactions() {
                   ))}
                 </tbody>
               </table>
+            </div>
 
-              <div className="pagination-controls mt-4 w-full flex justify-center items-center ">
-                <button
-                  onClick={handlePreviousPage}
-                  disabled={currentPage === 1}
-                  className="bg-gray-50 px-3 py-1.5 rounded-sm mr-2 shadow-md text-gray-800 border text-sm"
-                >
-                  <TbPlayerTrackPrevFilled />
-                </button>
-
-                <input
-                  type="number"
-                  value={currentPage}
-                  onChange={(e) => handleJumpToPage(Number(e.target.value))}
-                  className="border px-2 py-[3px] w-12 text-sm"
-                  min="1"
-                  max={totalPages}
-                />
-
-                <button
-                  onClick={handleNextPage}
-                  disabled={currentPage === totalPages}
-                  className="bg-gray-50 px-3 py-1.5 rounded-sm ml-2 shadow-md text-gray-800 border text-sm"
-                >
-                  <TbPlayerTrackNextFilled />
-                </button>
+            {/* Pagination Controls */}
+            <div className="px-6 py-4 bg-gray-50/50 flex items-center justify-between border-t">
+              <span className="text-xs text-gray-500">Page {currentPage} of {totalPages}</span>
+              <div className="flex gap-2">
+                <button onClick={handlePreviousPage} disabled={currentPage === 1} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackPrevFilled size={12} /></button>
+                <button onClick={handleNextPage} disabled={currentPage === totalPages} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackNextFilled size={12} /></button>
               </div>
             </div>
+          </div>
           ) : (
-            <div className="mt-4 p-4 border rounded bg-gray-50 dark:bg-gray-800">
-              <button
-                className="mb-4 py-1 px-3 bg-sky-500 text-sm text-white rounded-sm hover:bg-blue-600"
-                onClick={() => setSelectedTransaction(null)}
-              >
-                Back to List
+            <EmptyState
+              icon={RiAddLine}
+              title="No Transactions Found"
+              subtitle="Transactions will appear here as users complete purchases or payments."
+              actionLabel="Add Transaction"
+              actionPath="/admin/transactions/add"
+              iconColor="text-indigo-300"
+              size="sm"
+            />
+          )
+        ) : (
+          /* Detailed Transaction View */
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="p-6 border-b flex items-center justify-between bg-gray-50/50">
+              <button onClick={() => setSelectedTransaction(null)} className="flex items-center gap-2 text-gray-500 hover:text-sky-600 transition-colors text-sm font-medium">
+                <RiArrowLeftLine /> Back to Transactions
               </button>
-              <h2 className="text-lg font-semibold mb-2">
-                Detailed Information for Transaction ID:{" "}
-                {selectedTransaction._id}
-              </h2>
-              <p>
-                <strong>User:</strong>{" "}
-                {selectedTransaction.userId
-                  ? `${selectedTransaction.userId.firstName} ${selectedTransaction.userId.lastName}`
-                  : "Unknown User"}
-              </p>
-              <p>
-                <strong>Type:</strong> {selectedTransaction.type}
-              </p>
-              <p>
-                <strong>Status:</strong> {selectedTransaction.status}
-              </p>
-              <p>
-                <strong>Total Amount:</strong> $
-                {selectedTransaction.totalAmount}
-              </p>
-              <p>
-                <strong>Payment Gateway:</strong>{" "}
-                {selectedTransaction.paymentGateway.name}
-              </p>
-
-              <h3 className="mt-4 font-semibold">Items:</h3>
-              {selectedTransaction.items.map((item, index) => (
-                <div key={index} className="mt-2">
-                  {item.plan ? (
-                    <>
-                      <p>
-                        <strong>Plan Name:</strong> {item.plan.name}
-                      </p>
-                      <p>
-                        <strong>Plan Price:</strong> ${item.plan.price}
-                      </p>
-                      <p>
-                        <strong>Billing Cycle:</strong> {item.plan.billingCycle}
-                      </p>
-                      <p>
-                        <strong>Quantity:</strong> {item.quantity}
-                      </p>
-                    </>
-                  ) : null}
-
-                  {item.credit ? (
-                    <>
-                      <p>
-                        <strong>Credit Name:</strong> {item.credit.name}
-                      </p>
-                      <p>
-                        <strong>Credit Quantity:</strong> {item.credit.quantity}
-                      </p>
-                      <p>
-                        <strong>Package Price:</strong> $
-                        {item.credit.packagePrice}
-                      </p>
-                    </>
-                  ) : null}
-                </div>
-              ))}
-
-              <p className="mt-4">
-                <strong>Created At:</strong>{" "}
-                {new Date(selectedTransaction.createdAt).toLocaleString()}
-              </p>
             </div>
-          )}
-        </>
-      )}
+
+            <div className="p-8 space-y-6">
+              <div className="grid md:grid-cols-2 gap-8">
+                <div className="space-y-6">
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">User</label>
+                    <p className="text-sm font-medium text-gray-900">{selectedTransaction.userId ? `${selectedTransaction.userId.firstName} ${selectedTransaction.userId.lastName}` : "Unknown User"}</p>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Type</label>
+                    <p className="text-sm font-medium text-gray-900">{selectedTransaction.type}</p>
+                  </div>
+                </div>
+                <div className="space-y-6">
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Status</label>
+                    <p className="text-sm font-medium text-gray-900">{selectedTransaction.status}</p>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Total Amount</label>
+                    <p className="text-sm font-medium text-gray-900">${selectedTransaction.totalAmount}</p>
+                  </div>
+                </div>
+              </div>
+
+              <div className="border-t pt-6">
+                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-3">Items</label>
+                <div className="space-y-4">
+                  {selectedTransaction.items.map((item, index) => (
+                    <div key={index} className="p-4 bg-gray-50 rounded-lg">
+                      {item.plan ? (
+                        <div className="space-y-2">
+                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Plan:</span> <span className="text-sm text-gray-900">{item.plan.name}</span></p>
+                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Price:</span> <span className="text-sm text-gray-900">${item.plan.price}</span></p>
+                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Cycle:</span> <span className="text-sm text-gray-900">{item.plan.billingCycle}</span></p>
+                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Qty:</span> <span className="text-sm text-gray-900">{item.quantity}</span></p>
+                        </div>
+                      ) : null}
+                      {item.credit ? (
+                        <div className="space-y-2">
+                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Credit:</span> <span className="text-sm text-gray-900">{item.credit.name}</span></p>
+                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Quantity:</span> <span className="text-sm text-gray-900">{item.credit.quantity}</span></p>
+                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Price:</span> <span className="text-sm text-gray-900">${item.credit.packagePrice}</span></p>
+                        </div>
+                      ) : null}
+                    </div>
+                  ))}
+                </div>
+              </div>
+
+              <div className="border-t pt-6">
+                <p className="text-xs text-gray-500">Created: {new Date(selectedTransaction.createdAt).toLocaleString()}</p>
+                <p className="text-xs text-gray-500">Gateway: {selectedTransaction.paymentGateway.name}</p>
+              </div>
+            </div>
+
+            <div className="p-8 border-t flex gap-4">
+              <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/update-transaction/${selectedTransaction._id}`, { state: { transaction: selectedTransaction } }); }} className="flex-1 bg-sky-600 text-white py-2.5 rounded-lg font-semibold hover:bg-sky-700 transition-shadow shadow-md">Update Transaction</button>
+              <button onClick={(e) => { handleDelete(e, selectedTransaction._id); setSelectedTransaction(null); }} className="px-6 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium">Delete</button>
+            </div>
+          </div>
+        )}
+      </div>
     </AdminComponent>
   );
 }

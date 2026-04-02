@@ -1,8 +1,13 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef, useCallback } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
+import { toast } from "react-toastify";
+import { RiArrowLeftLine, RiSearchLine, RiAddLine, RiShieldCheckLine, RiCalendarLine, RiTimeLine } from "react-icons/ri";
+import { HiDotsVertical } from "react-icons/hi";
+import { TbPlayerTrackPrevFilled, TbPlayerTrackNextFilled } from "react-icons/tb";
 import { Link, useNavigate } from "react-router-dom";
 import AdminComponent from "../AdminComponent";
+import EmptyState from "../EmptyState";
 import API_CONFIG from "../../../utils/apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
@@ -11,16 +16,20 @@ export default function Subscription() {
   const [subscriptions, setSubscriptions] = useState([]);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
-  const [currentPage, setCurrentPage] = useState(1);
+  const [totalCount, setTotalCount] = useState(0);
   const [totalPages, setTotalPages] = useState(0);
+  const [currentPage, setCurrentPage] = useState(1);
   const [searchTerm, setSearchTerm] = useState("");
   const [selectedSubscription, setSelectedSubscription] = useState(null);
+  const [activeId, setActiveId] = useState(null);
   const navigate = useNavigate();
+  const dropdownRef = useRef(null);
 
-  const fetchSubscriptions = async (page = currentPage, query = "") => {
+  const fetchSubscriptionData = useCallback(async (page = 1, query = "") => {
+    setLoading(true);
     const token = Cookies.get("adminAccessToken");
     if (!token) {
-      setError("No token found, please log in.");
+      setError("Session expired. Please log in.");
       setLoading(false);
       return;
     }
@@ -31,48 +40,85 @@ export default function Subscription() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      setSubscriptions(response.data.subscriptions);
-      setTotalPages(response.data.totalPages);
+      setSubscriptions(response.data.subscriptions || []);
+      setTotalCount(response.data.totalCount || 0);
+      setTotalPages(response.data.totalPages || 1);
       setError("");
     } catch (err) {
       console.error("Error fetching subscriptions:", err);
       setError(
-        err.response?.data?.message || "An error occurred while fetching subscriptions."
+        err?.response?.data?.message ||
+        err?.message ||
+        "An error occurred while fetching subscriptions."
       );
     } finally {
       setLoading(false);
     }
+  }, []);
+
+  useEffect(() => {
+    fetchSubscriptionData(currentPage, searchTerm);
+  }, [fetchSubscriptionData, currentPage, searchTerm]);
+
+  useEffect(() => {
+    const handleOutsideClick = (e) => {
+      if (dropdownRef.current && !dropdownRef.current.contains(e.target)) setActiveId(null);
+    };
+    document.addEventListener("mousedown", handleOutsideClick);
+    return () => document.removeEventListener("mousedown", handleOutsideClick);
+  }, []);
+
+  const StatusBadge = ({ status }) => (
+    <span className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-tighter ${status !== 'active' ? 'bg-red-100 text-red-600' : 'bg-green-100 text-green-600'}`}>
+      {status === 'active' ? 'Active' : 'Inactive'}
+    </span>
+  );
+
+  const handleDelete = (e, id) => {
+    e.stopPropagation();
+    toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Delete this subscription?
+        </p>
+
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss()}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={async () => {
+              toast.dismiss();
+              const token = Cookies.get("adminAccessToken");
+              try {
+                await axios.delete(`${BASE_URL}/api/subscriptions/${id}`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                toast.success("Subscription deleted successfully!");
+                setActiveId(null);
+                fetchSubscriptionData(currentPage, searchTerm);
+              } catch (err) {
+                toast.error(err?.response?.data?.message || "Delete failed.");
+              }
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, icon: false }
+    );
   };
 
   const handleSearchChange = (event) => {
-    const query = event.target.value;
-    setSearchTerm(query);
-    fetchSubscriptions(1, query); // Reset to page 1 when searching
+    setSearchTerm(event.target.value);
+    setCurrentPage(1); // Reset to page 1 when searching
   };
-
-  const handleRowClick = (subscription) => {
-    setSelectedSubscription(subscription);
-  };
-
-  const handleDelete = async (id) => {
-    const token = Cookies.get("adminAccessToken");
-
-    try {
-      await axios.delete(`${BASE_URL}/api/subscriptions/${id}`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      alert("Subscription deleted successfully.");
-      fetchSubscriptions();
-    } catch (err) {
-      console.error("Error deleting subscription:", err);
-      alert("Error deleting subscription.");
-    }
-  };
-
-  useEffect(() => {
-    fetchSubscriptions();
-  }, [currentPage]);
 
   const handlePreviousPage = () => {
     if (currentPage > 1) setCurrentPage((prevPage) => prevPage - 1);
@@ -82,161 +128,189 @@ export default function Subscription() {
     if (currentPage < totalPages) setCurrentPage((prevPage) => prevPage + 1);
   };
 
-  const handleNavigateToUpdate = (subscription) => {
-    navigate(`/admin/update-subscription/${subscription._id}`, { state: { subscription } });
-  };
-
   return (
     <AdminComponent>
+      <div className="max-w-7xl mx-auto p-4 md:p-6">
 
-      <div className="flex mb-5">
-      <Link
-                to="/admin/subscriptions"
-                className="bg-sky-500 text-white rounded-sm text-sm py-1.5 px-3"
-              >
-                View subscriptions
-              </Link>
-              <Link
-                to="/admin/subscriptions/add"
-                className="bg-sky-500 text-white rounded-sm text-sm py-1.5 px-3 ml-2"
-              >
-                Add subscription
-              </Link>
-        <input
-          type="text"
-          className="border px-4 py-[4px] text-sm ml-3"
-          placeholder="Search Subscriptions"
-          value={searchTerm}
-          onChange={handleSearchChange}
-        />
-      </div>
+        {/* Loading Overlay */}
+        {loading && (
+          <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-40">
+            <div className="text-center">
+              <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
+                <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+              </div>
+              <p className="text-gray-600 font-medium">Loading subscriptions...</p>
+            </div>
+          </div>
+        )}
 
-      {loading && <p className="text-gray-500">Loading subscriptions...</p>}
-      {error && <div className="text-red-500">{error}</div>}
+        {/* Header Area */}
+        {!selectedSubscription && subscriptions.length > 0 && (
+        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+          <div>
+            <h1 className="text-2xl font-bold text-gray-800 tracking-tight">Subscription Directory</h1>
+            <p className="text-sm text-gray-500">Overview of all active and inactive user subscriptions</p>
+          </div>
 
-      {!loading && !error && (
-        <>
-          {!selectedSubscription ? (
-            <div className="overflow-x-auto w-full rounded-sm border">
-              <table className="min-w-full bg-white dark:bg-transparent dark:border-white text-sm rounded-sm">
+          <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
+            <div className="flex-1 md:flex-none relative">
+              <RiSearchLine className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
+              <input
+                type="text"
+                placeholder="Search subscriptions..."
+                value={searchTerm}
+                onChange={handleSearchChange}
+                className="w-full md:w-64 pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none text-sm"
+              />
+            </div>
+            <Link to="/admin/subscriptions/add" className="flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-sm whitespace-nowrap">
+              <RiAddLine size={18} /> Add Subscription
+            </Link>
+          </div>
+        </div>
+        )}
+
+        {!selectedSubscription ? (
+          subscriptions.length > 0 ? (
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            {/* Table */}
+            <div className="overflow-x-auto">
+              <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-sky-500 dark:bg-gray-600 text-xs text-white">
-                    
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">User</th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">Plan</th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">Status</th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">End date</th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">Cycle</th>
-                    <th className="py-1.5 px-4 border-y border-gray-300 text-start font-semibold">Actions</th>
+                  <tr className="bg-gray-50/50 border-b border-gray-100">
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">User</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Plan</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Start Date</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">End Date</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Cycle</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody>
+                <tbody className="divide-y divide-gray-50">
                   {subscriptions.map((subscription) => (
-                    <tr
-                      key={subscription._id}
-                      className="hover:bg-gray-50 dark:hover:bg-gray-800"
-                      onClick={() => handleRowClick(subscription)}
-                    >
-                      
-                      <td className="py-2 px-4 border-b cursor-pointer">
-                        {subscription.user?.firstName} {subscription.user?.lastName}
+                    <tr key={subscription._id} onClick={() => setSelectedSubscription(subscription)} className="hover:bg-sky-50/30 transition-colors cursor-pointer">
+                      <td className="px-6 py-4">
+                        <div className="font-medium text-gray-900">{subscription.user?.firstName || ''} {subscription.user?.lastName || ''}</div>
+                        <div className="text-xs text-gray-500">{subscription.user?.email || 'N/A'}</div>
                       </td>
-                      <td className="py-2 px-4 border-b cursor-pointer">{subscription.plan?.name || "N/A"}</td>
-                      <td className="py-2 px-4 border-b cursor-pointer">
-                        {subscription.status === "active" ? (
-                          <span className="text-green-500">Active</span>
-                        ) : (
-                          <span className="text-red-500">Inactive</span>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-700">
+                        {subscription.plan?.name || 'N/A'}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-600">
+                        {subscription.startDate ? new Date(subscription.startDate).toLocaleDateString() : 'N/A'}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-600">
+                        {subscription.endDate ? new Date(subscription.endDate).toLocaleDateString() : 'N/A'}
+                      </td>
+                      <td className="px-6 py-4 text-sm text-gray-600 capitalize">
+                        {subscription.billingCycle || 'N/A'}
+                      </td>
+                      <td className="px-6 py-4">
+                        <StatusBadge status={subscription.status} />
+                      </td>
+                      <td className="px-6 py-4 text-right relative">
+                        <button onClick={(e) => { e.stopPropagation(); setActiveId(activeId === subscription._id ? null : subscription._id); }} className="p-2 hover:bg-white rounded-full transition-colors">
+                          <HiDotsVertical className="text-gray-400" />
+                        </button>
+                        {activeId === subscription._id && (
+                          <div ref={dropdownRef} className="absolute right-6 top-10 w-32 bg-white border shadow-xl rounded-lg z-30 py-1">
+                            <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/update-subscription/${subscription._id}`, { state: { subscription } }); }} className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-sky-50">Update</button>
+                            <button onClick={(e) => handleDelete(e, subscription._id)} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Delete</button>
+                          </div>
                         )}
-                      </td>
-                      <td className="py-2 px-4 border-b cursor-pointer">
-                        {new Date(subscription.endDate).toLocaleDateString()} 
-                      </td>
-                      <td className="py-2 px-4 border-b cursor-pointer">{subscription.billingCycle || "N/A"}</td>
-                      <td className="py-2 px-4 border-b cursor-pointer">
-                        <button
-                          className="text-blue-500 mr-2"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleNavigateToUpdate(subscription);
-                          }}
-                        >
-                          Update
-                        </button>
-                        <button
-                          className="text-red-500"
-                          onClick={(e) => {
-                            e.stopPropagation();
-                            handleDelete(subscription._id);
-                          }}
-                        >
-                          Delete
-                        </button>
                       </td>
                     </tr>
                   ))}
                 </tbody>
               </table>
+            </div>
 
-              <div className="pagination-controls mt-4 w-full flex justify-center items-center">
-                <button
-                  onClick={handlePreviousPage}
-                  disabled={currentPage === 1}
-                  className="bg-gray-50 px-3 py-1.5 rounded-sm mr-2 shadow-md text-gray-800 border text-sm"
-                >
-                  Previous
-                </button>
-                <span className="mx-2 text-sm">
-                  Page {currentPage} of {totalPages}
-                </span>
-                <button
-                  onClick={handleNextPage}
-                  disabled={currentPage === totalPages}
-                  className="bg-gray-50 px-3 py-1.5 rounded-sm ml-2 shadow-md text-gray-800 border text-sm"
-                >
-                  Next
-                </button>
+            {/* Pagination Controls */}
+            <div className="px-6 py-4 bg-gray-50/50 flex items-center justify-between border-t">
+              <span className="text-xs text-gray-500">Page {currentPage} of {totalPages}</span>
+              <div className="flex gap-2">
+                <button onClick={handlePreviousPage} disabled={currentPage === 1} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackPrevFilled size={12} /></button>
+                <button onClick={handleNextPage} disabled={currentPage === totalPages} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackNextFilled size={12} /></button>
               </div>
             </div>
+          </div>
           ) : (
-            <div className="mt-4 p-4 border rounded bg-gray-50 dark:bg-gray-800">
-              <button
-                className="mb-4 py-1 px-3 bg-sky-500 text-sm text-white rounded-sm hover:bg-blue-600"
-                onClick={() => setSelectedSubscription(null)}
-              >
-                Back to List
+            <EmptyState
+              icon={RiCalendarLine}
+              title="No Subscriptions Found"
+              subtitle="Start by adding your first subscription to manage plan assignments."
+              actionLabel="Add Subscription"
+              actionPath="/admin/subscriptions/add"
+              iconColor="text-purple-300"
+              size="sm"
+            />
+          )
+        ) : (
+          /* Detailed Subscription View */
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+            <div className="p-6 border-b flex items-center justify-between bg-gray-50/50">
+              <button onClick={() => setSelectedSubscription(null)} className="flex items-center gap-2 text-gray-500 hover:text-sky-600 transition-colors text-sm font-medium">
+                <RiArrowLeftLine /> Back to Directory
               </button>
-              <h2 className="text-lg font-semibold mb-2">
-                Details for {selectedSubscription.plan?.name || "N/A"}
-              </h2>
-              
-              <p>
-                <strong>User:</strong> {selectedSubscription.user?.firstName}{" "}
-                {selectedSubscription.user?.lastName}
-                <p>
-                <strong>Plan:</strong> {selectedSubscription.plan?.name || "N/A"}
-              </p>
-              </p>
-              <p>
-                <strong>Start Date:</strong> {new Date(selectedSubscription.startDate).toLocaleDateString() || "N/A"}
-              </p>
-              <p>
-                <strong>End Date:</strong> {new Date(selectedSubscription.endDate).toLocaleDateString() || "N/A"}
-              </p>
-              <p>
-                <strong>Status:</strong> {selectedSubscription.status || "N/A"}
-              </p>
-              <p>
-                <strong>Billing Cycle:</strong> {selectedSubscription.billingCycle || "N/A"}
-              </p>
-              <p>
-                <strong>Created At:</strong>{" "}
-                {new Date(selectedSubscription.createdAt).toLocaleString()}
-              </p>
+              <StatusBadge status={selectedSubscription.status} />
             </div>
-          )}
-        </>
-      )}
+
+            <div className="p-8 grid md:grid-cols-3 gap-8">
+              {/* Profile Card */}
+              <div className="text-center md:text-left border-b md:border-b-0 md:border-r pb-8 md:pb-0 md:pr-8">
+                <div className="w-24 h-24 mx-auto md:mx-0 bg-sky-100 rounded-2xl flex items-center justify-center mb-4 overflow-hidden shadow-inner">
+                  <RiShieldCheckLine size={40} className="text-sky-500" />
+                </div>
+                <h2 className="text-xl font-bold text-gray-900 leading-tight">{selectedSubscription.user?.firstName} {selectedSubscription.user?.lastName}</h2>
+                <div className="mt-2 text-xs font-semibold text-gray-500 uppercase tracking-widest">{selectedSubscription.plan?.name} Plan</div>
+                <p className="text-sm text-gray-500 mt-4 leading-relaxed">{selectedSubscription.user?.email || 'No email'}</p>
+              </div>
+
+              {/* Data Grid */}
+              <div className="md:col-span-2 space-y-8">
+                <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1 mb-1"><RiCalendarLine size={12} /> Start Date</label>
+                    <p className="text-sm font-medium text-gray-900">{selectedSubscription.startDate ? new Date(selectedSubscription.startDate).toLocaleDateString() : 'N/A'}</p>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest flex items-center gap-1 mb-1"><RiTimeLine size={12} /> End Date</label>
+                    <p className="text-sm font-medium text-gray-900">{selectedSubscription.endDate ? new Date(selectedSubscription.endDate).toLocaleDateString() : 'N/A'}</p>
+                  </div>
+                  <div>
+                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Billing Cycle</label>
+                    <p className="text-sm font-medium capitalize">{selectedSubscription.billingCycle}</p>
+                  </div>
+                </div>
+
+                <div className="bg-gray-50 p-6 rounded-xl border border-gray-100">
+                  <h3 className="text-xs font-bold text-gray-500 uppercase mb-4 tracking-widest">Subscription Details</h3>
+                  <div className="grid grid-cols-1 gap-4">
+                    <div className="flex justify-between items-center text-sm pb-3 border-b border-gray-200">
+                      <span className="text-gray-500">Plan Name</span>
+                      <span className="font-semibold text-gray-900">{selectedSubscription.plan?.name || 'N/A'}</span>
+                    </div>
+                    <div className="flex justify-between items-center text-sm pb-3 border-b border-gray-200">
+                      <span className="text-gray-500">Status</span>
+                      <StatusBadge status={selectedSubscription.status} />
+                    </div>
+                    <div className="flex justify-between items-center text-sm">
+                      <span className="text-gray-500">Created At</span>
+                      <span className="font-semibold text-gray-900">{selectedSubscription.createdAt ? new Date(selectedSubscription.createdAt).toLocaleDateString() : 'N/A'}</span>
+                    </div>
+                  </div>
+                </div>
+
+                <div className="flex gap-4">
+                  <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/update-subscription/${selectedSubscription._id}`, { state: { subscription: selectedSubscription } }); }} className="flex-1 bg-sky-600 text-white py-2.5 rounded-lg font-semibold hover:bg-sky-700 transition-shadow shadow-md">Update Subscription</button>
+                  <button onClick={(e) => { handleDelete(e, selectedSubscription._id); setSelectedSubscription(null); }} className="px-6 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium">Delete</button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
+      </div>
     </AdminComponent>
   );
 }

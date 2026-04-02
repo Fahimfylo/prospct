@@ -2,13 +2,30 @@ import { useState, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
+import { toast } from "react-toastify";
+import {
+  RiShieldCheckLine,
+  RiArrowLeftLine,
+  RiInformationLine,
+  RiPriceTag3Line,
+} from "react-icons/ri";
 import AdminComponent from "../AdminComponent";
 import API_CONFIG from "../../../utils/apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
+const InputWrapper = ({ label, children }) => (
+  <div className="flex flex-col gap-1.5">
+    <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+      {label}
+    </label>
+    {children}
+  </div>
+);
+
 export default function AddCoupon() {
   const navigate = useNavigate();
+  const [submitting, setSubmitting] = useState(false);
   const [loading, setLoading] = useState(false);
   const [error, setError] = useState("");
   const [formData, setFormData] = useState({
@@ -31,14 +48,15 @@ export default function AddCoupon() {
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitting(true);
     const token = Cookies.get("adminAccessToken");
 
     if (!formData.code || (!formData.discountAmount && !formData.discountPercentage)) {
-      alert("Coupon code and either discount amount or percentage are required.");
+      toast.error("Coupon code and either discount amount or percentage are required.");
+      setSubmitting(false);
       return;
     }
 
-    setLoading(true);
     try {
       await axios.post(
         `${BASE_URL}/api/coupons/addCoupon`,
@@ -47,135 +65,159 @@ export default function AddCoupon() {
           headers: { Authorization: `Bearer ${token}` },
         }
       );
-      alert("Coupon added successfully!");
-      navigate("/admin/coupons");
+      toast.success("Coupon added successfully!");
+      setTimeout(() => navigate("/admin/coupons"), 1500);
     } catch (error) {
-      setError(error?.response?.data?.message || "Error adding coupon.");
+      console.error("Error adding coupon:", error);
+      const errorMsg = error?.response?.data?.message || "Error adding coupon.";
+      setError(errorMsg);
+      toast.error(errorMsg);
     } finally {
-      setLoading(false);
+      setSubmitting(false);
     }
   };
 
   const handleCancel = () => {
-    navigate("/admin/coupons");
+    navigate(-1);
   };
 
   return (
     <AdminComponent>
-      <div className="max-w-2xl mx-auto p-4">
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 px-6 py-8 border border-gray-300 rounded bg-white shadow-lg"
-        >
-          <h2 className="text-2xl font-bold mb-4">Add Coupon</h2>
-
-          {/* Coupon Code */}
+      <div className="max-w-4xl mx-auto p-4 md:p-6">
+        <div className="flex items-center justify-between mb-8">
           <div>
-            <label className="block text-sm font-medium mb-2">Coupon Code:</label>
-            <input
-              type="text"
-              name="code"
-              value={formData.code}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              required
-            />
-          </div>
-
-          {/* Discount Amount */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Discount Amount:</label>
-            <input
-              type="number"
-              name="discountAmount"
-              value={formData.discountAmount}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-            />
-          </div>
-
-          {/* Discount Percentage */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Discount Percentage:</label>
-            <input
-              type="number"
-              name="discountPercentage"
-              value={formData.discountPercentage}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-            />
-          </div>
-
-          {/* Valid Until */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Valid Until:</label>
-            <input
-              type="date"
-              name="validUntil"
-              value={formData.validUntil}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              required
-            />
-          </div>
-
-          {/* Usage Limit */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Usage Limit:</label>
-            <input
-              type="number"
-              name="usageLimit"
-              value={formData.usageLimit}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              required
-            />
-          </div>
-
-          {/* Times Used */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Times Used:</label>
-            <input
-              type="number"
-              name="timesUsed"
-              value={formData.timesUsed}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              disabled
-            />
-          </div>
-
-          {/* Is Active */}
-          <div className="flex items-center">
-            <input
-              type="checkbox"
-              name="isActive"
-              checked={formData.isActive}
-              onChange={handleInputChange}
-              className="mr-2"
-            />
-            <label className="text-sm font-medium">Is Active</label>
-          </div>
-
-          {/* Buttons */}
-          <div className="flex space-x-4">
             <button
-              type="submit"
-              className="bg-blue-500 text-white px-4 py-1.5 rounded-sm"
-              disabled={loading}
+              onClick={() => navigate(-1)}
+              className="flex items-center gap-1 text-sm text-sky-600 font-medium hover:underline mb-2"
             >
-              {loading ? "Adding..." : "Add Coupon"}
+              <RiArrowLeftLine /> Back to Coupons
             </button>
+            <h1 className="text-2xl font-bold text-gray-800 tracking-tight flex items-center gap-2">
+              <RiShieldCheckLine className="text-sky-500" /> Create New Coupon
+            </h1>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Coupon Details */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
+              <RiInformationLine className="text-gray-400" />
+              <h2 className="font-semibold text-gray-700">Coupon Details</h2>
+            </div>
+
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <InputWrapper label="Coupon Code">
+                <input
+                  type="text"
+                  name="code"
+                  value={formData.code}
+                  onChange={handleInputChange}
+                  placeholder="e.g., SAVE20"
+                  required
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all uppercase tracking-wider"
+                />
+              </InputWrapper>
+
+              <InputWrapper label="Valid Until">
+                <input
+                  type="date"
+                  name="validUntil"
+                  value={formData.validUntil}
+                  onChange={handleInputChange}
+                  required
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+
+              <InputWrapper label="Discount Amount ($)">
+                <input
+                  type="number"
+                  name="discountAmount"
+                  value={formData.discountAmount}
+                  onChange={handleInputChange}
+                  placeholder="0.00"
+                  step="0.01"
+                  min="0"
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+
+              <InputWrapper label="Discount Percentage (%)">
+                <input
+                  type="number"
+                  name="discountPercentage"
+                  value={formData.discountPercentage}
+                  onChange={handleInputChange}
+                  placeholder="0"
+                  step="0.01"
+                  min="0"
+                  max="100"
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+
+              <InputWrapper label="Usage Limit">
+                <input
+                  type="number"
+                  name="usageLimit"
+                  value={formData.usageLimit}
+                  onChange={handleInputChange}
+                  placeholder="0 for unlimited"
+                  min="0"
+                  required
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+
+              <InputWrapper label="Status">
+                <button
+                  type="button"
+                  onClick={() =>
+                    setFormData((p) => ({ ...p, isActive: !p.isActive }))
+                  }
+                  className={`py-2 px-4 rounded-lg font-medium border transition-all w-full text-left ${
+                    formData.isActive
+                      ? "bg-green-50 border-green-200 text-green-600 hover:bg-green-100"
+                      : "bg-red-50 border-red-200 text-red-600 hover:bg-red-100"
+                  }`}
+                >
+                  {formData.isActive ? "🟢 Active" : "🔴 Inactive"}
+                </button>
+              </InputWrapper>
+            </div>
+          </div>
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+              <p className="text-sm text-red-600">{error}</p>
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-4 pt-4">
             <button
               type="button"
-              onClick={handleCancel}
-              className="bg-gray-500 text-white px-4 py-1.5 rounded-sm"
+              onClick={() => navigate(-1)}
+              disabled={submitting}
+              className="px-6 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md shadow-sky-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {submitting ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-sky-200 rounded-full animate-spin"></div>
+                  <span>Creating...</span>
+                </>
+              ) : (
+                "Create Coupon"
+              )}
+            </button>
           </div>
-
-          {error && <div className="text-red-500 mt-2">{error}</div>}
         </form>
       </div>
     </AdminComponent>

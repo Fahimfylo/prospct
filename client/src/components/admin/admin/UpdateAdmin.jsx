@@ -2,15 +2,32 @@ import { useState } from "react";
 import { useLocation, useNavigate } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
+import { toast } from "react-toastify";
+import {
+  RiShieldCheckLine,
+  RiArrowLeftLine,
+  RiUserLine,
+} from "react-icons/ri";
 import AdminComponent from "../AdminComponent";
 import API_CONFIG from "../../../utils/apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
+const InputWrapper = ({ label, children }) => (
+  <div className="flex flex-col gap-1.5">
+    <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+      {label}
+    </label>
+    {children}
+  </div>
+);
+
 export default function UpdateAdmin() {
   const location = useLocation();
   const navigate = useNavigate();
   const user = location.state?.user || {};
+  const [submitting, setSubmitting] = useState(false);
+  const [error, setError] = useState("");
 
   const [formData, setFormData] = useState({
     _id: user._id || "",
@@ -33,11 +50,12 @@ export default function UpdateAdmin() {
   };
 
   const handleCancel = () => {
-    navigate(-1); // Navigates back to the previous page
+    navigate(-1);
   };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
+    setSubmitting(true);
     const token = Cookies.get("adminAccessToken");
 
     try {
@@ -46,122 +64,150 @@ export default function UpdateAdmin() {
         formData,
         { headers: { Authorization: `Bearer ${token}` } },
       );
-      alert("Admin updated successfully");
-      navigate("/admin/admins");
+      toast.success("Admin updated successfully!");
+      setTimeout(() => navigate("/admin/admins"), 1500);
     } catch (error) {
-      //console.log("Error updating admin:", error);
-      alert("Error updating admin");
+      console.error("Error updating admin:", error);
+      const errorMsg = error?.response?.data?.message || "Error updating admin.";
+      setError(errorMsg);
+      toast.error(errorMsg);
+    } finally {
+      setSubmitting(false);
     }
   };
 
   return (
     <AdminComponent>
-      <div className="max-w-2xl mx-auto p-4">
-        <form
-          onSubmit={handleSubmit}
-          className="space-y-4 px-6 py-8 border border-gray-300 rounded bg-white shadow-lg"
-        >
-          <h2 className="text-2xl font-bold mb-4">Update Admin</h2>
-
-          {/* Name Fields */}
-          <div className="flex space-x-4">
-            <div className="w-1/2">
-              <label className="block text-sm font-medium mb-2">
-                First Name:
-              </label>
-              <input
-                type="text"
-                name="firstName"
-                value={formData.firstName}
-                onChange={handleInputChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-                required
-              />
-            </div>
-            <div className="w-1/2">
-              <label className="block text-sm font-medium mb-2">
-                Last Name:
-              </label>
-              <input
-                type="text"
-                name="lastName"
-                value={formData.lastName}
-                onChange={handleInputChange}
-                className="w-full p-2 border border-gray-300 rounded-md"
-                required
-              />
-            </div>
-          </div>
-
-          {/* Email Field */}
+      <div className="max-w-4xl mx-auto p-4 md:p-6">
+        <div className="flex items-center justify-between mb-8">
           <div>
-            <label className="block text-sm font-medium mb-2">Email:</label>
-            <input
-              type="email"
-              name="email"
-              value={formData.email}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              required
-            />
-          </div>
-
-          {/* Mobile Field */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Mobile:</label>
-            <input
-              type="text"
-              name="mobile"
-              value={formData.mobile}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-            />
-          </div>
-
-          {/* Role and Password */}
-          <div>
-            <label className="block text-sm font-medium mb-2">Role:</label>
-            <select
-              name="role"
-              value={formData.role}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              required
-            >
-              <option value="admin">Admin</option>
-              {/* <option value="user">User</option> */}
-            </select>
-          </div>
-
-          <div>
-            <label className="block text-sm font-medium mb-2">Password:</label>
-            <input
-              type="password"
-              name="password"
-              value={formData.password}
-              onChange={handleInputChange}
-              className="w-full p-2 border border-gray-300 rounded-md"
-              placeholder="Enter New password"
-            />
-            <small className="text-gray-500">
-              Leave blank to keep the current password.
-            </small>
-          </div>
-
-          {/* Action Buttons */}
-          <div className="flex">
             <button
-              type="submit"
-              className="bg-blue-500 text-white px-4 py-1.5 rounded-sm"
+              onClick={() => navigate(-1)}
+              className="flex items-center gap-1 text-sm text-sky-600 font-medium hover:underline mb-2"
             >
-              Update Admin
+              <RiArrowLeftLine /> Back to Admins
             </button>
+            <h1 className="text-2xl font-bold text-gray-800 tracking-tight flex items-center gap-2">
+              <RiShieldCheckLine className="text-sky-500" /> Update Admin
+            </h1>
+          </div>
+        </div>
+
+        <form onSubmit={handleSubmit} className="space-y-6">
+          {/* Personal Information */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
+              <RiUserLine className="text-gray-400" />
+              <h2 className="font-semibold text-gray-700">Personal Information</h2>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <InputWrapper label="First Name">
+                <input
+                  type="text"
+                  name="firstName"
+                  value={formData.firstName}
+                  onChange={handleInputChange}
+                  placeholder="John"
+                  required
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+              <InputWrapper label="Last Name">
+                <input
+                  type="text"
+                  name="lastName"
+                  value={formData.lastName}
+                  onChange={handleInputChange}
+                  placeholder="Doe"
+                  required
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+              <InputWrapper label="Email">
+                <input
+                  type="email"
+                  name="email"
+                  value={formData.email}
+                  onChange={handleInputChange}
+                  placeholder="john@example.com"
+                  required
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+              <InputWrapper label="Mobile">
+                <input
+                  type="text"
+                  name="mobile"
+                  value={formData.mobile}
+                  onChange={handleInputChange}
+                  placeholder="+1 (555) 000-0000"
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+            </div>
+          </div>
+
+          {/* Security & Access */}
+          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
+              <RiShieldCheckLine className="text-gray-400" />
+              <h2 className="font-semibold text-gray-700">Security & Access</h2>
+            </div>
+            
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
+              <InputWrapper label="Password">
+                <input
+                  type="password"
+                  name="password"
+                  value={formData.password}
+                  onChange={handleInputChange}
+                  placeholder="Leave blank to keep current"
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+              <InputWrapper label="Role">
+                <select
+                  name="role"
+                  value={formData.role}
+                  onChange={handleInputChange}
+                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all bg-white cursor-pointer"
+                  required
+                >
+                  <option value="admin">Admin</option>
+                </select>
+              </InputWrapper>
+            </div>
+          </div>
+
+          {error && (
+            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
+              <p className="text-sm text-red-600">{error}</p>
+            </div>
+          )}
+
+          <div className="flex items-center justify-end gap-4 pt-4">
             <button
               type="button"
-              onClick={handleCancel}
-              className="bg-gray-500 text-white px-4 py-1.5 rounded-sm ml-3"
+              onClick={() => navigate(-1)}
+              disabled={submitting}
+              className="px-6 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50"
             >
               Cancel
+            </button>
+            <button
+              type="submit"
+              disabled={submitting}
+              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md shadow-sky-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+            >
+              {submitting ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-sky-200 rounded-full animate-spin"></div>
+                  <span>Updating...</span>
+                </>
+              ) : (
+                "Update Admin"
+              )}
             </button>
           </div>
         </form>

@@ -7,6 +7,7 @@ import { HiDotsVertical } from "react-icons/hi";
 import { TbPlayerTrackPrevFilled, TbPlayerTrackNextFilled } from "react-icons/tb";
 import { Link, useNavigate } from "react-router-dom";
 import AdminComponent from "../AdminComponent";
+import EmptyState from "../EmptyState";
 import API_CONFIG from "../../../utils/apiConstant.js";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
@@ -183,14 +184,14 @@ export default function ViewUsers() {
         )}
 
         {/* Header Area */}
+        {!selectedUser && users.length > 0 && (
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
             <h1 className="text-2xl font-bold text-gray-800 tracking-tight">User Directory</h1>
             <p className="text-sm text-gray-500">Overview of all registered platform users and their subscription status</p>
           </div>
 
-          {!selectedUser && (
-            <div className="flex items-center gap-3">
+          <div className="flex items-center gap-3">
               <div className="relative group">
                 <RiSearchLine className="absolute left-3 top-1/2 -translate-y-1/2 text-gray-400 group-focus-within:text-sky-500" />
                 <input
@@ -210,25 +211,25 @@ export default function ViewUsers() {
                 <RiAddLine size={18} /> Add User
               </Link>
             </div>
-          )}
         </div>
+        )}
 
         {!selectedUser ? (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gray-50/50 border-b border-gray-100">
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">User</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Plan</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Billing</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Status</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50">
-                  {users.length > 0 ? (
-                    users.map((user) => (
+          users.length > 0 ? (
+            <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-gray-50/50 border-b border-gray-100">
+                      <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">User</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Plan</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Billing</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Status</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-50">
+                    {users.map((user) => (
                       <tr key={user._id} onClick={() => setSelectedUser(user)} className="hover:bg-sky-50/30 transition-colors cursor-pointer">
                         <td className="px-6 py-4">
                           <div className="font-medium text-gray-900">{user.firstName} {user.lastName}</div>
@@ -257,23 +258,31 @@ export default function ViewUsers() {
                           )}
                         </td>
                       </tr>
-                    ))
-                  ) : !loading ? (
-                    <tr><td colSpan="5" className="px-6 py-12 text-center text-gray-400">No users found.</td></tr>
-                  ) : null}
-                </tbody>
-              </table>
-            </div>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
 
-            {/* Pagination */}
-            <div className="px-6 py-4 bg-gray-50/50 flex items-center justify-between border-t">
-              <span className="text-xs text-gray-500">Page {currentPage} of {totalPages}</span>
-              <div className="flex gap-2">
-                <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackPrevFilled size={12} /></button>
-                <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackNextFilled size={12} /></button>
+              {/* Pagination */}
+              <div className="px-6 py-4 bg-gray-50/50 flex items-center justify-between border-t">
+                <span className="text-xs text-gray-500">Page {currentPage} of {totalPages}</span>
+                <div className="flex gap-2">
+                  <button onClick={() => setCurrentPage(p => Math.max(1, p - 1))} disabled={currentPage === 1} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackPrevFilled size={12} /></button>
+                  <button onClick={() => setCurrentPage(p => Math.min(totalPages, p + 1))} disabled={currentPage === totalPages} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackNextFilled size={12} /></button>
+                </div>
               </div>
             </div>
-          </div>
+          ) : (
+            <EmptyState
+              icon={RiUserLine}
+              title="No Users Found"
+              subtitle="Start by adding your first user to begin managing the platform."
+              actionLabel="Add User"
+              actionPath="/admin/users/add"
+              iconColor="text-sky-300"
+              size="sm"
+            />
+          )
         ) : (
           /* Detailed User View */
           <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
