@@ -342,7 +342,7 @@ export default function AdminSettings() {
                     <h3 className="font-bold text-gray-800 dark:text-gray-100">
                       Maintenance Guard
                     </h3>
-                    <p className="text-xs text-gray-500 italic">
+                    <p className="text-xs text-gray-500">
                       Prevent user access during updates.
                     </p>
                   </div>

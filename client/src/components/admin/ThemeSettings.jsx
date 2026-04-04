@@ -18,13 +18,13 @@ export default function ThemeSettings({ toggleThemeSettings }) {
   useEffect(() => {
     if (theme === 'dark') {
       document.documentElement.classList.add('dark');
-      document.body.classList.add('bg-gray-900', 'text-white');
-      document.body.classList.remove('bg-gray-100', 'text-black');
+      document.body.classList.add('bg-slate-950', 'text-slate-100');
+      document.body.classList.remove('bg-slate-50', 'text-slate-900');
       localStorage.setItem('theme', 'dark');
     } else {
       document.documentElement.classList.remove('dark');
-      document.body.classList.add('bg-gray-100', 'text-black');
-      document.body.classList.remove('bg-gray-900', 'text-white');
+      document.body.classList.add('bg-slate-50', 'text-slate-900');
+      document.body.classList.remove('bg-slate-950', 'text-slate-100');
       localStorage.setItem('theme', 'light');
     }
   }, [theme]);

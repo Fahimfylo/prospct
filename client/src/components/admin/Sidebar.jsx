@@ -109,7 +109,9 @@ export default function Sidebar({ isExpanded, sidebarDivRef }) {
     <section
       ref={sidebarDivRef}
       id="dashboard-sidebar"
-      className={`text-sm sidebar-main px-3 py-3 shadow-md border-r bg-gray-50 dark:bg-slate-800 text-gray-900 dark:text-white hover-scrollbar fixed top-0 left-0 flex-col flex-shrink-0 pt-[70px] h-full duration-200 lg:flex transition-width z-10 ${isExpanded ? "lg:w-52 hidden" : "lg:w-[74px] block"}`}
+      className={`text-sm py-4 border-r bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 fixed top-0 left-0 flex-col flex-shrink-0 pt-[70px] h-full duration-300 lg:flex transition-all z-30 ${
+        isExpanded ? "w-64 translate-x-0" : "w-[80px] translate-x-0"
+      } ${!isExpanded ? "max-lg:-translate-x-full" : "max-lg:translate-x-0"}`}
     >
       <ul id="dashboard">
         {menuItems.map((item) => (
@@ -120,13 +122,13 @@ export default function Sidebar({ isExpanded, sidebarDivRef }) {
             {/* Render main Link only if there's no submenu */}
             {!item.hasSubmenu ? (
               <Link to={item.link}>
-                <div className="flex items-center cursor-pointer py-1.5 px-2 justify-between hover:bg-gray-200 dark:hover:bg-gray-500 dark:hover:text-white active:bg-white rounded-sm transition-colors delay-75">
-                  <div className="flex items-center justify-center">
-                    <span className="stroke-none shadow-md mr-2 flex text-sm h-8 w-8 items-center justify-center rounded-lg bg-white bg-center p-2 text-center text-gray-700">
+                <div className="flex items-center cursor-pointer py-2.5 px-3 justify-between hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all duration-200 group">
+                  <div className="flex items-center">
+                    <span className={`flex text-sm h-10 w-10 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 p-2 text-slate-600 dark:text-slate-300 group-hover:bg-indigo-500 group-hover:text-white transition-all shadow-sm`}>
                       {item.icon}
                     </span>
                     <span
-                      className={`pl-2 font-semibold dash-hide ${isExpanded ? "hidden lg:block" : "lg:hidden"}`}
+                      className={`ml-3 font-semibold whitespace-nowrap transition-opacity duration-300 ${isExpanded ? "opacity-100" : "lg:opacity-0 w-0 overflow-hidden"}`}
                     >
                       {item.label}
                     </span>
@@ -136,23 +138,21 @@ export default function Sidebar({ isExpanded, sidebarDivRef }) {
             ) : (
               <div
                 onClick={() => toggleMenu(item.key)}
-                className="flex items-center cursor-pointer py-1.5 px-2 justify-between hover:bg-gray-200 dark:hover:bg-gray-500 dark:hover:text-white active:bg-white rounded-sm transition-colors delay-75"
+                className="flex items-center cursor-pointer py-2.5 px-3 justify-between hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all duration-200 group"
               >
-                <div className="flex items-center justify-center">
-                  <span className="stroke-none shadow-md mr-2 flex text-sm h-8 w-8 items-center justify-center rounded-lg bg-white bg-center p-2 text-center text-gray-700">
+                <div className="flex items-center">
+                  <span className={`flex text-sm h-10 w-10 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 p-2 text-slate-600 dark:text-slate-300 group-hover:bg-indigo-500 group-hover:text-white transition-all shadow-sm`}>
                     {item.icon}
                   </span>
                   <span
-                    className={`pl-2 font-semibold dash-hide ${isExpanded ? "hidden lg:block" : "lg:hidden"}`}
+                    className={`ml-3 font-semibold whitespace-nowrap transition-opacity duration-300 ${isExpanded ? "opacity-100" : "lg:opacity-0 w-0 overflow-hidden"}`}
                   >
                     {item.label}
                   </span>
                 </div>
-                {item.hasSubmenu && (
-                  <span
-                    className={`text-black dash-hide ${isExpanded ? "hidden lg:block" : "lg:hidden"}`}
-                  >
-                    <FaCaretDown className="fa-solid fa-caret-down text-sm text-gray-700 dark:text-white dark:hover:text-gray-900" />
+                {item.hasSubmenu && isExpanded && (
+                  <span className="text-slate-400 group-hover:text-indigo-500 transition-colors">
+                    <FaCaretDown className={`transition-transform duration-300 ${activeMenu === item.key ? "rotate-180" : ""}`} />
                   </span>
                 )}
               </div>
@@ -167,7 +167,7 @@ export default function Sidebar({ isExpanded, sidebarDivRef }) {
                     item.submenuLinks.map((submenuItem, index) => (
                       <li key={index}>
                         <Link to={submenuItem.link}>
-                          <div className="flex w-full cursor-pointer justify-between pl-14 py-2 hover:bg-gray-200 active:bg-white rounded-md text-gray-700 dark:text-white dark:hover:text-gray-900">
+                          <div className={`flex w-full cursor-pointer items-center py-2 pl-12 pr-4 hover:bg-slate-100 dark:hover:bg-slate-800 rounded-lg text-slate-500 dark:text-slate-400 hover:text-indigo-600 dark:hover:text-indigo-400 transition-all font-medium text-xs`}>
                             {submenuItem.label}
                           </div>
                         </Link>

@@ -53,18 +53,18 @@ export default function AdminDashboard() {
 
   return (
     <AdminComponent>
-      <div className="p-8 bg-slate-50 dark:bg-[#0f172a] min-h-screen">
+      <div className="bg-transparent min-h-screen">
         {/* Header Section */}
-        <header className="mb-10 flex flex-col md:flex-row md:items-center justify-between gap-4">
+        <header className="mb-10 flex flex-col sm:flex-row sm:items-center justify-between gap-6">
           <div>
             <h1 className="text-3xl font-extrabold text-slate-900 dark:text-white tracking-tight">
               Dashboard <span className="text-transparent bg-clip-text bg-gradient-to-r from-blue-600 to-purple-600">Overview</span>
             </h1>
             <p className="text-slate-500 dark:text-slate-400 mt-1">Real-time performance and subscription analytics.</p>
           </div>
-          <div className="flex items-center gap-3 bg-white dark:bg-slate-800 p-2 rounded-lg shadow-sm border border-slate-200 dark:border-slate-700">
-            <div className="h-2 w-2 rounded-full bg-emerald-500 animate-pulse" />
-            <span className="text-sm font-medium text-slate-600 dark:text-slate-300">Live System Status</span>
+          <div className="flex items-center gap-3 bg-white/50 dark:bg-slate-800/50 backdrop-blur-sm px-4 py-2 rounded-2xl shadow-sm border border-slate-200 dark:border-slate-800 transition-colors">
+            <div className="h-2.5 w-2.5 rounded-full bg-emerald-500 animate-pulse shadow-[0_0_8px_rgba(16,185,129,0.5)]" />
+            <span className="text-sm font-semibold text-slate-600 dark:text-slate-300">Live Services Active</span>
           </div>
         </header>
 
@@ -76,12 +76,12 @@ export default function AdminDashboard() {
         )}
 
         {/* Main KPI Grid */}
-        <div className="grid grid-cols-1 md:grid-cols-3 gap-8 mb-12">
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 mb-12">
           <KPICard 
             title="Total Users" 
             value={data.totalUsers} 
             icon={Users} 
-            gradient="from-blue-600 to-sky-500"
+            gradient="from-blue-600 to-indigo-600"
             percentage="+12.5%" 
             loading={loading}
           />
@@ -89,7 +89,7 @@ export default function AdminDashboard() {
             title="Sales Volume" 
             value={data.totalTransactions} 
             icon={TrendingUp} 
-            gradient="from-sky-500 to-indigo-600"
+            gradient="from-indigo-600 to-violet-600"
             percentage="+8.2%"
             loading={loading}
           />
@@ -98,27 +98,30 @@ export default function AdminDashboard() {
             value={data.totalAmount} 
             isCurrency 
             icon={DollarSign} 
-            gradient="from-indigo-600 to-purple-600"
+            gradient="from-violet-600 to-fuchsia-600"
             percentage="+14.1%"
             loading={loading}
           />
         </div>
 
         {/* Subscriptions Section */}
-        <div className="bg-white dark:bg-slate-800/50 rounded-2xl p-8 border border-slate-200 dark:border-slate-700 shadow-xl shadow-slate-200/50 dark:shadow-none">
-          <div className="flex items-center mb-8">
-            <div className="p-2 bg-purple-100 dark:bg-purple-900/30 rounded-lg mr-4">
-              <Layers className="text-purple-600 dark:text-purple-400" size={24} />
+        <div className="bg-white dark:bg-slate-900 shadow-xl shadow-slate-200/50 dark:shadow-none border border-slate-200 dark:border-slate-800 rounded-[2rem] p-6 md:p-10 transition-all duration-300">
+          <div className="flex items-center mb-10">
+            <div className="p-3 bg-indigo-50 dark:bg-indigo-900/30 rounded-2xl mr-5 border border-indigo-100 dark:border-indigo-800/30 transition-colors">
+              <Layers className="text-indigo-600 dark:text-indigo-400" size={28} />
             </div>
-            <h2 className="text-xl font-bold text-slate-800 dark:text-white">Subscription Distribution</h2>
+            <div>
+              <h2 className="text-2xl font-bold text-slate-800 dark:text-white tracking-tight">Subscription Analytics</h2>
+              <p className="text-sm text-slate-400 dark:text-slate-500">Breakdown of active customer plans.</p>
+            </div>
           </div>
 
-          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-5 gap-6">
-            <SubMetric label="Free Plan" value={data.subscriptions?.free} icon={Zap} color="text-sky-500" />
-            <SubMetric label="Basic" value={data.subscriptions?.basic} icon={Award} color="text-blue-500" />
-            <SubMetric label="Professional" value={data.subscriptions?.professional} icon={ShieldCheck} color="text-indigo-500" />
-            <SubMetric label="Premium" value={data.subscriptions?.premium} icon={Crown} color="text-purple-500" />
-            <SubMetric label="Enterprise" value={data.subscriptions?.custom} icon={Wrench} color="text-slate-500" />
+          <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 md:gap-6">
+            <SubMetric label="Free Plan" value={data.subscriptions?.free} icon={Zap} color="text-sky-500" bg="bg-sky-50 dark:bg-sky-900/20" />
+            <SubMetric label="Basic" value={data.subscriptions?.basic} icon={Award} color="text-blue-500" bg="bg-blue-50 dark:bg-blue-900/20" />
+            <SubMetric label="Professional" value={data.subscriptions?.professional} icon={Layers} color="text-indigo-500" bg="bg-indigo-50 dark:bg-indigo-900/20" />
+            <SubMetric label="Premium" value={data.subscriptions?.premium} icon={Crown} color="text-purple-500" bg="bg-purple-50 dark:bg-purple-900/20" />
+            <SubMetric label="Enterprise" value={data.subscriptions?.custom} icon={Wrench} color="text-slate-500" bg="bg-slate-50 dark:bg-slate-900/20" />
           </div>
         </div>
       </div>
@@ -134,10 +137,10 @@ const KPICard = ({ title, value, icon: Icon, gradient, isCurrency, percentage, l
     <div className="absolute -right-4 -top-4 w-24 h-24 bg-white/10 rounded-full blur-2xl" />
     
     <div className="relative z-10 flex justify-between items-start">
-      <div className="p-3 bg-white/20 backdrop-blur-md rounded-xl">
+      <div className="p-3 bg-white/20 backdrop-blur-md rounded-[1rem] border border-white/30 shadow-inner">
         <Icon className="text-white" size={28} />
       </div>
-      <span className="text-xs font-bold bg-white/20 backdrop-blur-md text-white px-2 py-1 rounded-full">
+      <span className="text-[10px] font-black uppercase tracking-widest bg-black/20 backdrop-blur-md text-white px-3 py-1.5 rounded-full border border-white/10">
         {percentage}
       </span>
     </div>
@@ -155,16 +158,17 @@ const KPICard = ({ title, value, icon: Icon, gradient, isCurrency, percentage, l
   </div>
 );
 
-const SubMetric = ({ label, value, icon: Icon, color }) => (
-  <div className="group bg-white dark:bg-slate-900 border border-slate-100 dark:border-slate-800 p-5 rounded-xl transition-all hover:border-purple-300 dark:hover:border-purple-700 hover:shadow-md">
-    <div className="flex items-center gap-3 mb-4">
-      <div className={`p-2 rounded-lg bg-slate-50 dark:bg-slate-800 group-hover:scale-110 transition-transform ${color}`}>
-        <Icon size={18} />
+const SubMetric = ({ label, value, icon: Icon, color, bg }) => (
+  <div className="group bg-white dark:bg-slate-950 border border-slate-100 dark:border-slate-800 p-6 rounded-2xl transition-all hover:border-indigo-300 dark:hover:border-indigo-500 hover:shadow-2xl hover:shadow-indigo-500/10 dark:hover:shadow-none">
+    <div className="flex items-center gap-4 mb-5">
+      <div className={`p-3 rounded-xl ${bg} ${color} group-hover:scale-110 transition-transform duration-300 shadow-sm`}>
+        <Icon size={20} />
       </div>
-      <span className="text-xs font-bold text-slate-400 dark:text-slate-500 uppercase tracking-tighter">{label}</span>
+      <span className="text-[10px] font-black text-slate-400 dark:text-slate-500 uppercase tracking-[0.1em]">{label}</span>
     </div>
-    <div className="text-2xl font-black text-slate-800 dark:text-white">
+    <div className="text-3xl font-black text-slate-900 dark:text-white flex items-baseline gap-1">
       {value ?? '0'}
+      <span className="text-[10px] text-slate-400 font-medium">units</span>
     </div>
   </div>
 );

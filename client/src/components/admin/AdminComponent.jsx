@@ -6,8 +6,7 @@ export default function AdminComponent({children}) {
 
   return (
     <AdminLayout>
-    <div className=" items-center justify-center min-h-screen dark:bg-slate-600 p-4">    
-
+    <div className="w-full flex-grow">
       {children}
     </div>
     </AdminLayout>

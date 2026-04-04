@@ -28,11 +28,11 @@ const AdminLayout = ({ children }) => {
       <section
         ref={mainDivRef}
         id="main-div"
-        className={`h-full  bg-slate-200 p-4 relative overflow-y-auto dark:bg-slate-700 ${
+        className={`h-full bg-slate-50 dark:bg-slate-900 transition-all duration-300 relative overflow-y-auto ${
           isExpanded ? "lg:ml-52" : "lg:ml-[74px]"
         }`}
       >
-        <div className=" items-center justify-center min-h-screen dark:bg-slate-600 p-4">
+        <div className="min-h-screen p-4 md:p-6 lg:p-8">
           {children}
         </div>
       </section>
