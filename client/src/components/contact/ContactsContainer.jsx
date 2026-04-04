@@ -24,6 +24,7 @@ function ContactsContainer() {
     toggleCheckedItems,
     toggleAllCheckedItems,
     visibleColumns,
+    setHasContactData,
   } = useStore();
   const [page, setPage] = useState(1);
   const perPage = 10;
@@ -218,6 +219,13 @@ function ContactsContainer() {
   useEffect(() => {
     setPage(1);
   }, [contactFilter, contactSearchQuery, contactListId]);
+
+  // Update store with data availability
+  useEffect(() => {
+    if (!isLoading && response !== undefined) {
+      setHasContactData(savedItems.length > 0);
+    }
+  }, [isLoading, response, savedItems, setHasContactData]);
 
   const baseColumns =
     visibleColumns && visibleColumns.length

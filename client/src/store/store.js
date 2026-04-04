@@ -325,6 +325,13 @@ const useStore = create((set) => ({
   setCreateNewContactVisible: (value) =>
     set({ isCreateNewContactVisible: value }),
 
+  // Data availability states
+  hasContactData: false,
+  setHasContactData: (value) => set({ hasContactData: value }),
+
+  hasCompanyData: false,
+  setHasCompanyData: (value) => set({ hasCompanyData: value }),
+
   // Contact page UI state
   contactFilter: "all",
   setContactFilter: (value) =>

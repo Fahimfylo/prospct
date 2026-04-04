@@ -215,17 +215,26 @@ const authController = {
       user.token = jwtToken;
       await user.save();
 
+      // Populate plan and subscription data
+      await user.populate("plan");
+      await user.populate("subscription");
+
       const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
       res.status(200).json({
         message: "Registration verified successfully!",
         accessToken: jwtToken,
         user: {
-          id: user._id,
+          _id: user._id,
           username: fullName || user.email,
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
           role: user.role,
+          plan: user.plan,
+          subscription: user.subscription,
+          credits: user.credits,
+          profilePicture: user.profilePicture,
+          company: user.company,
         },
       });
     } catch (error) {
@@ -282,18 +291,27 @@ const authController = {
       existingUser.token = token;
       await existingUser.save();
 
+      // Populate plan and subscription data
+      await existingUser.populate("plan");
+      await existingUser.populate("subscription");
+
       // Send response
       const fullName = `${existingUser.firstName || ""} ${existingUser.lastName || ""}`.trim();
       res.status(200).json({
         message: "Login successful",
         accessToken: token,
         user: {
-          id: existingUser._id,
+          _id: existingUser._id,
           username: fullName || existingUser.email,
           email: existingUser.email,
           firstName: existingUser.firstName,
           lastName: existingUser.lastName,
           role: existingUser.role,
+          plan: existingUser.plan,
+          subscription: existingUser.subscription,
+          credits: existingUser.credits,
+          profilePicture: existingUser.profilePicture,
+          company: existingUser.company,
         },
       });
     } catch (error) {
@@ -553,6 +571,27 @@ const authController = {
         });
         await user.save();
 
+        // Create a free subscription for the user
+        const startDate = new Date();
+        const endDate = new Date(startDate);
+        endDate.setFullYear(endDate.getFullYear() + 100); // Lifetime subscription
+
+        const newSubscription = new Subscription({
+          user: user._id,
+          plan: freePlan._id,
+          startDate,
+          endDate,
+          status: "active",
+          billingCycle: "lifetime",
+        });
+
+        // Save the new subscription
+        const savedSubscription = await newSubscription.save();
+
+        // Update the user with the subscription _id
+        user.subscription = savedSubscription._id;
+        await user.save();
+
         // Send OTP verification email (non-blocking — don't let email failure break auth)
         try {
           await sendOtpEmail(email, otp, user.firstName);
@@ -629,17 +668,26 @@ const authController = {
       user.token = jwtToken;
       await user.save();
 
+      // Populate plan and subscription data
+      await user.populate("plan");
+      await user.populate("subscription");
+
       const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
       res.status(200).json({
         message: "Google authentication successful",
         accessToken: jwtToken,
         user: {
-          id: user._id,
+          _id: user._id,
           username: fullName || user.email,
           email: user.email,
           firstName: user.firstName,
           lastName: user.lastName,
           role: user.role,
+          plan: user.plan,
+          subscription: user.subscription,
+          credits: user.credits,
+          profilePicture: user.profilePicture,
+          company: user.company,
         },
       });
     } catch (error) {

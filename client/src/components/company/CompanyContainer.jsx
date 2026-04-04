@@ -2,6 +2,7 @@ import { useEffect, useMemo } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import { useQuery } from "@tanstack/react-query";
+import { PulseLoader } from "react-spinners";
 
 import Pagination from "../search/Pagination";
 import EditColumns from "../contact/EditColumns";
@@ -24,6 +25,7 @@ function CompanyContainer() {
     checkedItems,
     toggleCheckedItems,
     toggleAllCheckedItems,
+    setHasCompanyData,
   } = useStore();
 
   const page = filters?.currentPage || 1;
@@ -188,13 +190,35 @@ function CompanyContainer() {
     });
   }, [formattedCompanies, companyFilter, companySearchQuery, companyListId]);
 
-  const totalItems = response?.counts?.total ?? filteredCompanies.length;
+  // Helper: Calculate data completeness score for a company
+  const getCompanyCompleteness = (company) => {
+    const fields = [
+      company.company,
+      company.organizationWebsite,
+      company.industry,
+      company.employees,
+      company.location,
+    ];
+    return fields.filter((f) => f && String(f).trim() && f !== "—").length;
+  };
+
+  // Sort by completeness and limit sparse entries
+  const optimizedCompanies = useMemo(() => {
+    const complete = filteredCompanies.filter((c) => getCompanyCompleteness(c) >= 3);
+    const sparse = filteredCompanies
+      .filter((c) => getCompanyCompleteness(c) < 3)
+      .slice(0, 2); // Show max 2 sparse entries
+
+    return [...complete, ...sparse];
+  }, [filteredCompanies]);
+
+  const totalItems = response?.counts?.total ?? optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
   const paginatedCompanies =
     companyFilter === "all"
-      ? filteredCompanies
-      : filteredCompanies.slice((page - 1) * perPage, page * perPage);
+      ? optimizedCompanies
+      : optimizedCompanies.slice((page - 1) * perPage, page * perPage);
 
   const isCompanyEmpty = !isLoading && !error && paginatedCompanies.length === 0;
 
@@ -216,8 +240,15 @@ function CompanyContainer() {
     setFilters("currentPage", 1);
   }, [companyFilter, companySearchQuery, companyListId, setFilters]);
 
+  // Update store with data availability
+  useEffect(() => {
+    if (!isLoading && response !== undefined) {
+      setHasCompanyData(savedItems.length > 0);
+    }
+  }, [isLoading, response, savedItems, setHasCompanyData]);
+
   const paginationData = useMemo(() => {
-    const savedCount = filteredCompanies.filter((c) => c.is_saved).length;
+    const savedCount = optimizedCompanies.filter((c) => c.is_saved).length;
 
     const newCount = Math.max(0, totalItems - savedCount);
 
@@ -226,7 +257,7 @@ function CompanyContainer() {
       saved: savedCount,
       new: newCount,
     };
-  }, [filteredCompanies, totalItems]);
+  }, [optimizedCompanies, totalItems]);
 
   if (isCompanyEmpty) {
     return (
@@ -275,7 +306,10 @@ function CompanyContainer() {
             {isLoading && (
               <tr>
                 <td colSpan={8} className="py-12 text-center">
-                  Loading companies...
+                  <div className="flex flex-col items-center justify-center space-y-4">
+                    <PulseLoader color="#123abc" size={12} />
+                    <span className="text-gray-500 font-medium">Loading companies...</span>
+                  </div>
                 </td>
               </tr>
             )}

@@ -6,6 +6,7 @@ import { useSearchParams } from "react-router-dom";
 import { toast } from "react-toastify";
 import useStore from "../../store/store";
 import { getSharedSearchState } from "../../api/mutation";
+import { decodeStateFromUrl } from "../../utils/shareableUrl";
 
 export default function SearchPage() {
   const { setInitialFilters, setFilters, resetFilters } = useStore((state) => ({
@@ -16,6 +17,27 @@ export default function SearchPage() {
   const [searchParams, setSearchParams] = useSearchParams();
 
   useEffect(() => {
+    // Check for encoded state in URL (Direct Main URL sharing)
+    const stateParam = searchParams.get("state");
+    if (stateParam) {
+      try {
+        const decodedState = decodeStateFromUrl(stateParam);
+        if (decodedState && decodedState.filters) {
+          setInitialFilters(decodedState.filters, decodedState.excludedFilters || {});
+          
+          // Remove the state param from URL after applying
+          const newParams = new URLSearchParams(searchParams);
+          newParams.delete("state");
+          setSearchParams(newParams);
+          return;
+        }
+      } catch (error) {
+        console.error("Failed to decode state from URL:", error);
+        toast.error("Could not load the shared search state.");
+      }
+    }
+
+    // Check for short link (database-backed sharing)
     const shareId = searchParams.get("s");
     if (shareId) {
       (async () => {

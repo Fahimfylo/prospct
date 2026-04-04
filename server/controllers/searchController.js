@@ -107,6 +107,11 @@ const searchController = {
           esField: "revenueThousands",
           divider: 1000,
         },
+        employeeRange: {
+          type: "range",
+          esField: "organization_num_current_employees",
+          divider: 1,
+        },
       };
 
       Object.entries(filters).forEach(([key, values]) => {
@@ -170,10 +175,21 @@ const searchController = {
                   }
 
                   const rParams = {};
-                  if (cleanStr.includes("-")) {
-                    const [minStr, maxStr] = cleanStr.split("-");
-                    if (minStr) rParams.gte = parseNumber(minStr) / divider;
-                    if (maxStr) rParams.lte = parseNumber(maxStr) / divider;
+                  
+                  // Handle "X and more" format (e.g., "10001andmore")
+                  if (cleanStr.includes("andmore")) {
+                    const numStr = cleanStr.replace("andmore", "");
+                    rParams.gte = parseNumber(numStr) / divider;
+                  }
+                  // Handle "X-Y" format (e.g., "201-500")
+                  else if (cleanStr.includes("-")) {
+                    const parts = cleanStr.split("-").filter(p => p.trim());
+                    if (parts.length === 2) {
+                      const minVal = parseNumber(parts[0]);
+                      const maxVal = parseNumber(parts[1]);
+                      if (!Number.isNaN(minVal)) rParams.gte = minVal / divider;
+                      if (!Number.isNaN(maxVal)) rParams.lte = maxVal / divider;
+                    }
                   } else if (cleanStr.startsWith(">=")) {
                     rParams.gte = parseNumber(cleanStr.slice(2)) / divider;
                   } else if (cleanStr.startsWith("<=")) {
@@ -192,6 +208,10 @@ const searchController = {
                   });
 
                   if (Object.keys(rParams).length > 0) {
+                    // DEBUG logging for range parsing
+                    if (key === "employeeRange") {
+                      console.log(`[Range Parse] ${key}: "${range}" → ${JSON.stringify(rParams)}`);
+                    }
                     return { range: { [esFieldName]: rParams } };
                   }
                   return null;
@@ -200,6 +220,10 @@ const searchController = {
               .filter(Boolean); // Remove null queries
 
             if (rangeQueries.length > 0) {
+              // DEBUG logging for combined range queries
+              if (key === "employeeRange") {
+                console.log(`[Range Query] ${key} - Combined ${rangeQueries.length} ranges with OR logic`);
+              }
               filter.push({
                 bool: { should: rangeQueries, minimum_should_match: 1 },
               });
@@ -243,6 +267,11 @@ const searchController = {
           filter,
         },
       };
+
+      // DEBUG: Log if employeeRange is being filtered
+      if (Object.keys(filters).includes("employeeRange")) {
+        console.log("[Filter Debug] Employee Range Filter Query:", JSON.stringify(baseEsQuery, null, 2));
+      }
 
       // fetch all saved contact IDs for this user (if any)
       const viewType = (filters.viewType || "total").toLowerCase();
