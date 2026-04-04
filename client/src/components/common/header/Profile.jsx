@@ -1,121 +1,85 @@
 import PropTypes from "prop-types";
-import { Image } from "lucide-react";
+import {
+  Image,
+  UploadCloud,
+  Loader2,
+  CheckCircle2,
+  AlertCircle,
+  ShieldCheck,
+} from "lucide-react";
 import { useRef, useState, useEffect } from "react";
-import { updateUserProfile, uploadProfilePicture } from "../../../api/mutation";
+import { updateUserProfile, uploadProfilePicture, deleteUserAccount } from "../../../api/mutation";
 import useStore from "../../../store/store";
 import API_CONFIG from "../../../utils/apiConstant";
+import { toast } from "react-toastify";
 
 const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
   const { user, setUser } = useStore();
   const resolvedUserId = userId || user?._id;
-  const profilePicUrl = user?.profilePicture || "";
   const fileInputRef = useRef(null);
 
+  const [loading, setLoading] = useState(false);
   const [isUploading, setIsUploading] = useState(false);
+  const [showPasswordForm, setShowPasswordForm] = useState(false);
+  const [imageError, setImageError] = useState(false);
+  const [deleteConfirmationPending, setDeleteConfirmationPending] = useState(false);
+
   const [passwordData, setPasswordData] = useState({
     currentPassword: "",
     newPassword: "",
     confirmPassword: "",
   });
-  const [message, setMessage] = useState({ type: "", text: "" });
-  const [loading, setLoading] = useState(false);
-  const [showPasswordForm, setShowPasswordForm] = useState(false);
-  const [imageError, setImageError] = useState(false);
+
+  const profilePicUrl = user?.profilePicture || "";
 
   useEffect(() => {
-    if (user?.profilePicture) {
-      setImageError(false); // Reset error state when a new URL arrives
-      //console.log(`[Profile Sync] New Image Detected: ${user.profilePicture}`);
-    }
+    if (user?.profilePicture) setImageError(false);
   }, [user?.profilePicture]);
 
-  const handleCancel = () => {
-    onInputChange({ target: { name: "firstName", value: user?.firstName || "" } });
-    onInputChange({ target: { name: "lastName", value: user?.lastName || "" } });
-    onInputChange({ target: { name: "email", value: user?.email || "" } });
-    onInputChange({ target: { name: "phoneNumber", value: user?.mobile || "" } });
-    setMessage({ type: "", text: "" });
-  };
+  const inputStyle =
+    "w-full h-11 rounded-xl border border-gray-200 bg-gray-50/50 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200";
 
-  const handlePasswordChange = (e) => {
-    const { name, value } = e.target;
-    setPasswordData(prev => ({
-      ...prev,
-      [name]: value
-    }));
-  };
+  const labelStyle =
+    "text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 block";
 
-  const validatePasswords = () => {
-    if (!passwordData.currentPassword) {
-      setMessage({ type: "error", text: "Current password is required" });
-      return false;
-    }
-    if (!passwordData.newPassword) {
-      setMessage({ type: "error", text: "New password is required" });
-      return false;
-    }
-    if (passwordData.newPassword.length < 6) {
-      setMessage({ type: "error", text: "New password must be at least 6 characters" });
-      return false;
-    }
-    if (passwordData.newPassword !== passwordData.confirmPassword) {
-      setMessage({ type: "error", text: "Passwords do not match" });
-      return false;
-    }
-    return true;
-  };
+  // Reusable Small Primary Button Class
+  const primaryBtnSm =
+    "relative flex items-center justify-center gap-2 px-5 h-9 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 active:scale-[0.98] disabled:bg-blue-400 transition-all shadow-md shadow-blue-200";
 
-  const handlePasswordUpdate = async (e) => {
-    e.preventDefault();
-    
-    if (!validatePasswords()) return;
+  // Reusable Small Secondary Button Class
+  const secondaryBtnSm =
+    "px-4 h-9 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50 active:scale-[0.98] transition-all";
 
-    setLoading(true);
-    try {
-      if (!resolvedUserId) {
-        setMessage({ type: "error", text: "Unable to update password: missing user." });
-        return;
-      }
-
-      await updateUserProfile(resolvedUserId, {
-        password: passwordData.newPassword,
+  const handleDeleteAccount = async () => {
+    // First click: Show confirmation toast
+    if (!deleteConfirmationPending) {
+      setDeleteConfirmationPending(true);
+      toast.warning("Are you absolutely sure? This action cannot be undone. Your account and all associated data will be permanently deleted.", {
+        position: "top-right",
+        autoClose: false,
+        closeButton: true,
       });
-      
-      setMessage({ type: "success", text: "Password updated successfully" });
-      setPasswordData({ currentPassword: "", newPassword: "", confirmPassword: "" });
-      setShowPasswordForm(false);
-      
-      setTimeout(() => setMessage({ type: "", text: "" }), 3000);
-    } catch (error) {
-      setMessage({ 
-        type: "error", 
-        text: error.response?.data?.message || "Error updating password" 
-      });
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleRemovePhoto = async () => {
-    if (!resolvedUserId) {
-      setMessage({ type: "error", text: "Unable to remove photo: missing user." });
       return;
     }
 
+    // Second click: Proceed with deletion
     setLoading(true);
     try {
-      const res = await updateUserProfile(resolvedUserId, {
-        profilePicture: "",
+      await deleteUserAccount(resolvedUserId);
+      toast.success("Account deleted successfully", {
+        position: "top-right",
+        autoClose: 3000,
       });
-      if (res.user) {
-        setUser(res.user);
-      }
-      setMessage({ type: "success", text: "Photo removed successfully" });
-      setTimeout(() => setMessage({ type: "", text: "" }), 3000);
+      // Clear local storage and redirect to login
+      localStorage.removeItem("accessToken");
+      localStorage.removeItem("user");
+      localStorage.removeItem("savedContactsCache");
+      window.location.href = "/login";
     } catch (error) {
-      setMessage({
-        type: "error",
-        text: error.response?.data?.message || "Error removing photo",
+      setDeleteConfirmationPending(false);
+      toast.error(error.response?.data?.message || "Failed to delete account", {
+        position: "top-right",
+        autoClose: 3000,
       });
     } finally {
       setLoading(false);
@@ -127,39 +91,89 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
     setLoading(true);
 
     try {
-      if (!resolvedUserId) {
-        setMessage({ type: "error", text: "Unable to update profile: missing user." });
-        return;
-      }
-
-      const payload = {
+      await updateUserProfile(resolvedUserId, {
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
         mobile: formData.phoneNumber,
-        phoneNumber: formData.phoneNumber,
-        bio: formData.bio || "",
-      };
+      });
 
-      //console.log("[Profile Update] Initial State:", user);
-      //console.log("[Profile Update] Payload:", payload);
+      toast.success("Profile saved successfully", {
+        position: "top-right",
+        autoClose: 3000,
+      });
+      onSubmit?.(e);
+    } catch {
+      toast.error("Could not update profile", {
+        position: "top-right",
+        autoClose: 3000,
+      });
+    } finally {
+      setLoading(false);
+    }
+  };
 
-      const res = await updateUserProfile(resolvedUserId, payload);
-      
-      //console.log("[Profile Update] Success:", res);
+  const handleUpload = async (file) => {
+    if (!file) return;
 
-      setMessage({ type: "success", text: "Profile updated successfully" });
+    setIsUploading(true);
+    try {
+      const res = await uploadProfilePicture(file);
+      if (res.user) setUser(res.user);
       
-      setTimeout(() => setMessage({ type: "", text: "" }), 3000);
-      
-      if (onSubmit) {
-        onSubmit(e);
-      }
-    } catch (error) {
-      //console.error("[Profile Update] Error:", error.response?.data || error);
-      setMessage({ 
-        type: "error", 
-        text: error.response?.data?.message || "Error updating profile" 
+      toast.success("Profile picture updated", {
+        position: "top-right",
+        autoClose: 3000,
+      });
+    } catch {
+      toast.error("Upload failed. Try again.", {
+        position: "top-right",
+        autoClose: 3000,
+      });
+    } finally {
+      setIsUploading(false);
+    }
+  };
+
+  const handlePasswordUpdate = async (e) => {
+    e.preventDefault();
+
+    if (!passwordData.currentPassword || passwordData.newPassword.length < 6) {
+      toast.error("Password must be at least 6 characters", {
+        position: "top-right",
+        autoClose: 3000,
+      });
+      return;
+    }
+
+    if (passwordData.newPassword !== passwordData.confirmPassword) {
+      toast.error("Passwords do not match", {
+        position: "top-right",
+        autoClose: 3000,
+      });
+      return;
+    }
+
+    setLoading(true);
+    try {
+      await updateUserProfile(resolvedUserId, {
+        password: passwordData.newPassword,
+      });
+
+      toast.success("Password changed successfully", {
+        position: "top-right",
+        autoClose: 3000,
+      });
+      setShowPasswordForm(false);
+      setPasswordData({
+        currentPassword: "",
+        newPassword: "",
+        confirmPassword: "",
+      });
+    } catch {
+      toast.error("Security update failed", {
+        position: "top-right",
+        autoClose: 3000,
       });
     } finally {
       setLoading(false);
@@ -167,236 +181,236 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
   };
 
   return (
-    <div>
-      {/* Message Alert */}
-      {message.text && (
-        <div className={`mx-4 mt-4 p-3 rounded ${message.type === "success" ? "bg-green-100 text-green-700" : "bg-red-100 text-red-700"}`}>
-          {message.text}
-        </div>
-      )}
+    <div className="mx-5 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+      {/* PROFILE CARD */}
+      <div className="bg-white border border-gray-100 rounded-3xl p-8 shadow-xl shadow-gray-200/50">
+        <header className="flex flex-col gap-1 mb-8">
+          <h2 className="text-2xl font-bold text-gray-900">
+            Personal Information
+          </h2>
+          <p className="text-gray-500 text-sm">
+            Manage your profile details and avatar.
+          </p>
+        </header>
 
-      <h2 className="px-4 py-5 text-xl font-medium text-gray-700">
-        Basic info
-      </h2>
-      <form onSubmit={handleProfileUpdate}>
-        <div className="px-4 py-6 border-t border-gray-300">
-          <div className="flex items-center">
-            <div>
+        {/* AVATAR SECTION */}
+        <div className="flex items-center gap-6 mb-10 group">
+          <div className="relative">
+            <div
+              className={`w-24 h-24 rounded-full overflow-hidden border-4 border-white shadow-md ring-1 ring-gray-100 transition-opacity ${isUploading ? "opacity-50" : "opacity-100"}`}
+            >
               {profilePicUrl && !imageError ? (
                 <img
-                  // Adding the timestamp forces the browser to bypass its cache for the new file
-                  // Prefix with API_ENDPOINT if profilePicUrl is a relative path
-                  src={`${profilePicUrl.startsWith('http') ? profilePicUrl : API_CONFIG.API_ENDPOINT + profilePicUrl}${profilePicUrl.includes('?') ? '&' : '?'}t=${new Date().getTime()}`}
-                  alt="Profile"
-                  className="w-20 h-20 rounded-full object-cover"
-                  onError={(e) => {
-                    //console.error("[Profile Sync] Image load failed for URL:", profilePicUrl.startsWith('http') ? profilePicUrl : API_CONFIG.API_ENDPOINT + profilePicUrl);
-                    setImageError(true);
-                  }}
+                  src={`${profilePicUrl.startsWith("http") ? profilePicUrl : API_CONFIG.API_ENDPOINT + profilePicUrl}?t=${Date.now()}`}
+                  className="w-full h-full object-cover"
+                  onError={() => setImageError(true)}
+                  alt="Avatar"
                 />
               ) : (
-                <Image className="w-20 h-20 text-gray-200 rounded-full" />
+                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100">
+                  <Image className="text-gray-300" size={32} />
+                </div>
               )}
             </div>
-            <div className="ml-4">
-              <div className="font-semibold text-gray-700">Profile photo</div>
-              <div className="mb-2 text-sm text-gray-600">
-                Photo should be at least 300px × 300px
-              </div>
-              <div>
-                <input
-                  type="file"
-                  accept="image/*"
-                  ref={fileInputRef}
-                  className="hidden"
-                  onChange={async (e) => {
-                    const file = e.target.files?.[0];
-                    if (!file) return;
 
-                    setIsUploading(true);
-                    try {
-                      const res = await uploadProfilePicture(file);
-                      if (res.user) {
-                        setUser(res.user);
-                      }
-                      setMessage({ type: "success", text: "Profile photo updated successfully" });
-                    } catch (err) {
-                      console.error(err);
-                      setMessage({ type: "error", text: "Failed to upload photo" });
-                    } finally {
-                      setIsUploading(false);
-                      // reset input so same file can be selected again if needed
-                      if (fileInputRef.current) fileInputRef.current.value = null;
-                    }
-                  }}
-                />
+            <button
+              onClick={() => fileInputRef.current.click()}
+              className="absolute -bottom-1 -right-1 p-2 bg-blue-600 text-white rounded-full shadow-lg hover:bg-blue-700 hover:scale-110 active:scale-95 transition-all"
+            >
+              <UploadCloud size={14} />
+            </button>
 
-                <button
-                  type="button"
-                  className="px-3 py-1 text-sm text-gray-800 transition duration-300 ease-out bg-gray-100 border border-gray-300 rounded hover:text-blue-500 hover:border-blue-500 hover:bg-white hover:ease-out"
-                  onClick={() => fileInputRef.current?.click()}
-                  disabled={isUploading}
-                >
-                  {isUploading ? "Uploading..." : "Upload photo"}
-                </button>
-                <button
-                  type="button"
-                  className="px-3 py-1 ml-2 text-sm text-red-600 transition duration-300 ease-out bg-white border border-red-500 rounded hover:bg-red-500 hover:text-white hover:ease-out"
-                  onClick={handleRemovePhoto}
-                  disabled={loading}
-                >
-                  Remove
-                </button>
+            {isUploading && (
+              <div className="absolute inset-0 flex items-center justify-center">
+                <Loader2 className="animate-spin text-blue-600" size={28} />
               </div>
-            </div>
+            )}
           </div>
-          <div className="w-4/6">
-            <div className="flex mt-4 ">
-              <div className="flex-grow mr-6">
-                <div className="mt-2 mb-1 text-sm text-gray-700">
-                  First name
-                </div>
-                <input
-                  className="w-full h-10 border border-gray-300 rounded hover:border hover:border-blue-500 focus:outline-none focus:border-blue-400 focus:ring-sblue-400 focus:shadow-sm px-5"
-                  type="text"
-                  name="firstName"
-                  value={formData.firstName}
-                  onChange={onInputChange}
-                />
-              </div>
-              <div className="flex-grow">
-                <div className="mt-2 mb-1 text-sm text-gray-700">Last name</div>
-                <input
-                  className="w-full h-10 border border-gray-300 rounded hover:border-blue-500 focus:outline-none focus:border-blue-400 focus:ring-sblue-400 focus:shadow-sm px-5"
-                  type="text"
-                  name="lastName"
-                  value={formData.lastName}
-                  onChange={onInputChange}
-                />
-              </div>
-            </div>
 
-            <div className="mt-4">
-              <div className="mt-2 mb-1 text-sm text-gray-700">Email</div>
-              <input
-                className="w-full h-10 border border-gray-300 rounded hover:border-blue-500 focus:outline-none focus:border-blue-400 focus:ring-sblue-400 focus:shadow-sm px-5"
-                type="email"
-                name="email"
-                value={formData.email}
-                onChange={onInputChange}
-              />
-            </div>
-
-            <div className="mt-4">
-              <div className="mt-2 mb-1 text-sm text-gray-700">
-                Phone number
-              </div>
-              <input
-                className="w-full h-10 border border-gray-300 rounded hover:border-blue-500 focus:outline-none focus:border-blue-400 focus:ring-sblue-400 focus:shadow-sm px-5"
-                type="text"
-                name="phoneNumber"
-                value={formData.phoneNumber}
-                onChange={onInputChange}
-              />
-            </div>
-
-            <div className="flex items-center gap-4 mt-5">
-              <button 
-                type="submit" 
-                disabled={loading}
-                className="h-10 font-medium text-white transition duration-300 ease-in bg-blue-500 rounded w-28 hover:bg-blue-400 hover:ease-out disabled:bg-blue-300 disabled:cursor-not-allowed"
-              >
-                {loading ? "Saving..." : "Save"}
-              </button>
-
-              <button 
-                type="button" 
-                onClick={handleCancel}
-                disabled={loading}
-                className="h-10 font-medium text-gray-700 transition duration-300 ease-in bg-gray-200 rounded px-6 hover:bg-gray-300 hover:ease-out disabled:bg-gray-100 disabled:cursor-not-allowed"
-              >
-                Cancel
-              </button>
-            </div>
+          <div className="space-y-1">
+            <h4 className="font-semibold text-gray-800">Profile Photo</h4>
+            <p className="text-xs text-gray-400 max-w-[180px]">
+              JPG, GIF or PNG. Max size 2MB.
+            </p>
+            <input
+              type="file"
+              ref={fileInputRef}
+              className="hidden"
+              accept="image/*"
+              onChange={(e) => handleUpload(e.target.files[0])}
+            />
           </div>
         </div>
-      </form>
 
-      {/* Password Change Section */}
-      <div className="px-4 py-5 border-t border-gray-300">
-        <div 
-          className="text-sm text-blue-600 cursor-pointer hover:underline"
-          onClick={() => setShowPasswordForm(!showPasswordForm)}
+        {/* FORM */}
+        <form
+          onSubmit={handleProfileUpdate}
+          className="grid grid-cols-1 md:grid-cols-2 gap-6"
         >
-          {showPasswordForm ? "Cancel" : "Change password"}
-        </div>
-      </div>
+          <div className="space-y-1">
+            <label className={labelStyle}>First Name</label>
+            <input
+              className={inputStyle}
+              name="firstName"
+              value={formData.firstName}
+              onChange={onInputChange}
+              placeholder="John"
+            />
+          </div>
+          <div className="space-y-1">
+            <label className={labelStyle}>Last Name</label>
+            <input
+              className={inputStyle}
+              name="lastName"
+              value={formData.lastName}
+              onChange={onInputChange}
+              placeholder="Doe"
+            />
+          </div>
+          <div className="md:col-span-2 space-y-1">
+            <label className={labelStyle}>Email Address</label>
+            <input
+              className={inputStyle}
+              type="email"
+              name="email"
+              value={formData.email}
+              onChange={onInputChange}
+              placeholder="john@example.com"
+            />
+          </div>
+          <div className="md:col-span-2 space-y-1">
+            <label className={labelStyle}>Phone Number</label>
+            <input
+              className={inputStyle}
+              name="phoneNumber"
+              value={formData.phoneNumber}
+              onChange={onInputChange}
+              placeholder="+1 (555) 000-0000"
+            />
+          </div>
 
-      {showPasswordForm && (
-        <form onSubmit={handlePasswordUpdate} className="px-4 py-6 border-t border-gray-300 bg-gray-50">
-          <h3 className="mb-4 text-lg font-medium text-gray-700">Change Password</h3>
-          
-          <div className="w-4/6">
-            <div className="mt-4">
-              <div className="mt-2 mb-1 text-sm text-gray-700">Current Password</div>
-              <input
-                className="w-full h-10 border border-gray-300 rounded hover:border-blue-500 focus:outline-none focus:border-blue-400 focus:ring-sblue-400 focus:shadow-sm px-5"
-                type="password"
-                name="currentPassword"
-                value={passwordData.currentPassword}
-                onChange={handlePasswordChange}
-                placeholder="Enter your current password"
-              />
-            </div>
-
-            <div className="mt-4">
-              <div className="mt-2 mb-1 text-sm text-gray-700">New Password</div>
-              <input
-                className="w-full h-10 border border-gray-300 rounded hover:border-blue-500 focus:outline-none focus:border-blue-400 focus:ring-sblue-400 focus:shadow-sm px-5"
-                type="password"
-                name="newPassword"
-                value={passwordData.newPassword}
-                onChange={handlePasswordChange}
-                placeholder="Enter your new password"
-              />
-              <p className="mt-1 text-xs text-gray-500">Password must be at least 6 characters</p>
-            </div>
-
-            <div className="mt-4">
-              <div className="mt-2 mb-1 text-sm text-gray-700">Confirm Password</div>
-              <input
-                className="w-full h-10 border border-gray-300 rounded hover:border-blue-500 focus:outline-none focus:border-blue-400 focus:ring-sblue-400 focus:shadow-sm px-5"
-                type="password"
-                name="confirmPassword"
-                value={passwordData.confirmPassword}
-                onChange={handlePasswordChange}
-                placeholder="Confirm your new password"
-              />
-            </div>
-
-            <div className="flex gap-3 mt-5">
-              <button 
-                type="submit"
-                disabled={loading}
-                className="h-10 font-medium text-white transition duration-300 ease-in bg-blue-500 rounded px-4 hover:bg-blue-400 hover:ease-out disabled:bg-blue-300 disabled:cursor-not-allowed"
-              >
-                {loading ? "Updating..." : "Update Password"}
-              </button>
-              <button 
-                type="button"
-                onClick={() => setShowPasswordForm(false)}
-                className="h-10 font-medium text-gray-700 transition duration-300 ease-in bg-gray-200 rounded px-4 hover:bg-gray-300"
-              >
-                Cancel
-              </button>
-            </div>
+          <div className="md:col-span-2 flex items-center gap-3 pt-4 border-t border-gray-50 mt-2">
+            <button type="submit" disabled={loading} className={primaryBtnSm}>
+              {loading ? (
+                <Loader2 className="animate-spin" size={14} />
+              ) : (
+                "Save Changes"
+              )}
+            </button>
+            <button type="button" className={secondaryBtnSm}>
+              Discard
+            </button>
           </div>
         </form>
-      )}
+      </div>
 
-      <div className="px-4 py-5 border-t border-gray-300">
-        <div className="text-sm text-blue-600 cursor-pointer hover:underline">
-          Delete account
+      {/* SECURITY CARD */}
+      <div className="bg-white border border-gray-100 rounded-3xl p-8 shadow-xl shadow-gray-200/50">
+        <div
+          className="flex justify-between items-center cursor-pointer group"
+          onClick={() => setShowPasswordForm(!showPasswordForm)}
+        >
+          <div className="flex items-center gap-3">
+            <div className="p-2 bg-blue-50 text-blue-600 rounded-lg">
+              <ShieldCheck size={20} />
+            </div>
+            <div>
+              <h3 className="font-bold text-gray-900">Security</h3>
+              <p className="text-xs text-gray-500">
+                Manage password and authentication.
+              </p>
+            </div>
+          </div>
+          <button className="text-blue-600 text-xs font-bold bg-blue-50 px-3 py-1.5 rounded-lg group-hover:bg-blue-100 transition-colors">
+            {showPasswordForm ? "Hide" : "Update"}
+          </button>
+        </div>
+
+        {showPasswordForm && (
+          <form
+            onSubmit={handlePasswordUpdate}
+            className="mt-8 space-y-5 animate-in slide-in-from-top-2 duration-300"
+          >
+            <div className="space-y-1">
+              <label className={labelStyle}>Current Password</label>
+              <input
+                className={inputStyle}
+                type="password"
+                required
+                onChange={(e) =>
+                  setPasswordData({
+                    ...passwordData,
+                    currentPassword: e.target.value,
+                  })
+                }
+              />
+            </div>
+            <div className="grid md:grid-cols-2 gap-4">
+              <div className="space-y-1">
+                <label className={labelStyle}>New Password</label>
+                <input
+                  className={inputStyle}
+                  type="password"
+                  required
+                  onChange={(e) =>
+                    setPasswordData({
+                      ...passwordData,
+                      newPassword: e.target.value,
+                    })
+                  }
+                />
+              </div>
+              <div className="space-y-1">
+                <label className={labelStyle}>Confirm Password</label>
+                <input
+                  className={inputStyle}
+                  type="password"
+                  required
+                  onChange={(e) =>
+                    setPasswordData({
+                      ...passwordData,
+                      confirmPassword: e.target.value,
+                    })
+                  }
+                />
+              </div>
+            </div>
+            <button type="submit" disabled={loading} className={primaryBtnSm}>
+              {loading ? (
+                <Loader2 className="animate-spin" size={14} />
+              ) : (
+                "Update Security Credentials"
+              )}
+            </button>
+          </form>
+        )}
+      </div>
+
+      {/* DANGER ZONE */}
+      <div className="bg-red-50/30 border border-red-100 rounded-3xl p-8">
+        <div className="flex items-center justify-between">
+          <div>
+            <h3 className="text-red-700 font-bold">Danger Zone</h3>
+            <p className="text-sm text-red-600/70">
+              Once you delete your account, there is no going back.
+            </p>
+          </div>
+          <button
+            onClick={handleDeleteAccount}
+            disabled={loading}
+            className="px-4 h-9 bg-white border border-red-200 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all shadow-sm active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+          >
+            {loading ? (
+              <>
+                <Loader2 size={14} className="animate-spin" />
+                Deleting...
+              </>
+            ) : deleteConfirmationPending ? (
+              <span className="text-red-600">Click again to confirm deletion</span>
+            ) : (
+              "Delete Account"
+            )}
+          </button>
         </div>
       </div>
     </div>
@@ -404,15 +418,10 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
 };
 
 Profile.propTypes = {
-  formData: PropTypes.shape({
-    firstName: PropTypes.string,
-    lastName: PropTypes.string,
-    email: PropTypes.string,
-    phoneNumber: PropTypes.string,
-  }).isRequired,
+  formData: PropTypes.object.isRequired,
   onInputChange: PropTypes.func.isRequired,
   onSubmit: PropTypes.func,
-  userId: PropTypes.string.isRequired,
+  userId: PropTypes.string,
 };
 
 export default Profile;

@@ -296,9 +296,16 @@ export default function ViewUsers() {
             <div className="p-8 grid md:grid-cols-3 gap-8">
               {/* Profile Card */}
               <div className="text-center md:text-left border-b md:border-b-0 md:border-r pb-8 md:pb-0 md:pr-8">
-                <div className="w-24 h-24 mx-auto md:mx-0 bg-sky-100 rounded-2xl flex items-center justify-center mb-4 overflow-hidden shadow-inner">
+              <div className="w-24 h-24 mx-auto md:mx-0 bg-sky-100 rounded-2xl flex items-center justify-center mb-4 overflow-hidden shadow-inner">
                   {selectedUser.profilePicture ? (
-                    <img src={selectedUser.profilePicture} alt="User" className="w-full h-full object-cover" />
+                    <img 
+                      src={`${selectedUser.profilePicture.startsWith("http") ? selectedUser.profilePicture : API_CONFIG.API_ENDPOINT + selectedUser.profilePicture}?t=${Date.now()}`}
+                      alt="User" 
+                      className="w-full h-full object-cover" 
+                      onError={(e) => {
+                        e.target.style.display = "none";
+                      }}
+                    />
                   ) : (
                     <RiUserLine size={40} className="text-sky-500" />
                   )}

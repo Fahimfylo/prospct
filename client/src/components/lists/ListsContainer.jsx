@@ -1,3 +1,4 @@
+/* eslint-disable react/prop-types */
 import { useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
 import ListsPagination from "./ListsPagination";
@@ -5,6 +6,7 @@ import EditColumns from "../contact/EditColumns";
 import CreateNewProperty from "../contact/CreateNewProperty";
 import ExportContacts from "../contact/ExportContacts";
 import CreateNewContact from "../contact/CreateNewContact";
+import EmptyPage from "../common/EmptyPage";
 import useStore from "../../store/store";
 
 function ListsContainer({
@@ -108,62 +110,31 @@ function ListsContainer({
       )}
 
       {!hasAnyListData || isFolderEmpty ? (
-        <div className="py-20 flex flex-center justify-center">
-          <div className="max-w-md w-full mx-auto px-8 py-12 text-center bg-white border border-gray-100 rounded-2xl shadow-sm">
-            {/* Icon Placeholder - Adds visual interest */}
-            <div className="mx-auto w-16 h-16 bg-sky-50 rounded-full flex items-center justify-center mb-6">
-              <svg
-                className="w-8 h-8 text-sky-600"
-                fill="none"
-                stroke="currentColor"
-                viewBox="0 0 24 24"
-              >
-                <path
-                  strokeLinecap="round"
-                  strokeLinejoin="round"
-                  strokeWidth="1.5"
-                  d="M9 5H7a2 2 0 00-2 2v12a2 2 0 002 2h10a2 2 0 002-2V7a2 2 0 00-2-2h-2M9 5a2 2 0 002 2h2a2 2 0 002-2M9 5a2 2 0 012-2h2a2 2 0 012 2m-3 7h3m-3 4h3m-6-4h.01m-.01 4h.01"
-                />
-              </svg>
-            </div>
-
-            <h3 className="text-xl font-bold text-gray-900 tracking-tight">
-              {selectedFolderId ? "Folder is empty" : "No lists found"}
-            </h3>
-
-            <p className="text-gray-500 mt-2 text-balance">
-              {selectedFolderId
+        <div className="mx-4 w-full py-4 h-[100%] overflow-y-hidden">
+          <EmptyPage
+            title={selectedFolderId ? "Folder is empty" : "No lists found"}
+            description={
+              selectedFolderId
                 ? "This folder is empty. Add lists to see them here."
-                : "Your workspace is empty. Start organizing by creating your first list or grouping them into folders."}
-            </p>
-
-            <div className="mt-8 flex flex-col sm:flex-row gap-3 justify-center">
-              {selectedFolderId ? (
-                <button
-                  onClick={onOpenAddListModal}
-                  className="px-5 py-2.5 text-sm font-medium bg-sky-600 text-white rounded-lg hover:bg-sky-700 shadow-md shadow-sky-100 transition-all active:scale-95"
-                >
-                  Add list
-                </button>
-              ) : (
-                <>
-                  <button
-                    onClick={onOpenCreateList}
-                    className="px-5 py-2.5 text-sm font-medium bg-sky-600 text-white rounded-lg hover:bg-sky-700 shadow-md shadow-sky-100 transition-all active:scale-95"
-                  >
-                    Create new list
-                  </button>
-
-                  <button
-                    onClick={onOpenCreateFolder}
-                    className="px-5 py-2.5 text-sm font-medium bg-white text-gray-700 border border-gray-200 rounded-lg hover:bg-gray-50 transition-all active:scale-95"
-                  >
-                    New folder
-                  </button>
-                </>
-              )}
-            </div>
-          </div>
+                : "Your workspace is empty. Start organizing by creating your first list or grouping them into folders."
+            }
+            actions={
+              selectedFolderId
+                ? [{ label: "Add list", onClick: onOpenAddListModal }]
+                : [
+                    {
+                      label: "Create new list",
+                      onClick: onOpenCreateList,
+                      variant: "primary",
+                    },
+                    {
+                      label: "New folder",
+                      onClick: onOpenCreateFolder,
+                      variant: "secondary",
+                    },
+                  ]
+            }
+          />
         </div>
       ) : (
         <div className="overflow-x-scroll">

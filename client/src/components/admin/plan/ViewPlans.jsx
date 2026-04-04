@@ -10,6 +10,24 @@ import API_CONFIG from "../../../utils/apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
+// Define plan order
+const PLAN_ORDER = {
+  free: 1,
+  basic: 2,
+  professional: 3,
+  premium: 4,
+};
+
+const sortPlansByType = (plansArray) => {
+  return plansArray.sort((a, b) => {
+    const typeA = (a.type || a.name || "").toLowerCase();
+    const typeB = (b.type || b.name || "").toLowerCase();
+    const orderA = PLAN_ORDER[typeA] || 999;
+    const orderB = PLAN_ORDER[typeB] || 999;
+    return orderA - orderB;
+  });
+};
+
 export default function ViewPlans() {
   const [plans, setPlans] = useState([]);
   const [loading, setLoading] = useState(true);
@@ -35,7 +53,8 @@ export default function ViewPlans() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      setPlans(response.data.plans || []);
+      const sortedPlans = sortPlansByType(response.data.plans || []);
+      setPlans(sortedPlans);
       setTotalCount(response.data.totalCount || 0);
       setError("");
     } catch (err) {
@@ -80,7 +99,13 @@ export default function ViewPlans() {
                 });
                 toast.success("Plan deleted successfully!");
                 setActiveId(null);
-                fetchplanData();
+                // Fetch and sort plans after deletion
+                const response = await axios.get(`${BASE_URL}/api/plans/`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                const sortedPlans = sortPlansByType(response.data.plans || []);
+                setPlans(sortedPlans);
+                setTotalCount(response.data.totalCount || 0);
               } catch (err) {
                 toast.error(err?.response?.data?.message || "Delete failed.");
               }

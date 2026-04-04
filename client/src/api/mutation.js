@@ -378,3 +378,25 @@ export const uploadProfilePicture = async (file) => {
     throw error;
   }
 };
+
+export const deleteUserAccount = async (userId) => {
+  try {
+    const response = await axios.delete(
+      `${BASE_URL}/api/users/delete/${userId}`,
+      {
+        headers: {
+          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error("Failed to delete user account");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error deleting user account:", error);
+    throw error;
+  }
+};

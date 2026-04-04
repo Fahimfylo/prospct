@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { AlignJustify } from "lucide-react";
+import { AlignJustify, Loader2 } from "lucide-react"; // Added Loader2
 import MainLayout from "../../components/layout/MainLayout";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import useStore from "../../store/store";
@@ -25,8 +25,6 @@ function SettingsPage() {
       navigate("/settings/basic");
       return;
     }
-
-    // If called without a boolean, simply navigate back to basic tab
     navigate("/settings/basic");
   };
 
@@ -87,7 +85,7 @@ function SettingsPage() {
 
   return (
     <MainLayout>
-      <section className="block bg-gray-100 lg:flex lg:flex-col">
+      <section className="block bg-gray-100 lg:flex lg:flex-col min-h-screen">
         <nav className="p-3 bg-white border-b border-b-gray-300">
           <button
             className="ml-5 text-2xl font-normal text-gray-900"
@@ -103,8 +101,9 @@ function SettingsPage() {
             <AlignJustify />
           </div>
 
+          {/* Sidebar Navigation */}
           <div className="w-52">
-            <div>
+            <div className="flex flex-col space-y-1">
               <div
                 className={`flex items-center px-3 text-sm font-semibold rounded-sm cursor-pointer h-11 ${
                   activeTab === "basic"
@@ -180,27 +179,29 @@ function SettingsPage() {
             </div>
           </div>
 
-          <div className="flex-grow ml-4 mr-4 bg-white lg:mr-0">
+          {/* Main Content Area */}
+          <div className="flex-grow ml-4 mr-4 bg-white lg:mr-0 min-h-[500px] rounded-sm shadow-sm">
             {loadingProfile ? (
-              <div className="mt-6 p-4 bg-white border rounded">
-                <p className="text-sm text-gray-500">Loading profile data...</p>
+              <div className="flex flex-col items-center justify-center h-64 w-full">
+                <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
+                <p className="mt-4 text-sm font-medium text-gray-500 animate-pulse">
+                  Loading profile data...
+                </p>
               </div>
             ) : error ? (
-              <div className="mt-6 p-4 bg-red-50 border border-red-200 rounded">
+              <div className="m-6 p-4 bg-red-50 border border-red-200 rounded">
                 <p className="text-sm text-red-700">{error}</p>
               </div>
             ) : (
               <div className="mt-6">
-                <div>
-                  {activeTab === "basic" && (
-                    <Profile
-                      formData={formData}
-                      onInputChange={handleInputChange}
-                      onSubmit={handleSubmit}
-                      userId={user?._id}
-                    />
-                  )}
-                </div>
+                {activeTab === "basic" && (
+                  <Profile
+                    formData={formData}
+                    onInputChange={handleInputChange}
+                    onSubmit={handleSubmit}
+                    userId={user?._id}
+                  />
+                )}
 
                 <div className="m-5">
                   {activeTab === "usage" && (
@@ -246,7 +247,6 @@ function SettingsPage() {
                 <div className="m-5">
                   {activeTab === "integrations" && (
                     <div className="p-2">
-                      {/* Notice we removed the extra h3 here because it's in the screenshot headers */}
                       <Integrations variant="settings" />
                     </div>
                   )}
@@ -256,7 +256,7 @@ function SettingsPage() {
                   {activeTab === "teams" && (
                     <div className="bg-white border border-gray-200 rounded-lg p-6">
                       <h3 className="text-lg font-semibold text-gray-900 mb-3">
-                        Workspaces &amp; Teams
+                        Workspaces & Teams
                       </h3>
                       <p className="text-sm text-gray-500 mb-4">
                         Coming soon: team management, roles, and permissions.
