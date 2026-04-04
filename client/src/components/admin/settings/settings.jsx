@@ -13,6 +13,8 @@ import {
   FiPlus,
   FiSettings,
   FiCheckCircle,
+  FiChevronRight,
+  FiChevronLeft,
 } from "react-icons/fi";
 import { TbCloudDataConnection } from "react-icons/tb";
 import { FaGoogle, FaLinkedin } from "react-icons/fa";
@@ -29,6 +31,7 @@ export default function AdminSettings() {
   const [settings, setSettings] = useState({});
   const [editableField, setEditableField] = useState("");
   const [tempValue, setTempValue] = useState("");
+  const [activeCategory, setActiveCategory] = useState(null);
 
   const [slides, setSlides] = useState([]);
   const [editingIndex, setEditingIndex] = useState(null);
@@ -43,9 +46,14 @@ export default function AdminSettings() {
   const fetchSettings = async () => {
     setLoading(true);
     const token = Cookies.get("adminAccessToken");
-    if (!token) return;
+    if (!token) {
+      console.warn("[AdminSettings] No adminAccessToken found in cookies.");
+      setLoading(false);
+      return;
+    }
 
     try {
+      console.log("[AdminSettings] Fetching settings from:", `${BASE_URL}/api/admin/settings`);
       const res = await axios.get(`${BASE_URL}/api/admin/settings`, {
         headers: { Authorization: `Bearer ${token}` },
       });
@@ -56,7 +64,12 @@ export default function AdminSettings() {
       }
       await checkApis();
     } catch (err) {
-      console.error("Error fetching settings:", err);
+      console.error("[AdminSettings] Error fetching settings:", {
+        message: err.message,
+        status: err.response?.status,
+        data: err.response?.data,
+        config: err.config
+      });
       toast.error("Failed to load settings");
     } finally {
       setLoading(false);
@@ -287,11 +300,24 @@ export default function AdminSettings() {
       <div className="max-w-7xl mx-auto px-8">
         <div className="flex justify-between items-center mb-8">
           <div>
-            <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-500 via-purple-400 to-skyblue-400 bg-clip-text text-transparent tracking-tight">
-              System Settings
-            </h1>
-            <p className="text-gray-500 dark:text-gray-400 mt-1">
-              Manage global configurations and external API integrations.
+            <div className="flex items-center gap-2 mb-1">
+              {activeCategory && (
+                <button
+                  onClick={() => setActiveCategory(null)}
+                  className="p-1.5 hover:bg-gray-100 dark:hover:bg-gray-800 rounded-lg text-gray-400 hover:text-purple-500 transition-all mr-2"
+                  title="Back to Categories"
+                >
+                  <FiChevronLeft size={20} />
+                </button>
+              )}
+              <h1 className="text-3xl font-bold bg-gradient-to-r from-blue-600 via-indigo-500 to-sky-500 bg-clip-text text-transparent tracking-tight">
+                {activeCategory ? activeCategory : "System Settings"}
+              </h1>
+            </div>
+            <p className="text-gray-500 dark:text-gray-400">
+              {activeCategory
+                ? `Manage ${activeCategory.toLowerCase()} configurations.`
+                : "Manage global configurations and external API integrations."}
             </p>
           </div>
           <div
@@ -300,287 +326,376 @@ export default function AdminSettings() {
             <span
               className={`h-2 w-2 rounded-full ${settings.maintenanceMode ? "bg-amber-400 animate-pulse" : "bg-purple-400"}`}
             ></span>
-            {settings.maintenanceMode
-              ? "Maintenance Mode Active"
-              : "System Live"}
+            {settings.maintenanceMode ? "Maintenance Active" : "System Live"}
           </div>
         </div>
 
-        <div className="bg-white dark:bg-gray-900 shadow-xl shadow-blue-100/50 dark:shadow-none border border-blue-50 dark:border-gray-800 rounded-2xl overflow-hidden">
-          <div className="p-6 border-b border-gray-100 dark:border-gray-800 bg-gradient-to-r from-blue-50/50 to-purple-50/50 dark:from-gray-800/50 dark:to-purple-900/20">
-            <div className="flex items-center justify-between">
-              <div className="flex items-center gap-3">
-                <div className="p-2 bg-white dark:bg-gray-800 text-purple-600 rounded-lg shadow-sm">
-                  <MdOutlineSecurity size={24} />
-                </div>
-                <div>
-                  <h3 className="font-bold text-gray-800 dark:text-gray-100">
-                    Maintenance Guard
-                  </h3>
-                  <p className="text-xs text-gray-500">
-                    Enable this to prevent user access during updates.
-                  </p>
-                </div>
-              </div>
-              <label className="relative inline-flex items-center cursor-pointer">
-                <input
-                  type="checkbox"
-                  className="sr-only peer"
-                  checked={settings.maintenanceMode || false}
-                  onChange={(e) =>
-                    setSettings((p) => ({
-                      ...p,
-                      maintenanceMode: e.target.checked,
-                    }))
-                  }
-                />
-                <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
-              </label>
-            </div>
-          </div>
-
-          <div className="px-8">
-            <SectionHeader icon={GrStripe} title="Stripe Payments" />
-            <div className="grid md:grid-cols-2">
-              <SettingInput name="stripeSecretKey" label="Secret Key" />
-              <SettingInput
-                name="stripePublishableKey"
-                label="Publishable Key"
-              />
-            </div>
-
-            <SectionHeader icon={RiCoinsLine} title="CoinPayments" />
-            <div className="grid md:grid-cols-2 gap-4">
-              <SettingInput name="coinPaymentsPublicKey" label="Public Key" />
-              <SettingInput name="coinPaymentsPrivateKey" label="Private Key" />
-            </div>
-
-            <SectionHeader icon={FaGoogle} title="Social Auth: Google" />
-            <div className="grid md:grid-cols-2 gap-4">
-              <SettingInput name="googleClientId" label="Client ID" />
-              <SettingInput name="googleClientSecret" label="Client Secret" />
-            </div>
-
-            <SectionHeader icon={FaLinkedin} title="Social Auth: LinkedIn" />
-            <div className="grid md:grid-cols-2 gap-4">
-              <SettingInput name="linkedinClientId" label="Client ID" />
-              <SettingInput name="linkedinClientSecret" label="Client Secret" />
-            </div>
-
-            <SectionHeader icon={TbApi} title="Service APIs" />
-            <SettingInput name="debounceApi" label="Debounce API Key" />
-            <div className="grid md:grid-cols-2 gap-4">
-              <SettingInput name="telegramBotUsername" label="Bot Username" />
-              <SettingInput name="telegramBotToken" label="Bot Token" />
-            </div>
-
-            <SectionHeader
-              icon={MdOutlinePayment}
-              title="Alternative Payment Gateways"
-            />
-            <div className="grid md:grid-cols-2 gap-4">
-              <SettingInput
-                name="payProGlobalEncryptionKey"
-                label="PayPro Encryption Key"
-              />
-              <SettingInput name="payProGlobalIV" label="PayPro IV" />
-              <SettingInput
-                name="heleketMerchantId"
-                label="Heleket Merchant ID"
-              />
-              <SettingInput
-                name="heleketPaymentApiUrl"
-                label="Heleket API URL"
-              />
-            </div>
-
-            {/* SMTP settings stored in database (editable from admin panel) */}
-            <SectionHeader icon={TbCloudDataConnection} title="SMTP" />
-            <div className="grid md:grid-cols-2 gap-4">
-              <SettingInput name="smtpHost" label="SMTP Host" />
-              <SettingInput name="smtpPort" label="SMTP Port" type="number" />
-              <SettingInput name="smtpUser" label="SMTP Username" />
-              <SettingInput name="smtpPass" label="SMTP Password" type="password" />
-              <SettingInput name="smtpFrom" label="SMTP sender email" />
-              <SettingInput
-                name="smtpSecure"
-                label="Use SSL / Secure"
-                type="checkbox"
-              />
-            </div>
-
-            <SectionHeader icon={FiSettings} title="UI Content" />
-            <SettingInput
-              name="loginHeroStat"
-              label="Login Hero Statistics Text"
-            />
-
-            {/* SLIDER SECTION */}
-            <div className="mt-6 p-6 bg-blue-50/30 dark:bg-purple-900/10 rounded-2xl border border-blue-100 dark:border-purple-900/30">
-              <div className="flex justify-between items-end mb-6">
-                <div>
-                  <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">
-                    Login Carousel
-                  </h3>
-                  <p className="text-sm text-gray-500">
-                    Manage customer testimonials or features shown on login.
-                  </p>
-                </div>
-              </div>
-
-              <div className="bg-white dark:bg-gray-900 p-6 rounded-xl border border-gray-200 dark:border-gray-700 mb-8">
-                <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
-                  <div className="space-y-4">
-                    <div>
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-2">
-                        Quote Content
-                      </label>
-                      <textarea
-                        value={newSlide.quote}
-                        onChange={(e) =>
-                          setNewSlide((p) => ({ ...p, quote: e.target.value }))
-                        }
-                        rows={4}
-                        className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-xl p-4 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
-                        placeholder="Enter the slide message..."
-                      />
-                    </div>
+        <div className="bg-white dark:bg-gray-900 shadow-xl shadow-blue-100/50 dark:shadow-none border border-blue-50 dark:border-gray-800 rounded-2xl overflow-hidden min-h-[600px]">
+          {!activeCategory ? (
+            <div className="p-8">
+              <div className="flex items-center justify-between mb-8 p-6 rounded-2xl bg-gradient-to-r from-blue-50/50 to-purple-50/50 dark:from-gray-800/50 dark:to-purple-900/20 border border-blue-50 dark:border-gray-800">
+                <div className="flex items-center gap-3">
+                  <div className="p-2.5 bg-white dark:bg-gray-800 text-purple-600 rounded-xl shadow-sm border border-purple-100 dark:border-purple-900/30">
+                    <MdOutlineSecurity size={24} />
                   </div>
-                  <div className="space-y-4">
-                    <div className="grid grid-cols-2 gap-4">
-                      <div>
-                        <label className="block text-xs font-bold text-gray-400 uppercase mb-2">
-                          Name
-                        </label>
-                        <input
-                          value={newSlide.name}
-                          onChange={(e) =>
-                            setNewSlide((p) => ({ ...p, name: e.target.value }))
-                          }
-                          className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-lg p-2 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
-                        />
-                      </div>
-                      <div>
-                        <label className="block text-xs font-bold text-gray-400 uppercase mb-2">
-                          Title
-                        </label>
-                        <input
-                          value={newSlide.title}
-                          onChange={(e) =>
-                            setNewSlide((p) => ({
-                              ...p,
-                              title: e.target.value,
-                            }))
-                          }
-                          className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-lg p-2 text-sm focus:ring-2 focus:ring-purple-500 outline-none"
-                        />
-                      </div>
-                    </div>
-                    <div>
-                      <label className="block text-xs font-bold text-gray-400 uppercase mb-2">
-                        Image Upload
-                      </label>
-                      <div className="flex items-center gap-4">
-                        <input
-                          type="file"
-                          accept="image/*"
-                          onChange={(e) => handleUploadImage(e.target.files[0])}
-                          className="text-xs file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100 cursor-pointer"
-                        />
-                        {newSlide.image && (
-                          <img
-                            src={newSlide.image}
-                            className="h-10 w-10 rounded-full border-2 border-purple-200 shadow-sm object-cover"
-                            alt="Preview"
-                          />
-                        )}
-                      </div>
-                    </div>
-                  </div>
-                </div>
-                <div className="mt-6 flex gap-2">
-                  <button
-                    onClick={handleAddSlide}
-                    className="flex items-center gap-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white px-6 py-2 rounded-lg font-bold text-sm hover:opacity-90 transition-all shadow-lg shadow-purple-200 dark:shadow-none"
-                  >
-                    {editingIndex !== null ? (
-                      <>
-                        <FiSave /> Update Slide
-                      </>
-                    ) : (
-                      <>
-                        <FiPlus /> Add New Slide
-                      </>
-                    )}
-                  </button>
-                  {editingIndex !== null && (
-                    <button
-                      onClick={() => {
-                        setEditingIndex(null);
-                        setNewSlide({
-                          quote: "",
-                          name: "",
-                          title: "",
-                          image: "",
-                        });
-                      }}
-                      className="bg-gray-200 text-gray-600 px-6 py-2 rounded-lg font-bold text-sm hover:bg-gray-300"
-                    >
-                      Cancel
-                    </button>
-                  )}
-                </div>
-              </div>
-
-              <div className="text-xs font-bold text-purple-600 py-1 uppercase tracking-tighter">
-                <p className="flex justify-end">{slides.length} Slides Total</p>
-              </div>
-              <div className="grid grid-cols-1 sm:grid-cols-2 gap-4 mt-2">
-                {slides.map((slide, idx) => (
-                  <div
-                    key={idx}
-                    className="group relative bg-white dark:bg-gray-950 border border-gray-200 dark:border-gray-800 p-5 rounded-xl transition-all hover:shadow-md hover:border-purple-200 dark:hover:border-purple-900/50"
-                  >
-                    <div className="flex justify-between mb-3">
-                      <div className="flex items-center gap-3">
-                        <img
-                          src={slide.image || "https://via.placeholder.com/40"}
-                          className="h-10 w-10 rounded-full object-cover bg-gray-100 border border-purple-100"
-                          alt="Slide avatar"
-                        />
-                        <div>
-                          <h4 className="font-bold text-sm text-gray-800 dark:text-gray-100">
-                            {slide.name}
-                          </h4>
-                          <p className="text-xs text-gray-400">{slide.title}</p>
-                        </div>
-                      </div>
-                      <div className="flex gap-1">
-                        <button
-                          onClick={() => {
-                            setEditingIndex(idx);
-                            setNewSlide(slide);
-                          }}
-                          className="p-2 text-blue-500 hover:bg-blue-50 dark:hover:bg-blue-900/20 rounded-lg"
-                        >
-                          <FiEdit2 size={14} />
-                        </button>
-                        <button
-                          onClick={() => handleRemoveSlide(idx)}
-                          className="p-2 text-rose-500 hover:bg-rose-50 dark:hover:bg-rose-900/20 rounded-lg"
-                        >
-                          <FiTrash2 size={14} />
-                        </button>
-                      </div>
-                    </div>
-                    <p className="text-xs text-gray-600 dark:text-gray-400 italic line-clamp-2">
-                      "{slide.quote}"
+                  <div>
+                    <h3 className="font-bold text-gray-800 dark:text-gray-100">
+                      Maintenance Guard
+                    </h3>
+                    <p className="text-xs text-gray-500 italic">
+                      Prevent user access during updates.
                     </p>
                   </div>
+                </div>
+                <label className="relative inline-flex items-center cursor-pointer scale-110">
+                  <input
+                    type="checkbox"
+                    className="sr-only peer"
+                    checked={settings.maintenanceMode || false}
+                    onChange={(e) =>
+                      setSettings((p) => ({
+                        ...p,
+                        maintenanceMode: e.target.checked,
+                      }))
+                    }
+                  />
+                  <div className="w-11 h-6 bg-gray-200 peer-focus:outline-none rounded-full peer dark:bg-gray-700 peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-5 after:w-5 after:transition-all peer-checked:bg-purple-600"></div>
+                </label>
+              </div>
+
+              <div className="grid grid-cols-1 md:grid-cols-2 lg:grid-cols-3 gap-6">
+                {[
+                  {
+                    title: "Payments & Billing",
+                    desc: "Stripe, CoinPayments & Gateways",
+                    icon: MdOutlinePayment,
+                    color: "text-blue-500",
+                    bg: "bg-blue-50 dark:bg-blue-900/20",
+                  },
+                  {
+                    title: "Authentication",
+                    desc: "Google & LinkedIn Social Auth",
+                    icon: MdOutlineSecurity,
+                    color: "text-purple-500",
+                    bg: "bg-purple-50 dark:bg-purple-900/20",
+                  },
+                  {
+                    title: "Infrastructure",
+                    desc: "SMTP, Telegram & Service APIs",
+                    icon: TbCloudDataConnection,
+                    color: "text-emerald-500",
+                    bg: "bg-emerald-50 dark:bg-emerald-900/20",
+                  },
+                  {
+                    title: "UI & Branding",
+                    desc: "Hero Stats & Login Carousel",
+                    icon: FiSettings,
+                    color: "text-sky-500",
+                    bg: "bg-sky-50 dark:bg-sky-900/20",
+                  },
+                ].map((cat) => (
+                  <button
+                    key={cat.title}
+                    onClick={() => setActiveCategory(cat.title)}
+                    className="group flex flex-col items-start p-6 rounded-2xl border border-gray-100 dark:border-gray-800 bg-white dark:bg-gray-950 hover:border-purple-200 dark:hover:border-purple-900/50 hover:shadow-lg hover:shadow-purple-100/50 dark:hover:shadow-none transition-all duration-300 text-left"
+                  >
+                    <div
+                      className={`p-3 ${cat.bg} ${cat.color} rounded-xl mb-4 group-hover:scale-110 transition-transform`}
+                    >
+                      <cat.icon size={26} />
+                    </div>
+                    <div className="flex items-center justify-between w-full">
+                      <h3 className="font-bold text-gray-800 dark:text-gray-100">
+                        {cat.title}
+                      </h3>
+                      <FiChevronRight className="text-gray-300 group-hover:text-purple-400 group-hover:translate-x-1 transition-all" />
+                    </div>
+                    <p className="text-xs text-gray-500 mt-1">{cat.desc}</p>
+                  </button>
                 ))}
               </div>
             </div>
-          </div>
+          ) : (
+            <div className="p-8">
+              {activeCategory === "Payments & Billing" && (
+                <>
+                  <SectionHeader icon={GrStripe} title="Stripe" />
+                  <div className="grid md:grid-cols-2 gap-x-8">
+                    <SettingInput name="stripeSecretKey" label="Secret Key" />
+                    <SettingInput
+                      name="stripePublishableKey"
+                      label="Publishable Key"
+                    />
+                  </div>
+
+                  <SectionHeader icon={RiCoinsLine} title="CoinPayments" />
+                  <div className="grid md:grid-cols-2 gap-x-8">
+                    <SettingInput
+                      name="coinPaymentsPublicKey"
+                      label="Public Key"
+                    />
+                    <SettingInput
+                      name="coinPaymentsPrivateKey"
+                      label="Private Key"
+                    />
+                  </div>
+
+                  <SectionHeader
+                    icon={MdOutlinePayment}
+                    title="Alternative Gateways"
+                  />
+                  <div className="grid md:grid-cols-2 gap-x-8">
+                    <SettingInput
+                      name="payProGlobalEncryptionKey"
+                      label="PayPro Encryption"
+                    />
+                    <SettingInput name="payProGlobalIV" label="PayPro IV" />
+                    <SettingInput
+                      name="heleketMerchantId"
+                      label="Heleket Merchant ID"
+                    />
+                    <SettingInput
+                      name="heleketPaymentApiUrl"
+                      label="Heleket API URL"
+                    />
+                  </div>
+                </>
+              )}
+
+              {activeCategory === "Authentication" && (
+                <>
+                  <SectionHeader icon={FaGoogle} title="Google Auth" />
+                  <div className="grid md:grid-cols-2 gap-x-8">
+                    <SettingInput name="googleClientId" label="Client ID" />
+                    <SettingInput
+                      name="googleClientSecret"
+                      label="Client Secret"
+                    />
+                  </div>
+
+                  <SectionHeader icon={FaLinkedin} title="LinkedIn Auth" />
+                  <div className="grid md:grid-cols-2 gap-x-8">
+                    <SettingInput name="linkedinClientId" label="Client ID" />
+                    <SettingInput
+                      name="linkedinClientSecret"
+                      label="Client Secret"
+                    />
+                  </div>
+                </>
+              )}
+
+              {activeCategory === "Infrastructure" && (
+                <>
+                  <SectionHeader icon={TbCloudDataConnection} title="SMTP" />
+                  <div className="grid md:grid-cols-2 gap-x-8">
+                    <SettingInput name="smtpHost" label="Host" />
+                    <SettingInput name="smtpPort" label="Port" type="number" />
+                    <SettingInput name="smtpUser" label="Username" />
+                    <SettingInput
+                      name="smtpPass"
+                      label="Password"
+                      type="password"
+                    />
+                    <SettingInput name="smtpFrom" label="From Email" />
+                    <SettingInput
+                      name="smtpSecure"
+                      label="Use SSL/TLS"
+                      type="checkbox"
+                    />
+                  </div>
+
+                  <SectionHeader icon={TbApi} title="Service APIs" />
+                  <div className="grid md:grid-cols-2 gap-x-8">
+                    <SettingInput name="debounceApi" label="Debounce API Key" />
+                    <SettingInput
+                      name="telegramBotUsername"
+                      label="Telegram Username"
+                    />
+                    <SettingInput
+                      name="telegramBotToken"
+                      label="Telegram Token"
+                    />
+                  </div>
+                </>
+              )}
+
+              {activeCategory === "UI & Branding" && (
+                <>
+                  <SectionHeader icon={FiSettings} title="UI Content" />
+                  <SettingInput
+                    name="loginHeroStat"
+                    label="Login Hero Statistics"
+                  />
+
+                  <div className="mt-12 p-8 bg-blue-50/30 dark:bg-purple-900/10 rounded-2xl border border-blue-100 dark:border-purple-900/30">
+                    <div className="mb-6">
+                      <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">
+                        Login Carousel
+                      </h3>
+                      <p className="text-sm text-gray-500 italic">
+                        Testimonials and features shown on login.
+                      </p>
+                    </div>
+
+                    <div className="bg-white dark:bg-gray-900 p-6 rounded-xl border border-gray-200 dark:border-gray-700 mb-8 shadow-sm">
+                      <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+                        <div>
+                          <label className="block text-xs font-bold text-gray-400 uppercase mb-2">
+                            Quote Content
+                          </label>
+                          <textarea
+                            value={newSlide.quote}
+                            onChange={(e) =>
+                              setNewSlide((p) => ({
+                                ...p,
+                                quote: e.target.value,
+                              }))
+                            }
+                            rows={4}
+                            className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-xl p-4 text-sm focus:ring-2 focus:ring-purple-500 outline-none transition-all"
+                            placeholder="Slide message..."
+                          />
+                        </div>
+                        <div className="space-y-4">
+                          <div className="grid grid-cols-2 gap-4">
+                            <div>
+                              <label className="block text-xs font-bold text-gray-400 uppercase mb-2">
+                                Name
+                              </label>
+                              <input
+                                value={newSlide.name}
+                                onChange={(e) =>
+                                  setNewSlide((p) => ({
+                                    ...p,
+                                    name: e.target.value,
+                                  }))
+                                }
+                                className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-lg p-2 text-sm outline-none"
+                              />
+                            </div>
+                            <div>
+                              <label className="block text-xs font-bold text-gray-400 uppercase mb-2">
+                                Title
+                              </label>
+                              <input
+                                value={newSlide.title}
+                                onChange={(e) =>
+                                  setNewSlide((p) => ({
+                                    ...p,
+                                    title: e.target.value,
+                                  }))
+                                }
+                                className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-lg p-2 text-sm outline-none"
+                              />
+                            </div>
+                          </div>
+                          <div>
+                            <label className="block text-xs font-bold text-gray-400 uppercase mb-2">
+                              Image
+                            </label>
+                            <div className="flex items-center gap-4">
+                              <input
+                                type="file"
+                                accept="image/*"
+                                onChange={(e) =>
+                                  handleUploadImage(e.target.files[0])
+                                }
+                                className="text-xs file:mr-4 file:py-2 file:px-4 file:rounded-full file:border-0 file:text-xs file:font-semibold file:bg-purple-50 file:text-purple-700 hover:file:bg-purple-100 cursor-pointer"
+                              />
+                              {newSlide.image && (
+                                <img
+                                  src={newSlide.image}
+                                  className="h-10 w-10 rounded-full border border-purple-100 object-cover"
+                                  alt="Preview"
+                                />
+                              )}
+                            </div>
+                          </div>
+                        </div>
+                      </div>
+                      <div className="mt-6 flex gap-2">
+                        <button
+                          onClick={handleAddSlide}
+                          className="flex items-center gap-2 bg-gradient-to-r from-blue-500 to-purple-600 text-white px-6 py-2 rounded-lg font-bold text-sm shadow-md"
+                        >
+                          {editingIndex !== null ? <FiSave /> : <FiPlus />}
+                          {editingIndex !== null
+                            ? "Update Slide"
+                            : "Add Slide"}
+                        </button>
+                        {editingIndex !== null && (
+                          <button
+                            onClick={() => {
+                              setEditingIndex(null);
+                              setNewSlide({
+                                quote: "",
+                                name: "",
+                                title: "",
+                                image: "",
+                              });
+                            }}
+                            className="bg-gray-100 text-gray-500 px-6 py-2 rounded-lg font-bold text-sm"
+                          >
+                            Cancel
+                          </button>
+                        )}
+                      </div>
+                    </div>
+
+                    <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+                      {slides.map((slide, idx) => (
+                        <div
+                          key={idx}
+                          className="bg-white dark:bg-gray-950 border border-gray-100 dark:border-gray-800 p-4 rounded-xl shadow-sm"
+                        >
+                          <div className="flex justify-between mb-3">
+                            <div className="flex items-center gap-3">
+                              <img
+                                src={
+                                  slide.image ||
+                                  "https://via.placeholder.com/40"
+                                }
+                                className="h-9 w-9 rounded-full object-cover border border-purple-50"
+                                alt="Slide"
+                              />
+                              <div>
+                                <h4 className="font-bold text-xs">
+                                  {slide.name}
+                                </h4>
+                                <p className="text-[10px] text-gray-400">
+                                  {slide.title}
+                                </p>
+                              </div>
+                            </div>
+                            <div className="flex">
+                              <button
+                                onClick={() => {
+                                  setEditingIndex(idx);
+                                  setNewSlide(slide);
+                                }}
+                                className="p-1.5 text-blue-400 hover:bg-blue-50 rounded"
+                              >
+                                <FiEdit2 size={12} />
+                              </button>
+                              <button
+                                onClick={() => handleRemoveSlide(idx)}
+                                className="p-1.5 text-rose-400 hover:bg-rose-50 rounded"
+                              >
+                                <FiTrash2 size={12} />
+                              </button>
+                            </div>
+                          </div>
+                          <p className="text-[11px] text-gray-500 italic line-clamp-2">
+                            "{slide.quote}"
+                          </p>
+                        </div>
+                      ))}
+                    </div>
+                  </div>
+                </>
+              )}
+            </div>
+          )}
         </div>
       </div>
     </AdminComponent>
