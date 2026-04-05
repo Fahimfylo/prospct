@@ -4,6 +4,7 @@ import HeaderProfile from "./HeaderProfile";
 import NotificationBar from "./NotificationBar";
 import { Link, useLocation, useNavigate } from "react-router-dom";
 import useStore from "../../../store/store";
+import API_CONFIG from "../../../utils/apiConstant";
 
 function Header() {
   const [isMenuOpen, setIsMenuOpen] = useState(false);
@@ -12,7 +13,7 @@ function Header() {
   const [isProfileVisible, setProfileVisible] = useState(false);
   const [isNotificationVisible, setNotificationVisible] = useState(false);
 
-  const { setFilters } = useStore();
+  const { user, setFilters } = useStore();
   const navigate = useNavigate();
 
   const handleToggleProfile = () => {
@@ -157,12 +158,26 @@ function Header() {
             />
           </Link>
 
-          <CircleUser
-            id="profileButton"
-            size={23}
-            className="text-white cursor-pointer"
-            onClick={handleToggleProfile}
-          />
+          {user?.profilePicture ? (
+            <img
+              id="profileButton"
+              src={user.profilePicture.startsWith("http") ? user.profilePicture : `${API_CONFIG.API_ENDPOINT}${user.profilePicture}`}
+              alt="Profile"
+              className="w-[23px] h-[23px] rounded-full cursor-pointer object-cover border border-slate-600"
+              onClick={handleToggleProfile}
+              onError={(e) => {
+                e.target.style.display = 'none';
+                // Fallback would show the background or we could handle it better
+              }}
+            />
+          ) : (
+            <CircleUser
+              id="profileButton"
+              size={23}
+              className="text-white cursor-pointer"
+              onClick={handleToggleProfile}
+            />
+          )}
         </div>
       </nav>
       {isProfileVisible && (

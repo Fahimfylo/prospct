@@ -45,6 +45,7 @@ export const formatContact = (contact) => {
     // Social links
     linkedinUrl: source.person_linkedin_url || '#',
     organizationWebsite: source.organization_website_url || '#',
+    organizationDomain: source.organization_domain || source.organization_website_url || null,
     organizationLinkedin: source.organization_linkedin_numerical_urls?.[0] || '#',
     organizationFacebook: source.organization_facebook_url || '#',
     organizationTwitter: source.organization_twitter_url || '#',

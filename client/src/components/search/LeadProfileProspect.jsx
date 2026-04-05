@@ -9,6 +9,7 @@ import { MdEmail, MdOutlineDescription } from "react-icons/md";
 import { FaPhoneAlt, FaList, FaBriefcase, FaCalendar } from "react-icons/fa";
 import { ClipLoader } from "react-spinners";
 import { Link } from "react-router-dom";
+import { getCompanyLogo } from "../../utils/logoHelper";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -122,8 +123,8 @@ export default function LeadProfileProspect({ item }) {
                 .toUpperCase();*/
 
   const initials = item?._source.organization_name
-  ? item._source.organization_name.slice(0, 2).toUpperCase()
-  : "NA";
+    ? item._source.organization_name.slice(0, 2).toUpperCase()
+    : "NA";
 
   return (
     <div className="user-profile flex-1 overflow-y-auto px-4 pt-4 pb-[80px]">
@@ -134,9 +135,24 @@ export default function LeadProfileProspect({ item }) {
         </div>
       ) : (
         <>
-          {/* User Name */}
-          <div className="user-name text-xl font-semibold mb-2">
-            {item?._source?.person_name || "N/A"}
+          <div className="flex items-center gap-3 mb-2">
+            <div className="relative w-10 h-10 flex-shrink-0">
+              <img
+                src={`https://ui-avatars.com/api/?name=${encodeURIComponent(item?._source?.person_name || "N/A")}&background=random`}
+                alt="Avatar"
+                className="w-full h-full rounded-full object-cover"
+                onError={(e) => {
+                  e.currentTarget.style.display = 'none';
+                  e.currentTarget.nextElementSibling.style.display = 'flex';
+                }}
+              />
+              <div className="hidden items-center justify-center w-full h-full bg-blue-100 text-blue-600 rounded-full font-bold text-sm">
+                {(item?._source?.person_name || "N").charAt(0).toUpperCase()}
+              </div>
+            </div>
+            <div className="user-name text-xl font-semibold">
+              {item?._source?.person_name || "N/A"}
+            </div>
           </div>
 
           {/* User Title */}
@@ -248,8 +264,25 @@ export default function LeadProfileProspect({ item }) {
           {/* Companies Section */}
           <div className="font-semibold text-sm my-3">Companies</div>
           <div className="flex items-center mb-5">
-            <div className="rounded-full w-9 h-9 bg-blue-600 flex font-semibold text-white items-center justify-center text-center">
-              {initials}
+            <div className="relative w-9 h-9 flex-shrink-0">
+              {(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationDomain) && (
+                <img
+                  src={getCompanyLogo(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationDomain)}
+                  alt={item?.company || item?._source?.organization_name || "Company logo"}
+                  className="w-full h-full rounded-full object-contain border border-gray-100 bg-white"
+                  onError={(e) => {
+                    e.currentTarget.style.display = 'none';
+                    if (e.currentTarget.nextElementSibling) {
+                      e.currentTarget.nextElementSibling.style.display = 'flex';
+                    }
+                  }}
+                />
+              )}
+              <div
+                className={`${getCompanyLogo(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationDomain) ? 'hidden' : 'flex'} rounded-full w-full h-full bg-blue-600 font-semibold text-white items-center justify-center text-center`}
+              >
+                {initials}
+              </div>
             </div>
             <div className="ml-3">
               <div className="font-semibold hover:text-blue-500 cursor-pointer">
@@ -266,13 +299,13 @@ export default function LeadProfileProspect({ item }) {
 
           {/* Additional Information Sections */}
           <div className="flex items-center ml-3 mb-2">
-          <div className="w-4"><FaBriefcase className="text-gray-400" /></div>
+            <div className="w-4"><FaBriefcase className="text-gray-400" /></div>
             <div className="ml-3 text-sm">
               {item?._source?.person_title || "N/A"}
             </div>
           </div>
           <div className="flex items-center ml-3 mb-2">
-          <div className="w-4"><FaCalendar className="text-gray-400" /></div>
+            <div className="w-4"><FaCalendar className="text-gray-400" /></div>
             <div className="ml-3 text-sm">
               {item?._source?.organization_founded_year || "N/A"}
             </div>
@@ -289,10 +322,10 @@ export default function LeadProfileProspect({ item }) {
                     : truncateText(item?._source?.organization_short_description, DESCRIPTION_MAX_LENGTH)}
                   {item?._source?.organization_short_description?.length >
                     DESCRIPTION_MAX_LENGTH && (
-                    <div className="text-blue-500 cursor-pointer" onClick={toggleDescription}>
-                      {showFullDescription ? "Show less" : "Show more"}
-                    </div>
-                  )}
+                      <div className="text-blue-500 cursor-pointer" onClick={toggleDescription}>
+                        {showFullDescription ? "Show less" : "Show more"}
+                      </div>
+                    )}
                 </>
               ) : (
                 "N/A"

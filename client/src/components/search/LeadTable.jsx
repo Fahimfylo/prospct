@@ -233,8 +233,8 @@ const LeadTable = memo(function LeadTable({
               const initials = item.initials || "??";
               const initials2 = item.companyInitials || "??";
 
-              // NEW: Get logo URL
-              const logoUrl = getCompanyLogo(item.organizationWebsite);
+              // NEW: Get logo URL (calculated from formatted domain)
+              const logoUrl = getCompanyLogo(item.organizationDomain);
 
               return (
                 <tr
@@ -261,14 +261,25 @@ const LeadTable = memo(function LeadTable({
                             onChange={() => handleCheckboxChange(item)}
                           />
                           <div className="flex items-center gap-5 contact-info">
-                            <div
-                              className="flex items-center justify-center w-8 h-8 text-xs text-white rounded-full name-color"
-                              style={{
-                                backgroundColor: randomColor,
-                                color: textColor,
-                              }}
-                            >
-                              {initials}
+                            <div className="relative w-8 h-8 flex-shrink-0">
+                              <img
+                                src={`https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=random`}
+                                alt={item.name}
+                                className="w-full h-full rounded-full object-cover"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = 'none';
+                                  e.currentTarget.nextElementSibling.style.display = 'flex';
+                                }}
+                              />
+                              <div
+                                className="hidden items-center justify-center w-full h-full text-xs text-white rounded-full name-color"
+                                style={{
+                                  backgroundColor: randomColor,
+                                  color: textColor,
+                                }}
+                              >
+                                {initials}
+                              </div>
                             </div>
                             <div className="flex flex-col gap-1 contact-name">
                               <div className="relative flex items-center gap-5 font-semibold item-name-lead">

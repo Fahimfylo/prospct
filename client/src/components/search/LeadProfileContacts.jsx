@@ -171,9 +171,25 @@ export default function LeadProfileContacts({ dataItem }) {
                 key={contact.id}
                 className="p-3 border border-gray-200 rounded hover:bg-gray-50"
               >
-                {/* Name */}
-                <div className="font-semibold text-sm mb-1">
-                  {contact.name}
+                {/* Name & Avatar */}
+                <div className="flex items-center gap-2 mb-2">
+                  <div className="relative w-6 h-6 flex-shrink-0">
+                    <img
+                      src={`https://ui-avatars.com/api/?name=${encodeURIComponent(contact.name || "N/A")}&background=random`}
+                      alt="Avatar"
+                      className="w-full h-full rounded-full object-cover"
+                      onError={(e) => {
+                        e.currentTarget.style.display = 'none';
+                        e.currentTarget.nextElementSibling.style.display = 'flex';
+                      }}
+                    />
+                    <div className="hidden items-center justify-center w-full h-full bg-blue-50 text-blue-600 rounded-full font-bold text-[10px]">
+                      {(contact.name || "N").charAt(0).toUpperCase()}
+                    </div>
+                  </div>
+                  <div className="font-semibold text-sm">
+                    {contact.name}
+                  </div>
                 </div>
 
                 {/* Job Title */}
