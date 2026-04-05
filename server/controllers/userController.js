@@ -171,19 +171,19 @@ const userController = {
       // Set dynamic credits based on the selected plan
       const userCredits = credits || {
         emailCredits: {
-          current: 0,
+          current: plan.features?.emailCredits?.max || 0,
           max: plan.features?.emailCredits?.max || 0,
         },
         phoneCredits: {
-          current: 0,
+          current: plan.features?.phoneCredits?.max || 0,
           max: plan.features?.phoneCredits?.max || 0,
         },
         verificationCredits: {
-          current: 0,
+          current: plan.features?.verificationCredits?.max || 0,
           max: plan.features?.verificationCredits?.max || 0,
         },
         exportCredits: {
-          current: 0,
+          current: plan.features?.exportCredits?.max || 0,
           max: plan.features?.exportCredits?.max || 0,
         },
       };
@@ -276,6 +276,29 @@ const userController = {
           message: "Error fetching current user",
           error: error.message,
         });
+    }
+  },
+
+  getUserById: async (req, res) => {
+    try {
+      const { userId } = req.params;
+      const user = await User.findById(userId)
+        .select("-password")
+        .populate("plan")
+        .populate("subscription");
+      if (!user) {
+        return res
+          .status(404)
+          .json({ success: false, message: "User not found" });
+      }
+      return res.status(200).json({ success: true, user });
+    } catch (error) {
+      console.error("Error fetching user by ID:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Error fetching user",
+        error: error.message,
+      });
     }
   },
 

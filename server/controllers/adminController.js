@@ -193,6 +193,31 @@ const adminController = {
     }
   },
 
+  getAdminById: async (req, res) => {
+    try {
+      const { adminId } = req.params;
+      const admin = await Admin.findById(adminId).select("-password");
+
+      if (!admin) {
+        return res.status(404).json({
+          success: false,
+          message: "Admin not found",
+        });
+      }
+
+      res.status(200).json({
+        success: true,
+        admin,
+      });
+    } catch (error) {
+      console.error("Fetch admin error:", error);
+      res.status(500).json({
+        success: false,
+        message: "Error fetching admin",
+      });
+    }
+  },
+
   // ===============================
   // UPDATE ADMIN (SAFE FIELDS ONLY)
   // ===============================

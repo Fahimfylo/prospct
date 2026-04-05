@@ -133,6 +133,26 @@ const couponController = {
     }
   },
 
+  getCouponById: async (req, res) => {
+    try {
+      const { id } = req.params;
+      const coupon = await Coupon.findById(id);
+
+      if (!coupon) {
+        return res.status(404).json({ success: false, message: "Coupon not found" });
+      }
+
+      return res.status(200).json({ success: true, coupon });
+    } catch (error) {
+      console.error("Error fetching coupon by ID:", error);
+      return res.status(500).json({
+        success: false,
+        message: "Error fetching coupon",
+        error: error.message,
+      });
+    }
+  },
+
   // Update a coupon
   updateCoupon: async (req, res) => {
     const { id } = req.params;

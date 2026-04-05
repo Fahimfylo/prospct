@@ -44,10 +44,10 @@ const Dashboard = () => {
   const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
   const [inviteLink, setInviteLink] = useState("");
 
-  const emailCredits = user?.credits?.emailCredits || { total: 0, max: 0 };
-  const phoneCredits = user?.credits?.phoneCredits || { total: 0, max: 0 };
-  const exportCredits = user?.credits?.exportCredits || { total: 0, max: 30 };
-  const verificationCredits = user?.credits?.verificationCredits || { total: 0, max: 50 };
+  const emailCredits = user?.credits?.emailCredits || { current: 0, max: 0 };
+  const phoneCredits = user?.credits?.phoneCredits || { current: 0, max: 0 };
+  const exportCredits = user?.credits?.exportCredits || { current: 0, max: 30 };
+  const verificationCredits = user?.credits?.verificationCredits || { current: 0, max: 50 };
 
   const fetchRecentAndSavedSearches = async () => {
     try {
@@ -329,7 +329,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Email credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {emailCredits.total}
+                      {emailCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {emailCredits.max}
@@ -339,7 +339,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Phone credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {phoneCredits.total}
+                      {phoneCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {phoneCredits.max}
@@ -349,7 +349,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Export credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {exportCredits.total}
+                      {exportCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {exportCredits.max}
@@ -359,7 +359,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Verification credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {verificationCredits.total}
+                      {verificationCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {verificationCredits.max}

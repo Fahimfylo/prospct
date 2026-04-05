@@ -210,10 +210,10 @@ function SettingsPage() {
                         selectedDate={new Date()}
                         planName={user?.plan?.name ?? ""}
                         emailCredits={
-                          user?.credits?.email || { current: 0, max: 0 }
+                          user?.credits?.emailCredits || { current: 0, max: 0 }
                         }
                         phoneCredits={
-                          user?.credits?.phone || { current: 0, max: 0 }
+                          user?.credits?.phoneCredits || { current: 0, max: 0 }
                         }
                       />
                     </div>

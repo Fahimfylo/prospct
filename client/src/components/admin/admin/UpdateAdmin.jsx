@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useEffect, useState } from "react";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
 import { toast } from "react-toastify";
@@ -23,21 +23,56 @@ const InputWrapper = ({ label, children }) => (
 );
 
 export default function UpdateAdmin() {
-  const location = useLocation();
+  const { userId } = useParams();
   const navigate = useNavigate();
-  const user = location.state?.user || {};
+  const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
 
   const [formData, setFormData] = useState({
-    _id: user._id || "",
-    firstName: user.firstName || "",
-    lastName: user.lastName || "",
-    email: user.email || "",
-    mobile: user.mobile || "",
-    role: user.role || "",
+    _id: "",
+    firstName: "",
+    lastName: "",
+    email: "",
+    mobile: "",
+    role: "",
     password: "",
   });
+
+  useEffect(() => {
+    const fetchData = async () => {
+      const token = Cookies.get("adminAccessToken");
+      if (!token) {
+        setError("Session expired. Please log in.");
+        setLoading(false);
+        return;
+      }
+      try {
+        setLoading(true);
+        const response = await axios.get(`${BASE_URL}/api/admins/${userId}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        const adminData = response.data.admin;
+        setFormData({
+          _id: adminData._id || "",
+          firstName: adminData.firstName || "",
+          lastName: adminData.lastName || "",
+          email: adminData.email || "",
+          mobile: adminData.mobile || "",
+          role: adminData.role || "admin",
+          password: "",
+        });
+      } catch (err) {
+        console.error("Error fetching admin data:", err);
+        setError("Failed to load admin data.");
+        toast.error("Failed to load admin data.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, [userId]);
 
   const handleInputChange = (e) => {
     const { name, value } = e.target;
@@ -75,6 +110,21 @@ export default function UpdateAdmin() {
       setSubmitting(false);
     }
   };
+
+  if (loading) {
+    return (
+      <AdminComponent>
+        <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-40">
+          <div className="text-center">
+            <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
+              <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+            </div>
+            <p className="text-gray-600 font-medium">Loading admin data...</p>
+          </div>
+        </div>
+      </AdminComponent>
+    );
+  }
 
   return (
     <AdminComponent>

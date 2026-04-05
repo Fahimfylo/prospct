@@ -32,17 +32,60 @@ export default function AddOrUpdateCoupon() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [formData, setFormData] = useState({
-    _id: coupon._id || "",
-    code: coupon.code || "",
-    discountAmount: coupon.discountAmount || 0,
-    discountPercentage: coupon.discountPercentage || 0,
-    isActive: coupon.isActive !== undefined ? coupon.isActive : true,
-    validUntil: coupon.validUntil || "",
-    usageLimit: coupon.usageLimit || 0,
-    timesUsed: coupon.timesUsed || 0,
+    _id: "",
+    code: "",
+    discountAmount: 0,
+    discountPercentage: 0,
+    isActive: true,
+    validUntil: "",
+    usageLimit: 0,
+    timesUsed: 0,
   });
 
+  useEffect(() => {
+    const fetchData = async () => {
+      const token = Cookies.get("adminAccessToken");
+      if (!token) {
+        setError("Session expired. Please log in.");
+        setLoading(false);
+        return;
+      }
+      try {
+        setLoading(true);
+        if (couponId) {
+          const response = await axios.get(`${BASE_URL}/api/coupons/${couponId}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          const couponData = response.data.coupon;
+          setFormData({
+            _id: couponData._id || "",
+            code: couponData.code || "",
+            discountAmount: couponData.discountAmount || 0,
+            discountPercentage: couponData.discountPercentage || 0,
+            isActive: couponData.isActive !== undefined ? couponData.isActive : true,
+            validUntil: couponData.validUntil || "",
+            usageLimit: couponData.usageLimit || 0,
+            timesUsed: couponData.timesUsed || 0,
+          });
+        }
+      } catch (err) {
+        console.error("Error fetching coupon data:", err);
+        setError("Failed to load coupon data.");
+        toast.error("Failed to load coupon data.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, [couponId]);
 
+  const handleInputChange = (e) => {
+    const { name, value, type } = e.target;
+    setFormData((prev) => ({
+      ...prev,
+      [name]: type === "number" ? Number(value) : value,
+    }));
+  };
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -89,11 +132,6 @@ export default function AddOrUpdateCoupon() {
     navigate(-1);
   };
 
-  useEffect(() => {
-    if (coupon && coupon._id) {
-      setLoading(false);
-    }
-  }, [coupon]);
 
   if (loading) {
     return (

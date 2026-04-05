@@ -36,17 +36,8 @@ async function upgradeUserPlan(userId, planId, billingCycle) {
 
     // Ledger entries for plan upgrade credit additions
     const ledgerEntries = [];
-    const oldBalances = {};
     
-    // Store old balances for ledger recording
-    for (const [type, field] of Object.entries(CREDIT_TYPES)) {
-      oldBalances[field] = {
-        free: user.credits[field].freeBalance,
-        purchased: user.credits[field].purchasedBalance
-      };
-    }
-
-    // Update credits based on the plan features (adds to purchasedBalance for paid plans)
+    // Update credits based on the plan features
     updateCreditsWithLedger(user.credits.emailCredits, plan.features.emailCredits, ledgerEntries, userId, "emailCredits");
     updateCreditsWithLedger(user.credits.phoneCredits, plan.features.phoneCredits, ledgerEntries, userId, "phoneCredits");
     updateCreditsWithLedger(user.credits.verificationCredits, plan.features.verificationCredits, ledgerEntries, userId, "verificationCredits");
@@ -117,14 +108,14 @@ async function upgradeUserCredits(userId, creditType, quantity, referenceId = nu
       throw new Error("User not found");
     }
 
-    const oldBalance = user.credits[fieldName].purchasedBalance;
+    const oldBalance = user.credits[fieldName].current || 0;
     
-    // Atomic increment of purchasedBalance only (credit purchases go to purchased)
+    // Atomic increment of current and max
     const updatedUser = await User.findOneAndUpdate(
       { _id: userId },
       { 
         $inc: { 
-          [`credits.${fieldName}.purchasedBalance`]: quantity,
+          [`credits.${fieldName}.current`]: quantity,
           [`credits.${fieldName}.max`]: quantity 
         } 
       },
@@ -143,7 +134,7 @@ async function upgradeUserCredits(userId, creditType, quantity, referenceId = nu
       transactionType: "PURCHASE",
       amount: quantity,
       balanceAfter: oldBalance + quantity,
-      balanceType: "PURCHASED",
+      balanceType: "TOTAL",
       referenceId,
       metadata: { ...metadata, previousBalance: oldBalance },
       createdAt: new Date()
@@ -168,21 +159,23 @@ async function upgradeUserCredits(userId, creditType, quantity, referenceId = nu
 module.exports = { upgradeUserPlan, upgradeUserCredits };
 
 function updateCreditsWithLedger(userCredits, planCredits, ledgerEntries, userId, creditField) {
-  if (planCredits && planCredits.max) {
-    const oldBalance = userCredits.purchasedBalance;
+  if (planCredits && planCredits.max !== undefined) {
+    const oldBalance = userCredits.current || 0;
     const addition = planCredits.max;
     
-    userCredits.max += planCredits.max;
-    userCredits.purchasedBalance += planCredits.max;
+    // We replace the current credits with the new plan max (standard behavior for plan upgrades)
+    // and update the max field.
+    userCredits.max = planCredits.max;
+    userCredits.current = planCredits.max;
     
     // Record ledger entry for plan upgrade credit addition
     ledgerEntries.push({
       userId,
       creditType: CREDIT_TYPE_ENUM[creditField],
       transactionType: "PLAN_UPGRADE",
-      amount: addition,
-      balanceAfter: oldBalance + addition,
-      balanceType: "PURCHASED",
+      amount: addition, // This record is symbolic if we are replacing, but keeps history
+      balanceAfter: userCredits.current,
+      balanceType: "TOTAL",
       metadata: { 
         previousBalance: oldBalance,
         planMax: planCredits.max,

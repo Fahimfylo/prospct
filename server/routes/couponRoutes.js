@@ -6,6 +6,7 @@ const authMiddleware = require("../middleware/authMiddleware");
 router.get("/", authMiddleware, couponController.getAllCoupons);
 router.get("/search", authMiddleware, couponController.getCouponsBySearch);
 router.get("/code/:couponCode", authMiddleware, couponController.getCouponWithCode);
+router.get("/:id", authMiddleware, couponController.getCouponById);
 router.post("/addCoupon", authMiddleware, couponController.createCoupon);
 // router.post("/delete", authMiddleware, couponController.deleteAllCoupons);
 router.put("/update/:id", authMiddleware, couponController.updateCoupon);

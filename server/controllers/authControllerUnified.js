@@ -63,6 +63,7 @@ const authController = {
             emailCredits: { max: 10 },
             phoneCredits: { max: 5 },
             verificationCredits: { max: 10 },
+            exportCredits: { max: 10 },
           },
           type: "free",
         });
@@ -91,16 +92,20 @@ const authController = {
         otpExpires,
         credits: {
           emailCredits: {
-            current: freePlan.features.emailCredits.max,
-            max: freePlan.features.emailCredits.max,
+            current: freePlan.features.emailCredits?.max || 0,
+            max: freePlan.features.emailCredits?.max || 0,
           },
           phoneCredits: {
-            current: freePlan.features.phoneCredits.max,
-            max: freePlan.features.phoneCredits.max,
+            current: freePlan.features.phoneCredits?.max || 0,
+            max: freePlan.features.phoneCredits?.max || 0,
           },
           verificationCredits: {
-            current: freePlan.features.verificationCredits.max,
-            max: freePlan.features.verificationCredits.max,
+            current: freePlan.features.verificationCredits?.max || 0,
+            max: freePlan.features.verificationCredits?.max || 0,
+          },
+          exportCredits: {
+            current: freePlan.features.exportCredits?.max || 0,
+            max: freePlan.features.exportCredits?.max || 0,
           },
         },
         plan: freePlan._id,
@@ -549,16 +554,20 @@ const authController = {
           isVerified: true, // Google OAuth is pre-verified
           credits: {
             emailCredits: {
-              current: freePlan.features.emailCredits.max,
-              max: freePlan.features.emailCredits.max,
+              current: freePlan.features.emailCredits?.max || 0,
+              max: freePlan.features.emailCredits?.max || 0,
             },
             phoneCredits: {
-              current: freePlan.features.phoneCredits.max,
-              max: freePlan.features.phoneCredits.max,
+              current: freePlan.features.phoneCredits?.max || 0,
+              max: freePlan.features.phoneCredits?.max || 0,
             },
             verificationCredits: {
-              current: freePlan.features.verificationCredits.max,
-              max: freePlan.features.verificationCredits.max,
+              current: freePlan.features.verificationCredits?.max || 0,
+              max: freePlan.features.verificationCredits?.max || 0,
+            },
+            exportCredits: {
+              current: freePlan.features.exportCredits?.max || 0,
+              max: freePlan.features.exportCredits?.max || 0,
             },
           },
           plan: freePlan._id,
@@ -719,16 +728,20 @@ const authController = {
           isVerified: true,
           credits: {
             emailCredits: {
-              current: freePlan.features.emailCredits.max,
-              max: freePlan.features.emailCredits.max,
+              current: freePlan.features.emailCredits?.max || 0,
+              max: freePlan.features.emailCredits?.max || 0,
             },
             phoneCredits: {
-              current: freePlan.features.phoneCredits.max,
-              max: freePlan.features.phoneCredits.max,
+              current: freePlan.features.phoneCredits?.max || 0,
+              max: freePlan.features.phoneCredits?.max || 0,
             },
             verificationCredits: {
-              current: freePlan.features.verificationCredits.max,
-              max: freePlan.features.verificationCredits.max,
+              current: freePlan.features.verificationCredits?.max || 0,
+              max: freePlan.features.verificationCredits?.max || 0,
+            },
+            exportCredits: {
+              current: freePlan.features.exportCredits?.max || 0,
+              max: freePlan.features.exportCredits?.max || 0,
             },
           },
           plan: freePlan._id,

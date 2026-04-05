@@ -26,52 +26,65 @@ const InputWrapper = ({ label, children }) => (
 
 export default function UpdateTransaction() {
   const { transactionId } = useParams();
-  const location = useLocation();
   const navigate = useNavigate();
-  const transaction = location.state?.transaction || {};
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [plans, setPlans] = useState([]);
 
   const [formData, setFormData] = useState({
-    type: transaction.type || "",
-    status: transaction.status || "",
-    totalAmount: transaction.totalAmount || 0,
-    items: transaction.items || [],
-    paymentGateway: transaction.paymentGateway || { name: "" },
-    createdAt: transaction.createdAt || "",
-    updatedAt: transaction.updatedAt || "",
+    type: "",
+    status: "",
+    totalAmount: 0,
+    items: [],
+    paymentGateway: { name: "" },
+    createdAt: "",
+    updatedAt: "",
   });
 
-  const fetchPlanData = async () => {
-    const token = Cookies.get("adminAccessToken");
-
-    if (!token) {
-      setError("Session expired. Please log in.");
-      setLoading(false);
-      return;
-    }
-
-    try {
-      const response = await axios.get(`${BASE_URL}/api/plans/`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      setPlans(response.data.plans || []);
-      setError("");
-    } catch (err) {
-      const errorMsg = err?.response?.data?.message || err?.message || "An error occurred while fetching plan data.";
-      setError(errorMsg);
-      toast.error(errorMsg);
-    } finally {
-      setLoading(false);
-    }
-  };
-
   useEffect(() => {
-    fetchPlanData();
-  }, []);
+    const fetchData = async () => {
+      const token = Cookies.get("adminAccessToken");
+      if (!token) {
+        setError("Session expired. Please log in.");
+        setLoading(false);
+        return;
+      }
+
+      try {
+        setLoading(true);
+        // Fetch plans for dropdown
+        const plansResponse = await axios.get(`${BASE_URL}/api/plans/`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        setPlans(plansResponse.data.plans || []);
+
+        // Fetch transaction details
+        const transactionResponse = await axios.get(
+          `${BASE_URL}/api/transactions/${transactionId}`,
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+
+        const transData = transactionResponse.data.transaction;
+        setFormData({
+          type: transData.type || "",
+          status: transData.status || "",
+          totalAmount: transData.totalAmount || 0,
+          items: transData.items || [],
+          paymentGateway: transData.paymentGateway || { name: "" },
+          createdAt: transData.createdAt || "",
+          updatedAt: transData.updatedAt || "",
+        });
+      } catch (err) {
+        console.error("Error fetching transaction data:", err);
+        setError("Failed to load transaction data.");
+        toast.error("Failed to load transaction data.");
+      } finally {
+        setLoading(false);
+      }
+    };
+    fetchData();
+  }, [transactionId]);
 
   const handlePlanChange = (e) => {
     const { value } = e.target;

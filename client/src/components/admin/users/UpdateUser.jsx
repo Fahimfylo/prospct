@@ -1,5 +1,5 @@
 import { useEffect, useState } from "react";
-import { useLocation, useNavigate } from "react-router-dom";
+import { useLocation, useNavigate, useParams } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
 import { toast } from "react-toastify";
@@ -26,9 +26,8 @@ const InputWrapper = ({ label, children }) => (
 );
 
 export default function UpdateUser() {
-  const location = useLocation();
   const navigate = useNavigate();
-  const user = location.state?.user || {};
+  const { userId } = useParams();
 
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
@@ -36,31 +35,31 @@ export default function UpdateUser() {
   const [plans, setPlans] = useState([]);
 
   const [formData, setFormData] = useState({
-    _id: user._id || "",
-    firstName: user.firstName || "",
-    lastName: user.lastName || "",
-    email: user.email || "",
-    mobile: user.mobile || "",
-    countryCode: user.countryCode || "",
-    company: user.company || "",
-    googleId: user.googleId || "",
-    telegramId: user.telegramId || "",
-    linkedInId: user.linkedInId || "",
-    profilePicture: user.profilePicture || "",
-    credits: user.credits || {
+    _id: "",
+    firstName: "",
+    lastName: "",
+    email: "",
+    mobile: "",
+    countryCode: "",
+    company: "",
+    googleId: "",
+    telegramId: "",
+    linkedInId: "",
+    profilePicture: "",
+    credits: {
       emailCredits: { current: 0, max: 0 },
       phoneCredits: { current: 0, max: 0 },
       verificationCredits: { current: 0, max: 0 },
       exportCredits: { current: 0, max: 0 },
     },
-    selectedPlan: user.plan?.name || "",
-    isBlocked: user.isBlocked || false,
-    role: user.role || "user",
-    password: "", // Leave blank for no change
+    selectedPlan: "",
+    isBlocked: false,
+    role: "user",
+    password: "",
   });
 
   useEffect(() => {
-    const fetchPlanData = async () => {
+    const fetchData = async () => {
       const token = Cookies.get("adminAccessToken");
       if (!token) {
         setError("Session expired. Please log in.");
@@ -68,18 +67,52 @@ export default function UpdateUser() {
         return;
       }
       try {
-        const response = await axios.get(`${BASE_URL}/api/plans/`, {
+        setLoading(true);
+        // Fetch plans for the dropdown
+        const plansResponse = await axios.get(`${BASE_URL}/api/plans/`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-        setPlans(response.data.plans || []);
+        setPlans(plansResponse.data.plans || []);
+
+        // Fetch user data if not provided in state or to ensure it's fresh
+        const userResponse = await axios.get(`${BASE_URL}/api/users/${userId}`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        const userData = userResponse.data.user;
+        setFormData({
+          _id: userData._id || "",
+          firstName: userData.firstName || "",
+          lastName: userData.lastName || "",
+          email: userData.email || "",
+          mobile: userData.mobile || "",
+          countryCode: userData.countryCode || "",
+          company: userData.company || "",
+          googleId: userData.googleId || "",
+          telegramId: userData.telegramId || "",
+          linkedInId: userData.linkedInId || "",
+          profilePicture: userData.profilePicture || "",
+          credits: userData.credits || {
+            emailCredits: { current: 0, max: 0 },
+            phoneCredits: { current: 0, max: 0 },
+            verificationCredits: { current: 0, max: 0 },
+            exportCredits: { current: 0, max: 0 },
+          },
+          selectedPlan: userData.plan?.name || "",
+          isBlocked: userData.isBlocked || false,
+          role: userData.role || "user",
+          password: "",
+        });
       } catch (err) {
-        setError("Failed to load subscription plans.");
+        console.error("Error fetching user data:", err);
+        setError("Failed to load user data.");
+        toast.error("Failed to load user data.");
       } finally {
         setLoading(false);
       }
     };
-    fetchPlanData();
-  }, []);
+    fetchData();
+  }, [userId]);
 
   const handlePlanChange = (e) => {
     const { value } = e.target;

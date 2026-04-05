@@ -50,11 +50,6 @@ const creditsController = {
 
       session.startTransaction();
 
-      // 2. ATOMIC DEDUCTION STRATEGY:
-      // First try to deduct from freeBalance, then purchasedBalance if needed
-      const freeField = `credits.${creditField}.freeBalance`;
-      const purchasedField = `credits.${creditField}.purchasedBalance`;
-
       // Get current user state within transaction
       const user = await User.findById(userId).session(session);
       if (!user) {
@@ -65,164 +60,60 @@ const creditsController = {
         });
       }
 
+      const currentBalance = user.credits[creditField].current || 0;
 
-      const freeBalance = user.credits[creditField].freeBalance || 0;
-      const purchasedBalance = user.credits[creditField].purchasedBalance || 0;
-      const legacyBalance = user.credits[creditField].current || 0;
-      const totalBalance = freeBalance + purchasedBalance + legacyBalance;
-
-
-      if (totalBalance < quantity) {
+      if (currentBalance < quantity) {
         await session.abortTransaction();
         return res.status(400).json({ 
           error: "INSUFFICIENT_FUNDS",
           message: "Insufficient credits",
           details: {
             required: quantity,
-            available: totalBalance,
-            freeBalance,
-            purchasedBalance,
-            legacyBalance,
-            shortfall: quantity - totalBalance,
+            available: currentBalance,
+            shortfall: quantity - currentBalance,
             type: type
           }
         });
       }
 
-      let deductedFromFree = 0;
-      let deductedFromPurchased = 0;
-
-      // Deduct from freeBalance first, then purchasedBalance, then legacy current
-      if (freeBalance >= quantity) {
-        // All from free
-        deductedFromFree = quantity;
-        const updatedUser = await User.findOneAndUpdate(
-          { _id: userId, [freeField]: { $gte: quantity } },
-          { $inc: { [freeField]: -quantity } },
-          { new: true, session, runValidators: true }
-        );
-        
-        if (!updatedUser) {
-          await session.abortTransaction();
-          return res.status(400).json({ 
-            error: "CONCURRENT_CONFLICT",
-            message: "Concurrent transaction conflict. Please retry." 
-          });
-        }
-      } else if ((freeBalance + purchasedBalance) >= quantity) {
-        // Take all from free, remainder from purchased
-        deductedFromFree = freeBalance;
-        deductedFromPurchased = quantity - freeBalance;
-
-        // Atomic update: deduct from both balances
-        const updatedUser = await User.findOneAndUpdate(
-          { 
-            _id: userId, 
-            [freeField]: { $gte: 0 },
-            [purchasedField]: { $gte: deductedFromPurchased }
-          },
-          { 
-            $inc: { 
-              [freeField]: -deductedFromFree,
-              [purchasedField]: -deductedFromPurchased
-            } 
-          },
-          { new: true, session, runValidators: true }
-        );
-
-        if (!updatedUser) {
-          await session.abortTransaction();
-          return res.status(400).json({ 
-            error: "CONCURRENT_CONFLICT",
-            message: "Concurrent transaction conflict. Please retry." 
-          });
-        }
-      } else {
-        // Need to deduct from legacy current field as well
-        deductedFromFree = freeBalance;
-        deductedFromPurchased = purchasedBalance;
-        const deductedFromLegacy = quantity - freeBalance - purchasedBalance;
-
-        // Atomic update: deduct from all balances
-        const updatedUser = await User.findOneAndUpdate(
-          { 
-            _id: userId, 
-            [freeField]: { $gte: 0 },
-            [purchasedField]: { $gte: 0 }
-          },
-          { 
-            $inc: { 
-              [freeField]: -deductedFromFree,
-              [purchasedField]: -deductedFromPurchased,
-              [`credits.${creditField}.current`]: -deductedFromLegacy
-            } 
-          },
-          { new: true, session, runValidators: true }
-        );
-
-        if (!updatedUser) {
-          await session.abortTransaction();
-          return res.status(400).json({ 
-            error: "CONCURRENT_CONFLICT",
-            message: "Concurrent transaction conflict. Please retry." 
-          });
-        }
+      // 2. ATOMIC DEDUCTION
+      const fieldPath = `credits.${creditField}.current`;
+      const updatedUser = await User.findOneAndUpdate(
+        { _id: userId, [fieldPath]: { $gte: quantity } },
+        { $inc: { [fieldPath]: -quantity } },
+        { new: true, session, runValidators: true }
+      );
+      
+      if (!updatedUser) {
+        await session.abortTransaction();
+        return res.status(400).json({ 
+          error: "CONCURRENT_CONFLICT",
+          message: "Concurrent transaction conflict or balance changed. Please retry." 
+        });
       }
 
       // 3. RECORD IN LEDGER (Audit Trail)
-      const ledgerEntries = [];
-      
-      if (deductedFromFree > 0) {
-        ledgerEntries.push({
-          userId,
-          creditType: creditEnum,
-          transactionType: "DEDUCTION",
-          amount: -deductedFromFree,
-          balanceAfter: freeBalance - deductedFromFree,
-          balanceType: "FREE",
-          metadata: { ...metadata, from: "freeBalance", totalDeducted: quantity },
-          createdAt: new Date()
-        });
-      }
-
-      if (deductedFromPurchased > 0) {
-        ledgerEntries.push({
-          userId,
-          creditType: creditEnum,
-          transactionType: "DEDUCTION",
-          amount: -deductedFromPurchased,
-          balanceAfter: purchasedBalance - deductedFromPurchased,
-          balanceType: "PURCHASED",
-          metadata: { ...metadata, from: "purchasedBalance", totalDeducted: quantity },
-          createdAt: new Date()
-        });
-      }
-
-      if (ledgerEntries.length > 0) {
-        await CreditLedger.insertMany(ledgerEntries, { session });
-      }
+      await CreditLedger.create([{
+        userId,
+        creditType: creditEnum,
+        transactionType: "DEDUCTION",
+        amount: -quantity,
+        balanceAfter: currentBalance - quantity,
+        balanceType: "TOTAL",
+        metadata: { ...metadata, totalDeducted: quantity },
+        createdAt: new Date()
+      }], { session });
 
       await session.commitTransaction();
-
-      // Calculate remaining totals
-      const remainingFree = freeBalance - deductedFromFree;
-      const remainingPurchased = purchasedBalance - deductedFromPurchased;
-      const remainingLegacy = legacyBalance - (quantity - deductedFromFree - deductedFromPurchased);
-      const remainingTotal = remainingFree + remainingPurchased + Math.max(0, remainingLegacy);
 
       res.status(200).json({ 
         message: "Credits deducted successfully", 
         deducted: {
-          total: quantity,
-          fromFree: deductedFromFree,
-          fromPurchased: deductedFromPurchased,
-          fromLegacy: quantity - deductedFromFree - deductedFromPurchased
+          total: quantity
         },
         remaining: {
-          freeBalance: remainingFree,
-          purchasedBalance: remainingPurchased,
-          legacyBalance: Math.max(0, remainingLegacy),
-          total: remainingTotal
+          current: currentBalance - quantity,
+          total: currentBalance - quantity
         }
       });
 
@@ -251,34 +142,26 @@ const creditsController = {
         return res.status(404).json({ message: "User not found" });
       }
 
-      // Build response with total balances (including legacy current)
+      // Build response with simplified structure
       const response = {
         email: {
-          freeBalance: user.credits.emailCredits.freeBalance,
-          purchasedBalance: user.credits.emailCredits.purchasedBalance,
           current: user.credits.emailCredits.current || 0,
-          total: user.credits.emailCredits.freeBalance + user.credits.emailCredits.purchasedBalance + (user.credits.emailCredits.current || 0),
+          total: user.credits.emailCredits.current || 0,
           max: user.credits.emailCredits.max
         },
         phone: {
-          freeBalance: user.credits.phoneCredits.freeBalance,
-          purchasedBalance: user.credits.phoneCredits.purchasedBalance,
           current: user.credits.phoneCredits.current || 0,
-          total: user.credits.phoneCredits.freeBalance + user.credits.phoneCredits.purchasedBalance + (user.credits.phoneCredits.current || 0),
+          total: user.credits.phoneCredits.current || 0,
           max: user.credits.phoneCredits.max
         },
         verification: {
-          freeBalance: user.credits.verificationCredits.freeBalance,
-          purchasedBalance: user.credits.verificationCredits.purchasedBalance,
           current: user.credits.verificationCredits.current || 0,
-          total: user.credits.verificationCredits.freeBalance + user.credits.verificationCredits.purchasedBalance + (user.credits.verificationCredits.current || 0),
+          total: user.credits.verificationCredits.current || 0,
           max: user.credits.verificationCredits.max
         },
         export: {
-          freeBalance: user.credits.exportCredits.freeBalance,
-          purchasedBalance: user.credits.exportCredits.purchasedBalance,
           current: user.credits.exportCredits.current || 0,
-          total: user.credits.exportCredits.freeBalance + user.credits.exportCredits.purchasedBalance + (user.credits.exportCredits.current || 0),
+          total: user.credits.exportCredits.current || 0,
           max: user.credits.exportCredits.max
         }
       };
@@ -320,15 +203,8 @@ const creditsController = {
         return res.status(404).json({ message: "User not found" });
       }
 
-      const emailTotal = 
-        (user.credits.emailCredits.freeBalance || 0) + 
-        (user.credits.emailCredits.purchasedBalance || 0) + 
-        (user.credits.emailCredits.current || 0);
-
-      const phoneTotal = 
-        (user.credits.phoneCredits.freeBalance || 0) + 
-        (user.credits.phoneCredits.purchasedBalance || 0) + 
-        (user.credits.phoneCredits.current || 0);
+      const emailTotal = user.credits.emailCredits.current || 0;
+      const phoneTotal = user.credits.phoneCredits.current || 0;
       
       const end = endDate ? new Date(endDate) : new Date();
       end.setHours(23, 59, 59, 999);

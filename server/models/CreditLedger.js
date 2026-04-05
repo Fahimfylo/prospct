@@ -27,9 +27,10 @@ const creditLedgerSchema = new mongoose.Schema({
   }, // The state of the balance exactly after this ledger entry
   balanceType: {
     type: String,
-    enum: ["FREE", "PURCHASED", "TOTAL"],
+    enum: ["TOTAL"],
+    default: "TOTAL",
     required: true
-  }, // Whether this affected freeBalance, purchasedBalance, or total
+  }, // Whether this affected total/current credits
   referenceId: { 
     type: String 
   }, // e.g., the FastSpring tx_id, or the specific api feature feature code

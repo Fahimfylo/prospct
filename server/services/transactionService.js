@@ -121,14 +121,14 @@ const transactionService = {
           const quantity = item.credit.quantity;
           
           const fieldName = `${creditType}Credits`;
-          const oldBalance = user.credits[fieldName].purchasedBalance;
+          const oldBalance = user.credits[fieldName].current || 0;
           
           // Atomic increment
           await User.findOneAndUpdate(
             { _id: userId },
             { 
               $inc: { 
-                [`credits.${fieldName}.purchasedBalance`]: quantity,
+                [`credits.${fieldName}.current`]: quantity,
                 [`credits.${fieldName}.max`]: quantity 
               } 
             },
@@ -142,7 +142,7 @@ const transactionService = {
             transactionType: "PURCHASE",
             amount: quantity,
             balanceAfter: oldBalance + quantity,
-            balanceType: "PURCHASED",
+            balanceType: "TOTAL",
             referenceId: transaction._id.toString(),
             metadata: { 
               transactionType: transaction.type,

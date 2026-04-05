@@ -17,11 +17,11 @@ import API_CONFIG from "../../../utils/apiConstant";
 export default function UsageChart({
   selectedDate,
   planName,
-  emailCredits = { total: 0, max: 0 },
-  phoneCredits = { total: 0, max: 0 },
+  emailCredits = { current: 0, max: 0 },
+  phoneCredits = { current: 0, max: 0 },
 }) {
   const totalCredits =
-    (emailCredits.total || 0) + (phoneCredits.total || 0);
+    (emailCredits.current || 0) + (phoneCredits.current || 0);
   const maxCredits = (emailCredits.max || 0) + (phoneCredits.max || 0);
 
   const [chartData, setChartData] = useState([]);
@@ -41,7 +41,7 @@ export default function UsageChart({
       }
     };
     fetchHistory();
-  }, [selectedDate, emailCredits.total, phoneCredits.total]);
+  }, [selectedDate, emailCredits.current, phoneCredits.current]);
 
   // 🔥 auto stats
   const total = totalCredits;
@@ -82,7 +82,7 @@ export default function UsageChart({
                 Email credits
               </span>
               <span className="text-sm font-bold text-gray-900">
-                {emailCredits.total} / {emailCredits.max}
+                {emailCredits.current} / {emailCredits.max}
               </span>
             </div>
           )}
@@ -92,7 +92,7 @@ export default function UsageChart({
                 Phone credits
               </span>
               <span className="text-sm font-bold text-gray-900">
-                {phoneCredits.total} / {phoneCredits.max}
+                {phoneCredits.current} / {phoneCredits.max}
               </span>
             </div>
           )}

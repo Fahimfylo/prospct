@@ -9,6 +9,7 @@ router.get("/me", authMiddleware, userController.getCurrentUser);
 router.get("/", authMiddleware, userController.getAllUsers);
 router.get("/countTotalUsers", authMiddleware, userController.countTotalUsers);
 router.get("/search", authMiddleware, userController.getUserBySearch);
+router.get("/:userId", authMiddleware, userController.getUserById);
 router.post("/addUser", authMiddleware, userController.addUser);
 router.post("/delete", authMiddleware, userController.deleteAllUsers);
 router.delete("/delete/:userId", authMiddleware, userController.deleteUser);
