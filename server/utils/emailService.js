@@ -6,6 +6,9 @@ const { getSetting } = require("./systemSettings");
  * Reads credentials from system settings if available, falling back to env vars.
  */
 const createTransporter = async () => {
+  console.log("\n🔧 SMTP Configuration Debug:");
+  console.log("   ├─ Checking system settings for smtpHost...");
+  
   const host = (await getSetting("smtpHost")) || process.env.SMTP_HOST || "smtp.gmail.com";
   const port = Number((await getSetting("smtpPort")) || process.env.SMTP_PORT) || 587;
   const secureSetting = await getSetting("smtpSecure");
@@ -16,7 +19,13 @@ const createTransporter = async () => {
   const user = (await getSetting("smtpUser")) || process.env.SMTP_USER;
   const pass = (await getSetting("smtpPass")) || process.env.SMTP_PASS;
 
-  return nodemailer.createTransport({
+  console.log("   ├─ Host:", host);
+  console.log("   ├─ Port:", port);
+  console.log("   ├─ Secure:", secure);
+  console.log("   ├─ User:", user);
+  console.log("   └─ Pass:", pass ? "***" + pass.slice(-4) : "NOT SET");
+
+  const transporter = nodemailer.createTransport({
     host,
     port,
     secure,
@@ -25,6 +34,9 @@ const createTransporter = async () => {
       pass,
     },
   });
+
+  console.log("   └─ Transporter object created");
+  return transporter;
 };
 
 /**
@@ -104,4 +116,4 @@ const sendOtpEmail = async (to, otp, firstName) => {
   }
 };
 
-module.exports = { sendOtpEmail };
+module.exports = { sendOtpEmail, createTransporter };

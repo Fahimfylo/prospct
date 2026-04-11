@@ -384,7 +384,7 @@ function CompanyContainer() {
         </table>
       </div>
 
-      <Pagination data={paginationData} />
+      {paginationData.total > 0 && <Pagination data={paginationData} />}
 
       <EditColumns />
       <CreateNewProperty />

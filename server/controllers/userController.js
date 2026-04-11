@@ -80,7 +80,7 @@ const userController = {
           { email: { $regex: sanitizedQuery, $options: "i" } },
           { firstName: { $regex: sanitizedQuery, $options: "i" } },
           { lastName: { $regex: sanitizedQuery, $options: "i" } },
-          { mobile: { $regex: sanitizedQuery, $options: "i" } }, // Adjust as per field type
+          { countryCode: { $regex: sanitizedQuery, $options: "i" } },
         ],
       };
 
@@ -133,7 +133,6 @@ const userController = {
       password,
       firstName,
       lastName,
-      mobile,
       countryCode,
       company,
       googleId,
@@ -157,6 +156,13 @@ const userController = {
       // Validate role
       if (!["user", "admin"].includes(role)) {
         return res.status(400).json({ message: "Invalid role specified." });
+      }
+
+      // Validate countryCode format if provided
+      if (countryCode && !/^\+\d{1,3}$/.test(countryCode)) {
+        return res.status(400).json({ 
+          message: "Invalid country code format. Please use format like +1, +880, etc." 
+        });
       }
 
       // Hash password if provided
@@ -194,8 +200,7 @@ const userController = {
         password: hashedPassword,
         firstName,
         lastName,
-        mobile,
-        countryCode,
+        countryCode: countryCode || "+1",
         company,
         googleId,
         telegramId,
@@ -318,14 +323,22 @@ const userController = {
     }
 
     // Whitelist Strategy: Extract only allowed fields
-    const { firstName, lastName, bio, phoneNumber } = req.body;
+    const { firstName, lastName, bio, countryCode } = req.body;
 
     try {
       const updateData = {};
       if (firstName !== undefined) updateData.firstName = firstName;
       if (lastName !== undefined) updateData.lastName = lastName;
       if (bio !== undefined) updateData.bio = bio;
-      if (phoneNumber !== undefined) updateData.mobile = phoneNumber; // map phoneNumber to mobile field
+      if (countryCode !== undefined) {
+        // Validate countryCode format
+        if (countryCode && !/^\+\d{1,3}$/.test(countryCode)) {
+          return res.status(400).json({ 
+            message: "Invalid country code format. Please use format like +1, +880, etc." 
+          });
+        }
+        updateData.countryCode = countryCode;
+      }
 
       // Atomic Update logic using findByIdAndUpdate instead of .save() to prevent race conditions
       const updatedUser = await User.findByIdAndUpdate(

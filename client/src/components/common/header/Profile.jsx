@@ -1,17 +1,17 @@
 import PropTypes from "prop-types";
-import {
-  Image,
-  UploadCloud,
-  Loader2,
-  CheckCircle2,
-  AlertCircle,
-  ShieldCheck,
-} from "lucide-react";
+import { Image, UploadCloud, Loader2, ShieldCheck } from "lucide-react";
 import { useRef, useState, useEffect } from "react";
-import { updateUserProfile, uploadProfilePicture, deleteUserAccount } from "../../../api/mutation";
+import {
+  updateUserProfile,
+  uploadProfilePicture,
+  deleteUserAccount,
+} from "../../../api/mutation";
 import useStore from "../../../store/store";
 import API_CONFIG from "../../../utils/apiConstant";
 import { toast } from "react-toastify";
+import { Link } from "react-router-dom";
+import CountrySelector from "./CountrySelector";
+import { countries } from "./CountrySelector";
 
 const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
   const { user, setUser } = useStore();
@@ -22,7 +22,9 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
   const [isUploading, setIsUploading] = useState(false);
   const [showPasswordForm, setShowPasswordForm] = useState(false);
   const [imageError, setImageError] = useState(false);
-  const [deleteConfirmationPending, setDeleteConfirmationPending] = useState(false);
+  const [deleteConfirmationPending, setDeleteConfirmationPending] =
+    useState(false);
+  const [countryCode, setCountryCode] = useState("bd");
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: "",
@@ -32,9 +34,21 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
 
   const profilePicUrl = user?.profilePicture || "";
 
+  // Extract country code from user's phone or default to 'bd'
   useEffect(() => {
     if (user?.profilePicture) setImageError(false);
-  }, [user?.profilePicture]);
+    
+    // If user has a phone number in E.164 format, extract country code
+    if (user?.phone) {
+      const phone = user.phone;
+      // Find matching country by dial code
+      const dialCode = phone.match(/^\+\d+/)?.[0];
+      const matchingCountry = countries.find(c => c.dial === dialCode);
+      if (matchingCountry) {
+        setCountryCode(matchingCountry.code.toLowerCase());
+      }
+    }
+  }, [user?.profilePicture, user?.phone]);
 
   const inputStyle =
     "w-full h-11 rounded-xl border border-gray-200 bg-gray-50/50 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200";
@@ -54,11 +68,14 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
     // First click: Show confirmation toast
     if (!deleteConfirmationPending) {
       setDeleteConfirmationPending(true);
-      toast.warning("Are you absolutely sure? This action cannot be undone. Your account and all associated data will be permanently deleted.", {
-        position: "top-right",
-        autoClose: false,
-        closeButton: true,
-      });
+      toast.warning(
+        "Are you absolutely sure? This action cannot be undone. Your account and all associated data will be permanently deleted.",
+        {
+          position: "top-right",
+          autoClose: false,
+          closeButton: true,
+        },
+      );
       return;
     }
 
@@ -91,11 +108,15 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
     setLoading(true);
 
     try {
+      // Get the dial code from the selected country
+      const selectedCountry = countries.find((c) => c.code === countryCode);
+      const dialCode = selectedCountry ? selectedCountry.dial : "+880";
+
       await updateUserProfile(resolvedUserId, {
         firstName: formData.firstName,
         lastName: formData.lastName,
         email: formData.email,
-        mobile: formData.phoneNumber,
+        countryCode: dialCode,
       });
 
       toast.success("Profile saved successfully", {
@@ -120,7 +141,7 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
     try {
       const res = await uploadProfilePicture(file);
       if (res.user) setUser(res.user);
-      
+
       toast.success("Profile picture updated", {
         position: "top-right",
         autoClose: 3000,
@@ -181,7 +202,7 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
   };
 
   return (
-    <div className="mx-5 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
+    <div className="m-5 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
       {/* PROFILE CARD */}
       <div className="bg-white border border-gray-100 rounded-3xl p-8 shadow-xl shadow-gray-200/50">
         <header className="flex flex-col gap-1 mb-8">
@@ -280,16 +301,25 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
           </div>
           <div className="md:col-span-2 space-y-1">
             <label className={labelStyle}>Phone Number</label>
-            <input
-              className={inputStyle}
-              name="phoneNumber"
-              value={formData.phoneNumber}
-              onChange={onInputChange}
-              placeholder="+1 (555) 000-0000"
-            />
+            <div className="flex items-center gap-2">
+              <CountrySelector
+                value={countryCode}
+                onChange={(code) => {
+                  setCountryCode(code);
+                }}
+              />
+              <input
+                className="flex-1 h-11 rounded-xl border border-gray-200 bg-gray-50/50 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
+                name="phoneNumber"
+                value={formData.phoneNumber || ""}
+                onChange={onInputChange}
+                placeholder="Phone number"
+                type="tel"
+              />
+            </div>
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-3 pt-4 border-t border-gray-50 mt-2">
+          <div className="md:col-span-2 flex items-center gap-3 pt-10 border-t border-gray-50 mt-2">
             <button type="submit" disabled={loading} className={primaryBtnSm}>
               {loading ? (
                 <Loader2 className="animate-spin" size={14} />
@@ -332,7 +362,15 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
             className="mt-8 space-y-5 animate-in slide-in-from-top-2 duration-300"
           >
             <div className="space-y-1">
-              <label className={labelStyle}>Current Password</label>
+              <div className="flex justify-between items-center">
+                <label className={labelStyle}>Current Password</label>
+                <Link
+                  to="/forgot-password"
+                  className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                >
+                  Forgot Password?
+                </Link>
+              </div>
               <input
                 className={inputStyle}
                 type="password"
@@ -398,17 +436,25 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
           <button
             onClick={handleDeleteAccount}
             disabled={loading}
-            className="px-4 h-9 bg-white border border-red-200 text-red-600 rounded-lg text-xs font-bold hover:bg-red-600 hover:text-white transition-all shadow-sm active:scale-95 disabled:opacity-50 disabled:cursor-not-allowed flex items-center gap-2"
+            className="px-4 h-10 rounded-lg text-xs font-semibold transition-all duration-200 flex items-center gap-2
+            border border-red-300 text-red-600 hover:text-white bg-white
+           hover:bg-red-500 hover:border-red-300
+            active:scale-[0.98]
+            disabled:opacity-50 disabled:cursor-not-allowed disabled:hover:bg-white"
           >
             {loading ? (
               <>
                 <Loader2 size={14} className="animate-spin" />
-                Deleting...
+                Deleting account...
               </>
             ) : deleteConfirmationPending ? (
-              <span className="text-red-600">Click again to confirm deletion</span>
+              <>
+                <span className="hover:text-white font-medium">
+                  Confirm deletion
+                </span>
+              </>
             ) : (
-              "Delete Account"
+              "Delete account"
             )}
           </button>
         </div>

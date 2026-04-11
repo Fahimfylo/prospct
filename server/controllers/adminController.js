@@ -12,7 +12,7 @@ const adminController = {
       password,
       firstName,
       lastName,
-      mobile,
+      countryCode,
       role = "admin",
     } = req.body;
 
@@ -21,6 +21,14 @@ const adminController = {
         return res.status(400).json({
           success: false,
           message: "Email and password are required",
+        });
+      }
+
+      // Validate countryCode format if provided
+      if (countryCode && !/^\+\d{1,3}$/.test(countryCode)) {
+        return res.status(400).json({ 
+          success: false,
+          message: "Invalid country code format. Please use format like +1, +880, etc." 
         });
       }
 
@@ -39,7 +47,7 @@ const adminController = {
         password: hashedPassword,
         firstName,
         lastName,
-        mobile,
+        countryCode: countryCode || "+1",
         role,
       });
 
@@ -228,13 +236,20 @@ const adminController = {
       const allowedUpdates = [
         "firstName",
         "lastName",
-        "mobile",
+        "countryCode",
         "profilePicture",
       ];
       const updates = {};
 
       allowedUpdates.forEach((field) => {
-        if (req.body[field]) {
+        if (req.body[field] !== undefined) {
+          // Validate countryCode format if provided
+          if (field === "countryCode" && req.body[field] && !/^\+\d{1,3}$/.test(req.body[field])) {
+            return res.status(400).json({
+              success: false,
+              message: "Invalid country code format. Please use format like +1, +880, etc."
+            });
+          }
           updates[field] = req.body[field];
         }
       });

@@ -19,6 +19,8 @@ import RequiredAuth from "./components/layout/RequiredAuth";
 // pages
 import Register from "./pages/auth/Register";
 import Login from "./pages/auth/Login";
+import ForgotPassword from "./pages/auth/ForgotPassword";
+import ResetPassword from "./pages/auth/ResetPassword";
 import LinkedinAuthSuccess from "./pages/auth/LinkedinAuthSuccess";
 import VerifyEmailOTP from "./pages/auth/VerifyEmailOTP";
 import Dashboard from "./pages/dashboard/Dashboard";
@@ -99,6 +101,8 @@ function App() {
               <Route element={<AuthorizedRoute />}>
                 <Route path="/register" element={<Register />} />
                 <Route path="/login" element={<Login />} />
+                <Route path="/forgot-password" element={<ForgotPassword />} />
+                <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/admin-login" element={<AdminLogin />} />
                 <Route
                   path="/linkedin-auth-success"

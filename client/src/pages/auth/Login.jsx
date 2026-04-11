@@ -167,7 +167,7 @@ export default function LoginPage() {
                     <label htmlFor="password" className="block text-gray-700">
                       Password
                     </label>
-                    <Link href="" className="text-blue-500">
+                    <Link to="/forgot-password" className="text-blue-500 hover:text-blue-600">
                       Forgot password?
                     </Link>
                   </div>

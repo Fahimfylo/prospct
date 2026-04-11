@@ -1,3 +1,4 @@
+/* eslint-disable no-unused-vars */
 import { useState, useEffect } from "react";
 import { useMutation } from "@tanstack/react-query";
 import { Link, useNavigate, useLocation } from "react-router-dom";
@@ -12,6 +13,8 @@ import Cookies from "js-cookie";
 import API_CONFIG from "../../utils/apiConstant";
 import { GoogleLogin } from "@react-oauth/google";
 import useStore from "../../store/store";
+import CountrySelector from "../../components/common/header/CountrySelector";
+import { countries } from "../../components/common/header/CountrySelector";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -26,9 +29,9 @@ export default function Register() {
     company: "",
     firstName: "",
     lastName: "",
-    mobile: "",
+    phone: "",
     password: "",
-    countryCode: "+1",
+    countryCode: "bd",
   });
 
   const [loading, setLoading] = useState(false);
@@ -45,7 +48,7 @@ export default function Register() {
       // Because we use an API helper, the response might be nested or direct
       // Usually axios responses have `.data`
       const result = data.data || data;
-      
+
       if (result.needsVerification && result.tempToken) {
         toast.info("Please verify your email to continue.");
         navigate("/verify-email", {
@@ -81,7 +84,7 @@ export default function Register() {
     else if (name === "company" && value.trim() !== "") setStep(3);
     else if (name === "firstName" && value.trim() !== "") setStep(4);
     else if (name === "lastName" && value.trim() !== "") setStep(5);
-    else if (name === "mobile" && isMobileValid(value)) setStep(6);
+    else if (name === "phone" && isPhoneValid(value)) setStep(6);
   };
 
   useEffect(() => {
@@ -102,7 +105,19 @@ export default function Register() {
 
   const handleSignUp = (e) => {
     e.preventDefault();
-    registerMutation.mutate(formData);
+    // Get the dial code from the selected country
+    const selectedCountry = countries.find(c => c.code === formData.countryCode);
+    const dialCode = selectedCountry ? selectedCountry.dial : "+880";
+
+    console.log("📤 Sending registration data:", {
+      ...formData,
+      countryCode: dialCode,
+    });
+
+    registerMutation.mutate({
+      ...formData,
+      countryCode: dialCode,
+    });
   };
 
   const handleGoogleSignIn = async (response) => {
@@ -133,13 +148,13 @@ export default function Register() {
   };
 
   const validateForm = () => {
-    const { email, company, firstName, lastName, mobile, password } = formData;
+    const { email, company, firstName, lastName, phone, password } = formData;
     return (
       email.trim() &&
       company.trim() &&
       firstName.trim() &&
       lastName.trim() &&
-      isMobileValid(mobile) &&
+      isPhoneValid(phone) &&
       password.trim()
     );
   };
@@ -155,9 +170,10 @@ export default function Register() {
     return passwordPattern.test(password);
   };
 
-  const isMobileValid = (mobile) => {
-    const mobilePattern = /^\d{10}$/;
-    return mobilePattern.test(mobile);
+  const isPhoneValid = (phone) => {
+    // Accept 7-15 digits for international phone numbers
+    const phonePattern = /^\d{7,15}$/;
+    return phonePattern.test(phone);
   };
 
   return (
@@ -271,39 +287,34 @@ export default function Register() {
                 </div>
               )}
               {step >= 5 && (
-                <div className="mb-4">
+                <div className="mb-4 ">
                   <label
-                    htmlFor="mobile-number"
+                    htmlFor="phone-number"
                     className="block text-sm text-gray-700"
                   >
-                    Enter your mobile number
+                    Enter your phone number
                   </label>
-                  <div className="flex items-center">
-                    <select
+                  <div className="flex items-center my-2 gap-2">
+                    <CountrySelector
                       value={formData.countryCode}
-                      onChange={handleChange}
-                      name="countryCode"
-                      className="mt-2 h-[42px] border-l border-y border-gray-300 rounded-sm focus:outline-none text-sm text-gray-800"
-                    >
-                      <option value="+1">+880</option>
-                      <option value="+44">+44</option>
-                      <option value="+91">+91</option>
-                      {/* Add more country codes as needed */}
-                    </select>
+                      onChange={(code) => {
+                        setFormData((prev) => ({ ...prev, countryCode: code }));
+                      }}
+                    />
                     <input
                       type="text"
-                      id="mobile-number"
-                      name="mobile"
-                      placeholder=""
-                      value={formData.mobile}
+                      id="phone-number"
+                      name="phone"
+                      placeholder="Phone number"
+                      value={formData.phone}
                       onChange={handleChange}
-                      className="w-full px-4 py-2 mt-2 border-r border-gray-300 rounded-sm border-y focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder:text-sm"
+                      className="w-full px-4 h-10 border border-gray-300 rounded-sm focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder:text-sm"
                       required
                     />
                   </div>
-                  {!isMobileValid(formData.mobile) && formData.mobile && (
+                  {!isPhoneValid(formData.phone) && formData.phone && (
                     <p className="mt-1 text-xs text-red-500">
-                      Mobile number must be exactly 10 digits.
+                      Phone number must be 7-15 digits.
                     </p>
                   )}
                 </div>
@@ -402,19 +413,19 @@ export default function Register() {
         </div>
         <div className="absolute bottom-0 flex items-center justify-center w-full pb-8">
           <img
-            width={150}
-            height={70}
-            src="/images/review.svg"
-            loading="lazy"
-            alt="Company logo"
-          />
-          <img
-            width={150}
-            height={70}
-            src="/images/review.svg"
-            loading="lazy"
-            alt="Company logo"
-          />
+          width={150}
+          height={70}
+          src="/images/review.svg"
+          loading="lazy"
+          alt="Company logo"
+        />
+        <img
+          width={150}
+          height={70}
+          src="/images/review.svg"
+          loading="lazy"
+          alt="Company logo"
+        />
         </div>
       </div>
     </div>

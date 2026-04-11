@@ -400,3 +400,51 @@ export const deleteUserAccount = async (userId) => {
     throw error;
   }
 };
+
+// Forgot password - request reset link
+export const forgotPassword = async (email) => {
+  try {
+    const response = await axios.post(
+      `${BASE_URL}/api/auth/forgot-password`,
+      { email },
+      {
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error("Failed to process forgot password request");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error requesting password reset:", error);
+    throw error;
+  }
+};
+
+// Reset password - use token to set new password
+export const resetPassword = async (token, newPassword) => {
+  try {
+    const response = await axios.post(
+      `${BASE_URL}/api/auth/reset-password`,
+      { token, newPassword },
+      {
+        headers: {
+          "Content-Type": "application/json",
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error("Failed to reset password");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error resetting password:", error);
+    throw error;
+  }
+};

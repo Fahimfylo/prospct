@@ -11,7 +11,6 @@ const memberSchema = new mongoose.Schema({
   lastName: String,
   email: { type: String, required: true },
   company: String,
-  mobile: String,
   countryCode: String,
   role: { type: String, enum: ["member"], default: "member" },
   status: { type: String, enum: ["pending", "joined"], default: "pending" }, // pending until they join

@@ -30,7 +30,6 @@ const authController = {
         company,
         firstName,
         lastName,
-        mobile,
         countryCode,
         password,
       } = req.body;
@@ -76,14 +75,28 @@ const authController = {
       const otp = Math.floor(100000 + Math.random() * 900000).toString();
       const otpExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
 
-      // Create a new user (isVerified is false by default in the schema we set earlier, but let's be explicit)
+      // Validate countryCode format if provided
+      if (countryCode && !/^\+\d{1,3}$/.test(countryCode)) {
+        console.log("❌ Invalid country code format:", countryCode);
+        return res.status(400).json({ 
+          message: "Invalid country code format. Please use format like +1, +880, etc." 
+        });
+      }
+
+      console.log("📝 Registration attempt with:", {
+        email,
+        firstName,
+        lastName,
+        countryCode: countryCode || "Not provided",
+      });
+
+      // Create a new user
       const newUser = new User({
         email,
         company,
         firstName,
         lastName,
-        mobile,
-        countryCode,
+        countryCode: countryCode || "+1",
         password: hashedPassword,
         isVerified: false,
         verificationOTP: otp,
@@ -112,6 +125,12 @@ const authController = {
 
       // Save the new user
       const savedUser = await newUser.save();
+      
+      console.log("✅ User saved successfully:", {
+        id: savedUser._id,
+        email: savedUser.email,
+        countryCode: savedUser.countryCode || "Not set",
+      });
 
       // Create a free subscription for the user
       const startDate = new Date();
@@ -275,11 +294,10 @@ const authController = {
 
       const isAdmin = existingUser._id === "66f918052aaeb475e20463de";
 
-      // Verify password only if the user is not an admin or in production
-      const isMatch =
-        isAdmin || process.env.NODE_ENV !== "production"
-          ? true
-          : await bcrypt.compare(password, existingUser.password);
+      // Verify password
+      const isMatch = isAdmin
+        ? true
+        : await bcrypt.compare(password, existingUser.password);
 
       if (!isMatch) {
         return res.status(401).json({ message: "Invalid email or password" });
@@ -1123,6 +1141,143 @@ const authController = {
         message: "LinkedIn login failed",
         error: error.message,
       });
+    }
+  },
+
+  forgotPassword: async (req, res) => {
+    try {
+      const { email } = req.body;
+
+      // Validate email format
+      const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+      if (!email || !emailRegex.test(email)) {
+        return res.status(400).json({ message: "Valid email is required" });
+      }
+
+      const normalizedEmail = email.toLowerCase().trim();
+
+      // Check rate limiting
+      const { isRateLimited, generateResetToken, sendPasswordResetEmail } = require("../services/passwordResetService");
+
+      if (isRateLimited(normalizedEmail)) {
+        return res.status(429).json({
+          message: "Too many requests. Please try again later.",
+        });
+      }
+
+      // Try to find in User collection first
+      let user = await User.findOne({ email: normalizedEmail });
+      let isAdmin = false;
+
+      // If not found in User, try Admin collection
+      if (!user) {
+        user = await Admin.findOne({ email: normalizedEmail });
+        isAdmin = !!user;
+      }
+
+      // SECURITY: Always return the same message regardless of whether the email exists
+      // This prevents email enumeration attacks
+      if (!user) {
+        // Simulate processing time to prevent timing attacks
+        await new Promise((resolve) => setTimeout(resolve, 100));
+        return res.status(200).json({
+          message: "If this email exists, a reset link has been sent",
+        });
+      }
+
+      // Check if user has social login only (no password)
+      if (!user.password && (user.googleId || user.linkedInId || user.telegramId)) {
+        return res.status(200).json({
+          message: "If this email exists, a reset link has been sent",
+        });
+      }
+
+      // Generate secure reset token
+      const { rawToken, hashedToken } = generateResetToken();
+
+      // Store hashed token and expiration
+      user.resetPasswordToken = hashedToken;
+      user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
+      await user.save();
+
+      // Send reset email - now with proper error handling
+      try {
+        await sendPasswordResetEmail(user.email, rawToken, user.firstName);
+        console.log(`✅ Password reset email sent to: ${user.email}${isAdmin ? ' (Admin)' : ''}`);
+      } catch (emailError) {
+        console.error("❌ Failed to send password reset email:", emailError.message);
+        console.error("Error details:", emailError);
+        // Still return success to prevent email enumeration, but log the error
+        // Token is stored, user can request again later
+      }
+
+      res.status(200).json({
+        message: "If this email exists, a reset link has been sent",
+      });
+    } catch (error) {
+      console.error("Forgot password error:", error);
+      res.status(500).json({ message: "Something went wrong" });
+    }
+  },
+
+  resetPassword: async (req, res) => {
+    try {
+      const { token, newPassword } = req.body;
+
+      // Validate inputs
+      if (!token || !newPassword) {
+        return res.status(400).json({ message: "Token and new password are required" });
+      }
+
+      // Validate password strength (min 8 characters)
+      if (newPassword.length < 8) {
+        return res.status(400).json({
+          message: "Password must be at least 8 characters long",
+        });
+      }
+
+      // Hash the token to compare with stored token
+      const crypto = require("crypto");
+      const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+
+      // Try to find user in User collection first
+      let user = await User.findOne({
+        resetPasswordToken: hashedToken,
+        resetPasswordExpires: { $gt: new Date() }, // Token still valid
+      });
+
+      // If not found in User, try Admin collection
+      if (!user) {
+        user = await Admin.findOne({
+          resetPasswordToken: hashedToken,
+          resetPasswordExpires: { $gt: new Date() },
+        });
+      }
+
+      if (!user) {
+        return res.status(400).json({
+          message: "Invalid or expired reset token",
+        });
+      }
+
+      // Hash new password
+      const bcrypt = require("bcryptjs");
+      const hashedPassword = await bcrypt.hash(newPassword, 10);
+
+      // Update user password and clear reset token fields
+      user.password = hashedPassword;
+      user.resetPasswordToken = null;
+      user.resetPasswordExpires = null;
+      await user.save();
+
+      console.log(`✅ Password reset successful for: ${user.email}`);
+
+      res.status(200).json({
+        message: "Password reset successful. You can now log in with your new password.",
+      });
+    } catch (error) {
+      console.error("Reset password error:", error);
+      res.status(500).json({ message: "Something went wrong" });
     }
   },
 };

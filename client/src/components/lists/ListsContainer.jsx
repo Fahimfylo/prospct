@@ -137,7 +137,7 @@ function ListsContainer({
           />
         </div>
       ) : (
-        <div className="overflow-x-scroll">
+        <div className="overflow-x-auto">
           <table className="w-full bg-white border border-gray-300">
             <thead>
               <tr>

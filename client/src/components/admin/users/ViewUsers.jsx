@@ -321,8 +321,7 @@ export default function ViewUsers() {
               {/* Data Grid */}
               <div className="md:col-span-2 space-y-8">
                 <div className="grid grid-cols-2 gap-6">
-                  <div><label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Mobile</label><p className="text-sm font-medium">{selectedUser.mobile || "N/A"}</p></div>
-                  <div><label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Country</label><p className="text-sm font-medium">{selectedUser.countryCode || "N/A"}</p></div>
+                  <div><label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Country Code</label><p className="text-sm font-medium">{selectedUser.countryCode || "N/A"}</p></div>
                   <div><label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Account ID</label><p className="text-[10px] font-mono bg-gray-50 px-2 py-1 rounded inline-block">{selectedUser._id}</p></div>
                   <div><label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Joined</label><p className="text-sm font-medium">{new Date(selectedUser.createdAt).toLocaleDateString()}</p></div>
                 </div>

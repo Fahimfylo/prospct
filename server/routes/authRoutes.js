@@ -18,6 +18,9 @@ router.post("/telegram/callback", authController.telegramCallback);
 router.get("/linkedin", authController.linkedinAuth);
 router.get("/linkedin/login", authController.linkedinLogin);
 
+// Password reset routes
+router.post("/forgot-password", authController.forgotPassword);
+router.post("/reset-password", authController.resetPassword);
 
 router.post("/adminLogin", authController.adminLogin);
 router.post("/verify-admin-token", authController.verifyAdminToken);

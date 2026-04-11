@@ -15,8 +15,9 @@ const adminSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
-  mobile: {
+  countryCode: {
     type: String,
+    default: "+1",
   },
   password: {
     type: String,
@@ -32,6 +33,14 @@ const adminSchema = new mongoose.Schema({
   role: {
     type: String,
     default: "admin", // or define your roles here
+  },
+  resetPasswordToken: {
+    type: String,
+    default: null,
+  },
+  resetPasswordExpires: {
+    type: Date,
+    default: null,
   },
   createdAt: {
     type: Date,

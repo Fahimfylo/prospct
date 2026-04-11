@@ -82,7 +82,6 @@ const teamController = {
         firstName: memberUser.firstName,
         lastName: memberUser.lastName,
         company: memberUser.company,
-        mobile: memberUser.mobile,
         countryCode: memberUser.countryCode,
         email: memberUser.email,
         role: "member",
@@ -105,7 +104,7 @@ const teamController = {
         $or: [{ owner: req.user._id }, { "members.user": req.user._id }],
       }).populate(
         "members.user",
-        "firstName lastName email company mobile countryCode role",
+        "firstName lastName email company countryCode role",
       );
 
       res.status(200).json(teams);

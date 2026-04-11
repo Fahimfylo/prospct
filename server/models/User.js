@@ -18,16 +18,13 @@ const userSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
-  mobile: {
+  countryCode: {
     type: String,
+    default: "+1",
   },
   password: {
     type: String,
     minlength: 8,
-  },
-  countryCode: {
-    type: String,
-    default: "+1", // Default country code
   },
   googleId: {
     type: String,
@@ -90,6 +87,14 @@ const userSchema = new mongoose.Schema({
     default: null
   },
   otpExpires: {
+    type: Date,
+    default: null
+  },
+  resetPasswordToken: {
+    type: String,
+    default: null
+  },
+  resetPasswordExpires: {
     type: Date,
     default: null
   },

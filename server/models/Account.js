@@ -39,18 +39,15 @@ const accountSchema = new mongoose.Schema({
     type: String,
     required: true,
   },
-  mobile: {
+  countryCode: {
     type: String,
+    default: "+1",
   },
   profilePicture: {
     type: String,
   },
   company: {
     type: String,
-  },
-  countryCode: {
-    type: String,
-    default: "+1",
   },
 
   // ====================================

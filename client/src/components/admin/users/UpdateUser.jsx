@@ -39,7 +39,6 @@ export default function UpdateUser() {
     firstName: "",
     lastName: "",
     email: "",
-    mobile: "",
     countryCode: "",
     company: "",
     googleId: "",
@@ -85,7 +84,6 @@ export default function UpdateUser() {
           firstName: userData.firstName || "",
           lastName: userData.lastName || "",
           email: userData.email || "",
-          mobile: userData.mobile || "",
           countryCode: userData.countryCode || "",
           company: userData.company || "",
           googleId: userData.googleId || "",
@@ -380,21 +378,13 @@ export default function UpdateUser() {
                   className="px-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-sky-500/20"
                 />
               </InputWrapper>
-              <InputWrapper label="Mobile">
-                <input
-                  type="text"
-                  name="mobile"
-                  value={formData.mobile}
-                  onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-sky-500/20"
-                />
-              </InputWrapper>
               <InputWrapper label="Country Code">
                 <input
                   type="text"
                   name="countryCode"
                   value={formData.countryCode}
                   onChange={handleInputChange}
+                  placeholder="+1"
                   className="px-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-sky-500/20"
                 />
               </InputWrapper>
