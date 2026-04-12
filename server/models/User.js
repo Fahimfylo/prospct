@@ -22,6 +22,14 @@ const userSchema = new mongoose.Schema({
     type: String,
     default: "+1",
   },
+  phone: {
+    type: String,
+    trim: true,
+  },
+  alternativeEmails: {
+    type: [String],
+    default: [],
+  },
   password: {
     type: String,
     minlength: 8,

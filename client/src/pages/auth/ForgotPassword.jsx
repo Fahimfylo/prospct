@@ -1,19 +1,48 @@
-import { useState } from "react";
-import { Link } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { Link, useLocation, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { forgotPassword } from "../../api/mutation";
-
-// Optional: If you use Lucide-react icons (standard for professional CMS)
-// import { Mail, ArrowLeft, CheckCircle2, Loader2 } from "lucide-react";
+import { getCurrentUser } from "../../api/mutation";
 
 export default function ForgotPasswordPage() {
-  const [email, setEmail] = useState("");
+  const location = useLocation();
+  const navigate = useNavigate();
+  const emailFromLogin = location.state?.email || "";
+  const [email, setEmail] = useState(emailFromLogin);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
+  const [notFound, setNotFound] = useState(false);
+  const [alternativeEmails, setAlternativeEmails] = useState([]);
+  const [showAltEmails, setShowAltEmails] = useState(false);
+  const [fetchedUser, setFetchedUser] = useState(null);
+
+  // When navigated from login/profile with an email, lock it — user can't change it
+  const isEmailLocked = !!emailFromLogin;
+
+  // Fetch user to get alternative emails if we have a locked email
+  useEffect(() => {
+    if (emailFromLogin) {
+      setNotFound(false);
+      const fetchAltEmails = async () => {
+        try {
+          const { user: u } = await getCurrentUser();
+          if (u && u.alternativeEmails?.length > 0) {
+            setAlternativeEmails(u.alternativeEmails);
+            setShowAltEmails(true);
+          }
+          setFetchedUser(u);
+        } catch {
+          // Silently fail — alt emails are optional
+        }
+      };
+      fetchAltEmails();
+    }
+  }, [emailFromLogin]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
+    setNotFound(false);
 
     try {
       await forgotPassword(email);
@@ -21,14 +50,32 @@ export default function ForgotPasswordPage() {
       toast.success("Reset instructions sent to your inbox");
     } catch (error) {
       const message = error.response?.data?.message || "Something went wrong";
-      toast.error(
-        error.response?.status === 429
-          ? "Too many requests. Slow down!"
-          : message,
-      );
+
+      if (error.response?.status === 404) {
+        setNotFound(true);
+        toast.error("User not found. Please check the email and try again.");
+      } else if (error.response?.status === 400) {
+        toast.error(message);
+      } else {
+        toast.error(
+          error.response?.status === 429
+            ? "Too many requests. Slow down!"
+            : message,
+        );
+      }
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleSkip = () => {
+    // Skip alternative email selection — proceed with primary email
+    setShowAltEmails(false);
+  };
+
+  const handleAltEmailSelect = (altEmail) => {
+    setEmail(altEmail);
+    setNotFound(false);
   };
 
   return (
@@ -55,7 +102,8 @@ export default function ForgotPasswordPage() {
                   </p>
                 </header>
 
-                <form onSubmit={handleSubmit} className="space-y-6">
+                <form onSubmit={handleSubmit} className="space-y-5">
+                  {/* Work Email — always shown, locked if from login/profile */}
                   <div>
                     <label
                       htmlFor="email"
@@ -83,13 +131,72 @@ export default function ForgotPasswordPage() {
                         type="email"
                         id="email"
                         required
-                        className="block w-full pl-10 pr-4 py-2.5 bg-slate-50 border border-slate-300 rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-slate-900 text-sm placeholder:text-slate-400"
+                        disabled={isEmailLocked}
+                        className={`block w-full pl-10 pr-4 py-2.5 bg-slate-50 border rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-slate-900 text-sm placeholder:text-slate-400 ${
+                          notFound
+                            ? "border-red-400"
+                            : "border-slate-300"
+                        } ${isEmailLocked ? "cursor-not-allowed opacity-70 bg-slate-100" : ""}`}
                         placeholder="name@company.com"
                         value={email}
-                        onChange={(e) => setEmail(e.target.value)}
+                        onChange={(e) => {
+                          setEmail(e.target.value);
+                          setNotFound(false);
+                        }}
                       />
                     </div>
+                    {notFound && (
+                      <p className="mt-2 text-sm text-red-600 flex items-center gap-1.5">
+                        <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                        </svg>
+                        User not found. Please check the email address.
+                      </p>
+                    )}
                   </div>
+
+                  {/* Alternative Email section — only shown when email is locked + user has alt emails */}
+                  {isEmailLocked && showAltEmails && alternativeEmails.length > 0 && (
+                    <div className="space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
+                      <div className="flex items-center justify-between">
+                        <label className="block text-sm font-medium text-slate-700">
+                          Alternative Email
+                        </label>
+                        <button
+                          type="button"
+                          onClick={handleSkip}
+                          className="text-xs text-blue-600 hover:text-blue-700 font-medium"
+                        >
+                          Skip
+                        </button>
+                      </div>
+
+                      <div className="space-y-2">
+                        {alternativeEmails.map((altEmail) => (
+                          <button
+                            key={altEmail}
+                            type="button"
+                            onClick={() => handleAltEmailSelect(altEmail)}
+                            className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg border text-sm transition-all ${
+                              email === altEmail
+                                ? "border-blue-500 bg-blue-50 text-blue-700 font-medium"
+                                : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50/50"
+                            }`}
+                          >
+                            <svg className="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                              <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                            </svg>
+                            <span className="truncate">{altEmail}</span>
+                            {email === altEmail && (
+                              <svg className="w-4 h-4 text-blue-600 ml-auto flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                                <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                              </svg>
+                            )}
+                          </button>
+                        ))}
+                      </div>
+                    </div>
+                  )}
 
                   <button
                     type="submit"
@@ -157,7 +264,10 @@ export default function ForgotPasswordPage() {
                   Return to Login
                 </Link>
                 <button
-                  onClick={() => setSubmitted(false)}
+                  onClick={() => {
+                    setSubmitted(false);
+                    setNotFound(false);
+                  }}
                   className="mt-4 text-sm text-slate-500 hover:text-slate-800 font-medium transition-colors"
                 >
                   Didn't get the email? Try again

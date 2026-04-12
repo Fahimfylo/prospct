@@ -4,6 +4,8 @@ const { loadSettingsToCache } = require("./utils/systemSettings");
 const observeUserCredits = require("./services/userObserver");
 const express = require("express");
 const cors = require("cors");
+const helmet = require("helmet");
+const rateLimit = require("express-rate-limit");
 const path = require("path");
 const { initSocket } = require("./utils/socket");
 const http = require("http");
@@ -64,13 +66,47 @@ app.use(express.static("public"));
 const server = http.createServer(app);
 initSocket(server);
 
+/* -------------------- Security Headers -------------------- */
+app.use(helmet({
+  crossOriginResourcePolicy: { policy: "cross-origin" }, // needed for CORS + uploads
+}));
+
+/* -------------------- Global Rate Limiting (general) -------------------- */
+const generalLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 200, // Limit each IP to 200 requests per windowMs
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many requests from this IP, please try again later." },
+});
+app.use(generalLimiter);
+
+/* -------------------- Auth Rate Limiting -------------------- */
+const authLimiter = rateLimit({
+  windowMs: 15 * 60 * 1000, // 15 minutes
+  max: 15, // 15 login attempts per 15 min
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many authentication attempts. Please try again later." },
+});
+
+/* -------------------- Password Reset Rate Limiting -------------------- */
+const passwordResetLimiter = rateLimit({
+  windowMs: 60 * 60 * 1000, // 1 hour
+  max: 3, // 3 reset attempts per hour
+  standardHeaders: true,
+  legacyHeaders: false,
+  message: { error: "Too many password reset requests. Please try again later." },
+});
+
 /* -------------------- CORS -------------------- */
+// Build CORS origins from environment — no hardcoded dev URLs in production
+const corsOrigins = process.env.ALLOWED_ORIGINS
+  ? process.env.ALLOWED_ORIGINS.split(",")
+  : ["https://app.prospct.io", "http://localhost:5173"];
+
 const corsOptions = {
-  origin: [
-    "https://app.prospct.io",
-    "http://localhost:5173",
-    "https://9934-103-187-68-228.ngrok-free.app",
-  ],
+  origin: corsOrigins,
   methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"],
   allowedHeaders: ["Content-Type", "Authorization"],
   credentials: true,

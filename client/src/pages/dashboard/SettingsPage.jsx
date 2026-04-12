@@ -32,7 +32,8 @@ function SettingsPage() {
     email: user?.email || "",
     firstName: user?.firstName || "",
     lastName: user?.lastName || "",
-    phoneNumber: "",
+    phoneNumber: user?.phone || "",
+    alternativeEmails: user?.alternativeEmails || [],
   });
 
   const loadProfile = async () => {
@@ -46,7 +47,8 @@ function SettingsPage() {
           email: fetchedUser.email || "",
           firstName: fetchedUser.firstName || "",
           lastName: fetchedUser.lastName || "",
-          phoneNumber: "",
+          phoneNumber: fetchedUser.phone || "",
+          alternativeEmails: fetchedUser.alternativeEmails || [],
         });
       }
     } catch (err) {

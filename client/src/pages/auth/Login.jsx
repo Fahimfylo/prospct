@@ -63,7 +63,14 @@ export default function LoginPage() {
     try {
       const response = await axios.post(`${BASE_URL}/api/auth/login`, formData);
 
-      const { accessToken, user } = response.data;
+      const { accessToken, user, needsVerification, tempToken } = response.data;
+
+      // Handle unverified user — redirect to OTP verification
+      if (needsVerification && tempToken) {
+        toast.info("Please verify your email. We've sent a new OTP to your inbox.");
+        navigate("/verify-email", { state: { tempToken, user } });
+        return;
+      }
 
       if (response.status === 200) {
         localStorage.setItem("accessToken", accessToken);
@@ -167,7 +174,11 @@ export default function LoginPage() {
                     <label htmlFor="password" className="block text-gray-700">
                       Password
                     </label>
-                    <Link to="/forgot-password" className="text-blue-500 hover:text-blue-600">
+                    <Link
+                      to="/forgot-password"
+                      state={{ email: formData.email }}
+                      className="text-blue-500 hover:text-blue-600"
+                    >
                       Forgot password?
                     </Link>
                   </div>

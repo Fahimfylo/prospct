@@ -134,6 +134,7 @@ const userController = {
       firstName,
       lastName,
       countryCode,
+      phone,
       company,
       googleId,
       telegramId,
@@ -201,6 +202,7 @@ const userController = {
         firstName,
         lastName,
         countryCode: countryCode || "+1",
+        phone: phone || "",
         company,
         googleId,
         telegramId,
@@ -323,13 +325,30 @@ const userController = {
     }
 
     // Whitelist Strategy: Extract only allowed fields
-    const { firstName, lastName, bio, countryCode } = req.body;
+    const { firstName, lastName, bio, countryCode, phone, email, alternativeEmails } = req.body;
 
     try {
       const updateData = {};
       if (firstName !== undefined) updateData.firstName = firstName;
       if (lastName !== undefined) updateData.lastName = lastName;
       if (bio !== undefined) updateData.bio = bio;
+      if (email !== undefined) updateData.email = email;
+      if (phone !== undefined) updateData.phone = phone;
+      if (alternativeEmails !== undefined) {
+        // Validate: must be an array, max 3 emails, all valid format
+        if (!Array.isArray(alternativeEmails)) {
+          return res.status(400).json({ message: "alternativeEmails must be an array" });
+        }
+        if (alternativeEmails.length > 3) {
+          return res.status(400).json({ message: "Maximum 3 alternative emails allowed" });
+        }
+        const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+        const invalid = alternativeEmails.filter((e) => !emailRegex.test(e));
+        if (invalid.length > 0) {
+          return res.status(400).json({ message: "Invalid email format in alternativeEmails" });
+        }
+        updateData.alternativeEmails = alternativeEmails;
+      }
       if (countryCode !== undefined) {
         // Validate countryCode format
         if (countryCode && !/^\+\d{1,3}$/.test(countryCode)) {

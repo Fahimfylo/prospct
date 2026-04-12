@@ -179,8 +179,35 @@ exports.getLayoutOrder = async (req, res) => {
 // PUT update settings
 exports.updateSettings = async (req, res) => {
   try {
-    const updates = req.body; // { paymentMethods: [...], stripeSecretKey: "...", etc }
-    console.log("[updateSettings] Received updates:", updates);
+    const updates = req.body;
+    console.log("[updateSettings] Received updates:", Object.keys(updates));
+
+    // WHITELIST: Only allow specific fields to be updated (prevent mass assignment)
+    // Sensitive secrets are NOT allowed — they should be set via environment variables only
+    const ALLOWED_FIELDS = [
+      "maintenanceMode",
+      "loginHeroStat",
+      "loginSwiperSlides",
+      "paymentMethods",
+      "paymentCardOrder",
+      "debounceApi",
+    ];
+
+    // Filter updates to only allowed fields
+    const filteredUpdates = {};
+    for (const key of Object.keys(updates)) {
+      if (ALLOWED_FIELDS.includes(key)) {
+        filteredUpdates[key] = updates[key];
+      } else {
+        console.warn(`[updateSettings] Rejected disallowed field: ${key}`);
+      }
+    }
+
+    if (Object.keys(filteredUpdates).length === 0) {
+      return res.status(400).json({ message: "No valid settings to update" });
+    }
+
+    console.log("[updateSettings] Allowed fields to update:", Object.keys(filteredUpdates));
 
     // Update the only document
     let settings = await SystemSetting.findOne({});
@@ -212,7 +239,7 @@ exports.updateSettings = async (req, res) => {
       });
     }
 
-    for (const key in updates) {
+    for (const key in filteredUpdates) {
       if (key === "paymentCardOrder") {
         // Backward compatibility: convert old format to new format
         console.log(`[updateSettings] Updating via old paymentCardOrder format`);
@@ -240,14 +267,14 @@ exports.updateSettings = async (req, res) => {
         ];
 
         // Reorder paymentMethods based on paymentCardOrder
-        const orderedMethods = updates[key]
+        const orderedMethods = filteredUpdates[key]
           .map((title) => defaultMethods.find((m) => m.title === title))
           .filter(Boolean);
 
         settings.paymentMethods = orderedMethods;
       } else {
-        console.log(`[updateSettings] Setting ${key} to:`, updates[key]);
-        settings[key] = updates[key];
+        console.log(`[updateSettings] Setting ${key} to:`, filteredUpdates[key]);
+        settings[key] = filteredUpdates[key];
       }
     }
 

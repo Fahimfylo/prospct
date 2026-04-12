@@ -19,6 +19,10 @@ const adminSchema = new mongoose.Schema({
     type: String,
     default: "+1",
   },
+  phone: {
+    type: String,
+    trim: true,
+  },
   password: {
     type: String,
     minlength: 8,

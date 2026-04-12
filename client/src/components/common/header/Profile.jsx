@@ -25,6 +25,10 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
   const [deleteConfirmationPending, setDeleteConfirmationPending] =
     useState(false);
   const [countryCode, setCountryCode] = useState("bd");
+  const [altEmailInput, setAltEmailInput] = useState("");
+  const [addingAltEmail, setAddingAltEmail] = useState(false);
+
+  const alternativeEmails = formData.alternativeEmails || [];
 
   const [passwordData, setPasswordData] = useState({
     currentPassword: "",
@@ -117,6 +121,8 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
         lastName: formData.lastName,
         email: formData.email,
         countryCode: dialCode,
+        phone: formData.phoneNumber || "",
+        alternativeEmails: alternativeEmails,
       });
 
       toast.success("Profile saved successfully", {
@@ -199,6 +205,41 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
     } finally {
       setLoading(false);
     }
+  };
+
+  const handleAddAltEmail = () => {
+    const emailRegex = /^[^\s@]+@[^\s@]+\.[^\s@]+$/;
+    const trimmed = altEmailInput.trim();
+    if (!trimmed) return;
+    if (!emailRegex.test(trimmed)) {
+      toast.error("Please enter a valid email address");
+      return;
+    }
+    if (trimmed.toLowerCase() === formData.email.toLowerCase()) {
+      toast.error("Alternative email cannot be the same as your work email");
+      return;
+    }
+    if (alternativeEmails.some((e) => e.toLowerCase() === trimmed.toLowerCase())) {
+      toast.error("This email is already added");
+      return;
+    }
+    if (alternativeEmails.length >= 3) {
+      toast.error("Maximum 3 alternative emails allowed");
+      return;
+    }
+    setAddingAltEmail(true);
+    setTimeout(() => {
+      onInputChange({
+        target: { name: "alternativeEmails", value: [...alternativeEmails, trimmed] },
+      });
+      setAltEmailInput("");
+      setAddingAltEmail(false);
+    }, 300);
+  };
+
+  const handleRemoveAltEmail = (emailToRemove) => {
+    const updated = alternativeEmails.filter((e) => e !== emailToRemove);
+    onInputChange({ target: { name: "alternativeEmails", value: updated } });
   };
 
   return (
@@ -319,7 +360,74 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
             </div>
           </div>
 
-          <div className="md:col-span-2 flex items-center gap-3 pt-10 border-t border-gray-50 mt-2">
+          {/* Alternative Email Section */}
+          <div className="md:col-span-2 space-y-3 pt-4 border-t border-gray-100">
+            <label className={labelStyle}>Alternative Email</label>
+            <p className="text-xs text-gray-400 -mt-2">
+              Add up to 3 backup emails for account recovery. You can use any of these to reset your password.
+            </p>
+
+            {/* Existing alternative emails */}
+            {alternativeEmails.length > 0 && (
+              <div className="space-y-2">
+                {alternativeEmails.map((altEmail) => (
+                  <div
+                    key={altEmail}
+                    className="flex items-center justify-between h-10 px-3 rounded-lg bg-gray-50 border border-gray-200"
+                  >
+                    <div className="flex items-center gap-2 min-w-0">
+                      <svg className="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                      </svg>
+                      <span className="text-sm text-gray-700 truncate">{altEmail}</span>
+                    </div>
+                    <button
+                      type="button"
+                      onClick={() => handleRemoveAltEmail(altEmail)}
+                      className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors flex-shrink-0"
+                    >
+                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                      </svg>
+                    </button>
+                  </div>
+                ))}
+              </div>
+            )}
+
+            {/* Add new alternative email */}
+            {alternativeEmails.length < 3 && (
+              <div className="flex items-center gap-2">
+                <input
+                  type="email"
+                  value={altEmailInput}
+                  onChange={(e) => setAltEmailInput(e.target.value)}
+                  onKeyDown={(e) => {
+                    if (e.key === "Enter") {
+                      e.preventDefault();
+                      handleAddAltEmail();
+                    }
+                  }}
+                  placeholder="backup@example.com"
+                  className="flex-1 h-11 rounded-xl border border-gray-200 bg-gray-50/50 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
+                />
+                <button
+                  type="button"
+                  onClick={handleAddAltEmail}
+                  disabled={addingAltEmail || !altEmailInput.trim()}
+                  className="h-11 px-4 rounded-xl bg-blue-600 text-white text-sm font-medium hover:bg-blue-700 disabled:bg-gray-300 disabled:cursor-not-allowed transition-colors flex-shrink-0"
+                >
+                  {addingAltEmail ? (
+                    <Loader2 className="animate-spin" size={16} />
+                  ) : (
+                    "Add"
+                  )}
+                </button>
+              </div>
+            )}
+          </div>
+
+          <div className="md:col-span-2 flex items-center gap-3 pt-6 border-t border-gray-50 mt-2">
             <button type="submit" disabled={loading} className={primaryBtnSm}>
               {loading ? (
                 <Loader2 className="animate-spin" size={14} />
@@ -366,6 +474,7 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
                 <label className={labelStyle}>Current Password</label>
                 <Link
                   to="/forgot-password"
+                  state={{ email: user?.email || "" }}
                   className="text-xs text-blue-600 hover:text-blue-700 font-medium"
                 >
                   Forgot Password?

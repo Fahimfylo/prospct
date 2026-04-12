@@ -101,8 +101,22 @@ export default function VerifyEmailOTP() {
 
   const handleResend = async () => {
     if (resendCooldown > 0) return;
-    toast.info("A new OTP will be sent when you sign in with Google again.");
-    setResendCooldown(60);
+    setLoading(true);
+    try {
+      await axios.post(
+        `${BASE_URL}/api/auth/resend-otp`,
+        {},
+        { headers: { Authorization: `Bearer ${tempToken}` } }
+      );
+      toast.success("A new 6-digit code has been sent to your email");
+      setResendCooldown(60);
+    } catch (error) {
+      const msg = error.response?.data?.message || "Failed to resend code";
+      toast.error(msg);
+      setResendCooldown(60);
+    } finally {
+      setLoading(false);
+    }
   };
 
   if (!tempToken || !pendingUser) return null;

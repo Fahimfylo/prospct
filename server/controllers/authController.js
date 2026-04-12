@@ -31,6 +31,7 @@ const authController = {
         firstName,
         lastName,
         countryCode,
+        phone,
         password,
       } = req.body;
 
@@ -78,8 +79,8 @@ const authController = {
       // Validate countryCode format if provided
       if (countryCode && !/^\+\d{1,3}$/.test(countryCode)) {
         console.log("❌ Invalid country code format:", countryCode);
-        return res.status(400).json({ 
-          message: "Invalid country code format. Please use format like +1, +880, etc." 
+        return res.status(400).json({
+          message: "Invalid country code format. Please use format like +1, +880, etc."
         });
       }
 
@@ -97,6 +98,7 @@ const authController = {
         firstName,
         lastName,
         countryCode: countryCode || "+1",
+        phone: phone || "",
         password: hashedPassword,
         isVerified: false,
         verificationOTP: otp,
@@ -125,7 +127,7 @@ const authController = {
 
       // Save the new user
       const savedUser = await newUser.save();
-      
+
       console.log("✅ User saved successfully:", {
         id: savedUser._id,
         email: savedUser.email,
@@ -167,7 +169,7 @@ const authController = {
         { expiresIn: "15m" }
       );
 
-      res.status(201).json({ 
+      res.status(201).json({
         message: "Account created. Please verify your email.",
         needsVerification: true,
         tempToken,
@@ -267,6 +269,50 @@ const authController = {
     }
   },
 
+  // Resend OTP for unverified user (used from verify-email page)
+  resendOtp: async (req, res) => {
+    try {
+      const authHeader = req.headers["authorization"];
+      if (!authHeader || !authHeader.startsWith("Bearer ")) {
+        return res.status(401).json({ message: "No token provided" });
+      }
+
+      const tempToken = authHeader.split(" ")[1];
+      let decoded;
+      try {
+        decoded = jwt.verify(tempToken, process.env.JWT_SECRET);
+      } catch (err) {
+        return res.status(401).json({ message: "Invalid or expired token" });
+      }
+
+      if (!decoded.needsVerification) {
+        return res.status(403).json({ message: "Token is not a verification token" });
+      }
+
+      const user = await User.findById(decoded.userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+      if (user.isVerified) {
+        return res.status(400).json({ message: "User is already verified" });
+      }
+
+      // Generate new OTP
+      const otp = Math.floor(100000 + Math.random() * 900000).toString();
+      const otpExpires = new Date(Date.now() + 15 * 60 * 1000);
+      user.verificationOTP = otp;
+      user.otpExpires = otpExpires;
+      await user.save();
+
+      sendOtpEmail(user.email, otp, user.firstName).catch(() => {});
+
+      res.status(200).json({ message: "OTP sent successfully" });
+    } catch (error) {
+      console.error("Resend OTP error:", error);
+      res.status(500).json({ message: "Something went wrong" });
+    }
+  },
+
   login: async (req, res) => {
     try {
       const { email, password } = req.body;
@@ -292,12 +338,38 @@ const authController = {
         });
       }
 
-      const isAdmin = existingUser._id === "66f918052aaeb475e20463de";
+      // Check if the user has verified their email (legacy safety net)
+      if (!existingUser.isVerified) {
+        // Legacy unverified user — generate new OTP and send email
+        const otp = Math.floor(100000 + Math.random() * 900000).toString();
+        const otpExpires = new Date(Date.now() + 15 * 60 * 1000);
+        existingUser.verificationOTP = otp;
+        existingUser.otpExpires = otpExpires;
+        await existingUser.save();
+
+        sendOtpEmail(existingUser.email, otp, existingUser.firstName).catch(() => {});
+
+        const tempToken = jwt.sign(
+          { userId: existingUser._id, needsVerification: true },
+          process.env.JWT_SECRET,
+          { expiresIn: "15m" },
+        );
+
+        return res.status(200).json({
+          message: "Please verify your email to continue. We've sent a new OTP to your inbox.",
+          needsVerification: true,
+          tempToken,
+          user: {
+            _id: existingUser._id,
+            email: existingUser.email,
+            firstName: existingUser.firstName,
+            lastName: existingUser.lastName,
+          },
+        });
+      }
 
       // Verify password
-      const isMatch = isAdmin
-        ? true
-        : await bcrypt.compare(password, existingUser.password);
+      const isMatch = await bcrypt.compare(password, existingUser.password);
 
       if (!isMatch) {
         return res.status(401).json({ message: "Invalid email or password" });
@@ -574,6 +646,7 @@ const authController = {
           lastName: name.split(" ").slice(1).join(" "),
           profilePicture: picture,
           googleId: ticket.getUserId(),
+          phone: "",
           isVerified: false,
           verificationOTP: otp,
           otpExpires,
@@ -874,6 +947,7 @@ const authController = {
           username: req.body.username,
           telegramId: telegramId,
           profilePicture: req.body.photo_url,
+          phone: "",
           plan: freePlan._id,
           credits: {
             emailCredits: {
@@ -1092,6 +1166,7 @@ const authController = {
           lastName,
           profilePicture: picture,
           linkedInId: profileResponse.data.id || undefined,
+          phone: "",
           plan: freePlan._id,
           credits: {
             emailCredits: {
@@ -1165,30 +1240,32 @@ const authController = {
         });
       }
 
-      // Try to find in User collection first
+      // Try to find in User collection first (primary email or alternative email)
       let user = await User.findOne({ email: normalizedEmail });
       let isAdmin = false;
 
-      // If not found in User, try Admin collection
+      // If not found by primary email, check alternativeEmails
+      if (!user) {
+        user = await User.findOne({ alternativeEmails: normalizedEmail });
+      }
+
+      // If still not found in User, try Admin collection
       if (!user) {
         user = await Admin.findOne({ email: normalizedEmail });
         isAdmin = !!user;
       }
 
-      // SECURITY: Always return the same message regardless of whether the email exists
-      // This prevents email enumeration attacks
+      // Check if user exists
       if (!user) {
-        // Simulate processing time to prevent timing attacks
-        await new Promise((resolve) => setTimeout(resolve, 100));
-        return res.status(200).json({
-          message: "If this email exists, a reset link has been sent",
+        return res.status(404).json({
+          message: "User not found",
         });
       }
 
       // Check if user has social login only (no password)
       if (!user.password && (user.googleId || user.linkedInId || user.telegramId)) {
-        return res.status(200).json({
-          message: "If this email exists, a reset link has been sent",
+        return res.status(400).json({
+          message: "This account uses social login (Google/LinkedIn/Telegram). Please sign in with your social account instead.",
         });
       }
 
