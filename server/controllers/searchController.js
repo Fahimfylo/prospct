@@ -9,11 +9,15 @@ const redisClient = require("../redisClient.js");
 const { Client } = require("@elastic/elasticsearch");
 const fastCsv = require("fast-csv");
 
+/** ES_HOST = "https://109.199.103.178:9200"
+ES_USERNAME = "elastic"
+ES_PASSWORD = "yvUyjmlS3EkEF9MMoh4L"
+ES_INDEX = "contacts_search" */
 const esClient = new Client({
-  node: "https://75.119.131.143:9200",
+  node: "https://109.199.103.178:9200",
   auth: {
     username: "elastic",
-    password: "kxz97GRgvI6a55f5QjmZ",
+    password: "yvUyjmlS3EkEF9MMoh4L",
   },
   tls: {
     rejectUnauthorized: false, // MUST be false for self-signed VPS certs
@@ -81,35 +85,37 @@ const searchController = {
 
       // DYNAMIC FILTER CONFIGURATION
       const fieldConfig = {
-        countries: { type: "keyword", transform: toProperCase },
-        emailStatus: { type: "keyword", transform: toProperCase },
-        gender: { type: "keyword", transform: toProperCase },
-        city: { type: "wildcard" }, // Partial match
-        zip: { type: "wildcard" }, // Partial match
-        seniority: { type: "keyword", transform: toLower },
-        industry: { type: "keyword", transform: toLower },
-        jobTitle: { type: "match_phrase", arrayMode: "should" },
-        organizationName: { type: "match_phrase_prefix" },
-        organization_name: { type: "match_phrase_prefix" },
-        personName: { type: "match_phrase_prefix" },
-        person_name: { type: "match_phrase_prefix" },
+        countries: { type: "keyword", esField: "country", transform: toProperCase, useKeywordSuffix: false },
+        emailStatus: { type: "keyword", esField: "email_status", transform: toProperCase, useKeywordSuffix: false },
+        gender: { type: "keyword", esField: "person_gender", transform: toProperCase, useKeywordSuffix: false },
+        city: { type: "wildcard", esField: "city", useKeywordSuffix: false }, // Partial match
+        zip: { type: "wildcard", esField: "postal_code", useKeywordSuffix: false }, // Partial match
+        seniority: { type: "keyword", esField: "seniority", transform: toLower, useKeywordSuffix: false },
+        industry: { type: "keyword", esField: "industry", transform: toLower, useKeywordSuffix: true },
+        jobTitle: { type: "match_phrase", esField: "title", arrayMode: "should" },
+        organizationName: { type: "match_phrase_prefix", esField: "company_name" },
+        organization_name: { type: "match_phrase_prefix", esField: "company_name" },
+        personName: { type: "match_phrase_prefix", esField: "full_name" },
+        person_name: { type: "match_phrase_prefix", esField: "full_name" },
         // Enrich-specific fields
         // Email and LinkedIn are stored as raw strings; wildcard matching works more reliably.
-        personEmail: { type: "wildcard" },
-        person_email: { type: "wildcard" },
-        personLinkedinUrl: { type: "wildcard" },
-        person_linkedin_url: { type: "wildcard" },
-        organizationLinkedinUrl: { type: "wildcard" },
-        organization_linkedin_url: { type: "wildcard" },
-        revenueThousands: { type: "range" },
+        personEmail: { type: "wildcard", esField: "email", useKeywordSuffix: false },
+        person_email: { type: "wildcard", esField: "email", useKeywordSuffix: false },
+        personLinkedinUrl: { type: "wildcard", esField: "linkedin_url", useKeywordSuffix: false },
+        person_linkedin_url: { type: "wildcard", esField: "linkedin_url", useKeywordSuffix: false },
+        organizationLinkedinUrl: { type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false },
+        organization_linkedin_url: { type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false },
+        revenueThousands: { type: "range", esField: "revenue" },
         revenueRange: {
           type: "range",
-          esField: "revenueThousands",
+          esField: "revenue",
+          rangeKeywordField: "revenue_range",
           divider: 1000,
         },
         employeeRange: {
           type: "range",
-          esField: "organization_num_current_employees",
+          esField: "employee_count",
+          rangeKeywordField: "employee_range",
           divider: 1,
         },
       };
@@ -128,15 +134,18 @@ const searchController = {
             const processed = config.transform
               ? validValues.map(config.transform)
               : validValues;
-            filter.push({ terms: { [`${key}.keyword`]: processed } });
+            const targetField = config.esField || key;
+            const fieldName = config.useKeywordSuffix !== false ? `${targetField}.keyword` : targetField;
+            filter.push({ terms: { [fieldName]: processed } });
             break;
           }
           case "match_phrase": {
+            const targetField = config.esField || key;
             if (config.arrayMode === "should") {
               must.push({
                 bool: {
                   should: validValues.map((v) => ({
-                    match_phrase: { [key]: v },
+                    match_phrase: { [targetField]: v },
                   })),
                   minimum_should_match: 1,
                 },
@@ -145,8 +154,9 @@ const searchController = {
             break;
           }
           case "match_phrase_prefix": {
+            const targetField = config.esField || key;
             if (validValues[0].length > 2) {
-              must.push({ match_phrase_prefix: { [key]: validValues[0] } });
+              must.push({ match_phrase_prefix: { [targetField]: validValues[0] } });
             }
             break;
           }
@@ -171,7 +181,8 @@ const searchController = {
 
                   if (cleanStr.toUpperCase() === "UNKNOWN") {
                     // Direct keyword match since the data stores revenueRange string 'Unknown'
-                    return { term: { [`${key}.keyword`]: "Unknown" } };
+                    const targetKeywordField = config.rangeKeywordField || `${key}.keyword`;
+                    return { term: { [targetKeywordField]: "Unknown" } };
                   }
 
                   const rParams = {};
@@ -231,26 +242,31 @@ const searchController = {
             break;
           }
           case "wildcard": {
+            const targetField = config.esField || key;
             const wildcardQueries = validValues.flatMap((v) => {
               const queryValue = `*${v}*`;
-              return [
+              const queries = [
                 {
                   wildcard: {
-                    [`${key}.keyword`]: {
+                    [targetField]: {
                       value: queryValue,
                       case_insensitive: true,
                     },
                   },
-                },
-                {
-                  wildcard: {
-                    [key]: {
-                      value: queryValue,
-                      case_insensitive: true,
-                    },
-                  },
-                },
+                }
               ];
+              // Keep backward compatibility for older mappings if needed, but our mapping tells us when to not suffix
+              if (config.useKeywordSuffix !== false) {
+                 queries.push({
+                   wildcard: {
+                     [`${targetField}.keyword`]: {
+                       value: queryValue,
+                       case_insensitive: true,
+                     },
+                   },
+                 });
+              }
+              return queries;
             });
             filter.push({
               bool: { should: wildcardQueries, minimum_should_match: 1 },
@@ -270,7 +286,7 @@ const searchController = {
 
       // DEBUG: Log if employeeRange is being filtered
       if (Object.keys(filters).includes("employeeRange")) {
-        console.log("[Filter Debug] Employee Range Filter Query:", JSON.stringify(baseEsQuery, null, 2));
+        //console.log("[Filter Debug] Employee Range Filter Query:", JSON.stringify(baseEsQuery, null, 2));
       }
 
       // fetch all saved contact IDs for this user (if any)
@@ -656,7 +672,7 @@ const searchController = {
           bool: {
             must: [
               esQuery,
-              { term: { "person_email_status_cd.keyword": "verified" } },
+              { term: { "email_status": "Verified" } },
             ],
           },
         };
@@ -713,22 +729,22 @@ const searchController = {
 
           // Build the complete row data
           const fullRowData = {
-            "Name": src.person_name || "N/A",
-            "Company": src.organization_name || "N/A",
-            "Email": src.person_email || "N/A",
-            "Phone": src.person_phone || "N/A",
+            "Name": src.full_name || src.person_name || "N/A",
+            "Company": src.company_name || src.organization_name || "N/A",
+            "Email": src.email || src.person_email || "N/A",
+            "Phone": src.sanitized_phone || src.person_phone || "N/A",
             "Location": [
-              src.person_location_city,
-              src.person_location_state,
-              src.person_location_country
+              src.city || src.person_location_city,
+              src.state || src.person_location_state,
+              src.country || src.person_location_country
             ].filter(Boolean).join(", ") || "N/A",
-            "Employees": src.organization_num_current_employees || "N/A",
-            "Industry": Array.isArray(src.organization_industries)
-              ? src.organization_industries.join(", ")
-              : src.organization_industries ||
-                src.industry ||
+            "Employees": src.employee_count !== undefined ? src.employee_count : (src.organization_num_current_employees || "N/A"),
+            "Industry": Array.isArray(src.industries || src.organization_industries)
+              ? (src.industries || src.organization_industries).join(", ")
+              : src.industry ||
+                src.organization_industries ||
                 "N/A",
-            "Keywords": src.organization_relevant_keywords_str || "N/A",
+            "Keywords": src.keywords_str || src.organization_relevant_keywords_str || "N/A",
           };
 
           // Filter row data based on selected columns
