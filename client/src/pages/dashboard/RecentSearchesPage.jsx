@@ -19,7 +19,7 @@ const RecentSearchesPage = () => {
   useEffect(() => {
     const fetchRecent = async () => {
       try {
-        const token = Cookies.get("accessToken");
+        const token = Cookies.get("userAccessToken");
         const { data } = await axios.get(
           `${API_CONFIG.API_ENDPOINT}/api/recent-searches`,
           {
@@ -40,7 +40,7 @@ const RecentSearchesPage = () => {
   useEffect(() => {
     const fetchSaved = async () => {
       try {
-        const token = Cookies.get("accessToken");
+        const token = Cookies.get("userAccessToken");
         const { data } = await axios.get(
           `${API_CONFIG.API_ENDPOINT}/api/saved-searches`,
           {
@@ -74,7 +74,7 @@ const RecentSearchesPage = () => {
             onClick={async () => {
               toast.dismiss();
               try {
-                const token = Cookies.get("accessToken");
+                const token = Cookies.get("userAccessToken");
                 let saved = 0;
 
                 for (const search of searches) {
@@ -133,7 +133,7 @@ const RecentSearchesPage = () => {
             onClick={async () => {
               toast.dismiss();
               try {
-                const token = Cookies.get("accessToken");
+                const token = Cookies.get("userAccessToken");
                 let removed = 0;
                 // Use Promise.all for faster bulk deletion
                 await Promise.all(
@@ -181,7 +181,7 @@ const RecentSearchesPage = () => {
             onClick={async () => {
               toast.dismiss();
               try {
-                const token = Cookies.get("accessToken");
+                const token = Cookies.get("userAccessToken");
                 let deleted = 0;
 
                 await Promise.all(

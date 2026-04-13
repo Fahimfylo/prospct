@@ -65,7 +65,7 @@ const Exports = () => {
         type: "export",
         quantity: checkedItems.length,
       });
-      const token = localStorage.getItem("accessToken");
+      const token = localStorage.getItem("userAccessToken");
       const response = await fetch(`${BASE_URL}/api/search/export`, {
         method: "POST",
         headers: {

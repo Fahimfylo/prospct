@@ -150,7 +150,7 @@ const useCheckout = ({
         discountedProductData,
         {
           headers: {
-            Authorization: `Bearer ${Cookies.get("accessToken")}`,
+            Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
           },
         },
       );
@@ -185,7 +185,7 @@ const useCheckout = ({
         `${BASE_URL}/api/payment/perfectmoney/checkout`,
         { amount: finalAmount, date: Date.now() },
         {
-          headers: { Authorization: `Bearer ${Cookies.get("accessToken")}` },
+          headers: { Authorization: `Bearer ${Cookies.get("userAccessToken")}` },
         },
       );
 
@@ -238,7 +238,7 @@ const useCheckout = ({
         },
         {
           headers: {
-            Authorization: `Bearer ${Cookies.get("accessToken")}`,
+            Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
           },
         },
       );
@@ -274,7 +274,7 @@ const useCheckout = ({
           paymentGateway: "Heleket",
           coupon,
         },
-        { headers: { Authorization: `Bearer ${Cookies.get("accessToken")}` } },
+        { headers: { Authorization: `Bearer ${Cookies.get("userAccessToken")}` } },
       );
 
       setHeleketUrl(data.url); // ✅ open modal with iframe

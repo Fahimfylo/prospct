@@ -16,7 +16,7 @@ const useFetchPackages = (isAnnually, setIsLoading) => {
         const response = await axios.get(`${BASE_URL}/api/plans/official`, {
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${Cookies.get("accessToken")}`,
+            Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
           },
         });
         const fetchedPlans = response.data.plans;

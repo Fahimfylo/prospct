@@ -8,7 +8,7 @@ const fastSpringService = {
    */
   initializeCheckout: async (productData, totalAmount, coupon = null) => {
     try {
-      const token = Cookies.get("accessToken");
+      const token = Cookies.get("userAccessToken");
       const headers = { Authorization: `Bearer ${token}` };
 
       const response = await axios.post(

@@ -49,7 +49,7 @@ function CompanyContainer() {
 
     queryFn: async () => {
       const token =
-        localStorage.getItem("accessToken") || Cookies.get("accessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
       if (companyFilter === "all") {
         const res = await axios.post(

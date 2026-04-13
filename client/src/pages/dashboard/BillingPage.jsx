@@ -51,7 +51,7 @@ export default function BillingPage() {
     const fetchPlans = async () => {
       setLoading(true);
       try {
-        const token = Cookies.get("accessToken");
+        const token = Cookies.get("userAccessToken");
         if (!token) throw new Error("No token found. Please login.");
 
         const response = await axios.get(`${BASE_URL}/api/plans`, {

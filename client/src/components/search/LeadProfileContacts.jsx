@@ -31,7 +31,7 @@ export default function LeadProfileContacts({ dataItem }) {
 
   const fetchSavedContacts = async () => {
     try {
-      const token = localStorage.getItem("accessToken") || Cookies.get("accessToken");
+      const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const res = await axios.get(`${BASE_URL}/api/saved/list`, {
         headers: { Authorization: `Bearer ${token}` },
       });

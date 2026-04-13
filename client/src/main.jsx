@@ -4,9 +4,9 @@ import axios from 'axios'
 import App from './App.jsx'
 import './index.css'
 
-// Global interceptor to inject the auth token securely, avoiding "undefined" strings
+// Global interceptor to inject the user auth token securely
 axios.interceptors.request.use((config) => {
-  const token = localStorage.getItem("accessToken");
+  const token = localStorage.getItem("userAccessToken");
   if (token && token !== "undefined" && token !== "null") {
     config.headers.Authorization = `Bearer ${token}`;
   }

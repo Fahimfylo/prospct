@@ -33,7 +33,7 @@ export const saveItemToDatabase = async ({ savedItems, listNames = [] }) => {
     {
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+        Authorization: `Bearer ${localStorage.getItem("userAccessToken")}`,
       },
     }
   );
@@ -54,7 +54,7 @@ export const deductCredits = async ({ type, quantity }) => {
       {
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+          Authorization: `Bearer ${localStorage.getItem("userAccessToken")}`,
         },
       }
     );
@@ -77,7 +77,7 @@ export const deductCredits = async ({ type, quantity }) => {
 
 // List Save
 const getAuthToken = () =>
-  localStorage.getItem("accessToken") || Cookies.get("accessToken");
+  localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
 export const saveList = async (listName, items = [], folderId = null) => {
   try {
@@ -235,7 +235,7 @@ export const saveItemToList = async (itemIds, listIds) => {
       {
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+          Authorization: `Bearer ${localStorage.getItem("userAccessToken")}`,
         },
       }
     );
@@ -260,7 +260,7 @@ export const saveSearchShareState = async (filters, excludedFilters, visibleColu
       {
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+          Authorization: `Bearer ${localStorage.getItem("userAccessToken")}`,
         },
       }
     );
@@ -297,7 +297,7 @@ export const getCurrentUser = async () => {
   try {
     const response = await axios.get(`${BASE_URL}/api/users/me`, {
       headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+        Authorization: `Bearer ${localStorage.getItem("userAccessToken")}`,
       },
     });
 
@@ -317,7 +317,7 @@ export const getUsers = async (page = 1, limit = 10) => {
     const response = await axios.get(`${BASE_URL}/api/users`, {
       params: { page, limit },
       headers: {
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+        Authorization: `Bearer ${localStorage.getItem("userAccessToken")}`,
       },
     });
 
@@ -340,7 +340,7 @@ export const updateUserProfile = async (userId, userData) => {
       {
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+          Authorization: `Bearer ${localStorage.getItem("userAccessToken")}`,
         },
       }
     );
@@ -364,7 +364,7 @@ export const uploadProfilePicture = async (file) => {
     const response = await axios.post(`${BASE_URL}/api/users/upload-profile-picture`, formData, {
       headers: {
         "Content-Type": "multipart/form-data",
-        Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+        Authorization: `Bearer ${localStorage.getItem("userAccessToken")}`,
       },
     });
 
@@ -385,7 +385,7 @@ export const deleteUserAccount = async (userId) => {
       `${BASE_URL}/api/users/delete/${userId}`,
       {
         headers: {
-          Authorization: `Bearer ${localStorage.getItem("accessToken")}`,
+          Authorization: `Bearer ${localStorage.getItem("userAccessToken")}`,
         },
       }
     );
@@ -452,7 +452,7 @@ export const resetPassword = async (token, newPassword) => {
 // Set password (for authenticated users who don't have a password yet)
 export const setPassword = async (password, confirmPassword, otp) => {
   try {
-    const token = localStorage.getItem("accessToken");
+    const token = localStorage.getItem("userAccessToken");
     const response = await axios.post(
       `${BASE_URL}/api/auth/set-password`,
       { password, confirmPassword, otp },
@@ -478,7 +478,7 @@ export const setPassword = async (password, confirmPassword, otp) => {
 // Request OTP for setting password
 export const requestSetPasswordOtp = async () => {
   try {
-    const token = localStorage.getItem("accessToken");
+    const token = localStorage.getItem("userAccessToken");
     const response = await axios.post(
       `${BASE_URL}/api/auth/request-set-password-otp`,
       {},

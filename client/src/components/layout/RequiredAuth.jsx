@@ -2,7 +2,8 @@ import { useLocation, Navigate, Outlet } from "react-router-dom";
 
 const RequiredAuth = () => {
   const location = useLocation();
-  const token = localStorage.getItem("accessToken");
+  // Check ONLY user token - completely independent from admin
+  const token = localStorage.getItem("userAccessToken");
   return token ? (
     <Outlet />
   ) : (

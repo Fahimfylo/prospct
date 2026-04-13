@@ -75,7 +75,7 @@ const useStore = create((set) => ({
 
   refreshUser: async () => {
     try {
-      const token = localStorage.getItem("accessToken") || Cookies.get("accessToken");
+      const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       if (!token) return;
       const response = await fetch(`${API_CONFIG.API_ENDPOINT}/api/auth/me`, {
         headers: { Authorization: `Bearer ${token}` }

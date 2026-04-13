@@ -12,7 +12,7 @@ const useLists = () => {
   const [error, setError] = useState(null);
 
   const fetchLists = async () => {
-    const token = localStorage.getItem("accessToken") || Cookies.get("accessToken");
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
     try {
       const response = await axios.get(`${BASE_URL}/api/list`, {
         headers: {

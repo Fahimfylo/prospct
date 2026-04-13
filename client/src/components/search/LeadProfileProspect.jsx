@@ -55,7 +55,7 @@ export default function LeadProfileProspect({ item }) {
       return;
     }
 
-    const token = localStorage.getItem("accessToken") || Cookies.get("accessToken");
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
     if (!token) {
       toast.error("Please log in to save contacts.");
       return;

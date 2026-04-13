@@ -7,9 +7,9 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 const checkLoginStatus = async () => {
   const { setIsLoggedIn, setUser } = useStore.getState();
-  const accessToken = localStorage.getItem("accessToken");
+  const userAccessToken = localStorage.getItem("userAccessToken");
 
-  if (!accessToken) {
+  if (!userAccessToken) {
     setIsLoggedIn(false);
     return;
   }
@@ -20,7 +20,7 @@ const checkLoginStatus = async () => {
       null,
       {
         headers: {
-          Authorization: `Bearer ${accessToken}`,
+          Authorization: `Bearer ${userAccessToken}`,
         },
       }
     );
@@ -29,12 +29,12 @@ const checkLoginStatus = async () => {
       setIsLoggedIn(true);
       setUser(response.data.user);
       if (response.data.accessToken) {
-        localStorage.setItem("accessToken", response.data.accessToken);
+        localStorage.setItem("userAccessToken", response.data.accessToken);
       }
     } else {
       setIsLoggedIn(false);
       setUser(null);
-      localStorage.removeItem("accessToken");
+      localStorage.removeItem("userAccessToken");
     }
   } catch (error) {
     console.error("Error checking token validity:", error);
@@ -42,7 +42,7 @@ const checkLoginStatus = async () => {
     // Handle unverified user — redirect to verification
     if (error.response?.status === 403 && error.response?.data?.needsVerification) {
       const userFromToken = JSON.parse(localStorage.getItem("user") || "{}");
-      window.location.href = `/verify-email?tempToken=${accessToken}`;
+      window.location.href = `/verify-email?tempToken=${userAccessToken}`;
       return;
     }
 
@@ -51,7 +51,7 @@ const checkLoginStatus = async () => {
     if (error.response?.status === 401) {
       setIsLoggedIn(false);
       setUser(null);
-      localStorage.removeItem("accessToken");
+      localStorage.removeItem("userAccessToken");
     }
   }
 };

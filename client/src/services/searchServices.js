@@ -28,7 +28,7 @@ export const saveSearch = async (filters, excludedFilters) => {
     const response = await axios.post(
       `${API_CONFIG.API_ENDPOINT}/api/saved-searches`,
       payload,
-      { headers: { Authorization: `Bearer ${Cookies.get("accessToken")}` } },
+      { headers: { Authorization: `Bearer ${Cookies.get("userAccessToken")}` } },
     );
     return response.status === 200;
   } catch (err) {
@@ -46,7 +46,7 @@ export const saveRecentSearch = async (filters, excludedFilters) => {
     await axios.post(
       `${API_CONFIG.API_ENDPOINT}/api/recent-searches`,
       { filters: cleaned, excludedFilters: cleanFiltersObject(excludedFilters) },
-      { headers: { Authorization: `Bearer ${Cookies.get("accessToken")}` } },
+      { headers: { Authorization: `Bearer ${Cookies.get("userAccessToken")}` } },
     );
   } catch (err) {
     console.error("Failed to save recent search:", err);
@@ -56,7 +56,7 @@ export const saveRecentSearch = async (filters, excludedFilters) => {
 export const deleteRecentSearch = async (id) => {
   try {
     await axios.delete(`${API_CONFIG.API_ENDPOINT}/api/recent-searches/${id}`, {
-      headers: { Authorization: `Bearer ${Cookies.get("accessToken")}` },
+      headers: { Authorization: `Bearer ${Cookies.get("userAccessToken")}` },
     });
     return true;
   } catch (err) {
@@ -68,7 +68,7 @@ export const deleteRecentSearch = async (id) => {
 export const deleteSavedSearch = async (id) => {
   try {
     await axios.delete(`${API_CONFIG.API_ENDPOINT}/api/saved-searches/${id}`, {
-      headers: { Authorization: `Bearer ${Cookies.get("accessToken")}` },
+      headers: { Authorization: `Bearer ${Cookies.get("userAccessToken")}` },
     });
     return true;
   } catch (err) {

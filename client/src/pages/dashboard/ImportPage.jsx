@@ -45,7 +45,7 @@ export default function ImportPage() {
     setIsUploading(true);
     try {
       const token =
-        localStorage.getItem("accessToken") || Cookies.get("accessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const res = await axios.post(
         `${API_CONFIG.API_ENDPOINT}/api/import/upload`,
         form,

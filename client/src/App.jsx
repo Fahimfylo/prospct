@@ -16,6 +16,7 @@ import checkAdminLoginStatus from "./utils/checkAdminLoginStatus";
 import useNotificationSocket from "./utils/useNotificationSocket";
 import AuthorizedRoute from "./components/layout/AuthorizedRoute";
 import RequiredAuth from "./components/layout/RequiredAuth";
+import SmartRedirect from "./components/layout/SmartRedirect";
 
 // pages
 import Register from "./pages/auth/Register";
@@ -116,9 +117,11 @@ function App() {
                 />
                 <Route path="/verify-email" element={<VerifyEmailOTP />} />
               </Route>
+              
+              <Route path="/" element={<SmartRedirect />} />
+              <Route path="/smart-redirect" element={<SmartRedirect />} />
 
               <Route element={<RequiredAuth />}>
-                <Route index element={<Navigate to="/dashboard" replace />} />
                 <Route path="/dashboard" element={<Dashboard />} />
                 <Route path="/search" element={<SearchPage />} />
                 <Route
@@ -140,7 +143,7 @@ function App() {
               <Route element={<AdminAuth />}>
                 <Route
                   index
-                  element={<Navigate to="/admin/dashboard" replace />}
+                  element={<SmartRedirect />}
                 />
                 <Route path="/admin/dashboard" element={<AdminDashboard />} />
                 <Route path="/admin/users" element={<ViewUsers />} />

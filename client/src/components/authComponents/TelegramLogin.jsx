@@ -33,8 +33,8 @@ export default function TelegramLogin() {
         const { accessToken, user: loggedInUser } = response.data;
 
         // Set cookie or state with accessToken and user information
-        Cookies.set("accessToken", accessToken, { expires: 8 });
-        // setUser(loggedInUser); // Update your user state as necessary
+        localStorage.setItem("userAccessToken", accessToken);
+        Cookies.set("userAccessToken", accessToken, { expires: 8 });
 
         toast.success(`Welcome back, ${loggedInUser.firstName}!`);
         // Redirect to dashboard or another page

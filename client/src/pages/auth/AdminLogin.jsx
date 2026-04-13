@@ -11,7 +11,7 @@ import API_CONFIG from "../../utils/apiConstant";
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function AdminLogin() {
-  const { setAdminIsLoggedIn, setAdmin, setIsLoggedIn, setUser } = useStore();
+  const { setAdminIsLoggedIn, setAdmin } = useStore();
   const navigate = useNavigate();
 
   const [formData, setFormData] = useState({ email: "", password: "" });
@@ -56,9 +56,8 @@ export default function AdminLogin() {
         return;
       }
 
-      // Save token in cookie so all admin components can read it via js-cookie
+      // Save admin token in cookie (never overwrites user token)
       Cookies.set("adminAccessToken", adminAccessToken, { expires: 30 });
-      localStorage.removeItem("adminAccessToken"); // clean up any old localStorage entry
 
       setAdmin(admin);
       setAdminIsLoggedIn(true);

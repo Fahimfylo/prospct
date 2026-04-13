@@ -19,7 +19,7 @@ const SavedSearchesPage = () => {
   useEffect(() => {
     const fetchSaved = async () => {
       try {
-        const token = Cookies.get("accessToken");
+        const token = Cookies.get("userAccessToken");
         const { data } = await axios.get(
           `${API_CONFIG.API_ENDPOINT}/api/saved-searches`,
           {
@@ -56,7 +56,7 @@ const SavedSearchesPage = () => {
             onClick={async () => {
               toast.dismiss();
               try {
-                const token = Cookies.get("accessToken");
+                const token = Cookies.get("userAccessToken");
                 let removed = 0;
 
                 for (const search of searches) {
@@ -111,7 +111,7 @@ const SavedSearchesPage = () => {
             onClick={async () => {
               toast.dismiss();
               try {
-                const token = Cookies.get("accessToken");
+                const token = Cookies.get("userAccessToken");
                 let deleted = 0;
 
                 for (const search of searches) {

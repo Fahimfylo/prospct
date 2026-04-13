@@ -15,7 +15,7 @@ import LinkedinLogin from "../../components/authComponents/LinkedinLogin";
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function LoginPage() {
-  const { setIsLoggedIn, setUser, setAdminIsLoggedIn, setAdmin } = useStore();
+  const { setIsLoggedIn, setUser } = useStore();
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from;
@@ -73,9 +73,10 @@ export default function LoginPage() {
       }
 
       if (response.status === 200) {
-        localStorage.setItem("accessToken", accessToken);
-        // Keep cookie in sync for other parts of the app that rely on it
-        document.cookie = `accessToken=${accessToken}; path=/; max-age=${8 * 24 * 60 * 60}`;
+        // Store user token separately (never overwrites admin token)
+        localStorage.setItem("userAccessToken", accessToken);
+        document.cookie = `userAccessToken=${accessToken}; path=/; max-age=${8 * 24 * 60 * 60}`;
+
         setUser(user);
         setIsLoggedIn(true);
         toast.success("Welcome back");
@@ -110,8 +111,9 @@ export default function LoginPage() {
         }
 
         // Returning verified user — log them straight in
-        localStorage.setItem("accessToken", accessToken);
-        document.cookie = `accessToken=${accessToken}; path=/; max-age=${8 * 24 * 60 * 60}`;
+        localStorage.setItem("userAccessToken", accessToken);
+        document.cookie = `userAccessToken=${accessToken}; path=/; max-age=${8 * 24 * 60 * 60}`;
+
         setUser(user);
         setIsLoggedIn(true);
         toast.success("Welcome back");

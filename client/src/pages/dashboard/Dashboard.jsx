@@ -52,7 +52,7 @@ const Dashboard = () => {
   const fetchRecentAndSavedSearches = async () => {
     try {
       const token =
-        localStorage.getItem("accessToken") || Cookies.get("accessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const headers = { Authorization: `Bearer ${token}` };
       const recentRes = await axios.get(
         `${API_CONFIG.API_ENDPOINT}/api/recent-searches`,
@@ -74,7 +74,7 @@ const Dashboard = () => {
   const fetchLists = async () => {
     try {
       const token =
-        localStorage.getItem("accessToken") || Cookies.get("accessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const headers = { Authorization: `Bearer ${token}` };
       const res = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/list`, {
         headers,
@@ -188,7 +188,7 @@ const Dashboard = () => {
   const fetchTeams = async () => {
     try {
       const token =
-        localStorage.getItem("accessToken") || Cookies.get("accessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const headers = { Authorization: `Bearer ${token}` };
 
       const teamsRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/team`, {
@@ -237,7 +237,7 @@ const Dashboard = () => {
   const handleInviteMember = async () => {
     try {
       const token =
-        localStorage.getItem("accessToken") || Cookies.get("accessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const headers = { Authorization: `Bearer ${token}` };
 
       // ensure user has a team

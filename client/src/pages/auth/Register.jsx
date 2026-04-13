@@ -22,7 +22,7 @@ export default function Register() {
   const navigate = useNavigate();
   const location = useLocation();
   const from = location.state?.from;
-  const { setIsLoggedIn, setUser, setAdminIsLoggedIn, setAdmin } = useStore();
+  const { setIsLoggedIn, setUser } = useStore();
   const [step, setStep] = useState(1); // To manage the step-based field appearance
   const [formData, setFormData] = useState({
     email: "",
@@ -141,7 +141,8 @@ export default function Register() {
         }
 
         // Existing user - log them in
-        localStorage.setItem("accessToken", accessToken);
+        localStorage.setItem("userAccessToken", accessToken);
+
         setUser(user);
         setIsLoggedIn(true);
         toast.success("Welcome back");

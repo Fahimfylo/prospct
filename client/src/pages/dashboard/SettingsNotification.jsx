@@ -18,7 +18,7 @@ const SettingsNotification = () => {
   useEffect(() => {
     const fetchPreferences = async () => {
       try {
-        const token = localStorage.getItem("accessToken");
+        const token = localStorage.getItem("userAccessToken");
         const res = await fetch(`${BASE_URL}/settings/notifications/preferences`, {
           headers: { Authorization: `Bearer ${token}` },
         });
@@ -52,7 +52,7 @@ const SettingsNotification = () => {
     // Persist to backend
     try {
       setSaving(true);
-      const token = localStorage.getItem("accessToken");
+      const token = localStorage.getItem("userAccessToken");
       await fetch(`${BASE_URL}/settings/notifications/preferences`, {
         method: "PUT",
         headers: {

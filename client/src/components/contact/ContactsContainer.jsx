@@ -48,7 +48,7 @@ function ContactsContainer() {
     queryKey: ["savedContacts"],
     queryFn: async () => {
       const token =
-        localStorage.getItem("accessToken") || Cookies.get("accessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
       const res = await axios.get(`${BASE_URL}/api/saved/list`, {
         headers: {

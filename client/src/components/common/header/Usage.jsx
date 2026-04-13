@@ -29,7 +29,7 @@ export default function UsageChart({
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        const token = localStorage.getItem("accessToken") || Cookies.get("accessToken");
+        const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
         const headers = { Authorization: `Bearer ${token}` };
         const res = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/credits/history`, {
           headers,

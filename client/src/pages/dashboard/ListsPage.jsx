@@ -27,7 +27,7 @@ function ListsPage() {
   const fetchLists = async (folderId = null) => {
     try {
       const token =
-        localStorage.getItem("accessToken") || Cookies.get("accessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
       const url = folderId
         ? `${BASE_URL}/api/list?folderId=${folderId}`
@@ -52,7 +52,7 @@ function ListsPage() {
   const fetchAllLists = async () => {
     try {
       const token =
-        localStorage.getItem("accessToken") || Cookies.get("accessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
       const response = await axios.get(`${BASE_URL}/api/list`, {
         headers: {
@@ -72,7 +72,7 @@ function ListsPage() {
   const fetchFolders = async () => {
     try {
       const token =
-        localStorage.getItem("accessToken") || Cookies.get("accessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
       const response = await axios.get(`${BASE_URL}/api/list/folder`, {
         headers: {

@@ -4,7 +4,7 @@ import API_CONFIG from "./apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 export const fetchItemDetails = async (itemIds) => {
-  const token = Cookies.get("accessToken");
+  const token = Cookies.get("userAccessToken");
   try {
     const response = await axios.post(
       `${BASE_URL}/api/search/ids`,

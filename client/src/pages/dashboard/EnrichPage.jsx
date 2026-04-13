@@ -35,7 +35,7 @@ const EnrichPage = () => {
     setError("");
     setIsLoading(true);
     try {
-      const token = localStorage.getItem("accessToken");
+      const token = localStorage.getItem("userAccessToken");
       const response = await axios.get(`${BASE_URL}/api/search/enrich/findleads`, {
         params,
         timeout: 60000, // allow up to 60s for the request (database queries can be slow)

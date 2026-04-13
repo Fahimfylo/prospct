@@ -18,7 +18,7 @@ const useNotificationSocket = () => {
 
     const fetchPrefs = async () => {
       try {
-        const token = localStorage.getItem("accessToken");
+        const token = localStorage.getItem("userAccessToken");
         const res = await fetch(`${API_CONFIG.API_ENDPOINT}/settings/notifications/preferences`, {
           headers: { Authorization: `Bearer ${token}` },
         });

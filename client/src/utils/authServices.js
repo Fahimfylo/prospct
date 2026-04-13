@@ -7,7 +7,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 const logout = async () => {
   try {
     // Get the access token from cookies
-    const accessToken = localStorage.getItem("accessToken");
+    const accessToken = localStorage.getItem("userAccessToken");
 
     // Set the authorization header with the token
     const config = {
@@ -20,7 +20,7 @@ const logout = async () => {
     const response = await axios.post(`${BASE_URL}/api/auth/logout`, null, config);
 
     // Clear token from cookies
-    localStorage.removeItem("accessToken");
+    localStorage.removeItem("userAccessToken");
 
     console.log("Successfully logged out");
 

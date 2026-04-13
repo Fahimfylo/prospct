@@ -13,7 +13,7 @@ const JoinTeam = () => {
 
   useEffect(() => {
     const processJoin = async () => {
-      const authToken = Cookies.get("accessToken");
+      const authToken = Cookies.get("userAccessToken");
 
       if (!authToken) {
         toast.error("Please login or create an account to join the team.");

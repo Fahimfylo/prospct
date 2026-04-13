@@ -86,7 +86,7 @@ export default function VerifyEmailOTP() {
 
       const { accessToken, user } = res.data;
 
-      localStorage.setItem("accessToken", accessToken);
+      localStorage.setItem("userAccessToken", accessToken);
       setUser(user);
       setIsLoggedIn(true);
       toast.success("Email verified! Welcome to Prospct 🎉");

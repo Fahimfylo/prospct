@@ -21,7 +21,7 @@ function BulkVerification() {
     // Initialize socket connection
     socketRef.current = io(BASE_URL, {
       query: {
-        token: Cookies.get("accessToken"), // Send token for authentication if needed
+        token: Cookies.get("userAccessToken"), // Send token for authentication if needed
       },
     });
 
@@ -45,7 +45,7 @@ function BulkVerification() {
         const response = await axios.get(`${BASE_URL}/api/email-verify/files`, {
           headers: {
             "Content-Type": "application/json",
-            Authorization: `Bearer ${Cookies.get("accessToken")}`,
+            Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
           },
         });
         setUploadedFiles(response.data);
@@ -79,7 +79,7 @@ function BulkVerification() {
       await axios.delete(`${BASE_URL}/api/email-verify/files/${id}`, {
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${Cookies.get("accessToken")}`,
+          Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
         },
       });
       // Update the uploadedFiles state by filtering out the deleted file
@@ -111,7 +111,7 @@ function BulkVerification() {
         {
           headers: {
             "Content-Type": "multipart/form-data",
-            Authorization: `Bearer ${Cookies.get("accessToken")}`,
+            Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
           },
         }
       );
@@ -154,7 +154,7 @@ function BulkVerification() {
         },
         {
           headers: {
-            Authorization: `Bearer ${Cookies.get("accessToken")}`,
+            Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
           },
         }
       );

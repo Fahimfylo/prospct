@@ -85,7 +85,7 @@ function SingleVerification() {
         {
           headers: {
             accept: "application/json",
-            Authorization: `Bearer ${Cookies.get("accessToken")}`,
+            Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
           },
         }
       );
