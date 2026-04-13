@@ -448,3 +448,55 @@ export const resetPassword = async (token, newPassword) => {
     throw error;
   }
 };
+
+// Set password (for authenticated users who don't have a password yet)
+export const setPassword = async (password, confirmPassword, otp) => {
+  try {
+    const token = localStorage.getItem("accessToken");
+    const response = await axios.post(
+      `${BASE_URL}/api/auth/set-password`,
+      { password, confirmPassword, otp },
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error("Failed to set password");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error setting password:", error);
+    throw error;
+  }
+};
+
+// Request OTP for setting password
+export const requestSetPasswordOtp = async () => {
+  try {
+    const token = localStorage.getItem("accessToken");
+    const response = await axios.post(
+      `${BASE_URL}/api/auth/request-set-password-otp`,
+      {},
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    if (response.status !== 200) {
+      throw new Error("Failed to request OTP");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("Error requesting set-password OTP:", error);
+    throw error;
+  }
+};

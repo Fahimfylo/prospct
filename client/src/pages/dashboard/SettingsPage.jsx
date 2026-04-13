@@ -5,9 +5,9 @@ import { Link, useLocation, useNavigate } from "react-router-dom";
 import useStore from "../../store/store";
 import Profile from "../../components/common/header/Profile";
 import UsageChart from "../../components/common/header/Usage";
-import NotificationBar from "../../components/common/header/NotificationBar";
 import { getCurrentUser } from "../../api/mutation";
 import Integrations from "../../components/common/Integrations";
+import SettingsNotification from "./SettingsNotification";
 
 function SettingsPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -17,16 +17,6 @@ function SettingsPage() {
   const navigate = useNavigate();
   const [loadingProfile, setLoadingProfile] = useState(true);
   const [error, setError] = useState("");
-
-  const isNotificationVisible = activeTab === "notifications";
-
-  const toggleNotificationBar = (value) => {
-    if (typeof value === "boolean" && value === false) {
-      navigate("/settings/basic");
-      return;
-    }
-    navigate("/settings/basic");
-  };
 
   const [formData, setFormData] = useState({
     email: user?.email || "",
@@ -182,11 +172,7 @@ function SettingsPage() {
 
                   {activeTab === "notifications" && (
                     <div className="p-6">
-                      <NotificationBar
-                        toggleNotificationBar={toggleNotificationBar}
-                        isNotificationVisible={isNotificationVisible}
-                        inline
-                      />
+                      <SettingsNotification />
                     </div>
                   )}
 

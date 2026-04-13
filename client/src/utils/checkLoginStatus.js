@@ -39,6 +39,13 @@ const checkLoginStatus = async () => {
   } catch (error) {
     console.error("Error checking token validity:", error);
 
+    // Handle unverified user — redirect to verification
+    if (error.response?.status === 403 && error.response?.data?.needsVerification) {
+      const userFromToken = JSON.parse(localStorage.getItem("user") || "{}");
+      window.location.href = `/verify-email?tempToken=${accessToken}`;
+      return;
+    }
+
     // Only clear auth state when we know the token is invalid/expired.
     // This prevents temporary network issues from logging the user out.
     if (error.response?.status === 401) {

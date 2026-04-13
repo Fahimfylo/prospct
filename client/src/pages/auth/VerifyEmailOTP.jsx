@@ -103,11 +103,22 @@ export default function VerifyEmailOTP() {
     if (resendCooldown > 0) return;
     setLoading(true);
     try {
-      await axios.post(
+      const res = await axios.post(
         `${BASE_URL}/api/auth/resend-otp`,
         {},
         { headers: { Authorization: `Bearer ${tempToken}` } }
       );
+      
+      // Update tempToken if a new one is returned (for Google registration)
+      const newTempToken = res.data.tempToken;
+      if (newTempToken) {
+        // Navigate back to verify-email with the new token
+        navigate("/verify-email", { 
+          state: { tempToken: newTempToken, user: pendingUser },
+          replace: true 
+        });
+      }
+      
       toast.success("A new 6-digit code has been sent to your email");
       setResendCooldown(60);
     } catch (error) {

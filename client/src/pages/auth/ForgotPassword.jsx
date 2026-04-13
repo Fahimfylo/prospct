@@ -9,6 +9,7 @@ export default function ForgotPasswordPage() {
   const navigate = useNavigate();
   const emailFromLogin = location.state?.email || "";
   const [email, setEmail] = useState(emailFromLogin);
+  const [selectedEmail, setSelectedEmail] = useState(emailFromLogin);
   const [loading, setLoading] = useState(false);
   const [submitted, setSubmitted] = useState(false);
   const [notFound, setNotFound] = useState(false);
@@ -23,6 +24,7 @@ export default function ForgotPasswordPage() {
   useEffect(() => {
     if (emailFromLogin) {
       setNotFound(false);
+      setSelectedEmail(emailFromLogin);
       const fetchAltEmails = async () => {
         try {
           const { user: u } = await getCurrentUser();
@@ -45,9 +47,9 @@ export default function ForgotPasswordPage() {
     setNotFound(false);
 
     try {
-      await forgotPassword(email);
+      await forgotPassword(selectedEmail);
       setSubmitted(true);
-      toast.success("Reset instructions sent to your inbox");
+      toast.success(`Reset instructions sent to ${selectedEmail}`);
     } catch (error) {
       const message = error.response?.data?.message || "Something went wrong";
 
@@ -68,15 +70,13 @@ export default function ForgotPasswordPage() {
     }
   };
 
-  const handleSkip = () => {
-    // Skip alternative email selection — proceed with primary email
-    setShowAltEmails(false);
-  };
-
   const handleAltEmailSelect = (altEmail) => {
-    setEmail(altEmail);
+    setSelectedEmail((prev) => (prev === altEmail ? emailFromLogin : altEmail));
     setNotFound(false);
   };
+
+  // Determine which email is currently selected for display
+  const displayEmail = selectedEmail || email;
 
   return (
     <div className="min-h-screen bg-slate-50 flex flex-col items-center justify-center px-6 py-12">
@@ -103,82 +103,44 @@ export default function ForgotPasswordPage() {
                 </header>
 
                 <form onSubmit={handleSubmit} className="space-y-5">
-                  {/* Work Email — always shown, locked if from login/profile */}
+                  {/* Email selection — toggle between work and alternative emails */}
                   <div>
-                    <label
-                      htmlFor="email"
-                      className="block text-sm font-medium text-slate-700 mb-1.5"
-                    >
-                      Work Email
+                    <label className="block text-sm font-medium text-slate-700 mb-1.5">
+                      Select Email for Password Reset
                     </label>
-                    <div className="relative">
-                      <div className="absolute inset-y-0 left-0 pl-3.5 flex items-center pointer-events-none">
-                        <svg
-                          className="h-5 w-5 text-slate-400"
-                          fill="none"
-                          viewBox="0 0 24 24"
-                          stroke="currentColor"
-                        >
-                          <path
-                            strokeLinecap="round"
-                            strokeLinejoin="round"
-                            strokeWidth="1.5"
-                            d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
-                          />
-                        </svg>
-                      </div>
-                      <input
-                        type="email"
-                        id="email"
-                        required
-                        disabled={isEmailLocked}
-                        className={`block w-full pl-10 pr-4 py-2.5 bg-slate-50 border rounded-lg focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all text-slate-900 text-sm placeholder:text-slate-400 ${
-                          notFound
-                            ? "border-red-400"
-                            : "border-slate-300"
-                        } ${isEmailLocked ? "cursor-not-allowed opacity-70 bg-slate-100" : ""}`}
-                        placeholder="name@company.com"
-                        value={email}
-                        onChange={(e) => {
-                          setEmail(e.target.value);
-                          setNotFound(false);
-                        }}
-                      />
-                    </div>
-                    {notFound && (
-                      <p className="mt-2 text-sm text-red-600 flex items-center gap-1.5">
-                        <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
-                          <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
-                        </svg>
-                        User not found. Please check the email address.
-                      </p>
-                    )}
-                  </div>
 
-                  {/* Alternative Email section — only shown when email is locked + user has alt emails */}
-                  {isEmailLocked && showAltEmails && alternativeEmails.length > 0 && (
-                    <div className="space-y-3 animate-in fade-in slide-in-from-top-2 duration-300">
-                      <div className="flex items-center justify-between">
-                        <label className="block text-sm font-medium text-slate-700">
-                          Alternative Email
-                        </label>
-                        <button
-                          type="button"
-                          onClick={handleSkip}
-                          className="text-xs text-blue-600 hover:text-blue-700 font-medium"
-                        >
-                          Skip
-                        </button>
-                      </div>
+                    {/* Work Email button */}
+                    <button
+                      type="button"
+                      onClick={() => { setSelectedEmail(emailFromLogin); setNotFound(false); }}
+                      className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg border text-sm transition-all mb-2 ${
+                        selectedEmail === emailFromLogin
+                          ? "border-blue-500 bg-blue-50 text-blue-700 font-medium"
+                          : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50/50"
+                      }`}
+                    >
+                      <svg className="w-4 h-4 text-slate-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M21 13.255A23.931 23.931 0 0112 15c-3.183 0-6.22-.62-9-1.745M16 6V4a2 2 0 00-2-2h-4a2 2 0 00-2 2v2m4 6h.01M5 20h14a2 2 0 002-2V8a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                      </svg>
+                      <span className="truncate">{emailFromLogin}</span>
+                      <span className="ml-auto text-[10px] uppercase font-semibold tracking-wide opacity-60">Work</span>
+                      {selectedEmail === emailFromLogin && (
+                        <svg className="w-4 h-4 text-blue-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                          <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
+                        </svg>
+                      )}
+                    </button>
 
-                      <div className="space-y-2">
+                    {/* Alternative Emails */}
+                    {isEmailLocked && showAltEmails && alternativeEmails.length > 0 && (
+                      <div className="space-y-2 animate-in fade-in slide-in-from-top-2 duration-300">
                         {alternativeEmails.map((altEmail) => (
                           <button
                             key={altEmail}
                             type="button"
                             onClick={() => handleAltEmailSelect(altEmail)}
                             className={`w-full flex items-center gap-3 px-4 py-2.5 rounded-lg border text-sm transition-all ${
-                              email === altEmail
+                              selectedEmail === altEmail
                                 ? "border-blue-500 bg-blue-50 text-blue-700 font-medium"
                                 : "border-slate-200 bg-slate-50 text-slate-700 hover:border-blue-300 hover:bg-blue-50/50"
                             }`}
@@ -187,20 +149,33 @@ export default function ForgotPasswordPage() {
                               <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
                             </svg>
                             <span className="truncate">{altEmail}</span>
-                            {email === altEmail && (
-                              <svg className="w-4 h-4 text-blue-600 ml-auto flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                            <span className="ml-auto text-[10px] uppercase font-semibold tracking-wide opacity-60">Backup</span>
+                            {selectedEmail === altEmail && (
+                              <svg className="w-4 h-4 text-blue-600 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
                                 <path fillRule="evenodd" d="M16.707 5.293a1 1 0 010 1.414l-8 8a1 1 0 01-1.414 0l-4-4a1 1 0 011.414-1.414L8 12.586l7.293-7.293a1 1 0 011.414 0z" clipRule="evenodd" />
                               </svg>
                             )}
                           </button>
                         ))}
                       </div>
-                    </div>
+                    )}
+                  </div>
+
+                  {/* Hidden input so form still has value for validation */}
+                  <input type="hidden" name="email" value={selectedEmail} />
+
+                  {notFound && (
+                    <p className="text-sm text-red-600 flex items-center gap-1.5 -mt-3">
+                      <svg className="w-4 h-4 flex-shrink-0" fill="currentColor" viewBox="0 0 20 20">
+                        <path fillRule="evenodd" d="M18 10a8 8 0 11-16 0 8 8 0 0116 0zm-7 4a1 1 0 11-2 0 1 1 0 012 0zm-1-9a1 1 0 00-1 1v4a1 1 0 102 0V6a1 1 0 00-1-1z" clipRule="evenodd" />
+                      </svg>
+                      User not found. Please select a valid email.
+                    </p>
                   )}
 
                   <button
                     type="submit"
-                    disabled={loading || !email}
+                    disabled={loading || !selectedEmail}
                     className="w-full flex items-center justify-center py-2.5 px-4 bg-blue-600 hover:bg-blue-700 disabled:bg-slate-300 text-white text-sm font-semibold rounded-lg transition-all shadow-sm shadow-blue-200"
                   >
                     {loading ? (
@@ -254,7 +229,7 @@ export default function ForgotPasswordPage() {
                 </h1>
                 <p className="text-slate-500 text-[15px] mb-8 leading-relaxed">
                   We've sent a recovery link to{" "}
-                  <span className="font-medium text-slate-900">{email}</span>.
+                  <span className="font-medium text-slate-900">{selectedEmail}</span>.
                   Please click the link to reset your password.
                 </p>
                 <Link
@@ -280,7 +255,7 @@ export default function ForgotPasswordPage() {
           {!submitted && (
             <div className="bg-slate-50 border-t border-slate-100 p-6 text-center">
               <Link
-                to="/login"
+                to="/settings"
                 className="inline-flex items-center text-sm font-medium text-blue-600 hover:text-blue-700 transition-colors"
               >
                 <svg
@@ -296,7 +271,7 @@ export default function ForgotPasswordPage() {
                     d="M10 19l-7-7m0 0l7-7m-7 7h18"
                   />
                 </svg>
-                Back to sign in
+                Back
               </Link>
             </div>
           )}

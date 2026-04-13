@@ -8,7 +8,14 @@ function NotificationBar({
   inline = false,
 }) {
   const barRef = useRef(null);
-  const { notifications, removeNotification, clearNotifications } = useStore();
+  const { notifications, removeNotification, clearNotifications, resetUnread } = useStore();
+
+  // Clear unread count when notification bar is opened
+  useEffect(() => {
+    if (isNotificationVisible) {
+      resetUnread();
+    }
+  }, [isNotificationVisible, resetUnread]);
 
   useEffect(() => {
     if (inline) return; // Inline mode does not close on outside clicks

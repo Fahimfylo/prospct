@@ -13,6 +13,7 @@ import "react-toastify/dist/ReactToastify.css";
 // middlewares
 import checkLoginStatus from "./utils/checkLoginStatus";
 import checkAdminLoginStatus from "./utils/checkAdminLoginStatus";
+import useNotificationSocket from "./utils/useNotificationSocket";
 import AuthorizedRoute from "./components/layout/AuthorizedRoute";
 import RequiredAuth from "./components/layout/RequiredAuth";
 
@@ -20,6 +21,7 @@ import RequiredAuth from "./components/layout/RequiredAuth";
 import Register from "./pages/auth/Register";
 import Login from "./pages/auth/Login";
 import ForgotPassword from "./pages/auth/ForgotPassword";
+import AdminForgotPassword from "./pages/auth/AdminForgotPassword";
 import ResetPassword from "./pages/auth/ResetPassword";
 import LinkedinAuthSuccess from "./pages/auth/LinkedinAuthSuccess";
 import VerifyEmailOTP from "./pages/auth/VerifyEmailOTP";
@@ -78,6 +80,9 @@ function App() {
     checkAdminLoginStatus();
   }, []); // Only run on mount for admin session
 
+  // Listen for server-pushed notifications via Socket.io
+  useNotificationSocket();
+
   return (
     <GoogleOAuthProvider clientId={clientId}>
       <QueryClientProvider client={queryClient}>
@@ -104,6 +109,7 @@ function App() {
                 <Route path="/forgot-password" element={<ForgotPassword />} />
                 <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/admin-login" element={<AdminLogin />} />
+                <Route path="/admin-forgot-password" element={<AdminForgotPassword />} />
                 <Route
                   path="/linkedin-auth-success"
                   element={<LinkedinAuthSuccess />}

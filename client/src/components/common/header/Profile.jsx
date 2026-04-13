@@ -41,13 +41,13 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
   // Extract country code from user's phone or default to 'bd'
   useEffect(() => {
     if (user?.profilePicture) setImageError(false);
-    
+
     // If user has a phone number in E.164 format, extract country code
     if (user?.phone) {
       const phone = user.phone;
       // Find matching country by dial code
       const dialCode = phone.match(/^\+\d+/)?.[0];
-      const matchingCountry = countries.find(c => c.dial === dialCode);
+      const matchingCountry = countries.find((c) => c.dial === dialCode);
       if (matchingCountry) {
         setCountryCode(matchingCountry.code.toLowerCase());
       }
@@ -219,18 +219,23 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
       toast.error("Alternative email cannot be the same as your work email");
       return;
     }
-    if (alternativeEmails.some((e) => e.toLowerCase() === trimmed.toLowerCase())) {
+    if (
+      alternativeEmails.some((e) => e.toLowerCase() === trimmed.toLowerCase())
+    ) {
       toast.error("This email is already added");
       return;
     }
-    if (alternativeEmails.length >= 3) {
-      toast.error("Maximum 3 alternative emails allowed");
+    if (alternativeEmails.length >= 1) {
+      toast.error("Maximum 1 alternative email allowed");
       return;
     }
     setAddingAltEmail(true);
     setTimeout(() => {
       onInputChange({
-        target: { name: "alternativeEmails", value: [...alternativeEmails, trimmed] },
+        target: {
+          name: "alternativeEmails",
+          value: [...alternativeEmails, trimmed],
+        },
       });
       setAltEmailInput("");
       setAddingAltEmail(false);
@@ -340,31 +345,12 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
               placeholder="john@example.com"
             />
           </div>
-          <div className="md:col-span-2 space-y-1">
-            <label className={labelStyle}>Phone Number</label>
-            <div className="flex items-center gap-2">
-              <CountrySelector
-                value={countryCode}
-                onChange={(code) => {
-                  setCountryCode(code);
-                }}
-              />
-              <input
-                className="flex-1 h-11 rounded-xl border border-gray-200 bg-gray-50/50 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
-                name="phoneNumber"
-                value={formData.phoneNumber || ""}
-                onChange={onInputChange}
-                placeholder="Phone number"
-                type="tel"
-              />
-            </div>
-          </div>
-
           {/* Alternative Email Section */}
-          <div className="md:col-span-2 space-y-3 pt-4 border-t border-gray-100">
+          <div className="md:col-span-2 space-y-2">
             <label className={labelStyle}>Alternative Email</label>
             <p className="text-xs text-gray-400 -mt-2">
-              Add up to 3 backup emails for account recovery. You can use any of these to reset your password.
+              Add 1 backup email for account recovery. You can use it to
+              reset your password.
             </p>
 
             {/* Existing alternative emails */}
@@ -376,18 +362,40 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
                     className="flex items-center justify-between h-10 px-3 rounded-lg bg-gray-50 border border-gray-200"
                   >
                     <div className="flex items-center gap-2 min-w-0">
-                      <svg className="w-4 h-4 text-gray-400 flex-shrink-0" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="1.5" d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z" />
+                      <svg
+                        className="w-4 h-4 text-gray-400 flex-shrink-0"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="1.5"
+                          d="M3 8l7.89 5.26a2 2 0 002.22 0L21 8M5 19h14a2 2 0 002-2V7a2 2 0 00-2-2H5a2 2 0 00-2 2v10a2 2 0 002 2z"
+                        />
                       </svg>
-                      <span className="text-sm text-gray-700 truncate">{altEmail}</span>
+                      <span className="text-sm text-gray-700 truncate">
+                        {altEmail}
+                      </span>
                     </div>
                     <button
                       type="button"
                       onClick={() => handleRemoveAltEmail(altEmail)}
                       className="p-1 text-gray-400 hover:text-red-500 hover:bg-red-50 rounded transition-colors flex-shrink-0"
                     >
-                      <svg className="w-4 h-4" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                        <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M6 18L18 6M6 6l12 12" />
+                      <svg
+                        className="w-4 h-4"
+                        fill="none"
+                        viewBox="0 0 24 24"
+                        stroke="currentColor"
+                      >
+                        <path
+                          strokeLinecap="round"
+                          strokeLinejoin="round"
+                          strokeWidth="2"
+                          d="M6 18L18 6M6 6l12 12"
+                        />
                       </svg>
                     </button>
                   </div>
@@ -396,7 +404,7 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
             )}
 
             {/* Add new alternative email */}
-            {alternativeEmails.length < 3 && (
+            {alternativeEmails.length < 1 && (
               <div className="flex items-center gap-2">
                 <input
                   type="email"
@@ -425,6 +433,25 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
                 </button>
               </div>
             )}
+          </div>
+          <div className="md:col-span-2 space-y-1">
+            <label className={labelStyle}>Phone Number</label>
+            <div className="flex items-center gap-2">
+              <CountrySelector
+                value={countryCode}
+                onChange={(code) => {
+                  setCountryCode(code);
+                }}
+              />
+              <input
+                className="flex-1 h-11 rounded-xl border border-gray-200 bg-gray-50/50 px-4 text-sm focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200"
+                name="phoneNumber"
+                value={formData.phoneNumber || ""}
+                onChange={onInputChange}
+                placeholder="Phone number"
+                type="tel"
+              />
+            </div>
           </div>
 
           <div className="md:col-span-2 flex items-center gap-3 pt-6 border-t border-gray-50 mt-2">

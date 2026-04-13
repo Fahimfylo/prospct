@@ -398,6 +398,21 @@ const useStore = create((set) => ({
     }),
   // Notifications
   notifications: [],
+  unreadCount: 0,
+  notificationPrefs: {
+    inApp: { bell: true, popup: true, sound: true, tabDot: true },
+    email: { export: false, search: false, onboarding: false, database: false, credit: false },
+  },
+  setNotificationPrefs: (prefs) =>
+    set((state) => ({
+      notificationPrefs: {
+        inApp: { ...state.notificationPrefs.inApp, ...(prefs.inApp || {}) },
+        email: { ...state.notificationPrefs.email, ...(prefs.email || {}) },
+      },
+    })),
+  incrementUnread: () =>
+    set((state) => ({ unreadCount: state.unreadCount + 1 })),
+  resetUnread: () => set({ unreadCount: 0 }),
   addNotification: (notification) =>
     set((state) => ({
       notifications: [

@@ -60,8 +60,9 @@ const isRateLimited = (email) => {
  * @param {string} to - Recipient email address
  * @param {string} rawToken - The unhashed reset token
  * @param {string} firstName - Recipient's first name
+ * @param {string} userType - 'user' or 'admin' (default: 'user')
  */
-const sendPasswordResetEmail = async (to, rawToken, firstName) => {
+const sendPasswordResetEmail = async (to, rawToken, firstName, userType = "user") => {
   console.log("=".repeat(70));
   console.log("🔐 PASSWORD RESET EMAIL DEBUG START");
   console.log("=".repeat(70));
@@ -76,7 +77,7 @@ const sendPasswordResetEmail = async (to, rawToken, firstName) => {
   console.log("✅ Transporter created successfully");
 
   const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
-  const resetUrl = `${clientUrl}/reset-password?token=${rawToken}`;
+  const resetUrl = `${clientUrl}/reset-password?token=${rawToken}&type=${userType}`;
 
   console.log("🌐 CLIENT_URL:", clientUrl);
   console.log("🔗 Full Reset URL:", resetUrl);

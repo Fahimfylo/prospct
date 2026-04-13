@@ -127,11 +127,20 @@ export default function Register() {
     try {
       const res = await axios.post(`${BASE_URL}/api/auth/google-auth`, {
         token: response.credential,
+        isRegistration: true,
       });
 
-      const { accessToken, user } = res.data;
+      const { accessToken, user, needsVerification, tempToken } = res.data;
 
       if (res.status === 200) {
+        // New Google user - redirect to OTP verification
+        if (needsVerification && tempToken) {
+          toast.info("Please verify your email to complete registration.");
+          navigate("/verify-email", { state: { tempToken, user } });
+          return;
+        }
+
+        // Existing user - log them in
         localStorage.setItem("accessToken", accessToken);
         setUser(user);
         setIsLoggedIn(true);

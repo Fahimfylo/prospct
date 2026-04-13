@@ -13,7 +13,7 @@ function Header() {
   const [isProfileVisible, setProfileVisible] = useState(false);
   const [isNotificationVisible, setNotificationVisible] = useState(false);
 
-  const { user, setFilters } = useStore();
+  const { user, setFilters, notificationPrefs, unreadCount, resetUnread } = useStore();
   const navigate = useNavigate();
 
   const handleToggleProfile = () => {
@@ -144,11 +144,21 @@ function Header() {
             className="text-white cursor-pointer"
             onClick={handleSearchClick}
           />
-          <Bell
-            size={23}
-            className="text-white cursor-pointer"
-            onClick={() => setNotificationVisible(!isNotificationVisible)}
-          />
+          <div
+            className="relative cursor-pointer"
+            onClick={() => {
+              resetUnread();
+              setNotificationVisible(!isNotificationVisible);
+            }}
+          >
+            <Bell size={23} className="text-white" />
+            {/* Red badge — only when bell is enabled and there are unread notifications */}
+            {notificationPrefs.inApp?.bell && unreadCount > 0 && (
+              <span className="absolute -top-1.5 -right-1.5 w-4 h-4 bg-red-500 rounded-full text-[9px] text-white flex items-center justify-center font-bold">
+                {unreadCount > 9 ? "9+" : unreadCount}
+              </span>
+            )}
+          </div>
           <Link to="/settings">
             <Settings
               size={23}

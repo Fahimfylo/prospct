@@ -13,15 +13,20 @@ export default function ResetPasswordPage() {
   const [loading, setLoading] = useState(false);
   const [token, setToken] = useState("");
   const [showPassword, setShowPassword] = useState(false);
+  const [userType, setUserType] = useState("user"); // 'user' or 'admin'
 
   useEffect(() => {
     // Extract token from URL
     const tokenFromUrl = searchParams.get("token");
+    const type = searchParams.get("type") || "user";
+    
     if (!tokenFromUrl) {
       toast.error("Invalid or missing reset token");
-      navigate("/forgot-password");
+      navigate(type === "admin" ? "/admin-forgot-password" : "/forgot-password");
       return;
     }
+    
+    setUserType(type);
     setToken(tokenFromUrl);
   }, [searchParams, navigate]);
 
@@ -53,7 +58,7 @@ export default function ResetPasswordPage() {
     try {
       await resetPassword(token, formData.newPassword);
       toast.success("Password reset successful! You can now log in.");
-      navigate("/login");
+      navigate(userType === "admin" ? "/admin-login" : "/login");
     } catch (error) {
       const message = error.response?.data?.message || "Failed to reset password";
       toast.error(message);
@@ -204,10 +209,10 @@ export default function ResetPasswordPage() {
           {/* Back to login link */}
           <div className="mt-6 text-center">
             <Link
-              to="/login"
+              to={userType === "admin" ? "/admin-login" : "/login"}
               className="text-sm text-blue-500 hover:text-blue-600"
             >
-              ← Back to Login
+              ← Back to {userType === "admin" ? "Admin " : ""}Login
             </Link>
           </div>
         </div>

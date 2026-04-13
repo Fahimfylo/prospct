@@ -116,10 +116,7 @@ export default function AdminLogin() {
 
               {/* Password */}
               <div className="mb-6">
-                <div className="flex justify-between text-sm">
-                  <label className="text-gray-700">Password</label>
-                  <Link to="/forgot-password" className="text-blue-500 hover:text-blue-600">Forgot password?</Link>
-                </div>
+                <label className="block text-sm text-gray-700 mb-2">Password</label>
                 <input
                   type="password"
                   name="password"

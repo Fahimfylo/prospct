@@ -24,10 +24,10 @@ const registerLimiter = rateLimit({
   message: { error: "Too many registration attempts. Please try again later." },
 });
 
-// Password reset rate limiter (3 attempts per hour)
+// Password reset rate limiter (5 attempts per hour)
 const passwordResetLimiter = rateLimit({
   windowMs: 60 * 60 * 1000,
-  max: 3,
+  max: 5,
   standardHeaders: true,
   legacyHeaders: false,
   message: { error: "Too many password reset requests. Please try again later." },
@@ -50,6 +50,10 @@ router.get("/linkedin/login", authController.linkedinLogin);
 // Password reset routes (rate limited)
 router.post("/forgot-password", passwordResetLimiter, authController.forgotPassword);
 router.post("/reset-password", authController.resetPassword);
+
+// Set password (authenticated users only)
+router.post("/set-password", authMiddleware, authController.setPassword);
+router.post("/request-set-password-otp", authMiddleware, authController.requestSetPasswordOtp);
 
 router.post("/adminLogin", authController.adminLogin);
 router.post("/verify-admin-token", authController.verifyAdminToken);
