@@ -8,7 +8,7 @@ const isLocalhost =
 const API_CONFIG = {
   API_ENDPOINT: isLocalhost
     ? "http://localhost:4000"
-    : "https://server.prospct.io",
+    : "https://app.prospct.io",
   TOKEN_STORAGE_KEY: "auth_token",
   USER_STORAGE_KEY: "user_data",
   DOMAIN_URL: isLocalhost ? "http://localhost:5173" : "https://app.prospct.io",
