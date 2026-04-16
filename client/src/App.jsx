@@ -141,10 +141,6 @@ function App() {
               </Route>
 
               <Route element={<AdminAuth />}>
-                <Route
-                  index
-                  element={<SmartRedirect />}
-                />
                 <Route path="/admin/dashboard" element={<AdminDashboard />} />
                 <Route path="/admin/users" element={<ViewUsers />} />
                 <Route path="/admin/users/add" element={<AddUser />} />
