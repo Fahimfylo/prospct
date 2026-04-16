@@ -9,7 +9,8 @@ const savedController = {
   // Save or update items for a user
   addSavedItems: async (req, res) => {
     const { savedItems, listNames = [] } = req.body;
-    const userId = req.user.userId;
+    // Multi-tenant: saved items belong to workspace owner
+    const userId = req.workspaceOwner;
 
     if (!userId || !savedItems) {
       return res
@@ -101,7 +102,8 @@ const savedController = {
   // Get saved items for a user
   getList: async (req, res) => {
     try {
-      const userId = req.user.userId;
+      // Multi-tenant: saved items belong to workspace owner
+      const userId = req.workspaceOwner;
 
       if (!userId) {
         return res.status(400).json({ error: "User ID is required" });
@@ -125,7 +127,8 @@ const savedController = {
   // Delete saved items for a user (by contact IDs) and clear cache
   deleteSavedItems: async (req, res) => {
     try {
-      const userId = req.user.userId;
+      // Multi-tenant: saved items belong to workspace owner
+      const userId = req.workspaceOwner;
       const { contactIds = [] } = req.body;
 
       if (!userId) {

@@ -6,6 +6,10 @@ import './index.css'
 
 // Global interceptor to inject the user auth token securely
 axios.interceptors.request.use((config) => {
+  // Don't override Authorization header if it's already set (e.g., tempToken for OTP verification)
+  if (config.headers.Authorization) {
+    return config;
+  }
   const token = localStorage.getItem("userAccessToken");
   if (token && token !== "undefined" && token !== "null") {
     config.headers.Authorization = `Bearer ${token}`;

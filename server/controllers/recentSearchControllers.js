@@ -46,10 +46,11 @@ exports.saveRecentSearch = async (userId, filters, excludedFilters) => {
   }
 };
 
-// Fetch recent searches for UI
+// Fetch recent searches for UI (scoped to workspace)
 exports.getRecentSearches = async (req, res) => {
   try {
-    const searches = await RecentSearch.find({ userId: req.user.userId })
+    // Multi-tenant: scope recent searches to workspace owner
+    const searches = await RecentSearch.find({ userId: req.workspaceOwner })
       .sort({ createdAt: -1 }); // removed limit so frontend can decide
 
     res.json(searches);
@@ -62,7 +63,8 @@ exports.getRecentSearches = async (req, res) => {
 // API route handler for creating a recent search via frontend
 exports.createRecentSearch = async (req, res) => {
   try {
-    const userId = req.user.userId;
+    // Multi-tenant: save recent search under workspace owner
+    const userId = req.workspaceOwner;
     const { filters, excludedFilters } = req.body;
     await exports.saveRecentSearch(userId, filters, excludedFilters);
     res.status(200).json({ message: "Recent search saved" });
@@ -76,7 +78,8 @@ exports.createRecentSearch = async (req, res) => {
 exports.deleteRecentSearch = async (req, res) => {
   try {
     const { id } = req.params;
-    await RecentSearch.deleteOne({ _id: id, userId: req.user.userId });
+    // Multi-tenant: scope deletion to workspace owner
+    await RecentSearch.deleteOne({ _id: id, userId: req.workspaceOwner });
     res.status(200).json({ message: "Recent search deleted" });
   } catch (err) {
     console.error("Delete recent search error:", err);

@@ -8,6 +8,7 @@ import UsageChart from "../../components/common/header/Usage";
 import { getCurrentUser } from "../../api/mutation";
 import Integrations from "../../components/common/Integrations";
 import SettingsNotification from "./SettingsNotification";
+import SettingsTeam from "./SettingsTeam";
 
 function SettingsPage() {
   const [isMobileMenuOpen, setIsMobileMenuOpen] = useState(false);
@@ -197,13 +198,8 @@ function SettingsPage() {
                   )}
 
                   {activeTab === "teams" && (
-                    <div className="p-8 text-center">
-                      <h3 className="text-lg font-bold text-gray-900">
-                        Workspaces & Teams
-                      </h3>
-                      <p className="text-gray-500 text-sm mt-1">
-                        Collaborative features are currently in development.
-                      </p>
+                    <div className="p-6">
+                      <SettingsTeam />
                     </div>
                   )}
                 </div>

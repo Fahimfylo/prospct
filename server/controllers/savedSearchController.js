@@ -18,7 +18,8 @@ const savedSearchController = {
     try {
       const { searchName, filters, excludedFilters } = req.body;
       console.log("saving search body", req.body);
-      const userId = req.user.userId;
+      // Multi-tenant: scope saved search to workspace owner
+      const userId = req.workspaceOwner;
       // sanitize filters before writing
       const cleanFilters = cleanFiltersObject(filters);
       const cleanExcluded = cleanFiltersObject(excludedFilters);
@@ -41,7 +42,8 @@ const savedSearchController = {
     try {
       const { searchId } = req.params;
 
-      const savedSearch = await SavedSearch.findById(searchId);
+      // Multi-tenant: verify saved search belongs to workspace
+      const savedSearch = await SavedSearch.findOne({ _id: searchId, userId: req.workspaceOwner });
       console.log(savedSearch);
       res.status(200).json({ savedSearch });
     } catch (error) {
@@ -50,10 +52,11 @@ const savedSearchController = {
     }
   },
 
-  // get all saved searches for a user
+  // get all saved searches for a workspace
   getSavedSearches: async (req, res) => {
     try {
-      const userId = req.user.userId;
+      // Multi-tenant: scope saved searches to workspace owner
+      const userId = req.workspaceOwner;
       const savedSearches = await SavedSearch.find({ userId })
         .sort({ createdAt: -1 }); // no limit so frontend can paginate
 
@@ -67,7 +70,8 @@ const savedSearchController = {
   deleteSavedSearch: async (req, res) => {
     try {
       const { id } = req.params;
-      await SavedSearch.deleteOne({ _id: id, userId: req.user.userId });
+      // Multi-tenant: scope deletion to workspace owner
+      await SavedSearch.deleteOne({ _id: id, userId: req.workspaceOwner });
       res.status(200).json({ message: "Saved search deleted" });
     } catch (error) {
       console.log(error);

@@ -9,7 +9,8 @@ const folderController = {
         return res.status(400).json({ message: "Folder name is required" });
       }
 
-      const userId = req.user.userId;
+      // Multi-tenant: scope folders to workspace owner
+      const userId = req.workspaceOwner;
       const slug = name.replace(/\s+/g, "-").toLowerCase();
 
       const existing = await Folder.findOne({ userId, slug });
@@ -29,7 +30,8 @@ const folderController = {
 
   getFolders: async (req, res) => {
     try {
-      const userId = req.user.userId;
+      // Multi-tenant: scope folders to workspace owner
+      const userId = req.workspaceOwner;
       const folders = await Folder.find({ userId }).sort({ createdAt: -1 });
       res.status(200).json(folders);
     } catch (error) {
@@ -40,7 +42,8 @@ const folderController = {
 
   deleteFolder: async (req, res) => {
     try {
-      const userId = req.user.userId;
+      // Multi-tenant: scope to workspace owner
+      const userId = req.workspaceOwner;
       const { id } = req.params;
 
       const folder = await Folder.findOne({ _id: id, userId });

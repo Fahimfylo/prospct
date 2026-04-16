@@ -9,10 +9,11 @@ const listController = {
         return res.status(400).json({ message: "List name is required" });
       }
 
-      const userId = req.user.userId;
+      // Multi-tenant: scope lists to workspace owner
+      const userId = req.workspaceOwner;
       const slug = list.name.replace(/\s+/g, "-").toLowerCase();
 
-      // Ensure slug is unique per user
+      // Ensure slug is unique per workspace
       const existingList = await List.findOne({ userId, slug });
       if (existingList) {
         return res.status(400).json({ message: "List already exists" });
@@ -63,9 +64,10 @@ const listController = {
     }
   },
 
-  // Get lists of a user (optionally filtered by folder)
+  // Get lists of a workspace (optionally filtered by folder)
   getListByUserId: async (req, res) => {
-    const userId = req.user.userId;
+    // Multi-tenant: scope lists to workspace owner
+    const userId = req.workspaceOwner;
     const { folderId } = req.query;
 
     try {
@@ -86,7 +88,8 @@ const listController = {
   },
 
   updateList: async (req, res) => {
-    const userId = req.user.userId;
+    // Multi-tenant: scope to workspace owner
+    const userId = req.workspaceOwner;
     const { id } = req.params;
     const { folderId } = req.body;
 
@@ -112,7 +115,8 @@ const listController = {
   },
 
   deleteList: async (req, res) => {
-    const userId = req.user.userId;
+    // Multi-tenant: scope to workspace owner
+    const userId = req.workspaceOwner;
     const { id } = req.params;
 
     try {

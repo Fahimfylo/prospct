@@ -17,7 +17,7 @@ import API_CONFIG from "../../../utils/apiConstant";
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 function HeaderProfile({ setProfileVisible }) {
-  const { setIsLoggedIn, user, setUser } = useStore();
+  const { setIsLoggedIn, user, setUser, refreshUser } = useStore();
   const navigate = useNavigate();
   const [isWorkspaceOptionsVisible, setWorkspaceOptionsVisible] =
     useState(false);
@@ -27,6 +27,7 @@ function HeaderProfile({ setProfileVisible }) {
   // ✅ SAFE DATA EXTRACTION
   const emailCredits = user?.credits?.emailCredits;
   const phoneCredits = user?.credits?.phoneCredits;
+  const exportCredits = user?.credits?.exportCredits;
   const verificationCredits = user?.credits?.verificationCredits;
   const plan = user?.plan?.name || "Free Plan";
 
@@ -67,6 +68,11 @@ function HeaderProfile({ setProfileVisible }) {
       document.removeEventListener("mousedown", handleClickOutside);
     };
   }, [setProfileVisible]);
+
+  // Fetch user data including credits when profile opens
+  useEffect(() => {
+    refreshUser();
+  }, []);
 
   // ✅ Prevent crash before user loads
   if (!user) {
@@ -127,6 +133,12 @@ function HeaderProfile({ setProfileVisible }) {
           label="Phone Credits"
           currentCredits={phoneCredits?.current || 0}
           maxCredits={phoneCredits?.max || 0}
+        />
+
+        <CreditBar
+          label="Export credits"
+          currentCredits={exportCredits?.current || 0}
+          maxCredits={exportCredits?.max || 0}
         />
 
         <CreditBar

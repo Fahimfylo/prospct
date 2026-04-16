@@ -80,7 +80,13 @@ const userSchema = new mongoose.Schema({
   },
   role: {
     type: String,
-    default: "user", // or define your roles here
+    default: "user", // Global role: "user" | "admin"
+  },
+  // Team-specific role for workspace permissions
+  teamRole: {
+    type: String,
+    enum: ["owner", "admin", "member"],
+    default: null,
   },
   isBlocked: {
     type: Boolean,
@@ -110,7 +116,23 @@ const userSchema = new mongoose.Schema({
     type: Date,
     default: Date.now,
   },
+  // Who invited this user (optional referral relationship)
+  invitedBy: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "User",
+    default: null,
+  },
+  // Team context for users who registered via team invite
+  teamId: {
+    type: mongoose.Schema.Types.ObjectId,
+    ref: "Team",
+    default: null,
+  },
 });
+
+// Indexes for multi-tenant lookups
+userSchema.index({ teamId: 1 });
+userSchema.index({ invitedBy: 1 });
 
 const User = mongoose.model("User", userSchema);
 module.exports = User;

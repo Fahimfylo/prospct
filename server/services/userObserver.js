@@ -47,14 +47,19 @@ const observeUserCredits = () => {
 
     changeStream.on("error", (error) => {
       console.error("[UserObserver Error] Change stream error:", error);
+      console.log("[UserObserver] Change streams require a MongoDB replica set. Real-time credit updates are disabled.");
     });
 
     console.log("Started observing User credits changes via Change Stream...");
   } catch (error) {
-    console.error(
-      "Failed to start User Change Stream (is Replica Set running?):",
-      error.message
-    );
+    if (error.code === 40573 || error.message?.includes("replica set")) {
+      console.log("[UserObserver] MongoDB replica set not available. Real-time credit updates are disabled. This is normal for local development.");
+    } else {
+      console.error(
+        "Failed to start User Change Stream (is Replica Set running?):",
+        error.message
+      );
+    }
   }
 };
 

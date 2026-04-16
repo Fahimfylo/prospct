@@ -2,11 +2,13 @@ const listController = require("../controllers/listControllers");
 
 const express = require("express");
 const authMiddleware = require("../middleware/authMiddleware");
+const workspaceContextMiddleware = require("../middleware/workspaceContextMiddleware");
+
 const router = express.Router();
 
-router.post("/add", authMiddleware, listController.addList);
-router.get("/", authMiddleware, listController.getListByUserId);
-router.patch("/:id", authMiddleware, listController.updateList);
-router.delete("/:id", authMiddleware, listController.deleteList);
+router.post("/add", authMiddleware, workspaceContextMiddleware, listController.addList);
+router.get("/", authMiddleware, workspaceContextMiddleware, listController.getListByUserId);
+router.put("/:id", authMiddleware, workspaceContextMiddleware, listController.updateList);
+router.delete("/:id", authMiddleware, workspaceContextMiddleware, listController.deleteList);
 
 module.exports = router;

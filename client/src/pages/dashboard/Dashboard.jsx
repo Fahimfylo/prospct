@@ -13,7 +13,6 @@ import { toast } from "react-toastify";
 import { deleteList } from "../../api/mutation";
 import RecentSearches from "../../components/search/RecentSearches";
 import SavedSearches from "../../components/search/SavedSearchers";
-import InviteModal from "../../components/common/header/InviteModal";
 import Integrations from "../../components/common/Integrations";
 const Dashboard = () => {
   const [selectedDate, setSelectedDate] = useState(new Date());
@@ -39,10 +38,6 @@ const Dashboard = () => {
   // Team state
   const [teams, setTeams] = useState([]);
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
-
-  // Invite modal state
-  const [isInviteModalOpen, setIsInviteModalOpen] = useState(false);
-  const [inviteLink, setInviteLink] = useState("");
 
   const emailCredits = user?.credits?.emailCredits || { current: 0, max: 0 };
   const phoneCredits = user?.credits?.phoneCredits || { current: 0, max: 0 };
@@ -234,45 +229,32 @@ const Dashboard = () => {
     };
   }, [user?._id, updateCredits]);
 
-  const handleInviteMember = async () => {
+  const handleInviteMember = () => {
+    navigate("/settings/teams");
+  };
+
+  const handleDeleteMember = async (teamId, email) => {
+    if (!teamId || !email) return;
+
+    if (!confirm("Are you sure you want to remove this team member?")) {
+      return;
+    }
+
     try {
       const token =
         localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const headers = { Authorization: `Bearer ${token}` };
 
-      // ensure user has a team
-      const teamsRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/team`, {
-        headers,
-      });
-
-      let teamId;
-      if (teamsRes.data && teamsRes.data.length > 0) {
-        teamId = teamsRes.data[0]._id;
-      } else {
-        const createTeamRes = await axios.post(
-          `${API_CONFIG.API_ENDPOINT}/api/team`,
-          { name: `${user?.firstName}'s Team` },
-          { headers },
-        );
-        teamId = createTeamRes.data._id;
-
-        // refresh teams after creating
-        await fetchTeams();
-      }
-
-      const res = await axios.post(
-        `${API_CONFIG.API_ENDPOINT}/api/team/invite-link`,
-        { teamId },
-        { headers },
+      await axios.delete(
+        `${API_CONFIG.API_ENDPOINT}/api/team/member/${teamId}/${encodeURIComponent(email)}`,
+        { headers }
       );
 
-      setInviteLink(res.data.inviteLink);
-      setIsInviteModalOpen(true);
+      toast.success("Team member removed successfully");
+      fetchTeams();
     } catch (err) {
-      console.error(err);
-      toast.error(
-        err.response?.data?.error || "Failed to generate invite link",
-      );
+      console.error("Failed to remove team member:", err);
+      toast.error(err.response?.data?.error || "Failed to remove team member");
     }
   };
 
@@ -588,7 +570,7 @@ const Dashboard = () => {
                       displayedMembers.map((member) => (
                         <div
                           key={member._id || member.email}
-                          className="flex items-center justify-between px-2 py-2 border rounded-sm hover:bg-gray-50"
+                          className="flex items-center justify-between px-2 py-2 border rounded-sm hover:bg-gray-50 group"
                         >
                           <div className="flex items-center gap-3">
                             <div className="flex items-center justify-center w-8 h-8 text-xs font-semibold text-white rounded-full bg-blue-500">
@@ -604,9 +586,18 @@ const Dashboard = () => {
                               </div>
                             </div>
                           </div>
-                          <span className="text-xs font-semibold text-gray-500">
-                            {member.status || "pending"}
-                          </span>
+                          <div className="flex items-center gap-2">
+                            <span className="text-xs font-semibold text-gray-500">
+                              {member.status || "pending"}
+                            </span>
+                            <button
+                              onClick={() => handleDeleteMember(currentTeam._id, member.email)}
+                              className="p-1 text-gray-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+                              title="Remove member"
+                            >
+                              <Trash2 size={14} />
+                            </button>
+                          </div>
                         </div>
                       ))
                     ) : (
@@ -668,7 +659,7 @@ const Dashboard = () => {
                   {teamMembers.map((member) => (
                     <li
                       key={member._id || member.email}
-                      className="flex items-center justify-between p-3 border rounded-lg"
+                      className="flex items-center justify-between p-3 border rounded-lg group"
                     >
                       <div className="flex items-center gap-3">
                         <div className="flex items-center justify-center w-10 h-10 text-sm font-semibold text-white rounded-full bg-blue-500">
@@ -684,8 +675,17 @@ const Dashboard = () => {
                           </div>
                         </div>
                       </div>
-                      <div className="text-xs font-semibold text-gray-500">
-                        {member.status || "pending"}
+                      <div className="flex items-center gap-2">
+                        <div className="text-xs font-semibold text-gray-500">
+                          {member.status || "pending"}
+                        </div>
+                        <button
+                          onClick={() => handleDeleteMember(currentTeam._id, member.email)}
+                          className="p-1 text-gray-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
+                          title="Remove member"
+                        >
+                          <Trash2 size={14} />
+                        </button>
                       </div>
                     </li>
                   ))}
@@ -704,13 +704,6 @@ const Dashboard = () => {
           </div>
         </div>
       )}
-
-      {/* Invite Modal */}
-      <InviteModal
-        isOpen={isInviteModalOpen}
-        onClose={() => setIsInviteModalOpen(false)}
-        inviteLink={inviteLink}
-      />
     </MainLayout>
   );
 };

@@ -2,6 +2,11 @@ const jwt = require("jsonwebtoken");
 const Account = require("../models/Account");
 
 /**
+ * ⚠️ DEPRECATED: This middleware uses Account model and includes role in JWT.
+ * The multi-tenant system uses authMiddleware.js (User model, minimal JWT)
+ * followed by workspaceContextMiddleware.js for workspace context.
+ * Do NOT use this middleware for new routes.
+ *
  * 🔒 SECURE TOKEN VERIFICATION MIDDLEWARE
  * 
  * Production-level security:

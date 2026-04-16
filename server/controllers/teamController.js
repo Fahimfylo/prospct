@@ -4,28 +4,97 @@ const User = require("../models/User");
 const jwt = require("jsonwebtoken");
 
 const teamController = {
-  // 1️⃣ Create a new team
+  // 1️⃣ Create a new team (standalone or team owners only)
   createTeam: async (req, res) => {
     try {
+      // CRITICAL: Only standalone users or team owners can create teams
+      // Team members (non-owners) CANNOT create their own teams
+      const hasTeam = req.user.teamId;
+      const isTeamOwner = req.user.teamRole === "owner";
+
+      if (hasTeam && !isTeamOwner) {
+        return res.status(403).json({
+          error: "Access denied: Only team owners can create additional teams. Members cannot create teams.",
+          code: "MEMBER_CREATE_TEAM_FORBIDDEN",
+          currentRole: req.user.teamRole
+        });
+      }
+
       const { name } = req.body;
       if (!name)
         return res.status(400).json({ error: "Team name is required" });
 
       const team = await Team.create({
-        owner: req.user._id,
+        owner: req.user.userId, // Creator becomes owner
         name,
         members: [],
       });
 
-      res.status(201).json(team);
+      // CRITICAL: Link the owner to the team
+      // This sets User.teamId so authMiddleware can resolve teamRole from Team.members
+      await User.findByIdAndUpdate(req.user.userId, {
+        teamId: team._id,
+        invitedBy: null, // Owner invited themselves (no inviter)
+      });
+
+      res.status(201).json({
+        team,
+        message: "Team created successfully",
+        userRole: "owner"
+      });
     } catch (error) {
       res.status(500).json({ error: error.message });
     }
   },
 
-  // 2️⃣ Generate Invite Link
+  // 1.5️⃣ Update team name (team owner or admin)
+  updateTeamName: async (req, res) => {
+    try {
+      const { teamId } = req.params;
+      const { name } = req.body;
+
+      if (!name || !name.trim()) {
+        return res.status(400).json({ error: "Team name is required" });
+      }
+
+      const team = await Team.findById(teamId);
+      if (!team) return res.status(404).json({ error: "Team not found" });
+
+      // Verify user is team owner OR has admin role
+      const isTeamOwner = team.owner.toString() === req.user.userId.toString();
+      const membership = team.members.find(m => m.user && m.user.toString() === req.user.userId.toString());
+      const isTeamAdmin = membership?.role === "admin";
+
+      if (!isTeamOwner && !isTeamAdmin) {
+        return res.status(403).json({ 
+          error: "Access denied: Only team owners or admins can rename the workspace.",
+          code: "INSUFFICIENT_TEAM_ROLE"
+        });
+      }
+
+      team.name = name.trim();
+      await team.save();
+
+      res.status(200).json({ message: "Workspace name updated", team });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  },
+
+  // 2️⃣ Generate Invite Link (team owner or admin)
   generateInviteLink: async (req, res) => {
     try {
+      // CRITICAL: Only team owners or admins can generate invite links
+      const allowedRoles = ["owner", "admin"];
+      if (!allowedRoles.includes(req.user.teamRole)) {
+        return res.status(403).json({
+          error: "Access denied: Only team owners or admins can generate invite links.",
+          code: "INSUFFICIENT_TEAM_ROLE",
+          currentRole: req.user.teamRole,
+          requiredRoles: allowedRoles
+        });
+      }
+
       const { teamId } = req.body;
 
       if (!teamId)
@@ -33,6 +102,14 @@ const teamController = {
 
       const team = await Team.findById(teamId);
       if (!team) return res.status(404).json({ error: "Team not found" });
+
+      // Verify user belongs to this team (is owner or member with admin role)
+      const membership = team.members.find(m => m.user && m.user.toString() === req.user.userId.toString());
+      const isTeamOwner = team.owner.toString() === req.user.userId.toString();
+
+      if (!isTeamOwner && !membership) {
+        return res.status(403).json({ error: "You are not authorized to invite members to this team" });
+      }
 
       // Create JWT token with teamId
       const token = jwt.sign({ teamId }, process.env.JWT_SECRET, {
@@ -65,7 +142,7 @@ const teamController = {
 
       // Check if user is already a member
       const existingMember = team.members.find(
-        (m) => m.user?.toString() === req.user._id.toString(),
+        (m) => m.user?.toString() === req.user.userId.toString(),
       );
 
       if (existingMember) {
@@ -74,9 +151,19 @@ const teamController = {
           .json({ error: "You are already a member of this team" });
       }
 
-      // Add user as member
-      const memberUser = await User.findById(req.user._id);
+      // Also check by email to prevent duplicates
+      const memberUser = await User.findById(req.user.userId);
+      const existingEmail = team.members.find(
+        (m) => m.email?.toLowerCase() === memberUser.email.toLowerCase(),
+      );
 
+      if (existingEmail) {
+        return res
+          .status(400)
+          .json({ error: "This email is already a member of this team" });
+      }
+
+      // Add user as member to team
       const newMember = {
         user: memberUser._id,
         firstName: memberUser.firstName,
@@ -91,7 +178,21 @@ const teamController = {
       team.members.push(newMember);
       await team.save();
 
-      res.status(200).json({ message: "Joined team successfully", team });
+      // CRITICAL: Update User document to link to team
+      // This is required for authMiddleware to recognize team membership
+      // Note: teamRole is stored ONLY in Team.members (single source of truth)
+      await User.findByIdAndUpdate(req.user.userId, {
+        teamId: team._id,
+        invitedBy: team.owner, // Track who invited them
+        // teamRole is NOT stored here - it comes from Team.members
+      });
+
+      res.status(200).json({
+        message: "Joined team successfully",
+        team,
+        userRole: "member",
+        teamId: team._id
+      });
     } catch (error) {
       res.status(500).json({ error: error.message });
     }
@@ -100,12 +201,21 @@ const teamController = {
   // 4️⃣ Get all teams for logged-in user (owner or member)
   getUserTeams: async (req, res) => {
     try {
+      // Query for teams where user is owner OR member
       const teams = await Team.find({
-        $or: [{ owner: req.user._id }, { "members.user": req.user._id }],
-      }).populate(
-        "members.user",
-        "firstName lastName email company countryCode role",
-      );
+        $or: [
+          { owner: req.user.userId },
+          { "members.user": req.user.userId }
+        ],
+      })
+        .populate(
+          "members.user",
+          "firstName lastName email company countryCode role",
+        )
+        .populate(
+          "owner",
+          "firstName lastName email company countryCode role",
+        );
 
       res.status(200).json(teams);
     } catch (error) {
@@ -113,25 +223,92 @@ const teamController = {
     }
   },
 
-  // 5️⃣ Remove a member from a team
+  // 5️⃣ Remove a member from a team (team owner only)
   removeMember: async (req, res) => {
     try {
+      // CRITICAL: Only team owners can remove members (admins cannot)
+      if (req.user.teamRole !== "owner") {
+        return res.status(403).json({
+          error: "Access denied: Only team owners can remove members.",
+          code: "TEAM_OWNER_REQUIRED",
+          currentRole: req.user.teamRole
+        });
+      }
+
       const { teamId, memberId } = req.params;
 
       const team = await Team.findById(teamId);
       if (!team) return res.status(404).json({ error: "Team not found" });
 
-      // Only owner can remove
-      if (team.owner.toString() !== req.user._id.toString()) {
+      // Verify user is the team owner
+      if (team.owner.toString() !== req.user.userId.toString()) {
         return res
           .status(403)
           .json({ error: "Only the team owner can remove members" });
       }
 
-      team.members = team.members.filter((m) => m._id.toString() !== memberId);
+      // memberId is now the email (URL-encoded)
+      const email = decodeURIComponent(memberId);
+
+      // Find the member to get their user ID before removing
+      const member = team.members.find(m => m.email === email.toLowerCase());
+      const memberUserId = member?.user;
+
+      // Remove member from team
+      team.removeMember(email);
       await team.save();
 
-      res.status(200).json({ message: "Member removed successfully" });
+      // Also delete the user from Users table if they exist
+      if (memberUserId) {
+        await User.findByIdAndDelete(memberUserId);
+        console.log(`User ${memberUserId} deleted after being removed from team`);
+      }
+
+      res.status(200).json({ message: "Member removed and user account deleted successfully" });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  },
+
+  // 6️⃣ Remove all members from a team (team owner only)
+  removeAllMembers: async (req, res) => {
+    try {
+      // CRITICAL: Only team owners can remove members
+      if (req.user.teamRole !== "owner") {
+        return res.status(403).json({
+          error: "Access denied: Only team owners can remove members.",
+          code: "TEAM_OWNER_REQUIRED",
+          currentRole: req.user.teamRole
+        });
+      }
+
+      const { teamId } = req.params;
+
+      const team = await Team.findById(teamId);
+      if (!team) return res.status(404).json({ error: "Team not found" });
+
+      // Verify user is the team owner
+      if (team.owner.toString() !== req.user.userId.toString()) {
+        return res
+          .status(403)
+          .json({ error: "Only the team owner can remove members" });
+      }
+
+      // Get all member user IDs before removing
+      const memberUserIds = team.members
+        .filter(m => m.user)
+        .map(m => m.user);
+
+      // Delete all member users from Users table
+      if (memberUserIds.length > 0) {
+        await User.deleteMany({ _id: { $in: memberUserIds } });
+        console.log(`Deleted ${memberUserIds.length} users after removing all members from team`);
+      }
+
+      team.removeAllMembers();
+      await team.save();
+
+      res.status(200).json({ message: "All members removed and user accounts deleted successfully" });
     } catch (error) {
       res.status(500).json({ error: error.message });
     }

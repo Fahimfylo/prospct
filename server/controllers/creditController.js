@@ -23,7 +23,8 @@ const creditsController = {
    * Records all transactions in CreditLedger for audit trail
    */
   deductCredits: async (req, res) => {
-    const userId = req.user.userId;
+    // CRITICAL: Always deduct from workspace owner, never from member account
+    const userId = req.workspaceOwner;
     const session = await mongoose.startSession();
 
     try {
@@ -134,7 +135,8 @@ const creditsController = {
    */
   getCredits: async (req, res) => {
     try {
-      const userId = req.user.userId;
+      // Credits belong to workspace owner - members see owner's credits
+      const userId = req.workspaceOwner;
       const { type, limit = 50 } = req.query;
 
       const user = await User.findById(userId).select("credits");
@@ -195,7 +197,8 @@ const creditsController = {
    */
   getUsageHistory: async (req, res) => {
     try {
-      const userId = req.user.userId;
+      // Usage history belongs to workspace owner
+      const userId = req.workspaceOwner;
       const { endDate } = req.query;
       
       const user = await User.findById(userId).select("credits");

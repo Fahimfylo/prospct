@@ -3,11 +3,13 @@ const jwt = require("jsonwebtoken");
 const crypto = require("crypto");
 const User = require("../models/User");
 const Admin = require("../models/Admin");
+const Team = require("../models/Team");
 const Plan = require("../models/Plans");
 const Subscription = require("../models/Subscription");
 const { OAuth2Client } = require("google-auth-library");
 const axios = require("axios");
 const { sendOtpEmail } = require("../utils/emailService");
+const { extractInviteId } = require("../utils/inviteToken");
 
 /* ================================
    ✅ ENV CONFIG (NEW — IMPORTANT)
@@ -33,7 +35,12 @@ const authController = {
         countryCode,
         phone,
         password,
+        inviteToken,          // Standard name
+        relationToken,        // Alternative name from invite link
       } = req.body;
+
+      // Use either inviteToken or relationToken (for invite link compatibility)
+      const token = inviteToken || relationToken;
 
       if (!email || !password) {
         return res
@@ -49,6 +56,139 @@ const authController = {
         return res.status(400).json({ message: "User already exists" });
       }
 
+      // Hash the password BEFORE processing invite (needed for both flows)
+      const salt = await bcrypt.genSalt(10);
+      const hashedPassword = await bcrypt.hash(password, salt);
+
+      // --- Handle invite token (relationToken) if provided ---
+      let invitedBy = null;
+      let targetTeamId = null;
+      let isTeamInvite = false;
+
+      console.log("🔍 Registration - token received:", token ? "YES" : "NO");
+      console.log("🔍 Registration - email:", email);
+
+      if (token) {
+        let inviteEmail;
+        try {
+          inviteEmail = extractInviteId(token);
+          console.log("🔍 Extracted inviteEmail from token:", inviteEmail);
+        } catch (decryptErr) {
+          console.log("⚠️ Invalid relation token:", decryptErr.message);
+        }
+
+        if (inviteEmail) {
+          const team = await Team.findOne({
+            "members.email": inviteEmail.toLowerCase(),
+            "members.status": "pending",
+          }).populate("owner", "_id firstName lastName email");
+
+          console.log("🔍 Team found:", team ? "YES" : "NO");
+
+          if (team) {
+            const member = team.members.find(
+              (m) => m.email === inviteEmail.toLowerCase() && m.status === "pending",
+            );
+
+            console.log("🔍 Pending member found:", member ? "YES" : "NO");
+            console.log("🔍 Member email:", member?.email);
+            console.log("🔍 Registration email:", email.toLowerCase());
+            console.log("🔍 Emails match:", member?.email?.toLowerCase() === email.toLowerCase());
+
+            if (member && member.email.toLowerCase() === email.toLowerCase()) {
+              invitedBy = team.owner._id;
+              targetTeamId = team._id;
+              isTeamInvite = true;
+              console.log("✅ Invite processed successfully for:", inviteEmail, "Team:", targetTeamId);
+            } else {
+              console.log("❌ Email mismatch or member not found");
+            }
+          }
+        }
+      } else {
+        console.log("ℹ️ No invite token provided - will create standalone user");
+      }
+
+      // Team invite registration - create User with team context
+      if (isTeamInvite) {
+        const team = await Team.findById(targetTeamId);
+        if (!team) {
+          console.log("⚠️ Team not found for invite:", targetTeamId);
+          return res.status(400).json({ message: "Invalid invite - team not found" });
+        }
+
+        // Check if user already exists with this email
+        const existingUserByEmail = await User.findOne({ email: email.toLowerCase() });
+        if (existingUserByEmail) {
+          return res.status(400).json({ message: "This email is already registered" });
+        }
+
+        // Fetch owner's plan to assign to new member
+        const owner = await User.findById(invitedBy).select("plan subscription");
+        const ownerPlan = owner?.plan || null;
+        const ownerSubscription = owner?.subscription || null;
+
+        // Create User with team context (not Member)
+        // Note: teamRole is NOT stored here - single source of truth is Team.members
+        const newUser = new User({
+          email: email.toLowerCase(),
+          company,
+          firstName,
+          lastName,
+          countryCode: countryCode || "+1",
+          phone: phone || "",
+          password: hashedPassword,
+          role: "user", // Global role stays "user"
+          // teamRole comes from Team.members - NOT stored on User
+          invitedBy: invitedBy,
+          teamId: targetTeamId,
+          isVerified: true, // Team invitees skip OTP verification
+          credits: {
+            emailCredits: { current: 0, max: 0 }, // Members share owner's credits
+            phoneCredits: { current: 0, max: 0 },
+            verificationCredits: { current: 0, max: 0 },
+            exportCredits: { current: 0, max: 0 },
+          },
+          plan: ownerPlan, // Use owner's plan (required field)
+          subscription: ownerSubscription, // Use owner's subscription
+        });
+
+        const savedUser = await newUser.save();
+
+        // Update team member status to joined (link to User and copy name)
+        team.markMemberJoined(email.toLowerCase(), savedUser._id, firstName, lastName);
+        await team.save();
+        console.log("✅ User created for team:", targetTeamId);
+
+        // Issue minimal JWT - contains ONLY userId
+        // All role/team data is resolved from DB on each request via authMiddleware
+        const jwtToken = jwt.sign(
+          { userId: savedUser._id },
+          process.env.JWT_SECRET,
+          { expiresIn: "7d" },
+        );
+
+        savedUser.token = jwtToken;
+        await savedUser.save();
+
+        return res.status(201).json({
+          message: "Account created successfully. You've been added to the team.",
+          needsVerification: false,
+          accessToken: jwtToken,
+          user: {
+            _id: savedUser._id,
+            email: savedUser.email,
+            firstName: savedUser.firstName,
+            lastName: savedUser.lastName,
+            role: "user",
+            teamRole: "member", // From Team.members (where user was just added)
+            teamId: targetTeamId,
+            ownerId: invitedBy,
+          }
+        });
+      }
+
+      // Regular registration - create User with OTP verification
       let freePlan = await Plan.findOne({ name: "Free" });
 
       if (!freePlan) {
@@ -70,9 +210,7 @@ const authController = {
         await freePlan.save();
       }
 
-      const hashedPassword = await bcrypt.hash(password, 10);
-
-      // Generate a 6-digit OTP
+      // Regular registrations require SMTP OTP
       const otp = Math.floor(100000 + Math.random() * 900000).toString();
       const otpExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
 
@@ -103,6 +241,7 @@ const authController = {
         isVerified: false,
         verificationOTP: otp,
         otpExpires,
+        invitedBy,
         credits: {
           emailCredits: {
             current: freePlan.features.emailCredits?.max || 0,
@@ -127,6 +266,7 @@ const authController = {
 
       // Save the new user
       const savedUser = await newUser.save();
+
       // Create a free subscription for the user
       const startDate = new Date();
       const endDate = new Date(startDate);
@@ -226,7 +366,7 @@ const authController = {
 
       // Issue actual JWT
       const jwtToken = jwt.sign(
-        { userId: user._id, role: user.role },
+        { userId: user._id },
         process.env.JWT_SECRET,
         { expiresIn: "7d" },
       );
@@ -357,8 +497,11 @@ const authController = {
           .json({ message: "Email and password are required" });
       }
 
-      // Find user by email
-      const existingUser = await User.findOne({ email: email });
+      const normalizedEmail = email.toLowerCase().trim();
+
+      // Find user in User collection
+      const existingUser = await User.findOne({ email: normalizedEmail })
+        .select("+password"); // Ensure password is included for comparison
 
       if (!existingUser) {
         return res.status(401).json({ message: "Invalid email or password" });
@@ -371,9 +514,8 @@ const authController = {
         });
       }
 
-      // Check if the user has verified their email (legacy safety net)
+      // Check if the user has verified their email
       if (!existingUser.isVerified) {
-        // Legacy unverified user — generate new OTP and send email
         const otp = Math.floor(100000 + Math.random() * 900000).toString();
         const otpExpires = new Date(Date.now() + 15 * 60 * 1000);
         existingUser.verificationOTP = otp;
@@ -408,9 +550,37 @@ const authController = {
         return res.status(401).json({ message: "Invalid email or password" });
       }
 
-      // Generate token
+      // If user has a team association, verify membership is still valid
+      if (existingUser.teamId) {
+        const team = await Team.findById(existingUser.teamId).select("_id owner members");
+
+        if (!team) {
+          // Team was deleted but user still references it - treat as standalone user
+          console.log(`Team ${existingUser.teamId} deleted, clearing team reference for user ${existingUser._id}`);
+          await User.findByIdAndUpdate(existingUser._id, {
+            $unset: { teamId: "", invitedBy: "" }
+          });
+          existingUser.teamId = null;
+          existingUser.invitedBy = null;
+        } else {
+          // Verify user is still a member of this team
+          const membership = team.members.find(
+            (m) => m.user && m.user.toString() === existingUser._id.toString()
+          );
+
+          if (!membership || membership.status !== "joined") {
+            // User was removed from team - BLOCK login (no auto-revert)
+            return res.status(403).json({
+              message: "Access revoked. Your team membership is no longer active.",
+            });
+          }
+        }
+      }
+
+      // Issue minimal JWT - contains ONLY userId
+      // All role/team/workspace data is resolved from DB on each request
       const token = jwt.sign(
-        { userId: existingUser._id, role: existingUser.role },
+        { userId: existingUser._id },
         process.env.JWT_SECRET,
         { expiresIn: "30d" },
       );
@@ -423,24 +593,32 @@ const authController = {
       await existingUser.populate("plan");
       await existingUser.populate("subscription");
 
-      // Send response
       const fullName = `${existingUser.firstName || ""} ${existingUser.lastName || ""}`.trim();
+      const userData = {
+        _id: existingUser._id,
+        username: fullName || existingUser.email,
+        email: existingUser.email,
+        firstName: existingUser.firstName,
+        lastName: existingUser.lastName,
+        role: existingUser.role,
+        teamRole: existingUser.teamRole,
+        plan: existingUser.plan,
+        subscription: existingUser.subscription,
+        credits: existingUser.credits,
+        profilePicture: existingUser.profilePicture,
+        company: existingUser.company,
+      };
+
+      // Include team context if applicable
+      if (existingUser.teamId) {
+        userData.teamId = existingUser.teamId;
+        userData.ownerId = existingUser.invitedBy;
+      }
+
       res.status(200).json({
         message: "Login successful",
         accessToken: token,
-        user: {
-          _id: existingUser._id,
-          username: fullName || existingUser.email,
-          email: existingUser.email,
-          firstName: existingUser.firstName,
-          lastName: existingUser.lastName,
-          role: existingUser.role,
-          plan: existingUser.plan,
-          subscription: existingUser.subscription,
-          credits: existingUser.credits,
-          profilePicture: existingUser.profilePicture,
-          company: existingUser.company,
-        },
+        user: userData,
       });
     } catch (error) {
       console.log(error);
@@ -506,18 +684,23 @@ const authController = {
     try {
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
 
-      // ✅ CRITICAL FIX: Ensure this is a USER token, not an admin token
+      // Ensure this is a USER token, not an admin token
       if (decoded.role === "admin") {
         return res.status(403).json({ message: "Invalid token: User role required. Please use user login" });
       }
 
-      const user = await User.findById(decoded.userId)
+      const userId = decoded.userId;
+      if (!userId) {
+        return res.status(401).json({ message: "Invalid token payload" });
+      }
+
+      const user = await User.findById(userId)
         .select("-password")
         .populate("plan", "name");
 
       if (!user) return res.status(401).json({ message: "User not found" });
 
-      // Block unverified users from accessing protected routes
+      // Block unverified users
       if (!user.isVerified) {
         return res.status(403).json({
           message: "Email not verified. Please verify your email to continue.",
@@ -525,11 +708,34 @@ const authController = {
         });
       }
 
-      // NOTE: We intentionally do not enforce a server-side "single active token" policy here.
-      //       That approach can force users to be logged out when they log in from another device,
-      //       or when the same user has multiple tabs open. JWT validation is sufficient for auth.
+      // If user has a team, verify membership is still valid
+      if (user.teamId) {
+        const team = await Team.findById(user.teamId).select("_id owner members");
+        if (!team) {
+          // Team was deleted - treat user as standalone
+          // Clear team reference so they can log in as regular user
+          console.log(`Team ${user.teamId} deleted, clearing team reference for user ${user._id}`);
+          await User.findByIdAndUpdate(user._id, {
+            $unset: { teamId: "", invitedBy: "" }
+          });
+          user.teamId = null;
+          user.invitedBy = null;
+        } else {
+          const membership = team.members.find(
+            (m) => m.user && m.user.toString() === user._id.toString()
+          );
+          if (!membership || membership.status !== "joined") {
+            // Membership revoked - clear team reference
+            console.log(`Membership revoked for user ${user._id}, clearing team reference`);
+            await User.findByIdAndUpdate(user._id, {
+              $unset: { teamId: "", invitedBy: "" }
+            });
+            user.teamId = null;
+            user.invitedBy = null;
+          }
+        }
+      }
 
-      // if the token has less than a day remaining, refresh it
       const now = Math.floor(Date.now() / 1000);
       const timeLeft = decoded.exp - now;
       const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
@@ -539,9 +745,17 @@ const authController = {
         username: fullName || user.email,
       };
 
+      // Include team context from DB
+      if (user.teamId) {
+        userData.teamId = user.teamId;
+        userData.ownerId = user.invitedBy;
+        userData.teamRole = user.teamRole;
+      }
+
+      // Refresh token if near expiration - always minimal payload
       if (timeLeft < 24 * 60 * 60) {
         const newToken = jwt.sign(
-          { userId: user._id, role: user.role },
+          { userId: user._id },
           process.env.JWT_SECRET,
           { expiresIn: "30d" }
         );
@@ -602,15 +816,13 @@ const authController = {
     try {
       const token = req.headers["authorization"]?.split(" ")[1];
       if (!token) return res.status(401).json({ message: "No token provided" });
-      
-      // Decode the token to get user id
+
       const decoded = jwt.verify(token, process.env.JWT_SECRET);
-      
-      // ✅ CRITICAL FIX: Only allow user tokens to logout as users
+
       if (decoded.role === "admin") {
         return res.status(403).json({ message: "Use admin logout endpoint for admin accounts" });
       }
-      
+
       await User.findByIdAndUpdate(decoded.userId, { token: null });
 
       res.status(200).json({ message: "Logout successful" });
@@ -772,7 +984,7 @@ const authController = {
 
         // Verified user - issue full token
         const jwtToken = jwt.sign(
-          { userId: user._id, role: user.role },
+          { userId: user._id },
           process.env.JWT_SECRET,
           { expiresIn: "7d" },
         );
@@ -843,7 +1055,7 @@ const authController = {
 
       // Fully verified — issue a full-access JWT
       const jwtToken = jwt.sign(
-        { userId: user._id, role: user.role },
+        { userId: user._id },
         process.env.JWT_SECRET,
         { expiresIn: "7d" },
       );
@@ -901,6 +1113,7 @@ const authController = {
 
       // Ensure this is a temp verification token
       if (!decoded.needsVerification) {
+        console.log("⚠️ verifyOtp: Token missing needsVerification flag. Decoded:", JSON.stringify(decoded));
         return res.status(403).json({ message: "Token is not a verification token" });
       }
 
@@ -990,7 +1203,7 @@ const authController = {
 
         // Issue a full-access JWT
         const jwtToken = jwt.sign(
-          { userId: user._id, role: user.role },
+          { userId: user._id },
           process.env.JWT_SECRET,
           { expiresIn: "7d" },
         );
@@ -1047,7 +1260,7 @@ const authController = {
 
       // Issue a full-access JWT
       const jwtToken = jwt.sign(
-        { userId: user._id, role: user.role },
+        { userId: user._id },
         process.env.JWT_SECRET,
         { expiresIn: "7d" },
       );
@@ -1178,7 +1391,7 @@ const authController = {
 
       // Step 3: Generate JWT token
       const jwtToken = jwt.sign(
-        { userId: user._id, role: user.role },
+        { userId: user._id },
         process.env.JWT_SECRET,
         { expiresIn: "7d" },
       );
@@ -1225,6 +1438,13 @@ const authController = {
         ...user.toObject(),
         username: fullName || user.email,
       };
+
+      // Include team context from DB
+      if (user.teamId) {
+        userData.teamId = user.teamId;
+        userData.ownerId = user.invitedBy;
+        userData.teamRole = user.teamRole;
+      }
 
       res.status(200).json(userData);
     } catch (error) {
@@ -1401,7 +1621,7 @@ const authController = {
       }
 
       const jwtToken = jwt.sign(
-        { userId: user._id, role: user.role },
+        { userId: user._id },
         process.env.JWT_SECRET,
         { expiresIn: "7d" },
       );

@@ -37,6 +37,8 @@ const teamRoutes = require("./routes/teamRoutes");
 const importRoutes = require("./routes/importRoutes");
 const recentSearchRoutes = require("./routes/recentSearchRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
+const inviteRoutes = require("./routes/inviteRoutes");
+const exampleRoutes = require("./routes/exampleRoutes");
 
 const app = express();
 const PORT = 4000;
@@ -51,6 +53,16 @@ connectDB().then(() => {
     .then(() => console.log("System settings loaded into cache ✅"))
     .catch((err) => console.error("Failed to load system settings:", err));
 });
+
+/* -------------------- Validate Critical Environment Variables -------------------- */
+const { getKey } = require("./utils/encryption");
+try {
+  getKey(); // Validates INVITE_TOKEN_SECRET at startup
+  console.log("INVITE_TOKEN_SECRET validated ✅");
+} catch (err) {
+  console.error("⚠️  INVITE_TOKEN_SECRET validation failed:", err.message);
+  console.error("Set INVITE_TOKEN_SECRET in your .env file (min 16 characters)");
+}
 
 /* -------------------- Middleware -------------------- */
 // Stripe webhook needs the raw buffer — register BEFORE the JSON parser
@@ -142,6 +154,8 @@ app.use("/api/data", dataRoutes);
 app.use("/api/team", teamRoutes);
 app.use("/api/import", importRoutes);
 app.use("/settings/notifications", notificationRoutes);
+app.use("/api/invite", inviteRoutes);
+app.use("/api/example", exampleRoutes);
 
 /* -------------------- Root -------------------- */
 app.get("/", (req, res) => res.send("Server is working fine."));
