@@ -41,6 +41,8 @@ const notificationRoutes = require("./routes/notificationRoutes");
 const app = express();
 const PORT = 4000;
 
+// ADD THIS LINE HERE
+app.set('trust proxy', 1);
 /* -------------------- DB & System Settings -------------------- */
 connectDB().then(() => {
   console.log("MongoDB connected ✅");
