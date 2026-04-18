@@ -4,6 +4,7 @@ import axios from "axios";
 import Cookies from "js-cookie";
 import API_CONFIG from "../../utils/apiConstant";
 import { MdEmail } from "react-icons/md";
+import useCreditDeduction from "../../hooks/useCreditDeduction";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -19,6 +20,7 @@ const formatLocation = (source) => {
 };
 
 export default function LeadProfileContacts({ dataItem }) {
+  const { deductCredit } = useCreditDeduction();
   const [activeTab, setActiveTab] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [allContacts, setAllContacts] = useState([]);
@@ -71,6 +73,18 @@ export default function LeadProfileContacts({ dataItem }) {
   }, []);
 
 
+
+  const handleShowEmail = async (contactId) => {
+    try {
+      await deductCredit({ type: "email", quantity: 1 });
+      setVisibleEmails((prev) => ({
+        ...prev,
+        [contactId]: true,
+      }));
+    } catch (error) {
+      console.error("Failed to deduct credits:", error);
+    }
+  };
 
   const displayedContacts = useMemo(() => {
     // Format the current dataItem (person being viewed)
@@ -215,12 +229,7 @@ export default function LeadProfileContacts({ dataItem }) {
                   ) : (
                     <button
                       type="button"
-                      onClick={() =>
-                        setVisibleEmails((prev) => ({
-                          ...prev,
-                          [contact.id]: true,
-                        }))
-                      }
+                      onClick={() => handleShowEmail(contact.id)}
                       className="text-xs text-blue-500 hover:underline"
                     >
                       Show email

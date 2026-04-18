@@ -109,6 +109,12 @@ function CompanyContainer() {
         const formatted = raw ? formatContact(raw) : null;
         if (!formatted) return null;
 
+        // For "my" filter, only show companies (records with organization_name)
+        if (companyFilter === "my") {
+          const source = raw._source || raw;
+          if (!source.organization_name) return null;
+        }
+
         const listIdsRaw =
           saved?.listIds ||
           (saved?.listId ? [saved.listId] : []) ||

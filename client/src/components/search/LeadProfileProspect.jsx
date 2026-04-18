@@ -5,6 +5,7 @@ import Cookies from "js-cookie";
 import { toast } from "react-toastify";
 import API_CONFIG from "../../utils/apiConstant";
 import useLists from "../../hooks/useList";
+import useCreditDeduction from "../../hooks/useCreditDeduction";
 import { MdEmail, MdOutlineDescription } from "react-icons/md";
 import { FaPhoneAlt, FaList, FaBriefcase, FaCalendar } from "react-icons/fa";
 import { ClipLoader } from "react-spinners";
@@ -14,6 +15,8 @@ import { getCompanyLogo } from "../../utils/logoHelper";
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function LeadProfileProspect({ item }) {
+  const { deductCredit } = useCreditDeduction();
+
   // State for loading a new item
   const [loadingItem, setLoadingItem] = useState(true);
 
@@ -88,21 +91,29 @@ export default function LeadProfileProspect({ item }) {
   };
 
   // Handler to Show Email
-  const handleShowEmail = () => {
+  const handleShowEmail = async () => {
     setLoadingEmail(true);
-    setTimeout(() => {
+    try {
+      await deductCredit({ type: "email", quantity: 1 });
       setShowEmail(true);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Failed to deduct credits");
+    } finally {
       setLoadingEmail(false);
-    }, 1000);
+    }
   };
 
   // Handler to Show Phone
-  const handleShowPhone = () => {
+  const handleShowPhone = async () => {
     setLoadingPhone(true);
-    setTimeout(() => {
+    try {
+      await deductCredit({ type: "phone", quantity: 1 });
       setShowPhone(true);
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Failed to deduct credits");
+    } finally {
       setLoadingPhone(false);
-    }, 1000);
+    }
   };
 
   // Handler to Toggle Organization Description

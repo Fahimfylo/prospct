@@ -313,7 +313,7 @@ const LeadRightSec = ({
       if (!wasAlreadySaved) {
         incrementSavedCount(1);
       }
-      await deductCredit({ type: "email" });
+      await deductCredit({ type: "email", quantity: 1 });
 
       setVisibleEmails((prev) => ({
         ...prev,
@@ -336,7 +336,7 @@ const LeadRightSec = ({
       if (!wasAlreadySaved) {
         incrementSavedCount(1);
       }
-      await deductCredit({ type: "phone" });
+      await deductCredit({ type: "phone", quantity: 1 });
 
       setVisiblePhoneNumber((prev) => ({
         ...prev,

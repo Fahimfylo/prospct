@@ -4,25 +4,20 @@ import { deductCredits } from "../api/mutation";
 import useStore from "../store/store";
 
 const useCreditDeduction = () => {
-  const { addNotification } = useStore();
+  const { refreshUser } = useStore();
 
   const mutation = useMutation({
     mutationFn: deductCredits,
-    onSuccess: () => {
-      addNotification({
-        title: "Credits deducted",
-        message: "Your credits were successfully deducted.",
-        type: "success",
-      });
+    onSuccess: async () => {
+      // Refresh user data to update credits in UI
+      await refreshUser();
     },
     onError: (error) => {
       console.error("Error in deducting credits:", error);
-      toast.error("Error deducting credits. Please try again.");
-      addNotification({
-        title: "Credit deduction failed",
-        message: error?.message || "Failed to deduct credits.",
-        type: "error",
-      });
+      // Only show toast if credits are insufficient
+      if (error?.response?.data?.error === "INSUFFICIENT_FUNDS") {
+        toast.error("Insufficient credits. Please upgrade your plan.");
+      }
     },
   });
 
