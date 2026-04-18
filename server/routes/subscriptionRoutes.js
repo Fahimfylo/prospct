@@ -1,17 +1,16 @@
 const express = require("express");
 const subscriptionController = require("../controllers/subscriptionController");
-const authMiddleware = require("../middleware/authMiddleware");
-const workspaceContextMiddleware = require("../middleware/workspaceContextMiddleware");
+const adminMiddleware = require("../middleware/adminMiddleware");
 
 const router = express.Router();
 
-router.get("/", authMiddleware, workspaceContextMiddleware, subscriptionController.getAllSubscriptions);
-router.get("/countTotalSubscriptions", authMiddleware, workspaceContextMiddleware, subscriptionController.countTotalSubscriptions);
-router.get("/:subscriptionId", authMiddleware, workspaceContextMiddleware, subscriptionController.getSubscriptionById);
-router.get("/search", authMiddleware, workspaceContextMiddleware, subscriptionController.getSubscriptionsBySearch);
-router.post("/addsubscription", authMiddleware, workspaceContextMiddleware, subscriptionController.addSubscription);
-router.delete("/delete/:subscriptionId", authMiddleware, workspaceContextMiddleware, subscriptionController.deleteSubscription);
-router.put("/update/:subscriptionId", authMiddleware, workspaceContextMiddleware, subscriptionController.updateSubscription);
+router.get("/", adminMiddleware, subscriptionController.getAllSubscriptions);
+router.get("/countTotalSubscriptions", adminMiddleware, subscriptionController.countTotalSubscriptions);
+router.get("/:subscriptionId", adminMiddleware, subscriptionController.getSubscriptionById);
+router.get("/search", adminMiddleware, subscriptionController.getSubscriptionsBySearch);
+router.post("/addsubscription", adminMiddleware, subscriptionController.addSubscription);
+router.delete("/delete/:subscriptionId", adminMiddleware, subscriptionController.deleteSubscription);
+router.put("/update/:subscriptionId", adminMiddleware, subscriptionController.updateSubscription);
 
 
 

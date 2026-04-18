@@ -46,10 +46,10 @@ export default function UpdateUser() {
     linkedInId: "",
     profilePicture: "",
     credits: {
-      emailCredits: { current: 0, max: 0 },
-      phoneCredits: { current: 0, max: 0 },
-      verificationCredits: { current: 0, max: 0 },
-      exportCredits: { current: 0, max: 0 },
+      emailCredits: { current: "0", max: "0" },
+      phoneCredits: { current: "0", max: "0" },
+      verificationCredits: { current: "0", max: "0" },
+      exportCredits: { current: "0", max: "0" },
     },
     selectedPlan: "",
     isBlocked: false,
@@ -90,12 +90,19 @@ export default function UpdateUser() {
           telegramId: userData.telegramId || "",
           linkedInId: userData.linkedInId || "",
           profilePicture: userData.profilePicture || "",
-          credits: userData.credits || {
-            emailCredits: { current: 0, max: 0 },
-            phoneCredits: { current: 0, max: 0 },
-            verificationCredits: { current: 0, max: 0 },
-            exportCredits: { current: 0, max: 0 },
-          },
+          credits: userData.credits
+            ? {
+                emailCredits: { current: String(userData.credits.emailCredits?.current ?? 0), max: String(userData.credits.emailCredits?.max ?? 0) },
+                phoneCredits: { current: String(userData.credits.phoneCredits?.current ?? 0), max: String(userData.credits.phoneCredits?.max ?? 0) },
+                verificationCredits: { current: String(userData.credits.verificationCredits?.current ?? 0), max: String(userData.credits.verificationCredits?.max ?? 0) },
+                exportCredits: { current: String(userData.credits.exportCredits?.current ?? 0), max: String(userData.credits.exportCredits?.max ?? 0) },
+              }
+            : {
+                emailCredits: { current: "0", max: "0" },
+                phoneCredits: { current: "0", max: "0" },
+                verificationCredits: { current: "0", max: "0" },
+                exportCredits: { current: "0", max: "0" },
+              },
           selectedPlan: userData.plan?.name || "",
           isBlocked: userData.isBlocked || false,
           role: userData.role || "user",
@@ -123,19 +130,19 @@ export default function UpdateUser() {
         credits: {
           emailCredits: {
             ...prev.credits.emailCredits,
-            max: selectedPlan.features.emailCredits?.max || 0,
+            max: String(selectedPlan.features.emailCredits?.max || 0),
           },
           phoneCredits: {
             ...prev.credits.phoneCredits,
-            max: selectedPlan.features.phoneCredits?.max || 0,
+            max: String(selectedPlan.features.phoneCredits?.max || 0),
           },
           verificationCredits: {
             ...prev.credits.verificationCredits,
-            max: selectedPlan.features.verificationCredits?.max || 0,
+            max: String(selectedPlan.features.verificationCredits?.max || 0),
           },
           exportCredits: {
             ...prev.credits.exportCredits,
-            max: selectedPlan.features.exportCredits?.max || 0,
+            max: String(selectedPlan.features.exportCredits?.max || 0),
           },
         },
       }));
@@ -156,7 +163,7 @@ export default function UpdateUser() {
           ...prev.credits,
           [type]: {
             ...prev.credits[type],
-            [field]: value === "" ? 0 : Number(value),
+            [field]: value,
           },
         },
       }));
@@ -170,9 +177,18 @@ export default function UpdateUser() {
     setSubmitting(true);
     const token = Cookies.get("adminAccessToken");
     try {
+      const submitData = {
+        ...formData,
+        credits: {
+          emailCredits: { current: Number(formData.credits.emailCredits.current) || 0, max: Number(formData.credits.emailCredits.max) || 0 },
+          phoneCredits: { current: Number(formData.credits.phoneCredits.current) || 0, max: Number(formData.credits.phoneCredits.max) || 0 },
+          verificationCredits: { current: Number(formData.credits.verificationCredits.current) || 0, max: Number(formData.credits.verificationCredits.max) || 0 },
+          exportCredits: { current: Number(formData.credits.exportCredits.current) || 0, max: Number(formData.credits.exportCredits.max) || 0 },
+        },
+      };
       await axios.put(
         `${BASE_URL}/api/users/update/${formData._id}`,
-        formData,
+        submitData,
         {
           headers: { Authorization: `Bearer ${token}` },
         },

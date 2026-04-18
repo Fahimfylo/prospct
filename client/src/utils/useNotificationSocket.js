@@ -45,7 +45,12 @@ const useNotificationSocket = () => {
     socketRef.current = socket;
 
     socket.on("notification", (data) => {
-      const { inApp } = notificationPrefs;
+      const { inApp, email } = notificationPrefs;
+
+      // If notification has a category, check if user has it enabled
+      if (data.category && !email[data.category]) {
+        return; // User disabled this notification category
+      }
 
       // Add to notification list (if bell is enabled)
       if (inApp.bell) {
@@ -54,6 +59,7 @@ const useNotificationSocket = () => {
           title: data.title,
           message: data.message,
           type: data.type || "info",
+          category: data.category || null,
           timestamp: data.timestamp || new Date().toISOString(),
         });
         incrementUnread();

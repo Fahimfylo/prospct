@@ -104,11 +104,13 @@ function App() {
             />
             <Routes>
               <Route path="/team/join/:token" element={<JoinTeam />} />
+              {/* Public auth routes - accessible even with old tokens */}
+              <Route path="/reset-password" element={<ResetPassword />} />
+              
               <Route element={<AuthorizedRoute />}>
                 <Route path="/register" element={<Register />} />
                 <Route path="/login" element={<Login />} />
                 <Route path="/forgot-password" element={<ForgotPassword />} />
-                <Route path="/reset-password" element={<ResetPassword />} />
                 <Route path="/admin-login" element={<AdminLogin />} />
                 <Route path="/admin-forgot-password" element={<AdminForgotPassword />} />
                 <Route
@@ -118,7 +120,7 @@ function App() {
                 <Route path="/verify-email" element={<VerifyEmailOTP />} />
               </Route>
               
-              <Route path="/" element={<SmartRedirect />} />
+              <Route path="/" element={<Navigate to="/login" replace />} />
               <Route path="/smart-redirect" element={<SmartRedirect />} />
 
               <Route element={<RequiredAuth />}>

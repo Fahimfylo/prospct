@@ -16,16 +16,32 @@ export default function ResetPasswordPage() {
   const [userType, setUserType] = useState("user"); // 'user' or 'admin'
 
   useEffect(() => {
-    // Extract token from URL
-    const tokenFromUrl = searchParams.get("token");
+    // Debug: Log full URL
+    console.log("🔍 ResetPassword - Full URL:", window.location.href);
+    console.log("🔍 ResetPassword - Pathname:", window.location.pathname);
+    console.log("🔍 ResetPassword - Search:", window.location.search);
+    console.log("🔍 ResetPassword - Hash:", window.location.hash);
+    console.log("🔍 ResetPassword - SearchParams:", Object.fromEntries(searchParams.entries()));
+
+    // Extract token from URL (try both search and hash)
+    let tokenFromUrl = searchParams.get("token");
     const type = searchParams.get("type") || "user";
-    
+
+    // If not in search, check hash (some email clients move it there)
+    if (!tokenFromUrl && window.location.hash) {
+      const hashParams = new URLSearchParams(window.location.hash.replace('#', ''));
+      tokenFromUrl = hashParams.get("token");
+      console.log("🔍 Checked hash for token:", tokenFromUrl ? "FOUND" : "NOT FOUND");
+    }
+
     if (!tokenFromUrl) {
+      console.error("❌ Token missing from URL!");
       toast.error("Invalid or missing reset token");
       navigate(type === "admin" ? "/admin-forgot-password" : "/forgot-password");
       return;
     }
-    
+
+    console.log("✅ Token found:", tokenFromUrl.substring(0, 10) + "...");
     setUserType(type);
     setToken(tokenFromUrl);
   }, [searchParams, navigate]);
@@ -58,6 +74,10 @@ export default function ResetPasswordPage() {
     try {
       await resetPassword(token, formData.newPassword);
       toast.success("Password reset successful! You can now log in.");
+      // Clear any existing tokens to prevent auto-redirect to dashboard
+      localStorage.removeItem("userAccessToken");
+      localStorage.removeItem("memberAccessToken");
+      document.cookie = "adminAccessToken=; expires=Thu, 01 Jan 1970 00:00:00 UTC; path=/;";
       navigate(userType === "admin" ? "/admin-login" : "/login");
     } catch (error) {
       const message = error.response?.data?.message || "Failed to reset password";

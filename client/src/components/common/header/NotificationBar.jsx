@@ -1,5 +1,5 @@
 import { useEffect, useRef } from "react";
-import { Bell, X, CheckCircle, AlertTriangle } from "lucide-react";
+import { Bell, X, CheckCircle, AlertTriangle, Download, Search, Rocket, Database, RefreshCw } from "lucide-react";
 import useStore from "../../../store/store";
 
 function NotificationBar({
@@ -8,7 +8,13 @@ function NotificationBar({
   inline = false,
 }) {
   const barRef = useRef(null);
-  const { notifications, removeNotification, clearNotifications, resetUnread } = useStore();
+  const { notifications, removeNotification, clearNotifications, resetUnread, notificationPrefs } = useStore();
+
+  // Filter notifications based on user preferences
+  const filteredNotifications = notifications.filter((note) => {
+    if (!note.category) return true; // Always show uncategorized notifications
+    return notificationPrefs.email[note.category] !== false;
+  });
 
   // Clear unread count when notification bar is opened
   useEffect(() => {
@@ -35,7 +41,20 @@ function NotificationBar({
     };
   }, [toggleNotificationBar, inline]);
 
-  const getIcon = (type) => {
+  const getCategoryIcon = (category) => {
+    switch (category) {
+      case "export": return <Download className="w-5 h-5 text-indigo-600" />;
+      case "search": return <Search className="w-5 h-5 text-blue-600" />;
+      case "onboarding": return <Rocket className="w-5 h-5 text-purple-600" />;
+      case "database": return <Database className="w-5 h-5 text-teal-600" />;
+      case "credit": return <RefreshCw className="w-5 h-5 text-amber-600" />;
+      default: return null;
+    }
+  };
+
+  const getIcon = (type, category) => {
+    const catIcon = getCategoryIcon(category);
+    if (catIcon) return catIcon;
     if (type === "success") return <CheckCircle className="w-5 h-5 text-green-600" />;
     if (type === "error") return <AlertTriangle className="w-5 h-5 text-red-600" />;
     return <Bell className="w-5 h-5 text-sky-600" />;
@@ -82,16 +101,16 @@ function NotificationBar({
         </div>
 
         <ul className="flex-1 overflow-y-auto">
-          {notifications.length === 0 ? (
+          {filteredNotifications.length === 0 ? (
             <li className="px-6 py-6 text-sm text-gray-600">No notifications yet.</li>
           ) : (
-            notifications.map((note) => (
+            filteredNotifications.map((note) => (
               <li
                 key={note.id}
                 className="flex items-start px-6 py-4 border-b border-gray-200 hover:bg-gray-50"
               >
                 <div className="flex items-start justify-center w-8 h-8 mr-4 rounded-full bg-blue-50">
-                  {getIcon(note.type)}
+                  {getIcon(note.type, note.category)}
                 </div>
                 <div className="flex-1">
                   <div className="flex justify-between mb-1 text-sm text-gray-800">

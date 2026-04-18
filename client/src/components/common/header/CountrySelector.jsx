@@ -113,7 +113,7 @@ const CountrySelector = ({ value = "bd", onChange }) => {
       <button
         type="button"
         onClick={() => setIsOpen(!isOpen)}
-        className="flex items-center gap-1.5 h-10 px-2.5 border border-gray-300 rounded-sm bg-white hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all"
+        className="flex items-center gap-1.5 h-10 px-2.5 border border-gray-300 bg-white hover:bg-gray-50 focus:outline-none focus:ring-1 focus:ring-blue-500 transition-all"
       >
         <span className={`fi fi-${selectedCountry.code}`} style={{ fontSize: "14px" }} />
         <span className="text-xs text-gray-700 whitespace-nowrap">

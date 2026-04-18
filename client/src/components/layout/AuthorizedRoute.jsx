@@ -1,14 +1,13 @@
-import { useLocation, Navigate, Outlet } from "react-router-dom";
-import useStore from "../../store/store";
+import { Outlet } from "react-router-dom";
 
+/**
+ * AuthorizedRoute - Always allows access to auth pages.
+ * Both user and admin can login simultaneously without conflicts.
+ * Each dashboard checks its own token independently.
+ */
 const AuthorizedRoute = () => {
-  const location = useLocation();
-  const { isLoggedIn, isAdminLoggedIn } = useStore();
-  return (!isLoggedIn || !isAdminLoggedIn) ? (
-    <Outlet />
-  ) : (
-    <Navigate to="/" state={{ from: location }} replace />
-  );
+  // No redirects - just render the auth pages
+  return <Outlet />;
 };
 
 export default AuthorizedRoute;

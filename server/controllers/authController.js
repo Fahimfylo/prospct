@@ -29,6 +29,7 @@ const authController = {
     try {
       const {
         email,
+        alternativeEmail,
         company,
         firstName,
         lastName,
@@ -132,6 +133,7 @@ const authController = {
         // Note: teamRole is NOT stored here - single source of truth is Team.members
         const newUser = new User({
           email: email.toLowerCase(),
+          alternativeEmails: alternativeEmail ? [alternativeEmail.toLowerCase()] : [],
           company,
           firstName,
           lastName,
@@ -232,6 +234,7 @@ const authController = {
       // Create a new user
       const newUser = new User({
         email,
+        alternativeEmails: alternativeEmail ? [alternativeEmail.toLowerCase()] : [],
         company,
         firstName,
         lastName,
@@ -1796,11 +1799,15 @@ const authController = {
 
       // Generate secure reset token
       const { rawToken, hashedToken } = generateResetToken();
+      console.log("🔑 Token generated for:", normalizedEmail);
+      console.log("   Raw token (first 20):", rawToken.substring(0, 20) + "...");
+      console.log("   Hashed token (first 20):", hashedToken.substring(0, 20) + "...");
 
       // Store hashed token and expiration
       user.resetPasswordToken = hashedToken;
       user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
       await user.save();
+      console.log("   Token saved to user document");
 
       // Send reset email to the email that was requested (work or alternative)
       try {
@@ -1808,6 +1815,7 @@ const authController = {
       } catch (emailError) {
         // Still return success to prevent email enumeration, but log the error
         // Token is stored, user can request again later
+        console.error("   Email send failed:", emailError.message);
       }
 
       res.status(200).json({
@@ -1821,6 +1829,10 @@ const authController = {
   resetPassword: async (req, res) => {
     try {
       const { token, newPassword } = req.body;
+
+      console.log("🔐 Reset Password Request Received");
+      console.log("   Token (first 20 chars):", token ? token.substring(0, 20) + "..." : "MISSING");
+      console.log("   Token length:", token ? token.length : 0);
 
       // Validate inputs
       if (!token || !newPassword) {
@@ -1837,12 +1849,14 @@ const authController = {
       // Hash the token to compare with stored token
       const crypto = require("crypto");
       const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
+      console.log("   Hashed token (first 20):", hashedToken.substring(0, 20) + "...");
 
       // Try to find user in User collection first
       let user = await User.findOne({
         resetPasswordToken: hashedToken,
         resetPasswordExpires: { $gt: new Date() }, // Token still valid
       });
+      console.log("   User found with token:", user ? "YES" : "NO");
 
       // If not found in User, try Admin collection
       if (!user) {
@@ -1850,9 +1864,19 @@ const authController = {
           resetPasswordToken: hashedToken,
           resetPasswordExpires: { $gt: new Date() },
         });
+        console.log("   Admin found with token:", user ? "YES" : "NO");
       }
 
       if (!user) {
+        // Check if any user has a reset token (for debugging)
+        const usersWithTokens = await User.find({ 
+          resetPasswordToken: { $exists: true, $ne: null } 
+        }).select("email resetPasswordExpires");
+        console.log("   Users with reset tokens in DB:", usersWithTokens.length);
+        usersWithTokens.forEach(u => {
+          console.log(`      - ${u.email}, expires: ${u.resetPasswordExpires}`);
+        });
+
         return res.status(400).json({
           message: "Invalid or expired reset token",
         });

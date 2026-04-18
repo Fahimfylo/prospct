@@ -82,6 +82,11 @@ const sendPasswordResetEmail = async (to, rawToken, firstName, userType = "user"
   console.log("🌐 CLIENT_URL:", clientUrl);
   console.log("🔗 Full Reset URL:", resetUrl);
 
+  // Warn if using default localhost in production
+  if (!process.env.CLIENT_URL && process.env.NODE_ENV === "production") {
+    console.error("⚠️ WARNING: CLIENT_URL not set! Using localhost - email links will NOT work!");
+  }
+
   const fromAddress =
     (await getSetting("smtpFrom")) ||
     process.env.SMTP_FROM ||
@@ -91,6 +96,13 @@ const sendPasswordResetEmail = async (to, rawToken, firstName, userType = "user"
 
   console.log("\n📤 FROM Address:", fromAddress);
   console.log("📤 FROM (JSON):", JSON.stringify(fromAddress));
+
+  // Verify token is in URL before embedding
+  console.log("\n🔎 URL Verification:");
+  console.log("   Contains 'token=':", resetUrl.includes("token="));
+  console.log("   Contains 'type=':", resetUrl.includes("type="));
+  console.log("   Token value length:", rawToken.length);
+  console.log("   URL length:", resetUrl.length);
 
   const htmlContent = `
     <!DOCTYPE html>
@@ -182,6 +194,15 @@ const sendPasswordResetEmail = async (to, rawToken, firstName, userType = "user"
   console.log("   ├─ To:", mailOptions.to);
   console.log("   ├─ Subject:", mailOptions.subject);
   console.log("   └─ HTML Length:", mailOptions.html.length, "characters");
+
+  // Extract and verify URLs in final HTML
+  const hrefMatches = htmlContent.match(/href="([^"]+)"/g);
+  console.log("\n🔗 URLs found in email HTML:");
+  hrefMatches?.forEach((match, i) => {
+    const fullUrl = match.replace('href="', '').replace('"', '');
+    console.log(`   [${i}] FULL URL: ${fullUrl}`);
+    console.log(`   [${i}] Has token?: ${fullUrl.includes('token=')}`);
+  });
 
   console.log("\n🚀 Attempting to send email via Nodemailer...");
 

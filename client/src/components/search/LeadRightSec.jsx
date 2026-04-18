@@ -27,7 +27,7 @@ const fetchData = async (filters, excludedFilters, viewType) => {
     {
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
+        Authorization: `Bearer ${localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken")}`,
       },
     },
   );

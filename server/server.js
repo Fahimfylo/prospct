@@ -1,7 +1,7 @@
 require("dotenv").config(); // ── MUST be Line 1 — before any module reads process.env ──
 
 const { loadSettingsToCache } = require("./utils/systemSettings");
-const observeUserCredits = require("./services/userObserver");
+// const observeUserCredits = require("./services/userObserver");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
@@ -48,7 +48,7 @@ app.set('trust proxy', 1);
 /* -------------------- DB & System Settings -------------------- */
 connectDB().then(() => {
   console.log("MongoDB connected ✅");
-  observeUserCredits(); // Start observing user credit changes
+  // observeUserCredits(); // Start observing user credit changes
   loadSettingsToCache()
     .then(() => console.log("System settings loaded into cache ✅"))
     .catch((err) => console.error("Failed to load system settings:", err));

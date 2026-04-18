@@ -8,6 +8,7 @@ import { registerUser } from "../../api/mutation";
 import { toast } from "react-toastify";
 import BeatLoader from "react-spinners/BeatLoader";
 import axios from "axios";
+import { parsePhoneNumberFromString, isValidPhoneNumber } from "libphonenumber-js";
 
 import API_CONFIG from "../../utils/apiConstant";
 import { GoogleLogin } from "@react-oauth/google";
@@ -29,6 +30,7 @@ export default function Register() {
 
   const [formData, setFormData] = useState({
     email: "",
+    alternativeEmail: "",
     company: "",
     firstName: "",
     lastName: "",
@@ -51,6 +53,8 @@ export default function Register() {
 
   const [loading, setLoading] = useState(false);
   const [errMsg, setErrMsg] = useState("");
+  const [phoneError, setPhoneError] = useState("");
+  const [passwordErrors, setPasswordErrors] = useState([]);
 
   const [customTexts, setCustomTexts] = useState({
     loginHeroStat: "200,00+",
@@ -101,15 +105,65 @@ export default function Register() {
   const { isPending } = registerMutation;
 
   // ===============================
-  // VALIDATIONS (UNCHANGED)
+  // VALIDATIONS
   // ===============================
   const isWorkEmail = (email) =>
     /^[a-zA-Z0-9._%+-]+@[a-zA-Z0-9.-]+\.[a-zA-Z]{2,}$/.test(email);
 
-  const isPasswordValid = (password) =>
-    /^(?=.*[a-z])(?=.*[A-Z])(?=.*\d)[a-zA-Z\d]{8,}$/.test(password);
+  // Password validation with detailed requirements
+  const passwordRequirements = [
+    { id: 'length', label: 'At least 8 characters', test: (pwd) => pwd.length >= 8 },
+    { id: 'uppercase', label: 'At least one uppercase letter (A-Z)', test: (pwd) => /[A-Z]/.test(pwd) },
+    { id: 'lowercase', label: 'At least one lowercase letter (a-z)', test: (pwd) => /[a-z]/.test(pwd) },
+    { id: 'number', label: 'At least one number (0-9)', test: (pwd) => /\d/.test(pwd) },
+  ];
 
-  const isPhoneValid = (phone) => /^\d{7,15}$/.test(phone);
+  const getPasswordErrors = (password) => {
+    if (!password) return passwordRequirements.map(r => r.id);
+    return passwordRequirements.filter(req => !req.test(password)).map(req => req.id);
+  };
+
+  const isPasswordValid = (password) => getPasswordErrors(password).length === 0;
+
+  // Validate phone using libphonenumber-js based on selected country
+  const isPhoneValid = (phone, countryCode) => {
+    if (!phone || phone.trim() === "") return false;
+    const country = countries.find((c) => c.code === countryCode);
+    const countryPrefix = country ? country.code.toUpperCase() : "BD";
+
+    try {
+      return isValidPhoneNumber(phone, countryPrefix);
+    } catch {
+      return false;
+    }
+  };
+
+  // Format phone to E.164 format
+  const formatPhoneToE164 = (phone, countryCode) => {
+    if (!phone || phone.trim() === "") return null;
+    const country = countries.find((c) => c.code === countryCode);
+    const countryPrefix = country ? country.code.toUpperCase() : "BD";
+
+    try {
+      const phoneNumber = parsePhoneNumberFromString(phone, countryPrefix);
+      if (phoneNumber && phoneNumber.isValid()) {
+        return phoneNumber.format("E.164");
+      }
+      return null;
+    } catch {
+      return null;
+    }
+  };
+
+  // Get validation error message
+  const getPhoneValidationError = (phone, countryCode) => {
+    if (!phone || phone.trim() === "") {
+      return "Phone number is required";
+    }
+    const country = countries.find((c) => c.code === countryCode);
+    const countryName = country ? country.name : "selected country";
+    return `Please enter a valid phone number for ${countryName}`;
+  };
 
   // ===============================
   // STEP SYSTEM (YOUR ORIGINAL STYLE PRESERVED)
@@ -120,15 +174,24 @@ export default function Register() {
     setFormData((prev) => ({ ...prev, [name]: value }));
 
     if (name === "email" && isWorkEmail(value)) {
-      setStep(isInvited ? 3 : 2);
+      setStep(2);
+    } else if (name === "alternativeEmail" && value.trim() !== "") {
+      setStep(isInvited ? 4 : 3);
     } else if (name === "company" && value.trim() !== "") {
-      setStep(3);
-    } else if (name === "firstName" && value.trim() !== "") {
       setStep(4);
+    } else if (name === "firstName" && value.trim() !== "") {
+      setStep(5);
     } else if (name === "lastName" && value.trim() !== "") {
-      setStep(isInvited ? 6 : 5);
-    } else if (name === "phone" && isPhoneValid(value)) {
-      setStep(6);
+      setStep(isInvited ? 7 : 6);
+    } else if (name === "password") {
+      const errors = getPasswordErrors(value);
+      setPasswordErrors(errors);
+    } else if (name === "phone") {
+      const valid = isPhoneValid(value, formData.countryCode);
+      setPhoneError(valid ? "" : getPhoneValidationError(value, formData.countryCode));
+      if (valid) {
+        setStep(7);
+      }
     }
   };
 
@@ -168,7 +231,7 @@ export default function Register() {
           company: res.data.invitedBy?.company || "",
         }));
 
-        setStep(3);
+        setStep(4);
       } catch (err) {
         toast.error("Invalid or expired invite link");
         navigate("/register", { replace: true });
@@ -186,6 +249,25 @@ export default function Register() {
   const handleSignUp = (e) => {
     e.preventDefault();
 
+    // Validate password before submission
+    if (!isPasswordValid(formData.password)) {
+      setPasswordErrors(getPasswordErrors(formData.password));
+      toast.error("Please meet all password requirements");
+      return;
+    }
+
+    // Validate phone before submission
+    if (!isInvited && !isPhoneValid(formData.phone, formData.countryCode)) {
+      setPhoneError(getPhoneValidationError(formData.phone, formData.countryCode));
+      toast.error("Please enter a valid phone number");
+      return;
+    }
+
+    // Format phone to E.164 format
+    const formattedPhone = !isInvited
+      ? formatPhoneToE164(formData.phone, formData.countryCode)
+      : null;
+
     const selectedCountry = countries.find(
       (c) => c.code === formData.countryCode,
     );
@@ -194,13 +276,14 @@ export default function Register() {
 
     registerMutation.mutate({
       ...formData,
+      phone: formattedPhone || formData.phone,
       countryCode: isInvited ? undefined : dialCode,
       relationToken: relationToken || undefined,
     });
   };
 
   // ===============================
-  // VALIDATION GATE (UNCHANGED LOGIC)
+  // VALIDATION GATE
   // ===============================
   const validateForm = () => {
     const basic =
@@ -211,7 +294,9 @@ export default function Register() {
 
     if (isInvited) return basic;
 
-    return basic && formData.company && isPhoneValid(formData.phone);
+    return basic &&
+      formData.company &&
+      isPhoneValid(formData.phone, formData.countryCode);
   };
 
   // ===============================
@@ -253,15 +338,15 @@ export default function Register() {
   // UI
   // ===============================
   return (
-    <div className="lg:flex">
-      <div className="bg-[#f8f8f8] pb-8 h-full lg:w-4/6">
+    <div className="lg:flex min-h-screen">
+      <div className="h-full lg:w-4/6">
         <div className="px-4 py-4 md:px-12">
           <a href="https://prospct.io">
             <img src="/logo/logo-3.png" width={130} alt="logo" />
           </a>
         </div>
 
-        <div className="flex justify-center">
+        <div className="flex justify-center pb-8">
           <div className="w-full px-4 sm:w-auto sm:px-0">
             <h1 className="mt-8 text-4xl font-bold">Create a free account</h1>
 
@@ -281,89 +366,218 @@ export default function Register() {
 
             <form onSubmit={handleSignUp}>
               {/* EMAIL */}
+              <label className="block text-sm text-gray-700 py-1 mt-5">
+                Enter your Email
+              </label>
               <input
                 name="email"
                 value={formData.email}
                 onChange={handleChange}
                 readOnly={isInvited}
-                className="w-full p-2 border mt-4"
-                placeholder="Email"
+                className="w-full p-2 border mt-1"
+                placeholder="Enter your email"
               />
 
+              {/* ALTERNATIVE EMAIL */}
+              {step >= 2 && (
+                <>
+                  <label className="block text-sm text-gray-700 py-1 mt-4">
+                    Alternative Email
+                  </label>
+                  <input
+                    name="alternativeEmail"
+                    value={formData.alternativeEmail}
+                    onChange={handleChange}
+                    className="w-full p-2 border mt-1"
+                    placeholder="Enter alternative email (optional)"
+                  />
+                </>
+              )}
+
               {/* COMPANY */}
-              {!isInvited && step >= 2 && (
-                <input
-                  name="company"
-                  value={formData.company}
-                  onChange={handleChange}
-                  className="w-full p-2 border mt-4"
-                  placeholder="Company"
-                />
+              {!isInvited && step >= 3 && (
+                <>
+                  <label className="block text-sm text-gray-700 py-1 mt-4">
+                    Company
+                  </label>
+                  <input
+                    name="company"
+                    value={formData.company}
+                    onChange={handleChange}
+                    className="w-full p-2 border mt-1"
+                    placeholder="Enter your company name"
+                  />
+                </>
               )}
 
               {/* NAME */}
-              {step >= 3 && (
+              {step >= 4 && (
                 <div className="flex gap-2 mt-4">
-                  <input
-                    name="firstName"
-                    onChange={handleChange}
-                    placeholder="First Name"
-                    className="w-full border p-2"
-                  />
-                  <input
-                    name="lastName"
-                    onChange={handleChange}
-                    placeholder="Last Name"
-                    className="w-full border p-2"
-                  />
+                  <div className="w-full">
+                    <label className="block text-sm text-gray-700 py-1 mt-4">
+                      First Name
+                    </label>
+                    <input
+                      name="firstName"
+                      onChange={handleChange}
+                      placeholder="Enter first name"
+                      className="w-full border p-2 mt-1"
+                    />
+                  </div>
+                  <div className="w-full">
+                    <label className="block text-sm text-gray-700 py-1 mt-4">
+                      Last Name
+                    </label>
+                    <input
+                      name="lastName"
+                      onChange={handleChange}
+                      placeholder="Enter last name"
+                      className="w-full border p-2 mt-1"
+                    />
+                  </div>
                 </div>
               )}
 
               {/* PHONE */}
-              {!isInvited && step >= 5 && (
-                <input
-                  name="phone"
-                  onChange={handleChange}
-                  placeholder="Phone"
-                  className="w-full border p-2 mt-4"
-                />
+              {!isInvited && step >= 6 && (
+                <>
+                  <label className="block text-sm text-gray-700 py-1 mt-4">
+                    Phone Number
+                  </label>
+                  <div className="flex mt-1">
+                    <div className="">
+                      <CountrySelector
+                        value={formData.countryCode}
+                        onChange={(code) => {
+                          setFormData((prev) => ({ ...prev, countryCode: code }));
+                          // Re-validate phone when country changes
+                          if (formData.phone) {
+                            const valid = isPhoneValid(formData.phone, code);
+                            setPhoneError(valid ? "" : getPhoneValidationError(formData.phone, code));
+                          }
+                        }}
+                      />
+                    </div>
+                    <input
+                      name="phone"
+                      value={formData.phone}
+                      onChange={handleChange}
+                      placeholder="Enter phone number"
+                      className={`w-full border px-2 ${phoneError ? "border-red-500" : ""}`}
+                    />
+                  </div>
+                  {phoneError && (
+                    <p className="mt-1 text-xs text-red-500">{phoneError}</p>
+                  )}
+                </>
               )}
 
               {/* PASSWORD */}
-              {step >= 6 && (
-                <input
-                  type="password"
-                  name="password"
-                  onChange={handleChange}
-                  placeholder="Password"
-                  className="w-full border p-2 mt-4"
-                />
+              {step >= 7 && (
+                <>
+                  <label className="block text-sm text-gray-700 py-1 mt-4">
+                    Password
+                  </label>
+                  <input
+                    type="password"
+                    name="password"
+                    value={formData.password}
+                    onChange={handleChange}
+                    placeholder="Create a password"
+                    className={`w-full border p-2 mt-1 ${passwordErrors.length > 0 && formData.password ? 'border-red-300' : formData.password && !passwordErrors.length ? 'border-green-300' : ''}`}
+                  />
+                  {/* Password Requirements Checklist */}
+                  <div className="mt-2 space-y-1">
+                    {passwordRequirements.map((req) => {
+                      const isMet = !passwordErrors.includes(req.id);
+                      return (
+                        <div key={req.id} className="flex items-center gap-2 text-xs">
+                          <span className={`flex-shrink-0 w-4 h-4 rounded-full flex items-center justify-center ${isMet ? 'bg-green-500 text-white' : 'bg-gray-200 text-gray-400'}`}>
+                            {isMet ? '✓' : '•'}
+                          </span>
+                          <span className={isMet ? 'text-green-600' : 'text-gray-500'}>
+                            {req.label}
+                          </span>
+                        </div>
+                      );
+                    })}
+                  </div>
+                </>
               )}
 
               <button
+                type="submit"
                 disabled={!validateForm() || isPending}
-                className="w-full mt-4 p-2 bg-blue-500 text-white"
+                className={`w-full py-2 mt-5 rounded-sm transition duration-300 text-[15px] ${
+                  validateForm() && !isPending
+                    ? "bg-blue-500 text-white hover:bg-blue-600"
+                    : "bg-gray-300 text-white cursor-not-allowed"
+                }`}
               >
                 {isPending ? "Loading..." : "Sign up"}
               </button>
             </form>
+            <div className="py-3 justify-center flex text-sm text-gray-500">
+              <p>Or sign up with your work email</p>
+            </div>
 
-            <GoogleLogin onSuccess={handleGoogleSignIn} />
+            <div className="flex justify-center">
+              <GoogleLogin onSuccess={handleGoogleSignIn} width="400" />
+            </div>
+            <div className=" text-[15px] mt-3">
+              Already have an account?{" "}
+              <Link
+                to="/login"
+                state={{ from }}
+                className="ml-1 text-blue-500 hover:underline"
+              >
+                Sign In
+              </Link>
+            </div>
           </div>
+
         </div>
       </div>
 
-      {/* RIGHT PANEL (UNCHANGED FEATURE) */}
-      <div className="lg:w-2/6 bg-blue-600 text-white p-10">
-        <h2 className="text-3xl font-bold">
-          Prospct is trusted by {customTexts.loginHeroStat}
-        </h2>
-
-        <LoginSwiperSlider slides={customTexts.loginSwiperSlides} />
-
-        <div className="flex gap-2 mt-10">
-          <FaUser />
-          users
+      {/* RIGHT PANEL - Matching Login.jsx Design */}
+      <div className="relative py-10 text-center bg-blue-600 lg:w-2/6">
+        <div className="px-8 text-center">
+          <h2>
+            <span className="text-4xl font-bold text-center lg:mt-24 text-gray-50">
+              Prospct is trusted by
+            </span>
+            <br />
+            <div className="pt-4">
+              <span className="text-center font-bold bg-gradient-to-r from-[#ffd500] to-[#f9f900] bg-clip-text text-transparent text-5xl pt-4">
+                {customTexts.loginHeroStat}
+              </span>
+            </div>
+          </h2>
+        </div>
+        <div className="flex items-center justify-center text-sm">
+          <span className="flex items-center justify-center w-20 p-1 mt-3 text-white bg-blue-700 rounded-sm">
+            <FaUser size="12" />
+            <span className="ml-2">users</span>
+          </span>
+        </div>
+        <div className="mt-8 mb-10 sm:mt-0 xl:mt-8">
+          <LoginSwiperSlider slides={customTexts.loginSwiperSlides} />
+        </div>
+        <div className="absolute bottom-0 flex items-center justify-center w-full">
+          <img
+            width={150}
+            height={70}
+            src="/images/review.svg"
+            loading="lazy"
+            alt="Company logo"
+          />
+          <img
+            width={150}
+            height={70}
+            src="/images/review.svg"
+            loading="lazy"
+            alt="Company logo"
+          />
         </div>
       </div>
     </div>

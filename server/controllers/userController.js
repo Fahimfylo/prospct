@@ -313,9 +313,10 @@ const userController = {
     const userId = req.params.userId;
 
     // Security: IDOR & Privilege Escalation protection
-    if (req.user.role !== "admin" && String(req.user._id) !== String(userId)) {
+    const authUser = req.admin || req.user;
+    if (authUser.role !== "admin" && String(authUser._id) !== String(userId)) {
       logger.error(
-        `IDOR attempt: User ${req.user._id} tried to update profile of ${userId} at ${new Date().toISOString()}`,
+        `IDOR attempt: User ${authUser._id} tried to update profile of ${userId} at ${new Date().toISOString()}`,
       );
       return res
         .status(403)
@@ -398,7 +399,8 @@ const userController = {
   // Upload profile picture and update the user's profilePicture field
   uploadProfilePicture: async (req, res) => {
     try {
-      const userId = req.user._id;
+      const authUser = req.admin || req.user;
+      const userId = req.params.userId || authUser._id;
       const file = req.file;
 
       if (!file) {
@@ -428,7 +430,7 @@ const userController = {
         .json({ success: true, message: "Profile picture updated", user });
     } catch (error) {
       logger.error(
-        `Error uploading profile picture for ${req.user._id}: ${error.message} at ${new Date().toISOString()}`,
+        `Error uploading profile picture for ${authUser._id}: ${error.message} at ${new Date().toISOString()}`,
       );
       res
         .status(500)

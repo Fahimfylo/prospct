@@ -1,9 +1,14 @@
 const contacts_v5 = require("../models/Contacts");
 const FilterMetadata = require("../models/FilterMetadata");
 const SharedSearch = require("../models/SharedSearch");
+const SavedItem = require("../models/SavedItem");
+const SavedContacts = require("../models/SavedContacts");
+const redisClient = require("../redisClient");
+const esClient = require("../config/elasticsearch");
 
 const { executeSearch } = require("../services/searchService");
 const { exportContactsToCsv } = require("../services/exportService");
+const { generateCacheKey } = require("../utils/searchQueryBuilder");
 
 const searchController = {
   // --- Main search ---
@@ -12,9 +17,11 @@ const searchController = {
       // Multi-tenant: use workspace owner for saved items and cache scoping
       const userId = req.workspaceOwner;
       const { filters = {}, excludedFilters = {} } = req.body;
-      const { userId } = req.user;
       const debugMode = req.query?.debug === "1";
       const forceRefresh = req.query?.refresh === "1" || req.query?.noCache === "1";
+      const page = filters?.currentPage || 1;
+      const limit = filters?.limit || 25;
+      const cacheKey = generateCacheKey(userId, filters, excludedFilters);
       if (!debugMode && !forceRefresh) {
         const cached = await redisClient.get(cacheKey).catch(() => null);
         if (cached) {
