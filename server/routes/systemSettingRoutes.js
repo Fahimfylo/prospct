@@ -6,6 +6,7 @@ const {
   getLayoutOrder,
   getPublicSettings,
   uploadSlideImage,
+  testSettings,
 } = require("../controllers/systemSettingController");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const { imageUpload } = require("../config/multerConfig");
@@ -25,5 +26,6 @@ router.post(
 // admin-protected settings endpoints
 router.get("/", adminMiddleware, getSettings);
 router.put("/", adminMiddleware, updateSettings);
+router.post("/test", adminMiddleware, testSettings);
 
 module.exports = router;

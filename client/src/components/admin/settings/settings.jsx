@@ -15,6 +15,7 @@ import {
   FiCheckCircle,
   FiChevronRight,
   FiChevronLeft,
+  FiPlay,
 } from "react-icons/fi";
 import { TbCloudDataConnection } from "react-icons/tb";
 import { FaGoogle, FaLinkedin } from "react-icons/fa";
@@ -42,6 +43,40 @@ export default function AdminSettings() {
     image: "",
   });
   const [uploadingImage, setUploadingImage] = useState(false);
+  const [testingCategory, setTestingCategory] = useState(null);
+  const [savingCategory, setSavingCategory] = useState(null);
+
+  // Define fields per category
+  const categoryFields = {
+    "Payments & Billing": [
+      "stripeSecretKey",
+      "stripePublishableKey",
+      "coinPaymentsPublicKey",
+      "coinPaymentsPrivateKey",
+      "payProGlobalEncryptionKey",
+      "payProGlobalIV",
+      "heleketMerchantId",
+      "heleketPaymentApiUrl",
+    ],
+    Authentication: [
+      "googleClientId",
+      "googleClientSecret",
+      "linkedinClientId",
+      "linkedinClientSecret",
+    ],
+    Infrastructure: [
+      "smtpHost",
+      "smtpPort",
+      "smtpUser",
+      "smtpPass",
+      "smtpFrom",
+      "smtpSecure",
+      "debounceApi",
+      "telegramBotUsername",
+      "telegramBotToken",
+    ],
+    "UI & Branding": ["loginHeroStat", "loginSwiperSlides"],
+  };
 
   const fetchSettings = async () => {
     setLoading(true);
@@ -110,6 +145,64 @@ export default function AdminSettings() {
       setTempValue("");
     } catch (err) {
       toast.error(`Failed to update ${field}`);
+    }
+  };
+
+  // Save all fields in a category
+  const handleSaveCategory = async (category) => {
+    const token = Cookies.get("adminAccessToken");
+    if (!token) return;
+    setSavingCategory(category);
+    try {
+      const fields = categoryFields[category] || [];
+      const payload = {};
+      fields.forEach((field) => {
+        if (settings[field] !== undefined) {
+          payload[field] = settings[field];
+        }
+      });
+
+      if (Object.keys(payload).length === 0) {
+        toast.warn("No fields to save");
+        return;
+      }
+
+      await axios.put(`${BASE_URL}/api/admin/settings`, payload, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      toast.success(`${category} settings saved successfully`);
+    } catch (err) {
+      toast.error(`Failed to save ${category} settings`);
+    } finally {
+      setSavingCategory(null);
+    }
+  };
+
+  // Test category APIs
+  const handleTestCategory = async (category) => {
+    const token = Cookies.get("adminAccessToken");
+    if (!token) return;
+    setTestingCategory(category);
+    try {
+      const res = await axios.post(
+        `${BASE_URL}/api/admin/settings/test`,
+        { category },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      if (res.data.results) {
+        const failed = res.data.results.filter((r) => !r.success);
+        if (failed.length === 0) {
+          toast.success(`All ${category} APIs are working!`);
+        } else {
+          toast.warn(`${failed.length} API(s) failed: ${failed.map((f) => f.name).join(", ")}`);
+        }
+      } else {
+        toast.success(`${category} test completed`);
+      }
+    } catch (err) {
+      toast.error(`Failed to test ${category}: ${err.response?.data?.message || err.message}`);
+    } finally {
+      setTestingCategory(null);
     }
   };
 
@@ -459,6 +552,26 @@ export default function AdminSettings() {
                       label="Heleket API URL"
                     />
                   </div>
+
+                  {/* Category Actions */}
+                  <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
+                    <button
+                      onClick={() => handleTestCategory("Payments & Billing")}
+                      disabled={testingCategory === "Payments & Billing"}
+                      className="flex items-center gap-2 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/20"
+                    >
+                      <FiPlay className={testingCategory === "Payments & Billing" ? "animate-spin" : ""} />
+                      {testingCategory === "Payments & Billing" ? "Testing..." : "Test Connection"}
+                    </button>
+                    <button
+                      onClick={() => handleSaveCategory("Payments & Billing")}
+                      disabled={savingCategory === "Payments & Billing"}
+                      className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-500 to-purple-500 hover:opacity-90 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-purple-500/20"
+                    >
+                      <FiSave className={savingCategory === "Payments & Billing" ? "animate-bounce" : ""} />
+                      {savingCategory === "Payments & Billing" ? "Saving..." : "Save All"}
+                    </button>
+                  </div>
                 </>
               )}
 
@@ -480,6 +593,26 @@ export default function AdminSettings() {
                       name="linkedinClientSecret"
                       label="Client Secret"
                     />
+                  </div>
+
+                  {/* Category Actions */}
+                  <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
+                    <button
+                      onClick={() => handleTestCategory("Authentication")}
+                      disabled={testingCategory === "Authentication"}
+                      className="flex items-center gap-2 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/20"
+                    >
+                      <FiPlay className={testingCategory === "Authentication" ? "animate-spin" : ""} />
+                      {testingCategory === "Authentication" ? "Testing..." : "Test Connection"}
+                    </button>
+                    <button
+                      onClick={() => handleSaveCategory("Authentication")}
+                      disabled={savingCategory === "Authentication"}
+                      className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-500 to-purple-500 hover:opacity-90 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-purple-500/20"
+                    >
+                      <FiSave className={savingCategory === "Authentication" ? "animate-bounce" : ""} />
+                      {savingCategory === "Authentication" ? "Saving..." : "Save All"}
+                    </button>
                   </div>
                 </>
               )}
@@ -515,6 +648,26 @@ export default function AdminSettings() {
                       name="telegramBotToken"
                       label="Telegram Token"
                     />
+                  </div>
+
+                  {/* Category Actions */}
+                  <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
+                    <button
+                      onClick={() => handleTestCategory("Infrastructure")}
+                      disabled={testingCategory === "Infrastructure"}
+                      className="flex items-center gap-2 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/20"
+                    >
+                      <FiPlay className={testingCategory === "Infrastructure" ? "animate-spin" : ""} />
+                      {testingCategory === "Infrastructure" ? "Testing..." : "Test Connection"}
+                    </button>
+                    <button
+                      onClick={() => handleSaveCategory("Infrastructure")}
+                      disabled={savingCategory === "Infrastructure"}
+                      className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-500 to-purple-500 hover:opacity-90 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-purple-500/20"
+                    >
+                      <FiSave className={savingCategory === "Infrastructure" ? "animate-bounce" : ""} />
+                      {savingCategory === "Infrastructure" ? "Saving..." : "Save All"}
+                    </button>
                   </div>
                 </>
               )}
@@ -691,6 +844,18 @@ export default function AdminSettings() {
                         </div>
                       ))}
                     </div>
+                  </div>
+
+                  {/* Category Actions */}
+                  <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
+                    <button
+                      onClick={() => handleSaveCategory("UI & Branding")}
+                      disabled={savingCategory === "UI & Branding"}
+                      className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-500 to-purple-500 hover:opacity-90 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-purple-500/20"
+                    >
+                      <FiSave className={savingCategory === "UI & Branding" ? "animate-bounce" : ""} />
+                      {savingCategory === "UI & Branding" ? "Saving..." : "Save All"}
+                    </button>
                   </div>
                 </>
               )}

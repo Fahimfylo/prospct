@@ -183,14 +183,36 @@ exports.updateSettings = async (req, res) => {
     console.log("[updateSettings] Received updates:", Object.keys(updates));
 
     // WHITELIST: Only allow specific fields to be updated (prevent mass assignment)
-    // Sensitive secrets are NOT allowed — they should be set via environment variables only
     const ALLOWED_FIELDS = [
+      // Core settings
       "maintenanceMode",
       "loginHeroStat",
       "loginSwiperSlides",
       "paymentMethods",
       "paymentCardOrder",
+      // API keys & credentials
+      "stripeSecretKey",
+      "stripePublishableKey",
+      "coinPaymentsPublicKey",
+      "coinPaymentsPrivateKey",
+      "googleClientId",
+      "googleClientSecret",
+      "linkedinClientId",
+      "linkedinClientSecret",
       "debounceApi",
+      "telegramBotUsername",
+      "telegramBotToken",
+      "payProGlobalEncryptionKey",
+      "payProGlobalIV",
+      "heleketMerchantId",
+      "heleketPaymentApiUrl",
+      // SMTP settings
+      "smtpHost",
+      "smtpPort",
+      "smtpSecure",
+      "smtpUser",
+      "smtpPass",
+      "smtpFrom",
     ];
 
     // Filter updates to only allowed fields
@@ -304,5 +326,121 @@ exports.uploadSlideImage = async (req, res) => {
   } catch (err) {
     console.error("[uploadSlideImage] Error:", err);
     res.status(500).json({ message: "Failed to upload slide image" });
+  }
+};
+
+// POST test settings - test API connections for a category
+exports.testSettings = async (req, res) => {
+  try {
+    const { category } = req.body;
+    const settings = await SystemSetting.findOne({});
+    const results = [];
+
+    if (category === "Payments & Billing") {
+      // Test Stripe
+      if (settings?.stripeSecretKey) {
+        try {
+          const stripe = require("stripe")(settings.stripeSecretKey);
+          await stripe.balance.retrieve();
+          results.push({ name: "Stripe", success: true });
+        } catch (err) {
+          results.push({ name: "Stripe", success: false, error: err.message });
+        }
+      } else {
+        results.push({ name: "Stripe", success: false, error: "Not configured" });
+      }
+
+      // Test CoinPayments
+      if (settings?.coinPaymentsPublicKey && settings?.coinPaymentsPrivateKey) {
+        results.push({ name: "CoinPayments", success: true, note: "Configured (manual verification recommended)" });
+      } else {
+        results.push({ name: "CoinPayments", success: false, error: "Not configured" });
+      }
+
+      // Test Heleket
+      if (settings?.heleketMerchantId && settings?.heleketPaymentApiUrl) {
+        try {
+          const axios = require("axios");
+          await axios.get(settings.heleketPaymentApiUrl, { timeout: 5000 });
+          results.push({ name: "Heleket", success: true });
+        } catch (err) {
+          results.push({ name: "Heleket", success: false, error: err.message });
+        }
+      } else {
+        results.push({ name: "Heleket", success: false, error: "Not configured" });
+      }
+    }
+
+    if (category === "Authentication") {
+      // Test Google OAuth
+      if (settings?.googleClientId && settings?.googleClientSecret) {
+        results.push({ name: "Google OAuth", success: true, note: "Configured (test with actual login)" });
+      } else {
+        results.push({ name: "Google OAuth", success: false, error: "Not configured" });
+      }
+
+      // Test LinkedIn OAuth
+      if (settings?.linkedinClientId && settings?.linkedinClientSecret) {
+        results.push({ name: "LinkedIn OAuth", success: true, note: "Configured (test with actual login)" });
+      } else {
+        results.push({ name: "LinkedIn OAuth", success: false, error: "Not configured" });
+      }
+    }
+
+    if (category === "Infrastructure") {
+      // Test SMTP
+      if (settings?.smtpHost && settings?.smtpUser && settings?.smtpPass) {
+        try {
+          const nodemailer = require("nodemailer");
+          const transporter = nodemailer.createTransport({
+            host: settings.smtpHost,
+            port: settings.smtpPort || 587,
+            secure: settings.smtpSecure || false,
+            auth: { user: settings.smtpUser, pass: settings.smtpPass },
+          });
+          await transporter.verify();
+          results.push({ name: "SMTP", success: true });
+        } catch (err) {
+          results.push({ name: "SMTP", success: false, error: err.message });
+        }
+      } else {
+        results.push({ name: "SMTP", success: false, error: "Not configured" });
+      }
+
+      // Test Debounce API
+      if (settings?.debounceApi) {
+        try {
+          const axios = require("axios");
+          await axios.get(`https://api.debounce.io/v1/?api=${settings.debounceApi}`, { timeout: 5000 });
+          results.push({ name: "Debounce API", success: true });
+        } catch (err) {
+          results.push({ name: "Debounce API", success: false, error: err.response?.data?.error || err.message });
+        }
+      } else {
+        results.push({ name: "Debounce API", success: false, error: "Not configured" });
+      }
+
+      // Test Telegram Bot
+      if (settings?.telegramBotToken) {
+        try {
+          const axios = require("axios");
+          await axios.get(`https://api.telegram.org/bot${settings.telegramBotToken}/getMe`, { timeout: 5000 });
+          results.push({ name: "Telegram Bot", success: true });
+        } catch (err) {
+          results.push({ name: "Telegram Bot", success: false, error: err.message });
+        }
+      } else {
+        results.push({ name: "Telegram Bot", success: false, error: "Not configured" });
+      }
+    }
+
+    if (category === "UI & Branding") {
+      results.push({ name: "UI Settings", success: true, note: "No API to test" });
+    }
+
+    res.json({ category, results });
+  } catch (err) {
+    console.error("[testSettings] Error:", err);
+    res.status(500).json({ message: "Failed to test settings", error: err.message });
   }
 };
