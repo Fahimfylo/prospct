@@ -363,6 +363,14 @@ const planControllers = {
         plan: newPlan,
       });
     } catch (error) {
+      // Check for duplicate key error
+      if (error.code === 11000 || error.message.includes('duplicate key')) {
+        const planName = req.body.name || 'This plan';
+        return res.status(400).json({
+          success: false,
+          message: `${planName} plan already exists`,
+        });
+      }
       res.status(500).json({
         success: false,
         message: "Error adding plan",

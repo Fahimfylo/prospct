@@ -13,6 +13,7 @@ export default function EmptyState({
   secondaryActionLabel = null,
   secondaryActionCallback = null,
   size = "md", // sm, md, lg
+  iconColor = "text-sky-600",
 }) {
   const sizeClasses = {
     sm: "py-16",
@@ -35,15 +36,15 @@ export default function EmptyState({
     >
       <div className="w-full max-w-lg text-center px-6">
         {/* Icon Container */}
-        <div className="mx-auto mb-6 flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-100 to-sky-50 shadow-inner">
-          <Icon size={iconSizeMap[size]} className="text-sky-600 opacity-90" />
+        <div className="mx-auto mb-6 flex items-center justify-center w-16 h-16 rounded-2xl bg-gradient-to-br from-sky-100 to-sky-50 dark:from-sky-900/30 dark:to-gray-800/50 shadow-inner">
+          <Icon size={iconSizeMap[size]} className={`${iconColor} dark:${iconColor.replace('text-', 'dark:text-')} opacity-90`} />
         </div>
 
         {/* Title */}
-        <h2 className="text-2xl font-semibold text-gray-900 mb-2">{title}</h2>
+        <h2 className="text-2xl font-semibold text-gray-900 dark:text-gray-100 mb-2">{title}</h2>
 
         {/* Subtitle */}
-        <p className="text-gray-500 text-sm leading-relaxed mb-8">{subtitle}</p>
+        <p className="text-gray-500 dark:text-gray-400 text-sm leading-relaxed mb-8">{subtitle}</p>
 
         {/* Actions */}
         {(actionLabel || secondaryActionLabel) && (
@@ -54,7 +55,7 @@ export default function EmptyState({
               (actionPath ? (
                 <Link
                   to={actionPath}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-600 text-white text-sm font-medium rounded-xl hover:bg-sky-700 transition-all shadow-lg shadow-sky-200 hover:shadow-sky-300"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-600 text-white text-sm font-medium rounded-xl hover:bg-sky-700 transition-all shadow-lg shadow-sky-200 dark:shadow-none hover:shadow-sky-300 dark:hover:shadow-none"
                 >
                   <RiAddLine size={18} />
                   {actionLabel}
@@ -62,7 +63,7 @@ export default function EmptyState({
               ) : (
                 <button
                   onClick={actionCallback}
-                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-600 text-white text-sm font-medium rounded-xl hover:bg-sky-700 transition-all shadow-lg shadow-sky-200 hover:shadow-sky-300"
+                  className="inline-flex items-center gap-2 px-5 py-2.5 bg-sky-600 text-white text-sm font-medium rounded-xl hover:bg-sky-700 transition-all shadow-lg shadow-sky-200 dark:shadow-none hover:shadow-sky-300 dark:hover:shadow-none"
                 >
                   <RiAddLine size={18} />
                   {actionLabel}
@@ -73,7 +74,7 @@ export default function EmptyState({
             {secondaryActionLabel && (
               <button
                 onClick={secondaryActionCallback}
-                className="px-5 py-2.5 text-sm font-medium text-gray-600 hover:text-gray-900 transition"
+                className="px-5 py-2.5 text-sm font-medium text-gray-600 dark:text-gray-400 hover:text-gray-900 dark:hover:text-gray-200 transition"
               >
                 {secondaryActionLabel}
               </button>

@@ -31,9 +31,22 @@
       if (orderRef?.id) window.location.replace("/dashboard");
     };
   </script>
+
+  <!-- Theme initialization (must run before React to prevent flash) -->
+  <script>
+    (function() {
+      var savedTheme = localStorage.getItem('theme');
+      var prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+      var isDark = savedTheme === 'dark' || (!savedTheme && prefersDark);
+      
+      if (isDark) {
+        document.documentElement.classList.add('dark');
+      }
+    })();
+  </script>
 </head>
 
-<body>
+<body class="transition-colors duration-0">
   <div id="root"></div>
   <script type="module" src="/src/main.jsx"></script>
 </body>

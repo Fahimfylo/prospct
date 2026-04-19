@@ -16,7 +16,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 const InputWrapper = ({ label, children }) => (
   <div className="flex flex-col gap-1.5">
-    <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+    <label className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
       {label}
     </label>
     {children}
@@ -125,12 +125,12 @@ export default function UpdateSubscription() {
   if (loading) {
     return (
       <AdminComponent>
-        <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-40">
+        <div className="fixed inset-0 flex items-center justify-center bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm z-40">
           <div className="text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
-              <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+              <div className="w-12 h-12 border-4 border-sky-200 dark:border-sky-800 border-t-sky-600 rounded-full animate-spin"></div>
             </div>
-            <p className="text-gray-600 font-medium">Loading subscription data...</p>
+            <p className="text-gray-600 dark:text-gray-300 font-medium">Loading subscription data...</p>
           </div>
         </div>
       </AdminComponent>
@@ -144,15 +144,15 @@ export default function UpdateSubscription() {
           <div>
             <button
               onClick={() => navigate(-1)}
-              className="flex items-center gap-1 text-sm text-sky-600 font-medium hover:underline mb-2"
+              className="flex items-center gap-1 text-sm text-sky-600 dark:text-sky-400 font-medium hover:underline mb-2"
             >
               <RiArrowLeftLine /> Back to Subscriptions
             </button>
-            <h1 className="text-2xl font-bold text-gray-800 tracking-tight flex items-center gap-2">
-              <RiShieldCheckLine className="text-sky-500" /> Update Subscription
+            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-tight flex items-center gap-2">
+              <RiShieldCheckLine className="text-sky-500 dark:text-sky-400" /> Update Subscription
             </h1>
             {subscriptionUser && (
-              <p className="text-sm text-gray-500 mt-2">
+              <p className="text-sm text-gray-500 dark:text-gray-400 mt-2">
                 {subscriptionUser.firstName} {subscriptionUser.lastName} ({subscriptionUser.email})
               </p>
             )}
@@ -161,10 +161,10 @@ export default function UpdateSubscription() {
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Plan Selection */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiSettings4Line className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">Plan Selection</h2>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiSettings4Line className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Plan Selection</h2>
             </div>
             
             <InputWrapper label="Select Plan">
@@ -173,7 +173,7 @@ export default function UpdateSubscription() {
                 required
                 value={formData.planId}
                 onChange={handleChange}
-                className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all bg-white cursor-pointer"
+                className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all cursor-pointer"
               >
                 <option value="">Choose a plan...</option>
                 {plans.map((plan) => (
@@ -186,10 +186,10 @@ export default function UpdateSubscription() {
           </div>
 
           {/* Date Configuration */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiCalendarLine className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">Date Configuration</h2>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiCalendarLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Date Configuration</h2>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -200,7 +200,7 @@ export default function UpdateSubscription() {
                   required
                   value={formData.startDate}
                   onChange={handleChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
               <InputWrapper label="End Date">
@@ -210,17 +210,17 @@ export default function UpdateSubscription() {
                   required
                   value={formData.endDate}
                   onChange={handleChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
             </div>
           </div>
 
           {/* Settings & Status */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiSettings4Line className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">Settings & Status</h2>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiSettings4Line className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Settings & Status</h2>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -229,7 +229,7 @@ export default function UpdateSubscription() {
                   name="billingCycle"
                   value={formData.billingCycle}
                   onChange={handleChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none cursor-pointer bg-white"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none cursor-pointer"
                 >
                   <option value="monthly">Monthly</option>
                   <option value="yearly">Yearly</option>
@@ -244,8 +244,8 @@ export default function UpdateSubscription() {
                   }
                   className={`py-2 px-4 rounded-lg font-medium border transition-all w-full text-left ${
                     formData.status === "inactive"
-                      ? "bg-red-50 border-red-200 text-red-600 hover:bg-red-100"
-                      : "bg-green-50 border-green-200 text-green-600 hover:bg-green-100"
+                      ? "bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50"
+                      : "bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50"
                   }`}
                 >
                   {formData.status === "active" ? "🟢 Active" : "🔴 Inactive"}
@@ -259,14 +259,14 @@ export default function UpdateSubscription() {
               type="button"
               onClick={() => navigate(-1)}
               disabled={submitting}
-              className="px-6 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50"
+              className="px-6 py-2.5 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md shadow-sky-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {submitting ? (
                 <>

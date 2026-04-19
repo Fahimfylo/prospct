@@ -18,7 +18,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 const InputWrapper = ({ label, children }) => (
   <div className="flex flex-col gap-1.5">
-    <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+    <label className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
       {label}
     </label>
     {children}
@@ -182,12 +182,12 @@ export default function UpdatePlan() {
   if (loading)
     return (
       <AdminComponent>
-        <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm">
+        <div className="fixed inset-0 flex items-center justify-center bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm">
           <div className="text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
-              <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+              <div className="w-12 h-12 border-4 border-sky-200 dark:border-sky-800 border-t-sky-600 rounded-full animate-spin"></div>
             </div>
-            <p className="text-gray-600 font-medium">Loading plan data...</p>
+            <p className="text-gray-600 dark:text-gray-300 font-medium">Loading plan data...</p>
           </div>
         </div>
       </AdminComponent>
@@ -200,22 +200,22 @@ export default function UpdatePlan() {
           <div>
             <button
               onClick={() => navigate(-1)}
-              className="flex items-center gap-1 text-sm text-sky-600 font-medium hover:underline mb-2"
+              className="flex items-center gap-1 text-sm text-sky-600 dark:text-sky-400 font-medium hover:underline mb-2"
             >
               <RiArrowLeftLine /> Back to Plans
             </button>
-            <h1 className="text-2xl font-bold text-gray-800 tracking-tight flex items-center gap-2">
-              <RiPriceTag3Line className="text-sky-500" /> Update Plan Details
+            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-tight flex items-center gap-2">
+              <RiPriceTag3Line className="text-sky-500 dark:text-sky-400" /> Update Plan Details
             </h1>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Basic Details */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiInformationLine className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">Basic Details</h2>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiInformationLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Basic Details</h2>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -227,7 +227,7 @@ export default function UpdatePlan() {
                     required
                     value={formData.name}
                     onChange={handleChange}
-                    className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                    className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                   />
                 </InputWrapper>
               </div>
@@ -239,7 +239,7 @@ export default function UpdatePlan() {
                     rows="2"
                     value={formData.description}
                     onChange={handleChange}
-                    className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                    className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                   />
                 </InputWrapper>
               </div>
@@ -247,10 +247,10 @@ export default function UpdatePlan() {
           </div>
 
           {/* Pricing Strategy */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiMoneyDollarCircleLine className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">Pricing Strategy</h2>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiMoneyDollarCircleLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Pricing Strategy</h2>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
@@ -261,7 +261,7 @@ export default function UpdatePlan() {
                     name="pricing.monthly.price"
                     value={formData.pricing.monthly.price}
                     onChange={handleChange}
-                    className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                    className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                   />
                 </InputWrapper>
                 <InputWrapper label="Monthly Discount (%)">
@@ -270,7 +270,7 @@ export default function UpdatePlan() {
                     name="pricing.monthly.discount"
                     value={formData.pricing.monthly.discount}
                     onChange={handleChange}
-                    className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                    className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                   />
                 </InputWrapper>
               </div>
@@ -281,7 +281,7 @@ export default function UpdatePlan() {
                     name="pricing.yearly.price"
                     value={formData.pricing.yearly.price}
                     onChange={handleChange}
-                    className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                    className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                   />
                 </InputWrapper>
                 <InputWrapper label="Yearly Discount (%)">
@@ -290,7 +290,7 @@ export default function UpdatePlan() {
                     name="pricing.yearly.discount"
                     value={formData.pricing.yearly.discount}
                     onChange={handleChange}
-                    className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                    className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                   />
                 </InputWrapper>
               </div>
@@ -298,10 +298,10 @@ export default function UpdatePlan() {
           </div>
 
           {/* Resource Limits */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiStackLine className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">Resource Limits</h2>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiStackLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Resource Limits</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-5">
@@ -311,7 +311,7 @@ export default function UpdatePlan() {
                   name="features.emailCredits.max"
                   value={formData.features.emailCredits?.max || 0}
                   onChange={handleChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
               <InputWrapper label="Phone Credits">
@@ -320,7 +320,7 @@ export default function UpdatePlan() {
                   name="features.phoneCredits.max"
                   value={formData.features.phoneCredits?.max || 0}
                   onChange={handleChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
               <InputWrapper label="Verification Limits">
@@ -329,7 +329,7 @@ export default function UpdatePlan() {
                   name="features.verificationCredits.max"
                   value={formData.features.verificationCredits?.max || 0}
                   onChange={handleChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
               <InputWrapper label="Export Limits">
@@ -338,18 +338,18 @@ export default function UpdatePlan() {
                   name="features.exportCredits.max"
                   value={formData.features.exportCredits?.max || 0}
                   onChange={handleChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
             </div>
             
-            <div className="mt-8 border-t border-gray-50 pt-6">
+            <div className="mt-8 border-t border-gray-50 dark:border-gray-700 pt-6">
               <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-semibold text-gray-700">Custom Features</h3>
+                <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Custom Features</h3>
                 <button
                   type="button"
                   onClick={addCustomFeature}
-                  className="text-xs font-bold text-sky-600 bg-sky-50 hover:bg-sky-100 px-3 py-1.5 rounded-md transition-colors"
+                  className="text-xs font-bold text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-900/30 hover:bg-sky-100 dark:hover:bg-sky-900/50 px-3 py-1.5 rounded-md transition-colors"
                 >
                   + Add Feature
                 </button>
@@ -362,29 +362,29 @@ export default function UpdatePlan() {
                       value={feature}
                       onChange={(e) => handleCustomFeatureChange(index, e.target.value)}
                       placeholder={`Feature requirement ${index + 1}`}
-                      className="flex-1 px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all text-sm"
+                      className="flex-1 px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all text-sm"
                     />
                     <button
                       type="button"
                       onClick={() => removeCustomFeature(index)}
-                      className="text-sm text-red-500 hover:text-red-700 font-medium px-2 py-2"
+                      className="text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 font-medium px-2 py-2"
                     >
                       Remove
                     </button>
                   </div>
                 ))}
                 {(!formData.features.customFeatures || formData.features.customFeatures.length === 0) && (
-                  <p className="text-xs text-gray-400 italic">No custom features added.</p>
+                  <p className="text-xs text-gray-400 dark:text-gray-500 italic">No custom features added.</p>
                 )}
               </div>
             </div>
           </div>
 
           {/* Configuration & Toggles */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiSettings4Line className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">Configuration & Scope</h2>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiSettings4Line className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Configuration & Scope</h2>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
@@ -393,7 +393,7 @@ export default function UpdatePlan() {
                   name="duration"
                   value={formData.duration}
                   onChange={handleChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none cursor-pointer"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none cursor-pointer"
                 >
                   <option value="monthly">Monthly</option>
                   <option value="yearly">Yearly</option>
@@ -408,8 +408,8 @@ export default function UpdatePlan() {
                   }
                   className={`py-2 px-4 rounded-lg font-medium border transition-all ${
                     formData.status === "inactive"
-                      ? "bg-red-50 border-red-200 text-red-600 hover:bg-red-100"
-                      : "bg-green-50 border-green-200 text-green-600 hover:bg-green-100"
+                      ? "bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50"
+                      : "bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50"
                   }`}
                 >
                   {formData.status === "active" ? "Active" : "Inactive"}
@@ -417,16 +417,16 @@ export default function UpdatePlan() {
               </InputWrapper>
             </div>
 
-            <div className="bg-gray-50/50 p-6 flex flex-wrap gap-8 rounded-xl border border-gray-100">
+            <div className="bg-gray-50/50 dark:bg-gray-900/50 p-6 flex flex-wrap gap-8 rounded-xl border border-gray-100 dark:border-gray-700">
               <label className="flex items-center space-x-3 cursor-pointer group">
                 <input
                   type="checkbox"
                   name="features.apiAccess"
                   checked={formData.features.apiAccess || false}
                   onChange={handleChange}
-                  className="w-4 h-4 text-sky-600 rounded border-gray-300 focus:ring-sky-500"
+                  className="w-4 h-4 text-sky-600 rounded border-gray-300 dark:border-gray-600 focus:ring-sky-500"
                 />
-                <span className="text-sm font-medium text-gray-700 group-hover:text-sky-600 transition-colors">
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
                   Enable API Access
                 </span>
               </label>
@@ -437,9 +437,9 @@ export default function UpdatePlan() {
                   name="features.prioritySupport"
                   checked={formData.features.prioritySupport || false}
                   onChange={handleChange}
-                  className="w-4 h-4 text-sky-600 rounded border-gray-300 focus:ring-sky-500"
+                  className="w-4 h-4 text-sky-600 rounded border-gray-300 dark:border-gray-600 focus:ring-sky-500"
                 />
-                <span className="text-sm font-medium text-gray-700 group-hover:text-sky-600 transition-colors">
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
                   Priority Support
                 </span>
               </label>
@@ -450,9 +450,9 @@ export default function UpdatePlan() {
                   name="recommended"
                   checked={formData.recommended || false}
                   onChange={handleChange}
-                  className="w-4 h-4 text-sky-600 rounded border-gray-300 focus:ring-sky-500"
+                  className="w-4 h-4 text-sky-600 rounded border-gray-300 dark:border-gray-600 focus:ring-sky-500"
                 />
-                <span className="text-sm font-medium text-gray-700 group-hover:text-sky-600 transition-colors">
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
                   Mark as Recommended Tag
                 </span>
               </label>
@@ -464,14 +464,14 @@ export default function UpdatePlan() {
               type="button"
               onClick={() => navigate(-1)}
               disabled={submitting}
-              className="px-6 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50"
+              className="px-6 py-2.5 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors disabled:opacity-50"
             >
               Discard Changes
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md shadow-sky-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {submitting ? (
                 <>

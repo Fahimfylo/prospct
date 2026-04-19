@@ -64,3 +64,49 @@ export const getSubscriptionData = async () => {
     throw new Error("Error fetching subscription data: " + error.message);
   }
 };
+
+// API call to fetch plan data
+export const getPlanData = async () => {
+  const token = getAuthToken();
+  if (!token) {
+    throw new Error("No token found, please log in.");
+  }
+
+  try {
+    const response = await axios.get(
+      `${BASE_URL}/api/plans/`,
+      {
+        headers: { Authorization: `Bearer ${token}` },
+      },
+    );
+    
+    // Transform plan data to match expected format
+    const plans = response.data.plans || [];
+    const planStats = {
+      free: 0,
+      basic: 0,
+      professional: 0,
+      premium: 0,
+      custom: 0,
+    };
+    
+    plans.forEach(plan => {
+      const planName = (plan.name || "").toLowerCase();
+      if (planName === 'free') {
+        planStats.free += 1;
+      } else if (planName === 'basic') {
+        planStats.basic += 1;
+      } else if (planName === 'professional') {
+        planStats.professional += 1;
+      } else if (planName === 'premium') {
+        planStats.premium += 1;
+      } else if (planName === 'custom' || planName === 'custom') {
+        planStats.custom += 1;
+      }
+    });
+    
+    return planStats;
+  } catch (error) {
+    throw new Error("Error fetching plan data: " + error.message);
+  }
+};

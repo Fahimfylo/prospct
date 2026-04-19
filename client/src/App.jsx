@@ -72,6 +72,23 @@ const queryClient = new QueryClient();
 function App() {
   const { isLoggedIn, isAdminLoggedIn } = useStore();
 
+  // Initialize theme on app load
+  useEffect(() => {
+    const savedTheme = localStorage.getItem('theme');
+    const prefersDark = window.matchMedia('(prefers-color-scheme: dark)').matches;
+    const isDark = savedTheme === 'dark' || (!savedTheme && prefersDark);
+    
+    if (isDark) {
+      document.documentElement.classList.add('dark');
+      document.body.classList.add('bg-slate-950', 'text-slate-100');
+      document.body.classList.remove('bg-slate-50', 'text-slate-900');
+    } else {
+      document.documentElement.classList.remove('dark');
+      document.body.classList.add('bg-slate-50', 'text-slate-900');
+      document.body.classList.remove('bg-slate-950', 'text-slate-100');
+    }
+  }, []); // Only run on mount for theme initialization
+
   // ✅ CRITICAL FIX: Run each check independently on mount only to prevent race conditions
   useEffect(() => {
     checkLoginStatus();

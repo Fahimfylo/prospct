@@ -1,20 +1,20 @@
 import { useState, useEffect } from "react";
 import AdminComponent from "../AdminComponent";
-import { 
-  Users, 
-  TrendingUp, 
-  DollarSign, 
-  Layers, 
-  Zap, 
-  Award, 
-  Crown, 
+import {
+  Users,
+  TrendingUp,
+  DollarSign,
+  Layers,
+  Zap,
+  Award,
+  Crown,
   Wrench,
   AlertCircle
 } from "lucide-react";
 import {
   getTotalUsers,
   getTotalCompletedTransactions,
-  getSubscriptionData,
+  getPlanData,
 } from "./apiService.js";
 
 export default function AdminDashboard() {
@@ -22,7 +22,7 @@ export default function AdminDashboard() {
     totalUsers: null,
     totalTransactions: null,
     totalAmount: null,
-    subscriptions: null,
+    plans: null,
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -30,17 +30,17 @@ export default function AdminDashboard() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [usersData, transactionsData, subData] = await Promise.all([
+        const [usersData, transactionsData, planData] = await Promise.all([
           getTotalUsers(),
           getTotalCompletedTransactions(),
-          getSubscriptionData(),
+          getPlanData(),
         ]);
 
         setData({
           totalUsers: usersData.totalUsers,
           totalTransactions: transactionsData.totalCount,
           totalAmount: transactionsData.totalAmount,
-          subscriptions: subData,
+          plans: planData,
         });
       } catch (err) {
         setError(err.message);
@@ -77,28 +77,25 @@ export default function AdminDashboard() {
 
         {/* Main KPI Grid */}
         <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 mb-12">
-          <KPICard 
-            title="Total Users" 
-            value={data.totalUsers} 
-            icon={Users} 
-            gradient="from-blue-600 to-indigo-600"
-            percentage="+12.5%" 
+          <KPICard
+            title="Total Users"
+            value={data.totalUsers}
+            icon={Users}
+            percentage="+12.5%"
             loading={loading}
           />
-          <KPICard 
-            title="Sales Volume" 
-            value={data.totalTransactions} 
-            icon={TrendingUp} 
-            gradient="from-indigo-600 to-violet-600"
+          <KPICard
+            title="Sales Volume"
+            value={data.totalTransactions}
+            icon={TrendingUp}
             percentage="+8.2%"
             loading={loading}
           />
-          <KPICard 
-            title="Total Revenue" 
-            value={data.totalAmount} 
-            isCurrency 
-            icon={DollarSign} 
-            gradient="from-violet-600 to-fuchsia-600"
+          <KPICard
+            title="Total Revenue"
+            value={data.totalAmount}
+            isCurrency
+            icon={DollarSign}
             percentage="+14.1%"
             loading={loading}
           />
@@ -117,11 +114,11 @@ export default function AdminDashboard() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 md:gap-6">
-            <SubMetric label="Free Plan" value={data.subscriptions?.free} icon={Zap} color="text-sky-500" bg="bg-sky-50 dark:bg-sky-900/20" />
-            <SubMetric label="Basic" value={data.subscriptions?.basic} icon={Award} color="text-blue-500" bg="bg-blue-50 dark:bg-blue-900/20" />
-            <SubMetric label="Professional" value={data.subscriptions?.professional} icon={Layers} color="text-indigo-500" bg="bg-indigo-50 dark:bg-indigo-900/20" />
-            <SubMetric label="Premium" value={data.subscriptions?.premium} icon={Crown} color="text-purple-500" bg="bg-purple-50 dark:bg-purple-900/20" />
-            <SubMetric label="Enterprise" value={data.subscriptions?.custom} icon={Wrench} color="text-slate-500" bg="bg-slate-50 dark:bg-slate-900/20" />
+            <SubMetric label="Free Plan" value={data.plans?.free} icon={Zap} color="text-sky-500" bg="bg-sky-50 dark:bg-sky-900/20" className="shadow-md"/>
+            <SubMetric label="Basic" value={data.plans?.basic} icon={Award} color="text-blue-500" bg="bg-blue-50 dark:bg-blue-900/20" />
+            <SubMetric label="Professional" value={data.plans?.professional} icon={Layers} color="text-indigo-500" bg="bg-indigo-50 dark:bg-indigo-900/20" />
+            <SubMetric label="Premium" value={data.plans?.premium} icon={Crown} color="text-purple-500" bg="bg-purple-50 dark:bg-purple-900/20" />
+            <SubMetric label="Custom" value={data.plans?.custom} icon={Wrench} color="text-slate-500" bg="bg-slate-50 dark:bg-slate-900/20" />
           </div>
         </div>
       </div>
@@ -131,22 +128,26 @@ export default function AdminDashboard() {
 
 // --- Specialized Styled Components ---
 
-const KPICard = ({ title, value, icon: Icon, gradient, isCurrency, percentage, loading }) => (
-  <div className={`relative overflow-hidden bg-gradient-to-br ${gradient} p-7 rounded-2xl shadow-lg hover:scale-[1.02] transition-transform duration-300`}>
-    {/* Decorative Background Circles */}
+const KPICard = ({ title, value, icon: Icon, isCurrency, percentage, loading }) => (
+  <div className="relative overflow-hidden bg-[#0581C8] p-7 rounded-2xl shadow-lg hover:scale-[1.02] transition-transform duration-300">
+
     <div className="absolute -right-4 -top-4 w-24 h-24 bg-white/10 rounded-full blur-2xl" />
-    
+
     <div className="relative z-10 flex justify-between items-start">
       <div className="p-3 bg-white/20 backdrop-blur-md rounded-[1rem] border border-white/30 shadow-inner">
         <Icon className="text-white" size={28} />
       </div>
+
       <span className="text-[10px] font-black uppercase tracking-widest bg-black/20 backdrop-blur-md text-white px-3 py-1.5 rounded-full border border-white/10">
         {percentage}
       </span>
     </div>
 
     <div className="mt-6 relative z-10">
-      <p className="text-blue-50 text-sm font-medium opacity-80 uppercase tracking-widest">{title}</p>
+      <p className="text-blue-50 text-sm font-medium opacity-80 uppercase tracking-widest">
+        {title}
+      </p>
+
       <h2 className="text-4xl font-black text-white mt-2">
         {loading ? (
           <div className="h-10 w-32 bg-white/20 animate-pulse rounded-lg" />
@@ -159,7 +160,7 @@ const KPICard = ({ title, value, icon: Icon, gradient, isCurrency, percentage, l
 );
 
 const SubMetric = ({ label, value, icon: Icon, color, bg }) => (
-  <div className="group bg-white dark:bg-slate-950 border border-slate-100 dark:border-slate-800 p-6 rounded-2xl transition-all hover:border-indigo-300 dark:hover:border-indigo-500 hover:shadow-2xl hover:shadow-indigo-500/10 dark:hover:shadow-none">
+  <div className="group bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl transition-all hover:border-indigo-300 dark:hover:border-indigo-500 hover:shadow-2xl hover:shadow-indigo-500/10 dark:hover:shadow-none">
     <div className="flex items-center gap-4 mb-5">
       <div className={`p-3 rounded-xl ${bg} ${color} group-hover:scale-110 transition-transform duration-300 shadow-sm`}>
         <Icon size={20} />
@@ -176,6 +177,6 @@ const SubMetric = ({ label, value, icon: Icon, color, bg }) => (
 // Lucide doesn't have ShieldCheck by default in some versions, using a fallback
 const ShieldCheck = ({ size, className }) => (
   <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z"/><path d="m9 12 2 2 4-4"/>
+    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" />
   </svg>
 );

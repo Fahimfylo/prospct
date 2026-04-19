@@ -168,18 +168,18 @@ export default function LayoutSettings() {
   if (loading)
     return (
       <AdminComponent>
-        <p className="p-6 text-gray-500">Loading layout...</p>
+        <p className="p-6 text-gray-500 dark:text-gray-400">Loading layout...</p>
       </AdminComponent>
     );
 
   return (
     <AdminComponent>
       <div className="p-6 max-w-4xl mx-auto">
-        <h1 className="text-2xl font-semibold mb-2 text-gray-800">
+        <h1 className="text-2xl font-semibold mb-2 text-gray-800 dark:text-gray-100">
           Checkout Layout
         </h1>
 
-        <p className="mb-6 text-md text-gray-500">
+        <p className="mb-6 text-md text-gray-500 dark:text-gray-400">
           Drag and drop the payment methods to define the order users will see
           during checkout.
         </p>
@@ -196,14 +196,14 @@ export default function LayoutSettings() {
               className={`
               group flex items-center gap-4
               p-5 rounded-xl border
-              bg-white
+              bg-white dark:bg-gray-800
               cursor-grab active:cursor-grabbing
               transition-all duration-200
-              hover:shadow-md hover:border-blue-400
+              hover:shadow-md hover:border-blue-400 dark:hover:border-blue-500
             `}
             >
               {/* Logo */}
-              <div className="flex items-center justify-center w-14 h-14 bg-gray-50 rounded-lg border">
+              <div className="flex items-center justify-center w-14 h-14 bg-gray-50 dark:bg-gray-900/50 rounded-lg border dark:border-gray-700">
                 <img
                   src={method.src}
                   alt={method.title}
@@ -212,7 +212,7 @@ export default function LayoutSettings() {
               </div>
 
               {/* Title */}
-              <p className="font-medium text-gray-700 leading-snug">
+              <p className="font-medium text-gray-700 dark:text-gray-300 leading-snug">
                 {method.title}
               </p>
 
@@ -222,7 +222,7 @@ export default function LayoutSettings() {
                   onClick={() =>
                     setOpenMenuIdx(openMenuIdx === idx ? null : idx)
                   }
-                  className="p-2 hover:bg-gray-100 rounded-lg transition text-gray-400 hover:text-gray-600"
+                  className="p-2 hover:bg-gray-100 dark:hover:bg-gray-700 rounded-lg transition text-gray-400 dark:text-gray-500 hover:text-gray-600 dark:hover:text-gray-300"
                   title="Update or delete"
                 >
                   <span className="text-lg">⋮⋮</span>
@@ -230,10 +230,10 @@ export default function LayoutSettings() {
 
                 {/* Dropdown Menu */}
                 {openMenuIdx === idx && (
-                  <div className="absolute right-0 top-10 bg-white border border-gray-200 rounded-lg shadow-lg z-10 min-w-max">
+                  <div className="absolute right-0 top-10 bg-white dark:bg-gray-800 border border-gray-200 dark:border-gray-700 rounded-lg shadow-lg z-10 min-w-max">
                     <button
                       onClick={() => handleOpenUpdate(method)}
-                      className="flex items-center gap-2 w-full px-4 py-2 hover:bg-blue-50 text-blue-600 text-sm rounded-lg"
+                      className="flex items-center gap-2 w-full px-4 py-2 hover:bg-blue-50 dark:hover:bg-blue-900/30 text-blue-600 dark:text-blue-400 text-sm rounded-lg"
                     >
                       <FiEdit size={16} />
                       Update

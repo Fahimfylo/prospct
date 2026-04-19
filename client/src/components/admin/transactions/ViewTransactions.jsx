@@ -190,12 +190,12 @@ export default function ViewTransactions() {
       <div className="max-w-7xl mx-auto p-4 md:p-6">
         {/* Loading Overlay */}
         {loading && (
-          <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-40">
+          <div className="fixed inset-0 flex items-center justify-center bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm z-40">
             <div className="text-center">
               <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
-                <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+                <div className="w-12 h-12 border-4 border-sky-200 dark:border-sky-800 border-t-sky-600 rounded-full animate-spin"></div>
               </div>
-              <p className="text-gray-600 font-medium">Loading transactions...</p>
+              <p className="text-gray-600 dark:text-gray-300 font-medium">Loading transactions...</p>
             </div>
           </div>
         )}
@@ -204,22 +204,22 @@ export default function ViewTransactions() {
         {!selectedTransaction && transactions.length > 0 && (
         <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
           <div>
-            <h1 className="text-2xl font-bold text-gray-800 tracking-tight">Transactions</h1>
-            <p className="text-sm text-gray-500">Track all payment transactions and order history</p>
+            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-tight">Transactions</h1>
+            <p className="text-sm text-gray-500 dark:text-gray-400">Track all payment transactions and order history</p>
           </div>
 
           <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
             <div className="flex-1 md:flex-none relative">
-              <RiSearchLine className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400" size={18} />
+              <RiSearchLine className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500" size={18} />
               <input
                 type="text"
                 placeholder="Search transactions..."
                 value={searchTerm}
                 onChange={handleSearchChange}
-                className="w-full md:w-64 pl-10 pr-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none text-sm"
+                className="w-full md:w-64 pl-10 pr-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none text-sm"
               />
             </div>
-            <Link to="/admin/transactions/add" className="flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-sm whitespace-nowrap">
+            <Link to="/admin/transactions/add" className="flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-none whitespace-nowrap">
               <RiAddLine size={18} /> Add Transaction
             </Link>
           </div>
@@ -228,36 +228,36 @@ export default function ViewTransactions() {
 
         {!selectedTransaction ? (
           transactions.length > 0 ? (
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
             {/* Table */}
             <div className="overflow-x-auto">
               <table className="w-full text-left border-collapse">
                 <thead>
-                  <tr className="bg-gray-50/50 border-b border-gray-100">
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">User</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Type</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Status</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Amount</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase">Gateway</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 uppercase text-right">Actions</th>
+                  <tr className="bg-gray-50/50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-700">
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">User</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Type</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Status</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Amount</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Gateway</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase text-right">Actions</th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-50">
+                <tbody className="divide-y divide-gray-50 dark:divide-gray-700">
                   {transactions.map((transaction) => (
-                    <tr key={transaction._id} onClick={() => setSelectedTransaction(transaction)} className="hover:bg-sky-50/30 transition-colors cursor-pointer">
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">{transaction.userId ? `${transaction.userId.firstName} ${transaction.userId.lastName}` : "Unknown User"}</td>
-                      <td className="px-6 py-4 text-sm text-gray-600">{transaction.type}</td>
-                      <td className="px-6 py-4 text-sm text-gray-600">{transaction.status}</td>
-                      <td className="px-6 py-4 text-sm font-medium text-gray-900">${transaction.totalAmount}</td>
-                      <td className="px-6 py-4 text-sm text-gray-600">{transaction.paymentGateway.name}</td>
+                    <tr key={transaction._id} onClick={() => setSelectedTransaction(transaction)} className="hover:bg-sky-50/30 dark:hover:bg-sky-900/20 transition-colors cursor-pointer">
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-gray-100">{transaction.userId ? `${transaction.userId.firstName} ${transaction.userId.lastName}` : "Unknown User"}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{transaction.type}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{transaction.status}</td>
+                      <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-gray-100">${transaction.totalAmount}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{transaction.paymentGateway.name}</td>
                       <td className="px-6 py-4 text-right relative">
-                        <button onClick={(e) => { e.stopPropagation(); setActiveId(activeId === transaction._id ? null : transaction._id); }} className="p-2 hover:bg-white rounded-full transition-colors">
-                          <HiDotsVertical className="text-gray-400" />
+                        <button onClick={(e) => { e.stopPropagation(); setActiveId(activeId === transaction._id ? null : transaction._id); }} className="p-2 hover:bg-white dark:hover:bg-gray-700 rounded-full transition-colors">
+                          <HiDotsVertical className="text-gray-400 dark:text-gray-500" />
                         </button>
                         {activeId === transaction._id && (
-                          <div ref={dropdownRef} className="absolute right-6 top-10 w-32 bg-white border shadow-xl rounded-lg z-30 py-1">
-                            <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/update-transaction/${transaction._id}`, { state: { transaction } }); }} className="w-full text-left px-4 py-2 text-sm text-gray-700 hover:bg-sky-50">Update</button>
-                            <button onClick={(e) => handleDelete(e, transaction._id)} className="w-full text-left px-4 py-2 text-sm text-red-600 hover:bg-red-50">Delete</button>
+                          <div ref={dropdownRef} className="absolute right-6 top-10 w-32 bg-white dark:bg-gray-800 border dark:border-gray-700 shadow-xl rounded-lg z-30 py-1">
+                            <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/update-transaction/${transaction._id}`, { state: { transaction } }); }} className="w-full text-left px-4 py-2 text-sm text-gray-700 dark:text-gray-300 hover:bg-sky-50 dark:hover:bg-sky-900/30">Update</button>
+                            <button onClick={(e) => handleDelete(e, transaction._id)} className="w-full text-left px-4 py-2 text-sm text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30">Delete</button>
                           </div>
                         )}
                       </td>
@@ -268,11 +268,11 @@ export default function ViewTransactions() {
             </div>
 
             {/* Pagination Controls */}
-            <div className="px-6 py-4 bg-gray-50/50 flex items-center justify-between border-t">
-              <span className="text-xs text-gray-500">Page {currentPage} of {totalPages}</span>
+            <div className="px-6 py-4 bg-gray-50/50 dark:bg-gray-900/50 flex items-center justify-between border-t dark:border-gray-700">
+              <span className="text-xs text-gray-500 dark:text-gray-400">Page {currentPage} of {totalPages}</span>
               <div className="flex gap-2">
-                <button onClick={handlePreviousPage} disabled={currentPage === 1} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackPrevFilled size={12} /></button>
-                <button onClick={handleNextPage} disabled={currentPage === totalPages} className="p-2 rounded border bg-white disabled:opacity-30"><TbPlayerTrackNextFilled size={12} /></button>
+                <button onClick={handlePreviousPage} disabled={currentPage === 1} className="p-2 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 disabled:opacity-30"><TbPlayerTrackPrevFilled size={12} /></button>
+                <button onClick={handleNextPage} disabled={currentPage === totalPages} className="p-2 rounded border border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 disabled:opacity-30"><TbPlayerTrackNextFilled size={12} /></button>
               </div>
             </div>
           </div>
@@ -289,9 +289,9 @@ export default function ViewTransactions() {
           )
         ) : (
           /* Detailed Transaction View */
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 overflow-hidden">
-            <div className="p-6 border-b flex items-center justify-between bg-gray-50/50">
-              <button onClick={() => setSelectedTransaction(null)} className="flex items-center gap-2 text-gray-500 hover:text-sky-600 transition-colors text-sm font-medium">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+            <div className="p-6 border-b dark:border-gray-700 flex items-center justify-between bg-gray-50/50 dark:bg-gray-900/50">
+              <button onClick={() => setSelectedTransaction(null)} className="flex items-center gap-2 text-gray-500 dark:text-gray-400 hover:text-sky-600 dark:hover:text-sky-400 transition-colors text-sm font-medium">
                 <RiArrowLeftLine /> Back to Transactions
               </button>
             </div>
@@ -300,44 +300,44 @@ export default function ViewTransactions() {
               <div className="grid md:grid-cols-2 gap-8">
                 <div className="space-y-6">
                   <div>
-                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">User</label>
-                    <p className="text-sm font-medium text-gray-900">{selectedTransaction.userId ? `${selectedTransaction.userId.firstName} ${selectedTransaction.userId.lastName}` : "Unknown User"}</p>
+                    <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">User</label>
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedTransaction.userId ? `${selectedTransaction.userId.firstName} ${selectedTransaction.userId.lastName}` : "Unknown User"}</p>
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Type</label>
-                    <p className="text-sm font-medium text-gray-900">{selectedTransaction.type}</p>
+                    <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Type</label>
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedTransaction.type}</p>
                   </div>
                 </div>
                 <div className="space-y-6">
                   <div>
-                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Status</label>
-                    <p className="text-sm font-medium text-gray-900">{selectedTransaction.status}</p>
+                    <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Status</label>
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedTransaction.status}</p>
                   </div>
                   <div>
-                    <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-1">Total Amount</label>
-                    <p className="text-sm font-medium text-gray-900">${selectedTransaction.totalAmount}</p>
+                    <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Total Amount</label>
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">${selectedTransaction.totalAmount}</p>
                   </div>
                 </div>
               </div>
 
-              <div className="border-t pt-6">
-                <label className="text-[10px] font-bold text-gray-400 uppercase tracking-widest block mb-3">Items</label>
+              <div className="border-t dark:border-gray-700 pt-6">
+                <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-3">Items</label>
                 <div className="space-y-4">
                   {selectedTransaction.items.map((item, index) => (
-                    <div key={index} className="p-4 bg-gray-50 rounded-lg">
+                    <div key={index} className="p-4 bg-gray-50 dark:bg-gray-900/50 rounded-lg">
                       {item.plan ? (
                         <div className="space-y-2">
-                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Plan:</span> <span className="text-sm text-gray-900">{item.plan.name}</span></p>
-                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Price:</span> <span className="text-sm text-gray-900">${item.plan.price}</span></p>
-                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Cycle:</span> <span className="text-sm text-gray-900">{item.plan.billingCycle}</span></p>
-                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Qty:</span> <span className="text-sm text-gray-900">{item.quantity}</span></p>
+                          <p><span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Plan:</span> <span className="text-sm text-gray-900 dark:text-gray-100">{item.plan.name}</span></p>
+                          <p><span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Price:</span> <span className="text-sm text-gray-900 dark:text-gray-100">${item.plan.price}</span></p>
+                          <p><span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Cycle:</span> <span className="text-sm text-gray-900 dark:text-gray-100">{item.plan.billingCycle}</span></p>
+                          <p><span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Qty:</span> <span className="text-sm text-gray-900 dark:text-gray-100">{item.quantity}</span></p>
                         </div>
                       ) : null}
                       {item.credit ? (
                         <div className="space-y-2">
-                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Credit:</span> <span className="text-sm text-gray-900">{item.credit.name}</span></p>
-                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Quantity:</span> <span className="text-sm text-gray-900">{item.credit.quantity}</span></p>
-                          <p><span className="text-xs font-semibold text-gray-500 uppercase">Price:</span> <span className="text-sm text-gray-900">${item.credit.packagePrice}</span></p>
+                          <p><span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Credit:</span> <span className="text-sm text-gray-900 dark:text-gray-100">{item.credit.name}</span></p>
+                          <p><span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Quantity:</span> <span className="text-sm text-gray-900 dark:text-gray-100">{item.credit.quantity}</span></p>
+                          <p><span className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Price:</span> <span className="text-sm text-gray-900 dark:text-gray-100">${item.credit.packagePrice}</span></p>
                         </div>
                       ) : null}
                     </div>
@@ -345,15 +345,15 @@ export default function ViewTransactions() {
                 </div>
               </div>
 
-              <div className="border-t pt-6">
-                <p className="text-xs text-gray-500">Created: {new Date(selectedTransaction.createdAt).toLocaleString()}</p>
-                <p className="text-xs text-gray-500">Gateway: {selectedTransaction.paymentGateway.name}</p>
+              <div className="border-t dark:border-gray-700 pt-6">
+                <p className="text-xs text-gray-500 dark:text-gray-400">Created: {new Date(selectedTransaction.createdAt).toLocaleString()}</p>
+                <p className="text-xs text-gray-500 dark:text-gray-400">Gateway: {selectedTransaction.paymentGateway.name}</p>
               </div>
             </div>
 
-            <div className="p-8 border-t flex gap-4">
+            <div className="p-8 border-t dark:border-gray-700 flex gap-4">
               <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/update-transaction/${selectedTransaction._id}`, { state: { transaction: selectedTransaction } }); }} className="flex-1 bg-sky-600 text-white py-2.5 rounded-lg font-semibold hover:bg-sky-700 transition-shadow shadow-md">Update Transaction</button>
-              <button onClick={(e) => { handleDelete(e, selectedTransaction._id); setSelectedTransaction(null); }} className="px-6 border border-red-200 text-red-600 hover:bg-red-50 rounded-lg transition-colors font-medium">Delete</button>
+              <button onClick={(e) => { handleDelete(e, selectedTransaction._id); setSelectedTransaction(null); }} className="px-6 border border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded-lg transition-colors font-medium">Delete</button>
             </div>
           </div>
         )}

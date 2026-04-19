@@ -16,7 +16,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 const InputWrapper = ({ label, children }) => (
   <div className="flex flex-col gap-1.5">
-    <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+    <label className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
       {label}
     </label>
     {children}
@@ -136,12 +136,12 @@ export default function AddOrUpdateCoupon() {
   if (loading) {
     return (
       <AdminComponent>
-        <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-40">
+        <div className="fixed inset-0 flex items-center justify-center bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm z-40">
           <div className="text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
-              <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+              <div className="w-12 h-12 border-4 border-sky-200 dark:border-sky-800 border-t-sky-600 rounded-full animate-spin"></div>
             </div>
-            <p className="text-gray-600 font-medium">Loading data...</p>
+            <p className="text-gray-600 dark:text-gray-300 font-medium">Loading data...</p>
           </div>
         </div>
       </AdminComponent>
@@ -155,22 +155,22 @@ export default function AddOrUpdateCoupon() {
           <div>
             <button
               onClick={() => navigate(-1)}
-              className="flex items-center gap-1 text-sm text-sky-600 font-medium hover:underline mb-2"
+              className="flex items-center gap-1 text-sm text-sky-600 dark:text-sky-400 font-medium hover:underline mb-2"
             >
               <RiArrowLeftLine /> Back to Coupons
             </button>
-            <h1 className="text-2xl font-bold text-gray-800 tracking-tight flex items-center gap-2">
-              <RiShieldCheckLine className="text-sky-500" /> {couponId ? "Update Coupon" : "Create New Coupon"}
+            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-tight flex items-center gap-2">
+              <RiShieldCheckLine className="text-sky-500 dark:text-sky-400" /> {couponId ? "Update Coupon" : "Create New Coupon"}
             </h1>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Coupon Details */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiInformationLine className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">Coupon Details</h2>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiInformationLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Coupon Details</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -182,7 +182,7 @@ export default function AddOrUpdateCoupon() {
                   onChange={handleInputChange}
                   placeholder="e.g., SAVE20"
                   required
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all uppercase tracking-wider"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all uppercase tracking-wider"
                 />
               </InputWrapper>
 
@@ -193,7 +193,7 @@ export default function AddOrUpdateCoupon() {
                   value={formData.validUntil.split("T")[0] || ""}
                   onChange={handleInputChange}
                   required
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
 
@@ -206,7 +206,7 @@ export default function AddOrUpdateCoupon() {
                   placeholder="0.00"
                   step="0.01"
                   min="0"
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
 
@@ -220,7 +220,7 @@ export default function AddOrUpdateCoupon() {
                   step="0.01"
                   min="0"
                   max="100"
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
 
@@ -233,7 +233,7 @@ export default function AddOrUpdateCoupon() {
                   placeholder="0 for unlimited"
                   min="0"
                   required
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
 
@@ -243,7 +243,7 @@ export default function AddOrUpdateCoupon() {
                   name="timesUsed"
                   value={formData.timesUsed}
                   disabled
-                  className="px-4 py-2 border border-gray-200 rounded-lg bg-gray-50 text-gray-500 cursor-not-allowed"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900/50 text-gray-500 dark:text-gray-400 cursor-not-allowed"
                 />
               </InputWrapper>
 
@@ -255,8 +255,8 @@ export default function AddOrUpdateCoupon() {
                   }
                   className={`py-2 px-4 rounded-lg font-medium border transition-all w-full text-left ${
                     formData.isActive
-                      ? "bg-green-50 border-green-200 text-green-600 hover:bg-green-100"
-                      : "bg-red-50 border-red-200 text-red-600 hover:bg-red-100"
+                      ? "bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50"
+                      : "bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50"
                   }`}
                 >
                   {formData.isActive ? "🟢 Active" : "🔴 Inactive"}
@@ -266,8 +266,8 @@ export default function AddOrUpdateCoupon() {
           </div>
 
           {error && (
-            <div className="bg-red-50 border border-red-200 rounded-lg p-4">
-              <p className="text-sm text-red-600">{error}</p>
+            <div className="bg-red-50 dark:bg-red-900/30 border border-red-200 dark:border-red-800 rounded-lg p-4">
+              <p className="text-sm text-red-600 dark:text-red-400">{error}</p>
             </div>
           )}
 
@@ -276,14 +276,14 @@ export default function AddOrUpdateCoupon() {
               type="button"
               onClick={() => navigate(-1)}
               disabled={submitting}
-              className="px-6 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50"
+              className="px-6 py-2.5 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md shadow-sky-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {submitting ? (
                 <>

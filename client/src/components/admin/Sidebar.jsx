@@ -12,7 +12,7 @@ import { Link } from "react-router-dom";
 import { useState } from "react";
 import { FaUserFriends } from "react-icons/fa";
 
-export default function Sidebar({ isExpanded, sidebarDivRef }) {
+export default function Sidebar({ isExpanded, sidebarDivRef, expandSidebar }) {
   const [activeMenu, setActiveMenu] = useState(null);
 
   const toggleMenu = (menu) => {
@@ -110,7 +110,7 @@ export default function Sidebar({ isExpanded, sidebarDivRef }) {
       ref={sidebarDivRef}
       id="dashboard-sidebar"
       className={`text-sm py-4 border-r bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 fixed top-0 left-0 flex-col flex-shrink-0 pt-[70px] h-full duration-300 lg:flex transition-all z-30 ${
-        isExpanded ? "w-[200px] translate-x-0" : "w-[80px] translate-x-0"
+        isExpanded ? "w-[220px] translate-x-0" : "w-[80px] translate-x-0"
       } ${!isExpanded ? "max-lg:-translate-x-full" : "max-lg:translate-x-0"}`}
     >
       <ul id="dashboard">
@@ -121,7 +121,7 @@ export default function Sidebar({ isExpanded, sidebarDivRef }) {
           >
             {/* Render main Link only if there's no submenu */}
             {!item.hasSubmenu ? (
-              <Link to={item.link}>
+              <Link to={item.link} onClick={() => !isExpanded && expandSidebar()}>
                 <div className="flex items-center cursor-pointer py-2.5 px-3 justify-between hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all duration-200 group">
                   <div className="flex items-center">
                     <span className={`flex text-sm h-10 w-10 items-center justify-center rounded-xl bg-slate-100 dark:bg-slate-800 p-2 text-slate-600 dark:text-slate-300 group-hover:bg-indigo-500 group-hover:text-white transition-all shadow-sm`}>
@@ -137,7 +137,12 @@ export default function Sidebar({ isExpanded, sidebarDivRef }) {
               </Link>
             ) : (
               <div
-                onClick={() => toggleMenu(item.key)}
+                onClick={() => {
+                  if (!isExpanded) {
+                    expandSidebar();
+                  }
+                  toggleMenu(item.key);
+                }}
                 className="flex items-center cursor-pointer py-2.5 px-3 justify-between hover:bg-slate-100 dark:hover:bg-slate-800 rounded-xl transition-all duration-200 group"
               >
                 <div className="flex items-center">

@@ -19,7 +19,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 // the input from losing focus on every keystroke.
 const InputWrapper = ({ label, children }) => (
   <div className="flex flex-col gap-1.5">
-    <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+    <label className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
       {label}
     </label>
     {children}
@@ -154,12 +154,12 @@ export default function AddUser() {
   if (loading)
     return (
       <AdminComponent>
-        <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm">
+        <div className="fixed inset-0 flex items-center justify-center bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm">
           <div className="text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
-              <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+              <div className="w-12 h-12 border-4 border-sky-200 dark:border-sky-800 border-t-sky-600 rounded-full animate-spin"></div>
             </div>
-            <p className="text-gray-600 font-medium">Loading...</p>
+            <p className="text-gray-600 dark:text-gray-300 font-medium">Loading...</p>
           </div>
         </div>
       </AdminComponent>
@@ -172,22 +172,22 @@ export default function AddUser() {
           <div>
             <button
               onClick={() => navigate(-1)}
-              className="flex items-center gap-1 text-sm text-sky-600 font-medium hover:underline mb-2"
+              className="flex items-center gap-1 text-sm text-sky-600 dark:text-sky-400 font-medium hover:underline mb-2"
             >
               <RiArrowLeftLine /> Back to Users
             </button>
-            <h1 className="text-2xl font-bold text-gray-800 tracking-tight flex items-center gap-2">
-              <RiUserAddLine className="text-sky-500" /> Create New User
+            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-tight flex items-center gap-2">
+              <RiUserAddLine className="text-sky-500 dark:text-sky-400" /> Create New User
             </h1>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Account Information */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiShieldUserLine className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiShieldUserLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">
                 Account Information
               </h2>
             </div>
@@ -200,7 +200,7 @@ export default function AddUser() {
                   required
                   value={formData.firstName}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
 
@@ -211,7 +211,7 @@ export default function AddUser() {
                   required
                   value={formData.lastName}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
 
@@ -222,7 +222,7 @@ export default function AddUser() {
                   required
                   value={formData.email}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
 
@@ -233,17 +233,17 @@ export default function AddUser() {
                   required
                   value={formData.password}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
             </div>
           </div>
 
           {/* Subscription & Credits */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiSettings4Line className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiSettings4Line className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">
                 Subscription & Credits
               </h2>
             </div>
@@ -254,7 +254,7 @@ export default function AddUser() {
                   name="selectedPlan"
                   value={formData.selectedPlan}
                   onChange={handlePlanChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none"
                 >
                   <option value="">Select Plan</option>
                   {plans.map((p) => (
@@ -271,7 +271,7 @@ export default function AddUser() {
                   name="role"
                   value={formData.role}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none"
                 >
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
@@ -286,8 +286,8 @@ export default function AddUser() {
                   }
                   className={`py-2 px-4 rounded-lg font-medium border transition-all ${
                     formData.isBlocked
-                      ? "bg-red-50 border-red-200 text-red-600"
-                      : "bg-green-50 border-green-200 text-green-600"
+                      ? "bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400"
+                      : "bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-600 dark:text-green-400"
                   }`}
                 >
                   {formData.isBlocked ? "Blocked" : "Active"}
@@ -295,7 +295,7 @@ export default function AddUser() {
               </InputWrapper>
             </div>
 
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 bg-gray-50/50 p-6 rounded-xl border border-gray-100">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 bg-gray-50/50 dark:bg-gray-900/50 p-6 rounded-xl border border-gray-100 dark:border-gray-700">
               {Object.keys(formData.credits).map((type) => (
                 <div key={type} className="grid grid-cols-2 gap-4">
                   <InputWrapper
@@ -306,7 +306,7 @@ export default function AddUser() {
                       name={`credits.${type}.current`}
                       value={formData.credits[type].current}
                       onChange={handleInputChange}
-                      className="px-4 py-1.5 border border-gray-200 rounded-lg text-sm"
+                      className="px-4 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm"
                     />
                   </InputWrapper>
                   <InputWrapper label={`${type.replace("Credits", "")} Max`}>
@@ -315,7 +315,7 @@ export default function AddUser() {
                       name={`credits.${type}.max`}
                       value={formData.credits[type].max}
                       onChange={handleInputChange}
-                      className="px-4 py-1.5 border border-gray-200 rounded-lg text-sm"
+                      className="px-4 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm"
                     />
                   </InputWrapper>
                 </div>
@@ -324,10 +324,10 @@ export default function AddUser() {
           </div>
 
           {/* Professional Info */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiBuildingLine className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiBuildingLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">
                 Professional Details
               </h2>
             </div>
@@ -338,7 +338,7 @@ export default function AddUser() {
                   name="company"
                   value={formData.company}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg text-sm"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm"
                 />
               </InputWrapper>
               <InputWrapper label="Mobile">
@@ -347,7 +347,7 @@ export default function AddUser() {
                   name="mobile"
                   value={formData.mobile}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg text-sm"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm"
                 />
               </InputWrapper>
               <InputWrapper label="Country Code">
@@ -357,7 +357,7 @@ export default function AddUser() {
                   value={formData.countryCode}
                   onChange={handleInputChange}
                   placeholder="+1"
-                  className="px-4 py-2 border border-gray-200 rounded-lg text-sm"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm"
                 />
               </InputWrapper>
             </div>
@@ -368,14 +368,14 @@ export default function AddUser() {
               type="button"
               onClick={() => navigate(-1)}
               disabled={submitting}
-              className="px-6 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50"
+              className="px-6 py-2.5 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md shadow-sky-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {submitting ? (
                 <>

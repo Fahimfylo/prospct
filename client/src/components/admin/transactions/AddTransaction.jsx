@@ -17,7 +17,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 const InputWrapper = ({ label, children }) => (
   <div className="flex flex-col gap-1.5">
-    <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+    <label className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
       {label}
     </label>
     {children}
@@ -187,12 +187,12 @@ export default function AddTransaction() {
   if (loading) {
     return (
       <AdminComponent>
-        <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm z-40">
+        <div className="fixed inset-0 flex items-center justify-center bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm z-40">
           <div className="text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
-              <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+              <div className="w-12 h-12 border-4 border-sky-200 dark:border-sky-800 border-t-sky-600 rounded-full animate-spin"></div>
             </div>
-            <p className="text-gray-600 font-medium">Loading data...</p>
+            <p className="text-gray-600 dark:text-gray-300 font-medium">Loading data...</p>
           </div>
         </div>
       </AdminComponent>
@@ -206,22 +206,22 @@ export default function AddTransaction() {
           <div>
             <button
               onClick={() => navigate(-1)}
-              className="flex items-center gap-1 text-sm text-sky-600 font-medium hover:underline mb-2"
+              className="flex items-center gap-1 text-sm text-sky-600 dark:text-sky-400 font-medium hover:underline mb-2"
             >
               <RiArrowLeftLine /> Back to Transactions
             </button>
-            <h1 className="text-2xl font-bold text-gray-800 tracking-tight flex items-center gap-2">
-              <RiShieldCheckLine className="text-sky-500" /> Create New Transaction
+            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-tight flex items-center gap-2">
+              <RiShieldCheckLine className="text-sky-500 dark:text-sky-400" /> Create New Transaction
             </h1>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Basic Selection */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiInformationLine className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">Basic Selection</h2>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiInformationLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Basic Selection</h2>
             </div>
             
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -231,7 +231,7 @@ export default function AddTransaction() {
                   required
                   value={formData.userId}
                   onChange={handleUserChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all bg-white cursor-pointer"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all cursor-pointer"
                 >
                   <option value="">Choose a user...</option>
                   {users.map((user) => (
@@ -246,7 +246,7 @@ export default function AddTransaction() {
                   name="type"
                   value={formData.type}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all bg-white cursor-pointer"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all cursor-pointer"
                 >
                   <option value="PLAN & CREDIT PURCHASE">Plan & Credit Purchase</option>
                   <option value="REFUND">Refund</option>
@@ -257,22 +257,22 @@ export default function AddTransaction() {
           </div>
 
           {/* Items Configuration */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiStackLine className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">Items Configuration</h2>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiStackLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Items Configuration</h2>
             </div>
 
             <div className="space-y-6">
               {formData.items.map((item, index) => (
-                <div key={index} className="bg-gray-50 rounded-lg p-5 border border-gray-100">
+                <div key={index} className="bg-gray-50 dark:bg-gray-900/50 rounded-lg p-5 border border-gray-100 dark:border-gray-700">
                   <div className="flex items-center justify-between mb-4">
-                    <h3 className="font-medium text-gray-700">Item {index + 1}</h3>
+                    <h3 className="font-medium text-gray-700 dark:text-gray-300">Item {index + 1}</h3>
                     {formData.items.length > 1 && (
                       <button
                         type="button"
                         onClick={() => handleRemoveItem(index)}
-                        className="px-3 py-1 text-sm font-medium text-red-600 hover:bg-red-50 rounded transition-colors"
+                        className="px-3 py-1 text-sm font-medium text-red-600 dark:text-red-400 hover:bg-red-50 dark:hover:bg-red-900/30 rounded transition-colors"
                       >
                         Remove
                       </button>
@@ -285,7 +285,7 @@ export default function AddTransaction() {
                         name="plan"
                         value={item.plan.name}
                         onChange={(e) => handlePlanChange(e, index)}
-                        className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all bg-white cursor-pointer"
+                        className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all cursor-pointer"
                       >
                         <option value="">Select a plan...</option>
                         {plans.map((plan) => (
@@ -306,7 +306,7 @@ export default function AddTransaction() {
                           setFormData((p) => ({ ...p, items: updatedItems }));
                         }}
                         min="1"
-                        className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                        className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                       />
                     </InputWrapper>
 
@@ -317,7 +317,7 @@ export default function AddTransaction() {
                         value={item.credit.name}
                         onChange={(e) => handleCreditChange(e, index)}
                         placeholder="Enter credit name"
-                        className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                        className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                       />
                     </InputWrapper>
 
@@ -329,7 +329,7 @@ export default function AddTransaction() {
                         onChange={(e) => handleCreditChange(e, index)}
                         placeholder="0"
                         min="0"
-                        className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                        className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                       />
                     </InputWrapper>
 
@@ -342,7 +342,7 @@ export default function AddTransaction() {
                         placeholder="0.00"
                         step="0.01"
                         min="0"
-                        className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                        className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                       />
                     </InputWrapper>
                   </div>
@@ -353,17 +353,17 @@ export default function AddTransaction() {
             <button
               type="button"
               onClick={handleAddItem}
-              className="mt-4 px-4 py-2.5 text-sm font-semibold text-sky-600 border border-sky-200 hover:bg-sky-50 rounded-lg transition-colors"
+              className="mt-4 px-4 py-2.5 text-sm font-semibold text-sky-600 dark:text-sky-400 border border-sky-200 dark:border-sky-700 hover:bg-sky-50 dark:hover:bg-sky-900/30 rounded-lg transition-colors"
             >
               + Add Another Item
             </button>
           </div>
 
           {/* Payment Details */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiMoneyDollarCircleLine className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">Payment Details</h2>
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiMoneyDollarCircleLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Payment Details</h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
@@ -374,12 +374,12 @@ export default function AddTransaction() {
                   value={formData.paymentGateway.name}
                   onChange={handleInputChange}
                   placeholder="e.g., PayProGlobal"
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
               <InputWrapper label="Total Amount">
                 <div className="flex items-center">
-                  <span className="text-gray-500 mr-2">$</span>
+                  <span className="text-gray-500 dark:text-gray-400 mr-2">$</span>
                   <input
                     type="number"
                     name="totalAmount"
@@ -388,7 +388,7 @@ export default function AddTransaction() {
                     placeholder="0.00"
                     step="0.01"
                     min="0"
-                    className="flex-1 px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                    className="flex-1 px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                   />
                 </div>
               </InputWrapper>
@@ -400,14 +400,14 @@ export default function AddTransaction() {
               type="button"
               onClick={() => navigate(-1)}
               disabled={submitting}
-              className="px-6 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50"
+              className="px-6 py-2.5 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors disabled:opacity-50"
             >
               Cancel
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md shadow-sky-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {submitting ? (
                 <>

@@ -18,7 +18,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 // Moved OUTSIDE to prevent focus loss during typing
 const InputWrapper = ({ label, children }) => (
   <div className="flex flex-col gap-1.5">
-    <label className="text-[11px] font-bold text-gray-400 uppercase tracking-wider">
+    <label className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider">
       {label}
     </label>
     {children}
@@ -205,12 +205,12 @@ export default function UpdateUser() {
   if (loading)
     return (
       <AdminComponent>
-        <div className="fixed inset-0 flex items-center justify-center bg-white/80 backdrop-blur-sm">
+        <div className="fixed inset-0 flex items-center justify-center bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm">
           <div className="text-center">
             <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
-              <div className="w-12 h-12 border-4 border-sky-200 border-t-sky-600 rounded-full animate-spin"></div>
+              <div className="w-12 h-12 border-4 border-sky-200 dark:border-sky-800 border-t-sky-600 rounded-full animate-spin"></div>
             </div>
-            <p className="text-gray-600 font-medium">Loading user data...</p>
+            <p className="text-gray-600 dark:text-gray-300 font-medium">Loading user data...</p>
           </div>
         </div>
       </AdminComponent>
@@ -224,22 +224,22 @@ export default function UpdateUser() {
           <div>
             <button
               onClick={() => navigate(-1)}
-              className="flex items-center gap-1 text-sm text-sky-600 font-medium hover:underline mb-2"
+              className="flex items-center gap-1 text-sm text-sky-600 dark:text-sky-400 font-medium hover:underline mb-2"
             >
               <RiArrowLeftLine /> Back to Users
             </button>
-            <h1 className="text-2xl font-bold text-gray-800 tracking-tight flex items-center gap-2">
-              <RiUserSharedLine className="text-sky-500" /> Update User Profile
+            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-tight flex items-center gap-2">
+              <RiUserSharedLine className="text-sky-500 dark:text-sky-400" /> Update User Profile
             </h1>
           </div>
         </div>
 
         <form onSubmit={handleSubmit} className="space-y-6">
           {/* Account Information Section */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiShieldUserLine className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiShieldUserLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">
                 Account Information
               </h2>
             </div>
@@ -252,7 +252,7 @@ export default function UpdateUser() {
                   required
                   value={formData.firstName}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
 
@@ -263,7 +263,7 @@ export default function UpdateUser() {
                   required
                   value={formData.lastName}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
 
@@ -274,7 +274,7 @@ export default function UpdateUser() {
                   required
                   value={formData.email}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
 
@@ -285,17 +285,17 @@ export default function UpdateUser() {
                   placeholder="Leave blank to keep current"
                   value={formData.password}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
             </div>
           </div>
 
           {/* Subscription & Credits Section */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiSettings4Line className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiSettings4Line className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">
                 Subscription & Credits
               </h2>
             </div>
@@ -306,7 +306,7 @@ export default function UpdateUser() {
                   name="selectedPlan"
                   value={formData.selectedPlan}
                   onChange={handlePlanChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 >
                   <option value="">Select Plan</option>
                   {plans.map((p) => (
@@ -323,7 +323,7 @@ export default function UpdateUser() {
                   name="role"
                   value={formData.role}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg bg-white focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 >
                   <option value="user">User</option>
                   <option value="admin">Admin</option>
@@ -338,8 +338,8 @@ export default function UpdateUser() {
                   }
                   className={`py-2 px-4 rounded-lg font-medium border transition-all ${
                     formData.isBlocked
-                      ? "bg-red-50 border-red-200 text-red-600 hover:bg-red-100"
-                      : "bg-green-50 border-green-200 text-green-600 hover:bg-green-100"
+                      ? "bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50"
+                      : "bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50"
                   }`}
                 >
                   {formData.isBlocked ? "Blocked / Inactive" : "Active"}
@@ -348,7 +348,7 @@ export default function UpdateUser() {
             </div>
 
             {/* Nested Credits Grid */}
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 bg-gray-50/50 p-6 rounded-xl border border-gray-100">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6 bg-gray-50/50 dark:bg-gray-900/50 p-6 rounded-xl border border-gray-100 dark:border-gray-700">
               {Object.keys(formData.credits).map((type) => (
                 <div key={type} className="grid grid-cols-2 gap-4">
                   <InputWrapper
@@ -359,7 +359,7 @@ export default function UpdateUser() {
                       name={`credits.${type}.current`}
                       value={formData.credits[type].current}
                       onChange={handleInputChange}
-                      className="px-4 py-1.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-sky-500/20 outline-none"
+                      className="px-4 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm focus:ring-2 focus:ring-sky-500/20 outline-none"
                     />
                   </InputWrapper>
                   <InputWrapper label={`${type.replace("Credits", "")} Max`}>
@@ -368,7 +368,7 @@ export default function UpdateUser() {
                       name={`credits.${type}.max`}
                       value={formData.credits[type].max}
                       onChange={handleInputChange}
-                      className="px-4 py-1.5 border border-gray-200 rounded-lg text-sm focus:ring-2 focus:ring-sky-500/20 outline-none"
+                      className="px-4 py-1.5 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm focus:ring-2 focus:ring-sky-500/20 outline-none"
                     />
                   </InputWrapper>
                 </div>
@@ -377,10 +377,10 @@ export default function UpdateUser() {
           </div>
 
           {/* Professional Details Section */}
-          <div className="bg-white rounded-xl shadow-sm border border-gray-100 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50">
-              <RiBuildingLine className="text-gray-400" />
-              <h2 className="font-semibold text-gray-700">
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiBuildingLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">
                 Professional Details
               </h2>
             </div>
@@ -391,7 +391,7 @@ export default function UpdateUser() {
                   name="company"
                   value={formData.company}
                   onChange={handleInputChange}
-                  className="px-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-sky-500/20"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm outline-none focus:ring-2 focus:ring-sky-500/20"
                 />
               </InputWrapper>
               <InputWrapper label="Country Code">
@@ -401,7 +401,7 @@ export default function UpdateUser() {
                   value={formData.countryCode}
                   onChange={handleInputChange}
                   placeholder="+1"
-                  className="px-4 py-2 border border-gray-200 rounded-lg text-sm outline-none focus:ring-2 focus:ring-sky-500/20"
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 text-sm outline-none focus:ring-2 focus:ring-sky-500/20"
                 />
               </InputWrapper>
             </div>
@@ -413,14 +413,14 @@ export default function UpdateUser() {
               type="button"
               onClick={() => navigate(-1)}
               disabled={submitting}
-              className="px-6 py-2.5 text-sm font-semibold text-gray-500 hover:text-gray-700 transition-colors disabled:opacity-50"
+              className="px-6 py-2.5 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors disabled:opacity-50"
             >
               Discard Changes
             </button>
             <button
               type="submit"
               disabled={submitting}
-              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md shadow-sky-200 disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
+              className="px-10 py-2.5 bg-sky-600 text-white rounded-lg font-bold hover:bg-sky-700 transition-shadow shadow-md disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center gap-2"
             >
               {submitting ? (
                 <>

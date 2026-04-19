@@ -1,4 +1,4 @@
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import ThemeSettings from "../admin/ThemeSettings";
 import AdminHeader from "../admin/AdminHeader";
 import Sidebar from "../admin/Sidebar";
@@ -14,9 +14,34 @@ const AdminLayout = ({ children }) => {
     setIsExpanded((prev) => !prev);
   };
 
+  const expandSidebar = () => {
+    setIsExpanded(true);
+  };
+
   const toggleThemeSettings = () => {
     setShowThemeSettings(!showThemeSettings);
   };
+
+  // Close sidebar when clicking outside on mobile
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      // Only close if sidebar is expanded, screen is mobile-sized, and click is outside sidebar
+      if (
+        isExpanded &&
+        window.innerWidth < 1024 &&
+        sidebarDivRef.current &&
+        !sidebarDivRef.current.contains(event.target) &&
+        !event.target.closest('#sidebar-toggle') // Don't close if clicking the toggle button itself
+      ) {
+        setIsExpanded(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, [isExpanded]);
 
   return (
     <div>
@@ -24,7 +49,7 @@ const AdminLayout = ({ children }) => {
         toggleThemeSettings={toggleThemeSettings}
         toggleClasses={toggleClasses}
       />
-      <Sidebar isExpanded={isExpanded} sidebarDivRef={sidebarDivRef} />
+      <Sidebar isExpanded={isExpanded} sidebarDivRef={sidebarDivRef} expandSidebar={expandSidebar} />
       <section
         ref={mainDivRef}
         id="main-div"

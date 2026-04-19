@@ -76,10 +76,17 @@ const listController = {
         filter.folderId = folderId;
       }
 
-      // Populate user and folder so the client can display owners and folder name
+      // Populate user, folder, and items (contacts) so the client can display all data
       const lists = await List.find(filter)
         .populate("userId", "username firstName lastName email")
-        .populate("folderId", "name");
+        .populate("folderId", "name")
+        .populate({
+          path: "items",
+          populate: {
+            path: "contactId",
+            model: "Contacts_v5"
+          }
+        });
 
       res.status(200).json(lists);
     } catch (err) {
