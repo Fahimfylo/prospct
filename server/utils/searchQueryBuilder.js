@@ -19,38 +19,71 @@ const generateCacheKey = (userId, filters, excludedFilters) => {
 const toProperCase = (v) => String(v).replace(/\b\w/g, (c) => c.toUpperCase());
 const toLower = (v) => String(v).toLowerCase();
 
+// ─────────────────────────────────────────────────────────────────────────────
+// fieldConfig: maps a client-side filter key to an ES query strategy.
+//
+// ES index field names confirmed from index sample:
+//   company_country, company_city, email_status, employee_count, industry,
+//   full_name, company_name, email, technologies, keywords
+//
+// Filters handled externally (not via fieldConfig):
+//   list         — resolved to contact IDs in searchService before query build
+//   foundedYear  — built as a range query directly in buildBaseQuery
+//   emailType    — wildcard match on email field (domain portion)
+// ─────────────────────────────────────────────────────────────────────────────
 const fieldConfig = {
-  countries: { type: "keyword", esField: "country", transform: toProperCase, useKeywordSuffix: false },
-  emailStatus: { type: "keyword", esField: "email_status", transform: toProperCase, useKeywordSuffix: false },
-  gender: { type: "keyword", esField: "person_gender", transform: toProperCase, useKeywordSuffix: false },
-  city: { type: "wildcard", esField: "city", useKeywordSuffix: false },
-  zip: { type: "wildcard", esField: "postal_code", useKeywordSuffix: false },
-  seniority: { type: "keyword", esField: "seniority", transform: toLower, useKeywordSuffix: false },
-  industry: { type: "keyword", esField: "industry", transform: toLower, useKeywordSuffix: true },
-  jobTitle: { type: "match_phrase", esField: "title", arrayMode: "should" },
-  organizationName: { type: "match_phrase_prefix", esField: "company_name" },
-  organization_name: { type: "match_phrase_prefix", esField: "company_name" },
-  personName: { type: "match_phrase_prefix", esField: "full_name" },
-  person_name: { type: "match_phrase_prefix", esField: "full_name" },
-  personEmail: { type: "wildcard", esField: "email", useKeywordSuffix: false },
-  person_email: { type: "wildcard", esField: "email", useKeywordSuffix: false },
-  personLinkedinUrl: { type: "wildcard", esField: "linkedin_url", useKeywordSuffix: false },
-  person_linkedin_url: { type: "wildcard", esField: "linkedin_url", useKeywordSuffix: false },
-  organizationLinkedinUrl: { type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false },
-  organization_linkedin_url: { type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false },
-  revenueThousands: { type: "range", esField: "revenue" },
-  revenueRange: {
-    type: "range",
-    esField: "revenue",
-    rangeKeywordField: "revenue_range",
-    divider: 1000,
-  },
+  // ── Person location ──────────────────────────────────────────────────────
+  countries:    { type: "keyword",           esField: "company_country",    transform: toProperCase, useKeywordSuffix: false },
+  city:         { type: "wildcard",          esField: "company_city",       useKeywordSuffix: false },
+  zip:          { type: "wildcard",          esField: "company_zip",        useKeywordSuffix: false },
+
+  // ── Person attributes ────────────────────────────────────────────────────
+  emailStatus:  { type: "keyword",           esField: "email_status",       transform: toProperCase, useKeywordSuffix: false },
+  gender:       { type: "keyword",           esField: "person_gender",      transform: toProperCase, useKeywordSuffix: false },
+  seniority:    { type: "keyword",           esField: "seniority",          transform: toLower,      useKeywordSuffix: false },
+
+  // Job title: stored as plain string 'title' in the flat ES index
+  jobTitle:     { type: "match_phrase",      esField: "title",             arrayMode: "should" },
+  jobFunction:  { type: "match_phrase",      esField: "job_functions.name",arrayMode: "should" },
+
+  // ── Person identifiers ────────────────────────────────────────────────────
+  personName:          { type: "match_phrase_prefix", esField: "full_name" },
+  person_name:         { type: "match_phrase_prefix", esField: "full_name" },
+  personEmail:         { type: "wildcard",            esField: "email",               useKeywordSuffix: false },
+  person_email:        { type: "wildcard",            esField: "email",               useKeywordSuffix: false },
+  personLinkedinUrl:   { type: "wildcard",            esField: "linkedin_url",         useKeywordSuffix: false },
+  person_linkedin_url: { type: "wildcard",            esField: "linkedin_url",         useKeywordSuffix: false },
+
+  // ── Company attributes ────────────────────────────────────────────────────
+  organizationName:         { type: "match_phrase_prefix", esField: "company_name" },
+  organization_name:        { type: "match_phrase_prefix", esField: "company_name" },
+  organizationLinkedinUrl:  { type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false },
+  organization_linkedin_url:{ type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false },
+
+  // ── Company classification ────────────────────────────────────────────────
+  // industry is stored as a lowercase string (e.g. "consumer goods")
+  industry:     { type: "keyword",  esField: "industry",       transform: toLower, useKeywordSuffix: false },
+  // technologies is an array of lowercase slug strings (e.g. "gmail", "asp_net")
+  technologies: { type: "keyword",  esField: "technologies",   transform: toLower, useKeywordSuffix: false },
+  // keywords is the organization's keyword array
+  keywords:     { type: "keyword",  esField: "keywords",        transform: toLower, useKeywordSuffix: false },
+
+  // ── Numeric ranges ────────────────────────────────────────────────────────
+  // employee_count is the numeric headcount field confirmed in the ES index
   employeeRange: {
     type: "range",
     esField: "employee_count",
     rangeKeywordField: "employee_range",
     divider: 1,
   },
+  // Revenue is stored in thousands; UI strings are in full dollars (M/B notation)
+  revenueRange: {
+    type: "range",
+    esField: "revenue",
+    rangeKeywordField: "revenue_range",
+    divider: 1000,
+  },
+  revenueThousands: { type: "range", esField: "revenue" },
 };
 
 const buildBaseQuery = (filters = {}) => {
@@ -217,6 +250,30 @@ const buildBaseQuery = (filters = {}) => {
       }
     }
   });
+
+  // ── foundedYear range filter (special object structure) ──────────────────
+  if (filters.foundedYear && typeof filters.foundedYear === "object") {
+    const { minYear, maxYear } = filters.foundedYear;
+    const rParams = {};
+    if (minYear) rParams.gte = parseInt(minYear, 10);
+    if (maxYear) rParams.lte = parseInt(maxYear, 10);
+    if (Object.keys(rParams).length > 0) {
+      filter.push({ range: { founded_year: rParams } });
+    }
+  }
+
+  // ── emailType wildcard filter (match email domain) ────────────────────────
+  // e.g. "@gmail.com" → wildcard on the email field
+  if (filters.emailType && Array.isArray(filters.emailType) && filters.emailType.length > 0) {
+    const emailTypeQueries = filters.emailType.map((domain) => ({
+      wildcard: { email: { value: `*${domain.toLowerCase()}*`, case_insensitive: true } },
+    }));
+    filter.push({ bool: { should: emailTypeQueries, minimum_should_match: 1 } });
+  }
+
+  // ── list filter: injected externally by searchService as an ids clause ────
+  // (list is NOT processed here — it is resolved in the service layer and
+  //  injected as { ids: { values: [...] } } into the effective query)
 
   return {
     bool: {

@@ -43,7 +43,47 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   timings.cache_hit = false;
 
   // ── Phase 1: Query Construction ───────────────────────────────────────────
-  const baseEsQuery = await timed("query_build", async () => buildBaseQuery(filters), timings);
+  const baseEsQuery = await timed("query_build", async () => {
+    const query = buildBaseQuery(filters);
+    
+    // Process excluded filters
+    if (Object.keys(excludedFilters).length > 0) {
+      const excludedQuery = buildBaseQuery(excludedFilters);
+      if (excludedQuery.bool?.filter?.length > 0) {
+        query.bool.must_not = query.bool.must_not || [];
+        query.bool.must_not.push(...excludedQuery.bool.filter);
+      }
+    }
+    
+    return query;
+  }, timings);
+
+  // ── Phase 1.5: List ID Resolution ─────────────────────────────────────────
+  let listContactIds = [];
+  if (filters.list && Array.isArray(filters.list) && filters.list.length > 0) {
+    const List = require("../models/List");
+    const SavedContacts = require("../models/SavedContacts");
+    
+    await timed("list_id_resolution", async () => {
+      // 1. Find the lists
+      const lists = await List.find({ 
+        userId, 
+        name: { $in: filters.list } 
+      }).select("_id").lean();
+      
+      const listIds = lists.map(l => l._id);
+      
+      if (listIds.length > 0) {
+        // 2. Find SavedContacts that belong to these lists
+        const savedContacts = await SavedContacts.find({
+          userId,
+          listIds: { $in: listIds }
+        }).select("contactId").lean();
+        
+        listContactIds = savedContacts.map(sc => sc.contactId);
+      }
+    }, timings);
+  }
 
   // ── Phase 2: Saved IDs Hydration (Mongo Metadata) ────────────────────────
   let savedContactIds;
@@ -62,6 +102,12 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
 
   // Build a Set for O(1) in-memory is_saved lookups — avoids Mongo $lookup
   const savedContactIdSet = new Set(savedContactIds);
+
+  // If we have list-based filtering, inject those IDs into the effective query
+  if (listContactIds.length > 0) {
+    baseEsQuery.bool.filter = baseEsQuery.bool.filter || [];
+    baseEsQuery.bool.filter.push({ ids: { values: listContactIds } });
+  }
 
   const effectiveQuery = buildEffectiveQuery(baseEsQuery, viewType, savedContactIds);
 
