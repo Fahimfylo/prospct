@@ -7,7 +7,7 @@ import { FaBarsStaggered } from "react-icons/fa6";
 function CompanyHeader() {
   const [isOpen, setIsOpen] = useState(false);
   const {
-    setContactEditColumnsVisible,
+    setCompanyEditColumnsVisible,
     setCreateNewPropertyVisible,
     setExportVisible,
     setCreateNewContactVisible,
@@ -52,7 +52,7 @@ function CompanyHeader() {
             <>
               <div
                 className="text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border border-gray-500 py-5 sm:py-[4px] px-4 rounded-sm cursor-pointer hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-sky-500 transition-colors duration-500"
-                onClick={() => setContactEditColumnsVisible(true)}
+                onClick={() => setCompanyEditColumnsVisible(true)}
               >
                 Edit Columns
               </div>

@@ -18,5 +18,7 @@ const savedLimiter = rateLimit({
 router.get("/list", savedLimiter, authMiddleware, workspaceContextMiddleware, savedController.getList);
 router.post("/add", savedLimiter, authMiddleware, workspaceContextMiddleware, savedController.addSavedItems);
 router.delete("/", savedLimiter, authMiddleware, workspaceContextMiddleware, savedController.deleteSavedItems);
+router.delete("/all", savedLimiter, authMiddleware, workspaceContextMiddleware, savedController.deleteAllSavedItems);
+router.post("/cleanup", savedLimiter, authMiddleware, workspaceContextMiddleware, savedController.cleanupDuplicateContacts);
 
 module.exports = router;

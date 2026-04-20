@@ -68,7 +68,11 @@ function LeadSelectBar({ data }) {
       selectCount = maxAvailable;
     }
 
-    const itemsToSelect = data.results.slice(0, selectCount);
+    // Filter only valid items with _id
+    const validResults = data.results.filter((item) =>
+      item && item._id && typeof item._id === "string" && item._id.length > 0
+    );
+    const itemsToSelect = validResults.slice(0, selectCount);
     if (itemsToSelect.length === 0) {
       toast.info("No items available to select");
       return;
@@ -80,7 +84,10 @@ function LeadSelectBar({ data }) {
   };
 
   const handleSelectAllCheckBox = () => {
-    const allItems = data?.results.map((item) => item);
+    // Only select items with valid _id
+    const allItems = data?.results?.filter((item) =>
+      item && item._id && typeof item._id === "string" && item._id.length > 0
+    ) || [];
     toggleAllCheckedItems(allItems);
     setIsSelectVisible(false);
   };

@@ -51,7 +51,18 @@ const LeadTable = memo(function LeadTable({
     useStore();
 
   const handleCheckboxChange = (item) => {
-    toggleCheckedItems(item);
+    // Only toggle if item has valid _id AND actual data
+    const hasId = item && item._id && typeof item._id === "string" && item._id.length > 0;
+    const src = item?._source || item || {};
+    const hasData = src.person_name || src.organization_name || src.person_email;
+
+    console.log("[LeadTable] Checkbox toggle - hasId:", hasId, "hasData:", hasData, "item:", item);
+
+    if (hasId && hasData) {
+      toggleCheckedItems(item);
+    } else {
+      console.warn("[LeadTable] Skipping invalid item:", item);
+    }
   };
 
   const [copiedId, setCopiedId] = useState(null);
@@ -69,7 +80,7 @@ const LeadTable = memo(function LeadTable({
   }
 
   if (error) {
-    return <div className="error-message">Error: {error}</div>; // Display the error message
+    return <div className="error-message">Error: {error.message || String(error)}</div>; // Display the error message
   }
 
   // Function to generate a deeper shade of a color

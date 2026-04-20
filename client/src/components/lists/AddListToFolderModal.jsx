@@ -70,8 +70,26 @@ export default function AddListToFolderModal({
             </div>
             <div className="max-h-40 overflow-y-auto rounded-lg border border-gray-200 bg-slate-50">
               {availableLists.length === 0 ? (
-                <div className="p-4 text-sm text-slate-500">
-                  No available lists to add.
+                <div className="p-4 space-y-3">
+                  <div className="text-sm text-slate-500">
+                    No available lists to add.
+                  </div>
+                  <div className="flex gap-2">
+                    <input
+                      type="text"
+                      value={newListName}
+                      onChange={(e) => setNewListName(e.target.value)}
+                      placeholder="New list name"
+                      className="flex-1 px-3 py-2 text-sm border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-sky-500"
+                    />
+                    <button
+                      onClick={handleCreate}
+                      disabled={!newListName.trim() || creating}
+                      className="px-4 py-2 text-sm font-semibold text-white bg-sky-600 rounded hover:bg-sky-700 disabled:cursor-not-allowed disabled:bg-slate-300"
+                    >
+                      {creating ? "Creating…" : "Create"}
+                    </button>
+                  </div>
                 </div>
               ) : (
                 availableLists.map((list) => (

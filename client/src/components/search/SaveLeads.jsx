@@ -1,5 +1,5 @@
 import PropTypes from "prop-types";
-import { useState, useRef } from "react";
+import { useState, useRef, useEffect } from "react";
 import { useNavigate } from "react-router-dom";
 import { useQueryClient } from "@tanstack/react-query";
 import {
@@ -31,7 +31,24 @@ export default function SaveLeads() {
     checkedItems,
     clearCheckedItems,
     incrementSavedCount,
+    toggleAllCheckedItems,
   } = useStore();
+
+  // Clean up invalid items from checkedItems when modal opens
+  useEffect(() => {
+    if (isSaveLeadsVisible && checkedItems.length > 0) {
+      const validItems = checkedItems.filter((item) => {
+        const hasId = item && item._id && typeof item._id === "string" && item._id.length > 0;
+        const src = item?._source || item || {};
+        const hasData = src.person_name || src.organization_name || src.person_email;
+        return hasId && hasData;
+      });
+      if (validItems.length !== checkedItems.length) {
+        console.log(`[SaveLeads] Cleaned up ${checkedItems.length - validItems.length} invalid items`);
+        toggleAllCheckedItems(validItems);
+      }
+    }
+  }, [isSaveLeadsVisible]);
 
   const ownerName = user
     ? `${user.firstName || ""} ${user.lastName || ""} (You)`.trim()
@@ -129,19 +146,50 @@ export default function SaveLeads() {
       // 1. Create missing lists
       toast.success("Save leads confirmed.");
 
-      // 2. Save selected leads to SavedItems DB (if checkedItems exist)
-      if (checkedItems && checkedItems.length > 0) {
-        const itemIds = checkedItems.map((item) =>
-          item._id ? item._id : item,
-        );
+      // 2. Save selected leads to SavedContacts DB (if checkedItems exist)
+      console.log("[SaveLeads] checkedItems before save:", checkedItems);
+      console.log("[SaveLeads] checkedItems count:", checkedItems.length);
 
-        if (itemIds.length > 0) {
+      if (checkedItems && checkedItems.length > 0) {
+        // Log first few items to debug
+        console.log("[SaveLeads] Sample checkedItems:", checkedItems.slice(0, 3).map(item => ({
+          _id: item._id,
+          hasSource: !!item._source,
+          sourceKeys: item._source ? Object.keys(item._source) : [],
+          hasName: item._source?.person_name || item.person_name,
+          hasCompany: item._source?.organization_name || item.organization_name,
+        })));
+
+        // Filter only valid items with actual contact data - skip empty/invalid entries
+        const validItems = checkedItems.filter((item) => {
+          const hasId = item && item._id && typeof item._id === "string" && item._id.length > 0;
+          const src = item?._source || item || {};
+          const hasData = src.person_name || src.organization_name || src.person_email;
+
+          if (!hasId || !hasData) {
+            console.warn("[SaveLeads] Filtering out invalid item:", {
+              hasId,
+              hasData,
+              _id: item._id,
+              sourceKeys: Object.keys(src),
+            });
+          }
+
+          return hasId && hasData;
+        });
+        console.log("[SaveLeads] Valid items to save:", validItems.length, "of", checkedItems.length);
+        console.log("[SaveLeads] Invalid items filtered:", checkedItems.length - validItems.length);
+
+        if (validItems.length > 0) {
+          // Send IDs - backend fetches full data from Contacts_V5
+          const itemIds = validItems.map((item) => item._id);
           await saveItemsMutation.mutateAsync({
             savedItems: itemIds,
             listNames: selectedList,
           });
+          console.log("[SaveLeads] Save completed successfully");
 
-          incrementSavedCount(itemIds.length);
+          incrementSavedCount(validItems.length);
           queryClient.invalidateQueries({ queryKey: ["data"] });
           queryClient.refetchQueries({ queryKey: ["data"] });
           queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
@@ -149,9 +197,12 @@ export default function SaveLeads() {
         }
 
         if (activeTab === "export") {
-          const mappedExportData = checkedItems.map((item) => {
+          console.log("[Export] Starting export with validItems:", validItems.length);
+          console.log("[Export] Sample item:", validItems[0]);
+
+          const mappedExportData = validItems.map((item) => {
             const src = item._source || item || {};
-            return {
+            const mapped = {
               Name: src.person_name || "",
               Company: src.organization_name || "",
               Email: src.person_email || "",
@@ -170,12 +221,19 @@ export default function SaveLeads() {
                 : src.organization_industries || src.industry || "",
               Keywords: src.organization_relevant_keywords_str || "",
             };
+            return mapped;
           });
+
+          console.log("[Export] Mapped data:", mappedExportData.length);
+          console.log("[Export] Sample mapped data:", mappedExportData[0]);
 
           const fileName = `saved_leads_${Date.now()}.${exportFormat.toLowerCase()}`;
           const fieldsToExport =
             exportPropertyType === "all" ? [] : exportColumns;
+
+          console.log("[Export] Calling exportToCSV with:", { fileName, fieldsToExport, dataLength: mappedExportData.length });
           exportToCSV(mappedExportData, fileName, fieldsToExport);
+          console.log("[Export] Export completed");
         }
       }
 

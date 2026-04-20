@@ -5,7 +5,7 @@ import { useQuery } from "@tanstack/react-query";
 import { PulseLoader } from "react-spinners";
 
 import Pagination from "../search/Pagination";
-import EditColumns from "../contact/EditColumns";
+import EditCompanyColumns from "./EditCompanyColumns";
 import CreateNewProperty from "../contact/CreateNewProperty";
 import ExportContacts from "../contact/ExportContacts";
 import CreateNewContact from "../contact/CreateNewContact";
@@ -26,6 +26,7 @@ function CompanyContainer() {
     toggleCheckedItems,
     toggleAllCheckedItems,
     setHasCompanyData,
+    visibleCompanyColumns,
   } = useStore();
 
   const page = filters?.currentPage || 1;
@@ -104,7 +105,8 @@ function CompanyContainer() {
   const formattedCompanies = useMemo(() => {
     return savedItems
       .map((saved) => {
-        const raw = saved?.contactId || saved?.itemId || saved;
+        // Use contactData from SavedContacts instead of contactId
+        const raw = saved?.contactData || saved?.contactId || saved?.itemId || saved;
 
         const formatted = raw ? formatContact(raw) : null;
         if (!formatted) return null;
@@ -234,6 +236,22 @@ function CompanyContainer() {
       checkedItems.some((item) => item._id === company._id),
     );
 
+  // Column definitions for companies table
+  const columnDefinitions = {
+    "Name": { key: "company", label: "Name", width: "300px" },
+    "Domain": { key: "organizationWebsite", label: "Domain", width: "300px" },
+    "Industry": { key: "industry", label: "Industry", width: "300px" },
+    "Employees": { key: "employees", label: "Employees", width: "200px" },
+    "Headquarters": { key: "location", label: "Headquarters", width: "300px" },
+    "Created at": { key: "createdAt", label: "Created at", width: "300px", isDate: true },
+    "Source": { key: "source", label: "Source", width: "300px" },
+  };
+
+  // Get visible column definitions
+  const visibleColumnDefs = visibleCompanyColumns
+    .map(col => columnDefinitions[col])
+    .filter(Boolean);
+
   const handleToggleAll = () => {
     toggleAllCheckedItems(allChecked ? [] : paginatedCompanies);
   };
@@ -279,7 +297,7 @@ function CompanyContainer() {
   return (
     <div className="mx-4 w-full py-4 h-full overflow-y-hidden">
       <div className="overflow-x-auto">
-        <table className="border border-gray-300 bg-white w-[1700px]">
+        <table className="border border-gray-300 bg-white">
           <thead>
             <tr>
               <th className="border w-16 py-3 px-4 text-center">
@@ -290,28 +308,18 @@ function CompanyContainer() {
                 />
               </th>
 
-              <th className="border w-[300px] py-3 px-4 text-start">Name</th>
-              <th className="border w-[300px] py-3 px-4 text-start">Domain</th>
-              <th className="border w-[300px] py-3 px-4 text-start">
-                Industry
-              </th>
-              <th className="border w-[200px] py-3 px-4 text-start">
-                Employees
-              </th>
-              <th className="border w-[300px] py-3 px-4 text-start">
-                Headquarters
-              </th>
-              <th className="border w-[300px] py-3 px-4 text-start">
-                Created at
-              </th>
-              <th className="border w-[300px] py-3 px-4 text-start">Source</th>
+              {visibleColumnDefs.map((col) => (
+                <th key={col.key} className={`border ${col.width} py-3 px-4 text-start`}>
+                  {col.label}
+                </th>
+              ))}
             </tr>
           </thead>
 
           <tbody>
             {isLoading && (
               <tr>
-                <td colSpan={8} className="py-12 text-center">
+                <td colSpan={visibleColumnDefs.length + 1} className="py-12 text-center">
                   <div className="flex flex-col items-center justify-center space-y-4">
                     <PulseLoader color="#123abc" size={12} />
                     <span className="text-gray-500 font-medium">Loading companies...</span>
@@ -322,7 +330,7 @@ function CompanyContainer() {
 
             {error && (
               <tr>
-                <td colSpan={8} className="text-center py-12 text-red-600">
+                <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-red-600">
                   Error loading companies
                 </td>
               </tr>
@@ -330,7 +338,7 @@ function CompanyContainer() {
 
             {!isLoading && !error && paginatedCompanies.length === 0 && (
               <tr>
-                <td colSpan={8} className="text-center py-12 text-gray-500">
+                <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-gray-500">
                   No companies to display
                 </td>
               </tr>
@@ -351,38 +359,24 @@ function CompanyContainer() {
                     />
                   </td>
 
-                  <td className="border py-2 px-4">
-                    <div className="flex items-center">
-                      <div className="w-7 h-7 bg-blue-500 text-white rounded-md flex items-center justify-center mr-2">
-                        {company.company?.[0] || "C"}
-                      </div>
-                      <span>{company.company || "—"}</span>
-                    </div>
-                  </td>
-
-                  <td className="border py-2 px-4">
-                    {company.organizationWebsite || "—"}
-                  </td>
-
-                  <td className="border py-2 px-4">
-                    {company.industry || "—"}
-                  </td>
-
-                  <td className="border py-2 px-4">
-                    {company.employees || "—"}
-                  </td>
-
-                  <td className="border py-2 px-4">
-                    {company.location || "—"}
-                  </td>
-
-                  <td className="border py-2 px-4">
-                    {company.createdAt
-                      ? new Date(company.createdAt).toLocaleString()
-                      : "—"}
-                  </td>
-
-                  <td className="border py-2 px-4">{company.source || "—"}</td>
+                  {visibleColumnDefs.map((col) => (
+                    <td key={col.key} className="border py-2 px-4">
+                      {col.key === "company" ? (
+                        <div className="flex items-center">
+                          <div className="w-7 h-7 bg-blue-500 text-white rounded-md flex items-center justify-center mr-2">
+                            {company.company?.[0] || "C"}
+                          </div>
+                          <span>{company.company || "—"}</span>
+                        </div>
+                      ) : col.isDate ? (
+                        company[col.key]
+                          ? new Date(company[col.key]).toLocaleString()
+                          : "—"
+                      ) : (
+                        company[col.key] || "—"
+                      )}
+                    </td>
+                  ))}
                 </tr>
               );
             })}
@@ -392,7 +386,7 @@ function CompanyContainer() {
 
       {paginationData.total > 0 && <Pagination data={paginationData} />}
 
-      <EditColumns />
+      <EditCompanyColumns />
       <CreateNewProperty />
       <ExportContacts />
       <CreateNewContact />

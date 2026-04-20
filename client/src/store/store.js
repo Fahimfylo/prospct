@@ -57,6 +57,16 @@ const defaultVisibleColumns = [
   "Keywords",
 ];
 
+const defaultVisibleCompanyColumns = [
+  "Name",
+  "Domain",
+  "Industry",
+  "Employees",
+  "Headquarters",
+  "Created at",
+  "Source",
+];
+
 const defaultSelectedRelevances = ["Relevance"];
 
 const defaultAppliedRelevances = ["Relevance"];
@@ -271,16 +281,31 @@ const useStore = create((set) => ({
       const isChecked = state.checkedItems.some(
         (checkedItem) => checkedItem._id === item._id,
       );
-      return {
-        checkedItems: isChecked
-          ? state.checkedItems.filter(
+      const newItems = isChecked
+        ? state.checkedItems.filter(
             (checkedItem) => checkedItem._id !== item._id,
           ) // Uncheck
-          : [...state.checkedItems, item], // Check
-      };
+        : [...state.checkedItems, item]; // Check
+
+      console.log("[Store] toggleCheckedItems - Adding:", !isChecked, "New total:", newItems.length);
+      if (!isChecked) {
+        const src = item._source || item;
+        const hasData = src.person_name || src.organization_name || src.person_email;
+        console.log("[Store] Item being added - hasData:", hasData, "item:", item);
+      }
+
+      return { checkedItems: newItems };
     }),
 
-  toggleAllCheckedItems: (allItems) => set({ checkedItems: allItems }),
+  toggleAllCheckedItems: (allItems) => {
+    console.log("[Store] toggleAllCheckedItems - Setting", allItems.length, "items");
+    const invalidCount = allItems.filter(item => {
+      const src = item._source || item;
+      return !(src.person_name || src.organization_name || src.person_email);
+    }).length;
+    console.log("[Store] toggleAllCheckedItems - Invalid items:", invalidCount);
+    return set({ checkedItems: allItems });
+  },
 
   clearCheckedItems: () =>
     set({
@@ -302,11 +327,24 @@ const useStore = create((set) => ({
       savedCount: 0,
     }),
 
+  // Total saved contacts count (for delete all)
+  totalSavedContacts: 0,
+  setTotalSavedContacts: (count) => set({ totalSavedContacts: count }),
+  filteredContactCount: 0,
+  setFilteredContactCount: (count) => set({ filteredContactCount: count }),
+
   // contact states
   isContactEditColumnsVisible: false,
   setContactEditColumnsVisible: (value) =>
     set({
       isContactEditColumnsVisible: value,
+    }),
+
+  // company states
+  isCompanyEditColumnsVisible: false,
+  setCompanyEditColumnsVisible: (value) =>
+    set({
+      isCompanyEditColumnsVisible: value,
     }),
 
   isCreateNewPropertyVisible: false,
@@ -379,6 +417,32 @@ const useStore = create((set) => ({
   setVisibleColumns: (columns) =>
     set({
       visibleColumns: columns,
+    }),
+
+  // Company Column Visibility State
+  visibleCompanyColumns: defaultVisibleCompanyColumns,
+
+  toggleCompanyColumn: (column) =>
+    set((state) => {
+      const current = state.visibleCompanyColumns || [];
+      const isVisible = current.includes(column);
+
+      // Toggle: remove if present, add if not present
+      if (isVisible) {
+        return { visibleCompanyColumns: current.filter((c) => c !== column) };
+      }
+
+      return { visibleCompanyColumns: [...current, column] };
+    }),
+
+  resetCompanyColumns: () =>
+    set({
+      visibleCompanyColumns: defaultVisibleCompanyColumns,
+    }),
+
+  setVisibleCompanyColumns: (columns) =>
+    set({
+      visibleCompanyColumns: columns,
     }),
 
   // Relevance Selection State

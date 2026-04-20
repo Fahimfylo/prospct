@@ -5,6 +5,7 @@ import { Link, useNavigate } from "react-router-dom";
 import Usage from "../../components/common/header/Usage";
 import { useState, useEffect } from "react";
 import { io } from "socket.io-client";
+import { useQueryClient } from "@tanstack/react-query";
 
 import axios from "axios";
 import Cookies from "js-cookie";
@@ -15,6 +16,7 @@ import RecentSearches from "../../components/search/RecentSearches";
 import SavedSearches from "../../components/search/SavedSearchers";
 import Integrations from "../../components/common/Integrations";
 const Dashboard = () => {
+  const queryClient = useQueryClient();
   const [selectedDate, setSelectedDate] = useState(new Date());
   const handleDateChange = (e) => {
     setSelectedDate(new Date(e.target.value));
@@ -147,6 +149,10 @@ const Dashboard = () => {
               try {
                 await deleteList(listId);
                 toast.success("List deleted");
+                // Refresh contacts list since contacts may have been deleted
+                queryClient.removeQueries({ queryKey: ["savedContacts"] });
+                queryClient.refetchQueries({ queryKey: ["savedContacts"] });
+                localStorage.removeItem("savedContactsCache");
                 setLastListUpdate(Date.now());
                 await fetchLists();
               } catch (err) {

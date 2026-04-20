@@ -21,6 +21,6 @@ router.post("/details", searchLimiter, authMiddleware, workspaceContextMiddlewar
 router.post("/find-leads", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.findLeads);
 router.get("/filter-counts", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getFilterCounts);
 router.post("/save-share-state", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.saveShareState);
-router.get("/share-state/:shareId", searchController.getShareState);
+router.get("/share-state/:shareId", searchLimiter, searchController.getShareState);
 
 module.exports = router;

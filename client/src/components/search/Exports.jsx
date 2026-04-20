@@ -29,6 +29,8 @@ const Exports = () => {
   const [exportColumns, setExportColumns] = useState(exportFields);
   const [showColumnSelector, setShowColumnSelector] = useState(false);
   const [columnSearch, setColumnSearch] = useState("");
+  const [showCreditModal, setShowCreditModal] = useState(false);
+  const [creditError, setCreditError] = useState(null);
 
   const containerRef = useRef(null);
   const abortRef = useRef(null);
@@ -61,9 +63,16 @@ const Exports = () => {
     }, EXPORT_TIMEOUT_MS);
 
     try {
+      const quantity = checkedItems.length;
+      if (!quantity || quantity <= 0) {
+        console.error("[Exports] Invalid quantity:", quantity);
+        toast.error("No items selected for export");
+        return;
+      }
+
       await deductCreditMutation.mutateAsync({
         type: "export",
-        quantity: checkedItems.length,
+        quantity: quantity,
       });
       const token = localStorage.getItem("userAccessToken");
       const response = await fetch(`${BASE_URL}/api/search/export`, {

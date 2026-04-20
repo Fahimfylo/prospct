@@ -1,6 +1,7 @@
 /* eslint-disable react/prop-types */
 import { useMemo, useState } from "react";
 import { Trash2 } from "lucide-react";
+import { useNavigate } from "react-router-dom";
 import ListsPagination from "./ListsPagination";
 import EditColumns from "../contact/EditColumns";
 import CreateNewProperty from "../contact/CreateNewProperty";
@@ -15,13 +16,15 @@ function ListsContainer({
   selectedFolderId = null,
   showAddListButton = false,
   hasAnyData,
+  isLoading = false,
   onOpenAddListModal,
   onOpenCreateList,
   onOpenCreateFolder,
   onDelete,
   onDeleteAll,
 }) {
-  const { user } = useStore();
+  const navigate = useNavigate();
+  const { user, setContactFilter, setContactListId } = useStore();
 
   function formatDate(date) {
     const dateToFormat = new Date(date);
@@ -49,6 +52,13 @@ function ListsContainer({
     }
   };
 
+  // HANDLE LIST CLICK - Navigate to contacts page with list filter
+  const handleListClick = (list) => {
+    setContactFilter("list");
+    setContactListId(list._id);
+    navigate("/contacts");
+  };
+
   // DELETE ALL LISTS
   const handleDeleteAllLists = () => {
     if (onDeleteAll) {
@@ -69,8 +79,15 @@ function ListsContainer({
 
   return (
     <div className="mx-4 w-full py-4 h-[100%] overflow-y-hidden">
-      {/* Header */}
-      {hasAnyListData && (
+      {/* Loading State */}
+      {isLoading ? (
+        <div className="flex items-center justify-center h-full">
+          <div className="text-gray-500">Loading...</div>
+        </div>
+      ) : (
+        <>
+          {/* Header */}
+          {hasAnyListData && (
         <div className="flex flex-col gap-3 md:flex-row justify-end mb-3">
           <div className="flex flex-col sm:flex-row sm:items-center gap-2">
             <input
@@ -171,9 +188,16 @@ function ListsContainer({
                       <input type="checkbox" />
                     </td>
 
-                    <td className="px-4 py-3 border">{list.name}</td>
+                    <td className="px-4 py-3 border">
+                      <button
+                        onClick={() => handleListClick(list)}
+                        className="text-sky-600 hover:text-sky-800 hover:underline font-medium"
+                      >
+                        {list.name}
+                      </button>
+                    </td>
 
-                    <td className="px-4 py-3 text-center border">3</td>
+                    <td className="px-4 py-3 text-center border">{list.contactCount || 0}</td>
 
                     <td className="px-4 py-3 border">
                       {formatDate(list.updatedAt)}
@@ -206,6 +230,8 @@ function ListsContainer({
       <CreateNewProperty />
       <ExportContacts />
       <CreateNewContact />
+        </>
+      )}
     </div>
   );
 }

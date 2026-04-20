@@ -48,9 +48,14 @@ function LeadRightTopbar({ data, isLoading }) {
   const totalCountFix = totalCount || (data?.counts?.total ?? 0);
 
   const handleSelectPage = () => {
+    // Filter only valid items with _id from current page
+    const validResults = data?.results?.filter((item) =>
+      item && item._id && typeof item._id === "string" && item._id.length > 0
+    ) || [];
+
     if (isAllSelected) {
       // Remove current page items from checkedItems
-      const currentPageIds = data.results.map((r) => r._id);
+      const currentPageIds = validResults.map((r) => r._id);
       const newCheckedItems = checkedItems.filter(
         (ci) => !currentPageIds.includes(ci._id),
       );
@@ -58,7 +63,7 @@ function LeadRightTopbar({ data, isLoading }) {
     } else {
       // Add missing current page items to checkedItems
       const newCheckedItems = [...checkedItems];
-      data?.results?.forEach((item) => {
+      validResults.forEach((item) => {
         if (!newCheckedItems.some((ci) => ci._id === item._id)) {
           newCheckedItems.push(item);
         }

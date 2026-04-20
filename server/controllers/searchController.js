@@ -162,7 +162,7 @@ const searchController = {
     try {
       // Multi-tenant: scope shared searches to workspace owner
       const userId = req.workspaceOwner;
-      const { filters, excludedFilters } = req.body;
+      const { filters, excludedFilters, visibleColumns } = req.body;
 
       const shareId =
         Math.random().toString(36).substring(2, 8) + Date.now().toString(36);
@@ -172,12 +172,13 @@ const searchController = {
         userId,
         filters,
         excludedFilters,
+        visibleColumns,
       });
 
       await sharedSearch.save();
 
       const frontendUrl =
-        process.env.FRONTEND_URL || `${req.protocol}://${req.get("host")}`;
+        process.env.CLIENT_URL || process.env.FRONTEND_URL || "http://localhost:5173";
 
       const page = filters?.currentPage || 1;
       const limit = filters?.limit || 25;
@@ -204,6 +205,7 @@ const searchController = {
       res.json({
         filters: sharedSearch.filters,
         excludedFilters: sharedSearch.excludedFilters,
+        visibleColumns: sharedSearch.visibleColumns,
       });
     } catch (error) {
       console.error("Error retrieving share state:", error);

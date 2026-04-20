@@ -3,6 +3,7 @@ import Cookies from "js-cookie";
 import API_CONFIG from "../../utils/apiConstant";
 import { toast } from "react-toastify";
 import { createFolder, deleteFolder, deleteList, saveList, updateList } from "../../api/mutation";
+import { useQueryClient } from "@tanstack/react-query";
 
 import ListsHeader from "../../components/lists/ListsHeader";
 import ListsSidebar from "../../components/lists/ListsSidebar";
@@ -16,6 +17,7 @@ import { useEffect, useState } from "react";
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 function ListsPage() {
+  const queryClient = useQueryClient();
   const [lists, setLists] = useState([]);
   const [allLists, setAllLists] = useState([]);
   const [folders, setFolders] = useState([]);
@@ -23,15 +25,17 @@ function ListsPage() {
   const [isCreateFolderModalOpen, setIsCreateFolderModalOpen] = useState(false);
   const [isAddListModalOpen, setIsAddListModalOpen] = useState(false);
   const [isCreateListModalOpen, setIsCreateListModalOpen] = useState(false);
+  const [isLoading, setIsLoading] = useState(false);
 
-  const fetchLists = async (folderId = null) => {
+  // Single optimized fetch - gets lists, allLists, and folders in one API call
+  const fetchListsPageData = async (folderId = null) => {
     try {
       const token =
         localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
       const url = folderId
-        ? `${BASE_URL}/api/list?folderId=${folderId}`
-        : `${BASE_URL}/api/list`;
+        ? `${BASE_URL}/api/list/page-data?folderId=${folderId}`
+        : `${BASE_URL}/api/list/page-data`;
 
       const response = await axios.get(url, {
         headers: {
@@ -41,62 +45,29 @@ function ListsPage() {
       });
 
       if (response.status === 200) {
-        setLists(response.data);
+        setLists(response.data.lists);
+        setAllLists(response.data.allLists);
+        setFolders(response.data.folders);
       }
     } catch (err) {
-      console.error("Failed to fetch lists:", err);
+      console.error("Failed to fetch lists page data:", err);
       toast.error("Failed to load lists");
     }
   };
 
-  const fetchAllLists = async () => {
-    try {
-      const token =
-        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-
-      const response = await axios.get(`${BASE_URL}/api/list`, {
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (response.status === 200) {
-        setAllLists(response.data);
-      }
-    } catch (err) {
-      console.error("Failed to fetch all lists:", err);
-    }
-  };
-
-  const fetchFolders = async () => {
-    try {
-      const token =
-        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-
-      const response = await axios.get(`${BASE_URL}/api/list/folder`, {
-        headers: {
-          "Content-Type": "application/json",
-          Authorization: `Bearer ${token}`,
-        },
-      });
-
-      if (response.status === 200) {
-        setFolders(response.data);
-      }
-    } catch (err) {
-      console.error("Failed to fetch folders:", err);
-      toast.error("Failed to load folders");
-    }
-  };
-
   useEffect(() => {
-    fetchFolders();
-    fetchAllLists();
+    const initialLoad = async () => {
+      setIsLoading(true);
+      await fetchListsPageData(selectedFolderId);
+      setIsLoading(false);
+    };
+    initialLoad();
   }, []);
 
   useEffect(() => {
-    fetchLists(selectedFolderId);
+    if (selectedFolderId !== null) {
+      fetchListsPageData(selectedFolderId);
+    }
   }, [selectedFolderId]);
 
   // DELETE SINGLE LIST
@@ -124,7 +95,12 @@ function ListsPage() {
 
                 toast.success("List deleted");
 
-                await fetchLists(selectedFolderId);
+                // Refresh contacts list since contacts may have been deleted
+                queryClient.removeQueries({ queryKey: ["savedContacts"] });
+                queryClient.refetchQueries({ queryKey: ["savedContacts"] });
+                localStorage.removeItem("savedContactsCache");
+
+                await fetchListsPageData(selectedFolderId);
               } catch (err) {
                 console.error("Failed to delete list:", err);
 
@@ -152,7 +128,7 @@ function ListsPage() {
     try {
       await createFolder(folderName);
       toast.success("Folder created");
-      await fetchFolders();
+      await fetchListsPageData(selectedFolderId);
       setIsCreateFolderModalOpen(false);
     } catch (err) {
       console.error("Failed to create folder:", err);
@@ -174,8 +150,7 @@ function ListsPage() {
   };
 
   // OPEN ADD-LIST-TO-FOLDER MODAL
-  const handleOpenAddListModal = async () => {
-    await fetchAllLists();
+  const handleOpenAddListModal = () => {
     setIsAddListModalOpen(true);
   };
 
@@ -191,8 +166,7 @@ function ListsPage() {
     try {
       await saveList(listName);
       toast.success("List created");
-      await fetchLists(selectedFolderId);
-      await fetchAllLists();
+      await fetchListsPageData(selectedFolderId);
       setIsCreateListModalOpen(false);
     } catch (err) {
       console.error("Failed to create list:", err);
@@ -216,13 +190,17 @@ function ListsPage() {
 
     try {
       await updateList(listId, { folderId: selectedFolderId });
-      await fetchLists(selectedFolderId);
-      await fetchAllLists();
+      await fetchListsPageData(selectedFolderId);
       toast.success("List added to folder");
       setIsAddListModalOpen(false);
     } catch (err) {
       console.error("Failed to add list to folder:", err);
-      toast.error("Unable to add list to folder");
+      const message =
+        err.response?.data?.message ||
+        err.response?.data?.error ||
+        err.message ||
+        "Unable to add list to folder";
+      toast.error(message);
     }
   };
 
@@ -232,8 +210,7 @@ function ListsPage() {
 
     try {
       await saveList(listName, [], selectedFolderId);
-      await fetchLists(selectedFolderId);
-      await fetchAllLists();
+      await fetchListsPageData(selectedFolderId);
       toast.success("List created in folder");
       setIsAddListModalOpen(false);
     } catch (err) {
@@ -267,8 +244,7 @@ function ListsPage() {
 
                 toast.success("Folder deleted");
                 setSelectedFolderId(null);
-                await fetchFolders();
-                await fetchLists(null);
+                await fetchListsPageData(null);
               } catch (err) {
                 console.error("Failed to delete folder:", err);
 
@@ -295,7 +271,7 @@ function ListsPage() {
   const handleUpdateList = async (listId, updates) => {
     try {
       await updateList(listId, updates);
-      await fetchLists(selectedFolderId);
+      await fetchListsPageData(selectedFolderId);
     } catch (err) {
       console.error("Failed to update list:", err);
       const message =
@@ -334,7 +310,7 @@ function ListsPage() {
 
                 toast.success("All lists deleted");
 
-                await fetchLists(selectedFolderId);
+                await fetchListsPageData(selectedFolderId);
               } catch (err) {
                 console.error("Failed to delete all lists:", err);
 
@@ -378,6 +354,7 @@ function ListsPage() {
             selectedFolderId={selectedFolderId}
             showAddListButton={!!selectedFolderId}
             hasAnyData={allLists.length > 0}
+            isLoading={isLoading}
             onOpenAddListModal={handleOpenAddListModal}
             onOpenCreateList={handleOpenCreateListModal}
             onOpenCreateFolder={handleOpenCreateFolderModal}

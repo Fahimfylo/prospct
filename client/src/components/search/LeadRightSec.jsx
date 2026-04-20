@@ -6,7 +6,7 @@ import LeadTable from "./LeadTable";
 import Pagination from "./Pagination";
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
-import { saveItemToDatabase } from "../../api/mutation";
+import { saveItemToDatabase, saveSearchShareState } from "../../api/mutation";
 import LeadRightTopbar from "./LeadRightTopbar";
 import LeadSelectBar from "./LeadSelectBar";
 import { toast } from "react-toastify";
@@ -87,6 +87,7 @@ const LeadRightSec = ({
   });
 
   const recentSearchKeyRef = useRef(null);
+  const currentShareIdRef = useRef(null);
 
   const getFiltersKey = (filtersObj, excludedObj) => {
     const stableStringify = (obj) => {
@@ -163,7 +164,26 @@ const LeadRightSec = ({
           saveRecentSearch(filters, excludedFilters).catch((error) => {
             console.error("Failed to save recent search:", error);
           });
+
+          // Update browser URL with short link
+          (async () => {
+            try {
+              const result = await saveSearchShareState(filters, excludedFilters, visibleColumns);
+              if (result.url) {
+                currentShareIdRef.current = result.shareId;
+                window.history.replaceState(null, '', result.url);
+              }
+            } catch (error) {
+              console.warn("Failed to update URL with short link:", error);
+            }
+          })();
+        } else {
+          // No filters applied, clear URL
+          window.history.replaceState(null, '', '/search');
         }
+      } else {
+        // No filters applied, clear URL
+        window.history.replaceState(null, '', '/search');
       }
     } else {
       isInitialLoad.current = false;
@@ -179,7 +199,7 @@ const LeadRightSec = ({
     if (!shareId) return;
 
     axios
-      .get(`${BASE_URL}/api/search/share/${shareId}`)
+      .get(`${BASE_URL}/api/search/share-state/${shareId}`)
       .then((res) => {
         //console.log("Shared state received:", res.data);
         if (res.data.filters || res.data.excludedFilters) {
@@ -232,6 +252,18 @@ const LeadRightSec = ({
      FORMAT CONTACTS
   =============================== */
   const formattedContacts = data?.results ? formatContacts(data.results) : [];
+
+  // Debug: Check for invalid items in search results
+  if (data?.results) {
+    const invalidItems = data.results.filter(item => {
+      const src = item._source || item;
+      return !(src.person_name || src.organization_name || src.person_email);
+    });
+    if (invalidItems.length > 0) {
+      console.warn("[LeadRightSec] Found invalid items in search results:", invalidItems.length);
+      console.log("[LeadRightSec] Invalid items sample:", invalidItems.slice(0, 2));
+    }
+  }
 
 // Apply sorting based on appliedRelevances
   const { appliedRelevances, appliedSortOrder } = useStore();
@@ -313,7 +345,9 @@ const LeadRightSec = ({
       if (!wasAlreadySaved) {
         incrementSavedCount(1);
       }
+      // Deduct both email credit and export credit
       await deductCredit({ type: "email", quantity: 1 });
+      await deductCredit({ type: "export", quantity: 1 });
 
       setVisibleEmails((prev) => ({
         ...prev,
@@ -336,7 +370,9 @@ const LeadRightSec = ({
       if (!wasAlreadySaved) {
         incrementSavedCount(1);
       }
+      // Deduct both phone credit and export credit
       await deductCredit({ type: "phone", quantity: 1 });
+      await deductCredit({ type: "export", quantity: 1 });
 
       setVisiblePhoneNumber((prev) => ({
         ...prev,
@@ -344,6 +380,8 @@ const LeadRightSec = ({
       }));
     } catch (error) {
       toast.error(error?.response?.data?.message);
+    } finally {
+      setLoadingItemId(null);
     }
   };
 

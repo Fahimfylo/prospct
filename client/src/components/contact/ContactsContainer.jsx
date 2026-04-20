@@ -20,23 +20,22 @@ function ContactsContainer() {
     contactFilter,
     contactSearchQuery,
     contactListId,
+    setContactFilter,
+    setContactSearchQuery,
+    setContactListId,
     checkedItems,
     toggleCheckedItems,
     toggleAllCheckedItems,
-    visibleColumns,
+    clearCheckedItems,
+    hasContactData,
     setHasContactData,
+    totalSavedContacts,
+    setTotalSavedContacts,
+    setFilteredContactCount,
+    visibleColumns,
   } = useStore();
   const [page, setPage] = useState(1);
   const perPage = 10;
-
-  const cachedSavedContacts = (() => {
-    try {
-      const raw = localStorage.getItem("savedContactsCache");
-      return raw ? JSON.parse(raw) : null;
-    } catch {
-      return null;
-    }
-  })();
 
   const { isLoggedIn } = useStore();
 
@@ -69,20 +68,9 @@ function ContactsContainer() {
     },
     enabled: isLoggedIn,
     staleTime: 0,
-    cacheTime: 5 * 60_000,
-    keepPreviousData: false,
+    gcTime: 5 * 60_000,
     refetchOnWindowFocus: true,
-    initialData: cachedSavedContacts,
-    onSuccess: (data) => {
-      try {
-        localStorage.setItem("savedContactsCache", JSON.stringify(data));
-      } catch {
-        // ignore localStorage failures
-      }
-    },
-    onError: () => {
-      localStorage.removeItem("savedContactsCache");
-    },
+    // Don't use initialData - it causes stale cache issues
   });
 
   const savedItems = useMemo(() => {
@@ -90,16 +78,26 @@ function ContactsContainer() {
 
     // Backend returns either: { data: [items], totalSavedItems }
     // or in some cases it might return the array directly.
-    if (Array.isArray(response)) return response;
-    if (Array.isArray(response.data)) return response.data;
+    let items = [];
+    if (Array.isArray(response)) {
+      items = response;
+    } else if (Array.isArray(response.data)) {
+      items = response.data;
+    }
 
-    return [];
+    return items;
   }, [response]);
+
+  // Update totalSavedContacts count in store for delete all functionality
+  useEffect(() => {
+    setTotalSavedContacts(savedItems.length);
+  }, [savedItems, setTotalSavedContacts]);
 
   const formattedContacts = useMemo(() => {
     return savedItems
       .map((saved) => {
-        const raw = saved?.contactId || saved?.itemId || saved;
+        // Use contactData from SavedContacts instead of populated contactId
+        const raw = saved?.contactData || saved?.contactId || saved?.itemId || saved;
         const formatted = raw ? formatContact(raw) : null;
         if (!formatted) return null;
 
@@ -116,6 +114,7 @@ function ContactsContainer() {
           ...formatted,
           is_saved: true,
           listIds,
+          savedContactId: saved._id, // Use SavedContacts document _id for deletion
           createdAt: saved.createdAt || saved.updatedAt || null,
           source:
             raw._index ||
@@ -130,7 +129,9 @@ function ContactsContainer() {
   }, [savedItems]);
 
   const filteredContacts = useMemo(() => {
-    if (!contactFilter) return formattedContacts;
+    if (!contactFilter) {
+      return formattedContacts;
+    }
 
     // When filtering by a list, use the normalized list IDs from formattedContacts.
     // If we can't find any members (e.g. list IDs are missing), fall back to showing all saved contacts.
@@ -207,6 +208,11 @@ function ContactsContainer() {
       }
     });
   }, [formattedContacts, savedItems, contactFilter, contactSearchQuery, contactListId]);
+
+  // Update filteredContactCount in store for header button visibility
+  useEffect(() => {
+    setFilteredContactCount(filteredContacts.length);
+  }, [filteredContacts, setFilteredContactCount]);
 
   const totalPages = Math.max(1, Math.ceil(filteredContacts.length / perPage));
   const paginatedContacts = filteredContacts.slice(

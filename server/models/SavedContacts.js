@@ -10,7 +10,11 @@ const savedContactSchema = new mongoose.Schema(
     contactId: {
       type: String,
       required: true,
-      ref: "Contacts_v5",
+    },
+    // Store full contact data directly
+    contactData: {
+      type: mongoose.Schema.Types.Mixed,
+      required: true,
     },
     listIds: [
       {

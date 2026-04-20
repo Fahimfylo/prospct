@@ -255,7 +255,7 @@ export const saveItemToList = async (itemIds, listIds) => {
 export const saveSearchShareState = async (filters, excludedFilters, visibleColumns) => {
   try {
     const response = await axios.post(
-      `${BASE_URL}/api/search/share/save`,
+      `${BASE_URL}/api/search/save-share-state`,
       { filters, excludedFilters, visibleColumns },
       {
         headers: {
@@ -279,7 +279,7 @@ export const saveSearchShareState = async (filters, excludedFilters, visibleColu
 // Load shared search state (for deep linking)
 export const getSharedSearchState = async (shareId) => {
   try {
-    const response = await axios.get(`${BASE_URL}/api/search/share/${shareId}`);
+    const response = await axios.get(`${BASE_URL}/api/search/share-state/${shareId}`);
 
     if (response.status !== 200) {
       throw new Error("Failed to load shared search state");

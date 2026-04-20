@@ -76,7 +76,9 @@ export default function LeadProfileContacts({ dataItem }) {
 
   const handleShowEmail = async (contactId) => {
     try {
+      // Deduct both email credit and export credit
       await deductCredit({ type: "email", quantity: 1 });
+      await deductCredit({ type: "export", quantity: 1 });
       setVisibleEmails((prev) => ({
         ...prev,
         [contactId]: true,
