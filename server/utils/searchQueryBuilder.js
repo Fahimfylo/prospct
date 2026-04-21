@@ -35,7 +35,7 @@ const fieldConfig = {
   // ── Person location ──────────────────────────────────────────────────────
   countries:    { type: "keyword",           esField: "company_country",    transform: toProperCase, useKeywordSuffix: false },
   city:         { type: "wildcard",          esField: "company_city",       useKeywordSuffix: false },
-  zip:          { type: "wildcard",          esField: "company_zip",        useKeywordSuffix: false },
+  zip:          { type: "keyword",           esField: "company_zip",        useKeywordSuffix: false },
 
   // ── Person attributes ────────────────────────────────────────────────────
   emailStatus:  { type: "keyword",           esField: "email_status",       transform: toProperCase, useKeywordSuffix: false },

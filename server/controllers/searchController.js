@@ -193,6 +193,89 @@ const searchController = {
     }
   },
 
+  getCitySuggestions: async (req, res) => {
+    try {
+      const { query } = req.query;
+      if (!query || query.length < 2) {
+        return res.status(200).json({ suggestions: [] });
+      }
+
+      const startTime = Date.now();
+
+      // Use terms aggregation with include pattern for lightning fast performance
+      const esQuery = {
+        index: "contacts_search",
+        body: {
+          size: 0,
+          aggs: {
+            cities: {
+              terms: {
+                field: "company_city",
+                size: 5,
+                min_doc_count: 1,
+                include: `${query}.*`
+              }
+            }
+          }
+        }
+      };
+
+      const response = await esClient.search(esQuery);
+      const suggestions = response.aggregations?.cities?.buckets?.map(bucket => bucket.key) || [];
+
+      const duration = Date.now() - startTime;
+      console.log(`[City Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${suggestions.length}`);
+
+      res.status(200).json({ suggestions });
+    } catch (error) {
+      console.error("Error fetching city suggestions:", error);
+      res.status(500).json({ error: "Failed to fetch city suggestions" });
+    }
+  },
+
+  getCompanyDomainSuggestions: async (req, res) => {
+    try {
+      const { query } = req.query;
+      if (!query || query.length < 2) {
+        return res.status(200).json({ suggestions: [] });
+      }
+
+      const startTime = Date.now();
+
+      // Try wildcard query to find domains containing the query
+      const esQuery = {
+        index: "contacts_search",
+        body: {
+          size: 5,
+          _source: ["company_name"],
+          query: {
+            wildcard: {
+              "company_name": {
+                value: `*${query}*`,
+                case_insensitive: true
+              }
+            }
+          }
+        }
+      };
+
+      const response = await esClient.search(esQuery);
+      const domains = response.hits.hits.map(hit => hit._source.company_name).filter(Boolean);
+
+      // Get unique domains
+      const suggestions = [...new Set(domains)];
+
+      const duration = Date.now() - startTime;
+      console.log(`[Company Domain Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${suggestions.length}`);
+      console.log(`[Company Domain Suggestions] Sample results:`, suggestions.slice(0, 3));
+
+      res.status(200).json({ suggestions });
+    } catch (error) {
+      console.error("Error fetching company domain suggestions:", error);
+      res.status(500).json({ error: "Failed to fetch company domain suggestions" });
+    }
+  },
+
   getShareState: async (req, res) => {
     try {
       const { shareId } = req.params;

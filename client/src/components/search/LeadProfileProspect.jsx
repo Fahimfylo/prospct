@@ -94,9 +94,11 @@ export default function LeadProfileProspect({ item }) {
   const handleShowEmail = async () => {
     setLoadingEmail(true);
     try {
-      // Deduct both email credit and export credit
-      await deductCredit({ type: "email", quantity: 1 });
-      await deductCredit({ type: "export", quantity: 1 });
+      // Deduct both email credit and export credit in parallel
+      await Promise.all([
+        deductCredit({ type: "email", quantity: 1 }),
+        deductCredit({ type: "export", quantity: 1 }),
+      ]);
       setShowEmail(true);
     } catch (error) {
       toast.error(error?.response?.data?.message || "Failed to deduct credits");
@@ -109,9 +111,11 @@ export default function LeadProfileProspect({ item }) {
   const handleShowPhone = async () => {
     setLoadingPhone(true);
     try {
-      // Deduct both phone credit and export credit
-      await deductCredit({ type: "phone", quantity: 1 });
-      await deductCredit({ type: "export", quantity: 1 });
+      // Deduct both phone credit and export credit in parallel
+      await Promise.all([
+        deductCredit({ type: "phone", quantity: 1 }),
+        deductCredit({ type: "export", quantity: 1 }),
+      ]);
       setShowPhone(true);
     } catch (error) {
       toast.error(error?.response?.data?.message || "Failed to deduct credits");
