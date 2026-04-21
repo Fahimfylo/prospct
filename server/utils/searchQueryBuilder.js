@@ -35,7 +35,7 @@ const fieldConfig = {
   // ── Person location ──────────────────────────────────────────────────────
   countries:    { type: "keyword",           esField: "company_country",    transform: toProperCase, useKeywordSuffix: false },
   city:         { type: "wildcard",          esField: "company_city",       useKeywordSuffix: false },
-  zip:          { type: "keyword",           esField: "company_zip",        useKeywordSuffix: false },
+  zip:          { type: "keyword",           esField: "person_location_postal_code", useKeywordSuffix: false },
 
   // ── Person attributes ────────────────────────────────────────────────────
   emailStatus:  { type: "keyword",           esField: "email_status",       transform: toProperCase, useKeywordSuffix: false },
@@ -258,7 +258,7 @@ const buildBaseQuery = (filters = {}) => {
     if (minYear) rParams.gte = parseInt(minYear, 10);
     if (maxYear) rParams.lte = parseInt(maxYear, 10);
     if (Object.keys(rParams).length > 0) {
-      filter.push({ range: { founded_year: rParams } });
+      filter.push({ range: { organization_founded_year: rParams } });
     }
   }
 
