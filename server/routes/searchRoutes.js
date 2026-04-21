@@ -17,6 +17,7 @@ const searchLimiter = rateLimit({
 
 router.post("/", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.search);
 router.post("/export-csv", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.exportContactsCsv);
+router.post("/export", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.exportContactsCsv);
 router.post("/details", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getItemDetailsByIds);
 router.post("/find-leads", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.findLeads);
 router.get("/filter-counts", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getFilterCounts);

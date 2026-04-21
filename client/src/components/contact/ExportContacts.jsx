@@ -1,6 +1,6 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
-import { X, ChevronDown } from "lucide-react";
+import { X, ChevronDown, GripVertical, Search } from "lucide-react";
 import { toast } from "react-toastify";
 import useStore from "../../store/store";
 import { exportToCSV } from "../../utils/export";
@@ -15,16 +15,30 @@ const ExportContacts = () => {
   const sectionRef = useRef(null);
   const contentRef = useRef(null);
 
+  const exportFields = isCompanyPage
+    ? ["Name", "Domain", "Industry", "Employees", "Headquarters", "Created at", "Source"]
+    : ["Name", "Job Title", "Company", "Email", "Phone", "Location", "Employees", "Industry", "Keywords", "Domain", "Headquarters", "Created at", "Source"];
+
   const [shouldRender, setShouldRender] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
   const [isDropdownVisible, setIsDropdownVisible] = useState(false);
   const [fileFormat, setFileFormat] = useState("CSV");
   const [propertyOption, setPropertyOption] = useState("columns");
+  const [showColumnSelector, setShowColumnSelector] = useState(false);
+  const [exportColumns, setExportColumns] = useState(exportFields);
+  const [columnSearch, setColumnSearch] = useState("");
+  const [customFilename, setCustomFilename] = useState("");
 
   useEffect(() => {
     let timeoutId;
 
     if (isExportVisible) {
+      // Check if at least one contact/company is selected
+      if (!checkedItems || checkedItems.length === 0) {
+        toast.info(`Select at least one ${isCompanyPage ? "company" : "contact"} before exporting.`);
+        setExportVisible(false);
+        return;
+      }
       setShouldRender(true);
       timeoutId = setTimeout(() => {
         setIsAnimating(true);
@@ -37,7 +51,7 @@ const ExportContacts = () => {
     }
 
     return () => clearTimeout(timeoutId);
-  }, [isExportVisible]);
+  }, [isExportVisible, checkedItems, isCompanyPage, setExportVisible]);
 
   useEffect(() => {
     const handleClickOutside = (event) => {
@@ -95,16 +109,22 @@ const ExportContacts = () => {
         ]
       : visibleColumns || [];
 
-    const fieldsToUse =
+    const columnsToUse =
       propertyOption === "all"
         ? []
-        : defaultColumns
-            .map((col) => resolveKey(col))
-            .filter(Boolean);
+        : propertyOption === "custom"
+          ? exportColumns
+          : defaultColumns;
 
-    const filename = `contacts_export_${new Date()
-      .toISOString()
-      .slice(0, 10)}.${fileFormat.toLowerCase()}`;
+    const fieldsToUse = columnsToUse
+      .map((col) => resolveKey(col))
+      .filter(Boolean);
+
+    const filename = customFilename.trim()
+      ? `${customFilename.trim()}.${fileFormat.toLowerCase()}`
+      : `contacts_export_${new Date()
+          .toISOString()
+          .slice(0, 10)}.${fileFormat.toLowerCase()}`;
 
     exportToCSV(checkedItems, filename, fieldsToUse);
     setExportVisible(false);
@@ -119,7 +139,7 @@ const ExportContacts = () => {
     >
       <div
         ref={contentRef}
-        className={`relative w-full max-w-lg bg-white rounded-lg shadow-lg transition-transform duration-300 transform ${
+        className={`relative w-full max-w-lg bg-white rounded-lg shadow-lg transition-transform duration-300 transform min-h-[500px] ${
           isAnimating ? "scale-100" : "scale-0"
         }`}
       >
@@ -135,6 +155,18 @@ const ExportContacts = () => {
         </div>
 
         <div className="p-6">
+          {/* File Name */}
+          <div className="mb-4">
+            <label className="font-semibold text-gray-700">File name</label>
+            <input
+              type="text"
+              value={customFilename}
+              onChange={(e) => setCustomFilename(e.target.value)}
+              placeholder="Leave empty for default name"
+              className="w-full mt-2 px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+            />
+          </div>
+
           {/* File Format */}
           <div className="mb-4">
             <label className="font-semibold text-gray-700">File format</label>
@@ -205,17 +237,29 @@ const ExportContacts = () => {
                 Include all properties
               </label>
 
-              <label className="block mt-2 text-gray-600">
-                <input
-                  type="radio"
-                  name="properties"
-                  className="mr-2"
-                  value="custom"
-                  checked={propertyOption === "custom"}
-                  onChange={() => setPropertyOption("custom")}
-                />
-                Custom configuration
-              </label>
+              <div className="flex justify-between items-center">
+                <label className="flex items-center text-gray-600 cursor-pointer">
+                  <input
+                    type="radio"
+                    name="properties"
+                    className="mr-2"
+                    value="custom"
+                    checked={propertyOption === "custom"}
+                    onChange={() => setPropertyOption("custom")}
+                  />
+                  Custom configuration
+                </label>
+                <button
+                  type="button"
+                  className="text-blue-600 text-sm hover:underline font-medium"
+                  onClick={() => {
+                    setPropertyOption("custom");
+                    setShowColumnSelector(true);
+                  }}
+                >
+                  Edit
+                </button>
+              </div>
             </div>
           </div>
 
@@ -238,6 +282,91 @@ const ExportContacts = () => {
             </button>
           </div>
         </div>
+
+        {/* Column Selector Modal */}
+        {showColumnSelector && (
+          <div className="absolute inset-0 z-[60] bg-white flex flex-col animate-in slide-in-from-bottom-4 duration-200">
+            <div className="bg-blue-600 px-6 py-4 flex justify-between items-center text-white">
+              <h2 className="text-lg font-medium">Exported columns</h2>
+              <button
+                onClick={() => setShowColumnSelector(false)}
+                className="hover:bg-white/10 p-1 rounded"
+              >
+                <X size={20} />
+              </button>
+            </div>
+
+            <div className="p-4 flex flex-col h-full overflow-hidden">
+              <div className="relative mb-4">
+                <Search
+                  className="absolute left-3 top-2.5 text-gray-400"
+                  size={16}
+                />
+                <input
+                  type="text"
+                  placeholder="Search properties..."
+                  className="w-full pl-10 pr-4 py-2 bg-gray-50 border border-gray-200 rounded-lg text-sm focus:bg-white focus:ring-2 focus:ring-blue-100 transition-all outline-none"
+                  onChange={(e) => setColumnSearch(e.target.value)}
+                />
+              </div>
+
+              <div className="flex-1 overflow-y-auto custom-scrollbar pr-2">
+                {exportFields
+                  .filter((f) =>
+                    f.toLowerCase().includes(columnSearch.toLowerCase()),
+                  )
+                  .map((field) => (
+                    <div
+                      key={field}
+                      className="flex items-center justify-between py-3 px-2 border-b border-gray-50 hover:bg-gray-50 transition-colors group"
+                    >
+                      <div className="flex items-center gap-3">
+                        <GripVertical
+                          size={16}
+                          className="text-gray-300 group-hover:text-gray-400 cursor-grab"
+                        />
+                        <span className="text-sm text-gray-700">{field}</span>
+                      </div>
+                      <label className="relative inline-flex items-center cursor-pointer">
+                        <input
+                          type="checkbox"
+                          className="sr-only peer"
+                          checked={exportColumns.includes(field)}
+                          onChange={() =>
+                            setExportColumns((prev) =>
+                              prev.includes(field)
+                                ? prev.filter((f) => f !== field)
+                                : [...prev, field],
+                            )
+                          }
+                        />
+                        <div className="w-9 h-5 bg-gray-200 peer-focus:outline-none rounded-full peer peer-checked:after:translate-x-full peer-checked:after:border-white after:content-[''] after:absolute after:top-[2px] after:left-[2px] after:bg-white after:border-gray-300 after:border after:rounded-full after:h-4 after:w-4 after:transition-all peer-checked:bg-blue-600"></div>
+                      </label>
+                    </div>
+                  ))}
+              </div>
+
+              <div className="flex justify-between items-center pt-4 mt-2 border-t">
+                <button
+                  type="button"
+                  onClick={() => setExportColumns(exportFields)}
+                  className="text-gray-500 text-sm font-medium hover:text-gray-700"
+                >
+                  Reset to default
+                </button>
+                <div className="flex gap-2">
+                  <button
+                    type="button"
+                    onClick={() => setShowColumnSelector(false)}
+                    className="px-5 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 shadow-sm transition-all"
+                  >
+                    Done
+                  </button>
+                </div>
+              </div>
+            </div>
+          </div>
+        )}
       </div>
     </section>
   );

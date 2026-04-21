@@ -77,6 +77,7 @@ export default function SaveLeads() {
   const [exportFormat, setExportFormat] = useState("CSV");
   const [exportPropertyType, setExportPropertyType] = useState("only_columns");
   const [columnSearch, setColumnSearch] = useState("");
+  const [customFilename, setCustomFilename] = useState("");
 
   const [isCreateListModalOpen, setIsCreateListModalOpen] = useState(false);
   const [pendingCreateListName, setPendingCreateListName] = useState("");
@@ -227,7 +228,9 @@ export default function SaveLeads() {
           console.log("[Export] Mapped data:", mappedExportData.length);
           console.log("[Export] Sample mapped data:", mappedExportData[0]);
 
-          const fileName = `saved_leads_${Date.now()}.${exportFormat.toLowerCase()}`;
+          const fileName = customFilename.trim()
+            ? `${customFilename.trim()}.${exportFormat.toLowerCase()}`
+            : `saved_leads_${Date.now()}.${exportFormat.toLowerCase()}`;
           const fieldsToExport =
             exportPropertyType === "all" ? [] : exportColumns;
 
@@ -357,6 +360,18 @@ export default function SaveLeads() {
               contact with email. No credits are charged for adding previously
               saved contacts.
             </p>
+            <div>
+              <label className="text-sm font-bold block mb-1">
+                File name
+              </label>
+              <input
+                type="text"
+                value={customFilename}
+                onChange={(e) => setCustomFilename(e.target.value)}
+                placeholder="Leave empty for default name"
+                className="w-full px-3 py-2 border rounded-md bg-white text-sm"
+              />
+            </div>
             <div>
               <label className="text-sm font-bold block mb-1">
                 File format

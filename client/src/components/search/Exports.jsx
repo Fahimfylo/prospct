@@ -31,6 +31,7 @@ const Exports = () => {
   const [columnSearch, setColumnSearch] = useState("");
   const [showCreditModal, setShowCreditModal] = useState(false);
   const [creditError, setCreditError] = useState(null);
+  const [customFilename, setCustomFilename] = useState("");
 
   const containerRef = useRef(null);
   const abortRef = useRef(null);
@@ -67,6 +68,7 @@ const Exports = () => {
       if (!quantity || quantity <= 0) {
         console.error("[Exports] Invalid quantity:", quantity);
         toast.error("No items selected for export");
+        setIsExporting(false);
         return;
       }
 
@@ -97,16 +99,25 @@ const Exports = () => {
       });
 
       clearTimeout(timeoutId);
-      if (!response.ok) throw new Error("Export failed");
+      if (!response.ok) {
+        const errorText = await response.text();
+        console.error("[Exports] Export failed:", response.status, errorText);
+        throw new Error(`Export failed: ${response.status}`);
+      }
       const blob = await response.blob();
       const blobUrl = window.URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = blobUrl;
-      anchor.download = `export_${Date.now()}.${exportFormat.toLowerCase()}`;
+      const filename = customFilename && customFilename.trim()
+        ? `${customFilename.trim()}.${exportFormat.toLowerCase()}`
+        : `export_${Date.now()}.${exportFormat.toLowerCase()}`;
+      anchor.download = filename;
+      console.log("[Exports] Downloading file:", filename);
       anchor.click();
       setExportLeadsVisible(false);
     } catch (error) {
-      toast.error(error.message);
+      console.error("[Exports] Export error:", error);
+      toast.error(error.message || "Export failed");
     } finally {
       setIsExporting(false);
     }
@@ -136,6 +147,20 @@ const Exports = () => {
             Saving new contacts{" "}
             <span className="font-bold">costs 1 email credit</span> per contact.
           </p>
+
+          {/* File Name */}
+          <div className="space-y-2">
+            <label className="block text-[#111827] font-semibold text-[15px]">
+              File name
+            </label>
+            <input
+              type="text"
+              value={customFilename}
+              onChange={(e) => setCustomFilename(e.target.value)}
+              placeholder="Leave empty for default name"
+              className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-md text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none"
+            />
+          </div>
 
           {/* File Format */}
           <div className="space-y-2">
