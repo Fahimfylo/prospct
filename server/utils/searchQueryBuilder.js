@@ -35,7 +35,7 @@ const fieldConfig = {
   // ── Person location ──────────────────────────────────────────────────────
   countries:    { type: "keyword",           esField: "company_country",    transform: toProperCase, useKeywordSuffix: false },
   city:         { type: "wildcard",          esField: "company_city",       useKeywordSuffix: false },
-  zip:          { type: "keyword",           esField: "person_location_postal_code", useKeywordSuffix: false },
+  zip:          { type: "zip_search",        esFields: ["company_short_description", "company_description", "location"] },
 
   // ── Person attributes ────────────────────────────────────────────────────
   emailStatus:  { type: "keyword",           esField: "email_status",       transform: toProperCase, useKeywordSuffix: false },
@@ -102,6 +102,18 @@ const buildBaseQuery = (filters = {}) => {
     if (validValues.length === 0) return;
 
     switch (config.type) {
+      case "zip_search": {
+        const targetFields = config.esFields;
+        const should = validValues.map((v) => ({
+          query_string: {
+            query: `*${v}*`,
+            fields: targetFields,
+            default_operator: "AND",
+          },
+        }));
+        filter.push({ bool: { should, minimum_should_match: 1 } });
+        break;
+      }
       case "keyword": {
         const processed = config.transform
           ? validValues.map(config.transform)
@@ -258,7 +270,16 @@ const buildBaseQuery = (filters = {}) => {
     if (minYear) rParams.gte = parseInt(minYear, 10);
     if (maxYear) rParams.lte = parseInt(maxYear, 10);
     if (Object.keys(rParams).length > 0) {
-      filter.push({ range: { organization_founded_year: rParams } });
+      filter.push({ 
+        bool: {
+          should: [
+            { range: { "founded_year": rParams } },
+            { range: { "organization_founded_year": rParams } },
+            { range: { "raw_mongo_data._source.organization_founded_year": rParams } }
+          ],
+          minimum_should_match: 1
+        }
+      });
     }
   }
 
