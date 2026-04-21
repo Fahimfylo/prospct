@@ -44,17 +44,8 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
 
   // ── Phase 1: Query Construction ───────────────────────────────────────────
   const baseEsQuery = await timed("query_build", async () => {
+    console.log("🔍 [Search Request] Incoming filters:", JSON.stringify(filters, null, 2));
     const query = buildBaseQuery(filters);
-
-    // Process excluded filters
-    if (Object.keys(excludedFilters).length > 0) {
-      const excludedQuery = buildBaseQuery(excludedFilters);
-      if (excludedQuery.bool?.filter?.length > 0) {
-        query.bool.must_not = query.bool.must_not || [];
-        query.bool.must_not.push(...excludedQuery.bool.filter);
-      }
-    }
-
     return query;
   }, timings);
 
