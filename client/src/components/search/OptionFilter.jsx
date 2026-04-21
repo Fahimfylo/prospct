@@ -123,24 +123,24 @@ const OptionFilter = ({
           }
           setShowSuggestions(false);
         }
-      }, 300); // 300ms debounce
+      }, 300);
 
       return () => clearTimeout(timer);
     }
   }, [searchInput, optionType, visibleSection]);
 
   const handleSuggestionClick = (value) => {
-    onSearchInputChange({ target: { value } });
+    const actualValue = typeof value === 'string' ? value : value.name;
+    // Add the item to the selected options
+    onHandleCheckboxChange(optionType, actualValue);
     setShowSuggestions(false);
     if (optionType === "city") {
       setCitySuggestions([]);
     } else if (optionType === "organizationName") {
       setCompanyDomainSuggestions([]);
     }
-    // Trigger the search after a short delay to allow the input to update
-    setTimeout(() => {
-      onSearchTrigger();
-    }, 100);
+    // Clear the search input
+    onSearchInputChange({ target: { value: '' } });
   };
 
   const renderFoundedYearFilter = () => {
@@ -332,15 +332,18 @@ const OptionFilter = ({
                       <div className="p-2 text-sm text-gray-500">Loading...</div>
                     ) : (
                       (optionType === "city" ? citySuggestions : companyDomainSuggestions).length > 0 ? (
-                        (optionType === "city" ? citySuggestions : companyDomainSuggestions).map((item, index) => (
-                          <div
-                            key={index}
-                            className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
-                            onClick={() => handleSuggestionClick(item)}
-                          >
-                            {item}
-                          </div>
-                        ))
+                        (optionType === "city" ? citySuggestions : companyDomainSuggestions).map((item, index) => {
+                          const itemName = typeof item === 'string' ? item : item.name;
+                          return (
+                            <div
+                              key={index}
+                              className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
+                              onClick={() => handleSuggestionClick(item)}
+                            >
+                              {itemName}
+                            </div>
+                          );
+                        })
                       ) : (
                         <div className="p-2 text-sm text-gray-500">No suggestions found</div>
                       )

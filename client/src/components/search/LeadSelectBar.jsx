@@ -13,6 +13,7 @@ function LeadSelectBar({ data }) {
     setSaveLeadsVisible,
     setExportLeadsVisible,
     filters,
+    setFilters,
   } = useStore();
 
   const viewType = filters.viewType;
@@ -34,9 +35,15 @@ function LeadSelectBar({ data }) {
 
   const [numberPeopleValue, setPeopleNumberValue] = useState(0);
   const [numberPagesValue, setPagesNumberValue] = useState(0);
+  const [companyValue, setCompanyValue] = useState("");
+  const [selectedCompany, setSelectedCompany] = useState(null);
 
   const handlePeopleChange = (e) => {
     setPeopleNumberValue(e.target.value);
+  };
+
+  const handleCompanyChange = (e) => {
+    setCompanyValue(e.target.value);
   };
 
   const handlePagesChange = (e) => {
@@ -44,42 +51,73 @@ function LeadSelectBar({ data }) {
   };
 
   const handleApplySelection = () => {
-    if (!data?.results?.length) return;
-
-    const pageSize = Number(filters.limit) || data.results.length;
     const peopleCount = Number(numberPeopleValue);
     const pagesCount = Number(numberPagesValue);
 
-    // Determine selection size
-    let selectCount = 0;
-    if (peopleCount > 0) {
-      selectCount = peopleCount;
-    } else if (pagesCount > 0) {
-      selectCount = pagesCount * pageSize;
+    // If a company is selected, filter by company and set limit
+    if (selectedCompany && selectedCompany.name) {
+      if (peopleCount > 0) {
+        // Validate against company employee count
+        if (peopleCount > selectedCompany.employeeCount) {
+          toast.info(`Company has only ${selectedCompany.employeeCount} employees. Showing all available.`);
+        }
+
+        // Clear existing organizationName filters and add the selected company
+        setFilters('organizationName', []);
+        setFilters('organizationName', selectedCompany.name);
+
+        // Set the limit to the number of people requested
+        setFilters('limit', peopleCount);
+
+        // Reset to page 1
+        setFilters('currentPage', 1);
+
+        toast.success(`Filtering by ${selectedCompany.name} with ${peopleCount} employees`);
+      } else if (pagesCount > 0) {
+        toast.info("For company filtering, please use number of people instead of pages");
+        return;
+      } else {
+        toast.info("Enter a number of people to filter");
+        return;
+      }
     } else {
-      toast.info("Enter a number of people or pages to select");
-      return;
+      // Original behavior for non-company selection
+      if (!data?.results?.length) return;
+
+      const pageSize = Number(filters.limit) || data.results.length;
+
+      let selectCount = 0;
+      if (peopleCount > 0) {
+        selectCount = peopleCount;
+      } else if (pagesCount > 0) {
+        selectCount = pagesCount * pageSize;
+      } else {
+        toast.info("Enter a number of people or pages to select");
+        return;
+      }
+
+      // Filter only valid items with _id
+      const validResults = data.results.filter((item) =>
+        item && item._id && typeof item._id === "string" && item._id.length > 0
+      );
+
+      // Clamp to available items
+      const maxAvailable = validResults.length;
+      if (selectCount > maxAvailable) {
+        toast.info(`Only ${maxAvailable} items are loaded; selecting all available items.`);
+        selectCount = maxAvailable;
+      }
+
+      const itemsToSelect = validResults.slice(0, selectCount);
+      if (itemsToSelect.length === 0) {
+        toast.info("No items available to select");
+        return;
+      }
+
+      toggleAllCheckedItems(itemsToSelect);
+      toast.success(`Selected ${itemsToSelect.length} items.`);
     }
 
-    // Clamp to available items
-    const maxAvailable = data.results.length;
-    if (selectCount > maxAvailable) {
-      toast.info(`Only ${maxAvailable} items are loaded; selecting all available items.`);
-      selectCount = maxAvailable;
-    }
-
-    // Filter only valid items with _id
-    const validResults = data.results.filter((item) =>
-      item && item._id && typeof item._id === "string" && item._id.length > 0
-    );
-    const itemsToSelect = validResults.slice(0, selectCount);
-    if (itemsToSelect.length === 0) {
-      toast.info("No items available to select");
-      return;
-    }
-
-    toggleAllCheckedItems(itemsToSelect);
-    toast.success(`Selected ${itemsToSelect.length} items.`);
     setIsSelectVisible(false);
   };
 
@@ -225,6 +263,10 @@ function LeadSelectBar({ data }) {
               onSelectAllCheckBox={handleSelectAllCheckBox}
               onApplySelection={handleApplySelection}
               onClearCheckedItems={handleClearAllCheckBox}
+              companyValue={companyValue}
+              handleCompanyChange={handleCompanyChange}
+              selectedCompany={selectedCompany}
+              setSelectedCompany={setSelectedCompany}
             />
           </div>
         )}

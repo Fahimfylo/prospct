@@ -242,17 +242,25 @@ const searchController = {
 
       const startTime = Date.now();
 
-      // Try wildcard query to find domains containing the query
+      // Use aggregation to get company names with employee counts
       const esQuery = {
         index: "contacts_search",
         body: {
-          size: 5,
-          _source: ["company_name"],
+          size: 0,
           query: {
             wildcard: {
-              "company_name": {
-                value: `*${query}*`,
+              "company_name.keyword": {
+                value: `${query}*`,
                 case_insensitive: true
+              }
+            }
+          },
+          aggs: {
+            companies: {
+              terms: {
+                field: "company_name.keyword",
+                size: 5,
+                min_doc_count: 1
               }
             }
           }
@@ -260,10 +268,13 @@ const searchController = {
       };
 
       const response = await esClient.search(esQuery);
-      const domains = response.hits.hits.map(hit => hit._source.company_name).filter(Boolean);
+      const companyBuckets = response.aggregations.companies.buckets;
 
-      // Get unique domains
-      const suggestions = [...new Set(domains)];
+      // Format suggestions with company name and employee count
+      const suggestions = companyBuckets.map(bucket => ({
+        name: bucket.key,
+        employeeCount: bucket.doc_count
+      }));
 
       const duration = Date.now() - startTime;
       console.log(`[Company Domain Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${suggestions.length}`);

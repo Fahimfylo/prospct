@@ -1,37 +1,53 @@
 const { createClient } = require('redis');
 
-const client = createClient({
-    password: process.env.REDIS_PASSWORD,
-    socket: {
-        host: process.env.REDIS_HOST,
-        port: parseInt(process.env.REDIS_PORT),
-        reconnectStrategy: (retries) => {
-            if (retries > 10) {
-                console.error('Redis: Too many reconnection attempts, giving up');
-                return new Error('Too many reconnection attempts');
+let client = null;
+let hasGivenUp = false;
+
+const createRedisClient = () => {
+    const newClient = createClient({
+        password: process.env.REDIS_PASSWORD,
+        socket: {
+            host: process.env.REDIS_HOST,
+            port: parseInt(process.env.REDIS_PORT),
+            reconnectStrategy: (retries) => {
+                if (hasGivenUp) {
+                    return new Error('Redis reconnection disabled');
+                }
+                if (retries > 5) {
+                    console.error('Redis: Too many reconnection attempts, giving up');
+                    hasGivenUp = true;
+                    return new Error('Too many reconnection attempts');
+                }
+                const delay = Math.min(retries * 100, 2000);
+                console.log(`Redis: Reconnecting in ${delay}ms... (attempt ${retries})`);
+                return delay;
             }
-            const delay = Math.min(retries * 100, 3000);
-            console.log(`Redis: Reconnecting in ${delay}ms...`);
-            return delay;
         }
-    }
-});
+    });
 
-client.on('error', err => {
-    console.error('Redis Connection Error:', err.message);
-});
+    newClient.on('error', err => {
+        if (!err.message.includes('max number of clients')) {
+            console.error('Redis Connection Error:', err.message);
+        }
+    });
 
-client.on('connect', () => {
-    console.log('Redis Cloud Connected! 🚀');
-});
+    newClient.on('connect', () => {
+        console.log('Redis Cloud Connected! 🚀');
+        hasGivenUp = false;
+    });
 
-client.on('reconnecting', () => {
-    console.log('Redis: Reconnecting...');
-});
+    newClient.on('reconnecting', () => {
+        console.log('Redis: Reconnecting...');
+    });
 
-client.on('disconnect', () => {
-    console.log('Redis: Disconnected');
-});
+    newClient.on('disconnect', () => {
+        console.log('Redis: Disconnected');
+    });
+
+    return newClient;
+};
+
+client = createRedisClient();
 
 // Connect with retry logic
 let isConnecting = false;
@@ -57,4 +73,29 @@ const connectWithRetry = async () => {
 // Connect asynchronously - don't block server startup
 connectWithRetry();
 
-module.exports = client;
+// Export a safe client that handles failures
+const safeClient = {
+    get: async (...args) => {
+        if (!client.isOpen || hasGivenUp) return null;
+        try {
+            return await client.get(...args);
+        } catch (err) {
+            console.error('Redis get error:', err.message);
+            return null;
+        }
+    },
+    set: async (...args) => {
+        if (!client.isOpen || hasGivenUp) return;
+        try {
+            return await client.set(...args);
+        } catch (err) {
+            console.error('Redis set error:', err.message);
+        }
+    },
+    isOpen: () => client.isOpen && !hasGivenUp,
+    connect: () => client.connect(),
+    on: (...args) => client.on(...args),
+    disconnect: () => client.disconnect()
+};
+
+module.exports = safeClient;

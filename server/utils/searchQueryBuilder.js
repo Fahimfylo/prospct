@@ -55,8 +55,8 @@ const fieldConfig = {
   person_linkedin_url: { type: "wildcard",            esField: "linkedin_url",         useKeywordSuffix: false },
 
   // ── Company attributes ────────────────────────────────────────────────────
-  organizationName:         { type: "match_phrase_prefix", esField: "company_name" },
-  organization_name:        { type: "match_phrase_prefix", esField: "company_name" },
+  organizationName:         { type: "keyword", esField: "company_name", useKeywordSuffix: true },
+  organization_name:        { type: "keyword", esField: "company_name", useKeywordSuffix: true },
   organizationLinkedinUrl:  { type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false },
   organization_linkedin_url:{ type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false },
 

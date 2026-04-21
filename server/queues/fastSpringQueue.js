@@ -11,6 +11,12 @@ const redisConfig = {
 
 let fastSpringQueue;
 
+// Temporarily disabled to prevent Redis connection loop
+// TODO: Re-enable when Redis issue is resolved
+console.log('[FastSpring Queue] Queue disabled temporarily due to Redis connection issues');
+fastSpringQueue = null;
+
+/* Original queue initialization - disabled
 try {
   fastSpringQueue = new Queue('fastspring-webhook-queue', {
     redis: redisConfig,
@@ -84,5 +90,6 @@ if (fastSpringQueue) {
 } else {
   console.log('[FastSpring Queue] Queue not initialized - skipping job processor setup');
 }
+*/
 
 module.exports = fastSpringQueue;

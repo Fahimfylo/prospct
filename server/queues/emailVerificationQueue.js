@@ -3,6 +3,12 @@ const axios = require("axios");
 const BulkEmailFile = require("../models/BulkEmailFile");
 const { emitVerificationUpdate } = require("../utils/socket");
 
+// Temporarily disabled to prevent Redis connection loop
+// TODO: Re-enable when Redis issue is resolved
+console.log('[Email Verification Queue] Queue disabled temporarily due to Redis connection issues');
+const emailVerificationQueue = null;
+
+/* Original queue initialization - disabled
 const emailVerificationQueue = new Queue("email-verification", {
   redis: {
     host: process.env.REDIS_HOST,
@@ -141,5 +147,6 @@ emailVerificationQueue.on("failed", (job, err) => {
   console.log(`Job failed with error: ${err.message}`);
   // Optionally, notify the user about the failure
 });
+*/
 
 module.exports = emailVerificationQueue;
