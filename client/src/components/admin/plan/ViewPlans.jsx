@@ -6,6 +6,7 @@ import { RiExpandUpDownFill, RiSearchLine, RiAddLine, RiArrowLeftLine, RiPriceTa
 import { HiDotsVertical } from "react-icons/hi";
 import { Link, useNavigate } from "react-router-dom";
 import AdminComponent from "../AdminComponent";
+import EmptyState from "../EmptyState";
 import API_CONFIG from "../../../utils/apiConstant";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
@@ -150,14 +151,14 @@ export default function ViewPlans() {
           </div>
         )}
 
-        {/* Header Area */}
-        <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
-          <div>
-            <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-tight">Plan Directory</h1>
-            <p className="text-sm text-gray-500 dark:text-gray-400">Overview of all active and inactive subscription plans</p>
-          </div>
+        {/* Header Area - only show when plans exist */}
+        {!selectedPlan && plans.length > 0 && (
+          <div className="flex flex-col md:flex-row md:items-center justify-between gap-4 mb-8">
+            <div>
+              <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-tight">Plan Directory</h1>
+              <p className="text-sm text-gray-500 dark:text-gray-400">Overview of all active and inactive subscription plans</p>
+            </div>
 
-          {!selectedPlan && (
             <div className="flex items-center gap-3">
               {totalCount >= 4 ? (
                 <button
@@ -173,26 +174,26 @@ export default function ViewPlans() {
                 </Link>
               )}
             </div>
-          )}
-        </div>
+          </div>
+        )}
 
         {!selectedPlan ? (
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
-            <div className="overflow-x-auto">
-              <table className="w-full text-left border-collapse">
-                <thead>
-                  <tr className="bg-gray-50/50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-700">
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Plan Name</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Monthly</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Yearly</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Duration</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Status</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase text-right">Actions</th>
-                  </tr>
-                </thead>
-                <tbody className="divide-y divide-gray-50 dark:divide-gray-700">
-                  {plans.length > 0 ? (
-                    plans.map((plan) => (
+          plans.length > 0 ? (
+            <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">
+              <div className="overflow-x-auto">
+                <table className="w-full text-left border-collapse">
+                  <thead>
+                    <tr className="bg-gray-50/50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-700">
+                      <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Plan Name</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Monthly</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Yearly</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Duration</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Status</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase text-right">Actions</th>
+                    </tr>
+                  </thead>
+                  <tbody className="divide-y divide-gray-50 dark:divide-gray-700">
+                    {plans.map((plan) => (
                       <tr key={plan._id} onClick={() => setSelectedPlan(plan)} className="hover:bg-sky-50/30 dark:hover:bg-sky-900/20 transition-colors cursor-pointer">
                         <td className="px-6 py-4">
                           <div className="font-medium text-gray-900 dark:text-gray-100">{plan.name}</div>
@@ -222,16 +223,22 @@ export default function ViewPlans() {
                           )}
                         </td>
                       </tr>
-                    ))
-                  ) : !loading ? (
-                    <tr><td colSpan="6" className="px-6 py-12 text-center text-gray-400 dark:text-gray-500">No plans found.</td></tr>
-                  ) : null}
-                </tbody>
-              </table>
+                    ))}
+                  </tbody>
+                </table>
+              </div>
             </div>
-
-
-          </div>
+          ) : !loading ? (
+            <EmptyState
+              icon={RiPriceTag3Line}
+              title="No plans found"
+              subtitle="Create your first subscription plan to get started. You can add up to 4 plans."
+              actionLabel="Add Plan"
+              actionPath="/admin/plans/add"
+              size="lg"
+              iconColor="text-sky-600"
+            />
+          ) : null
         ) : (
           /* Detailed Plan View */
           <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 overflow-hidden">

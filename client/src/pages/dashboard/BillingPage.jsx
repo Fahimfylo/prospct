@@ -54,7 +54,7 @@ export default function BillingPage() {
         const token = Cookies.get("userAccessToken");
         if (!token) throw new Error("No token found. Please login.");
 
-        const response = await axios.get(`${BASE_URL}/api/plans`, {
+        const response = await axios.get(`${BASE_URL}/api/plans/official`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 

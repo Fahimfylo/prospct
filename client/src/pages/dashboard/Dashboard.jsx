@@ -64,7 +64,7 @@ const Dashboard = () => {
       setSavedSearchesAll(savedRes.data);
     } catch (err) {
       console.error("Failed to fetch searches:", err);
-      toast.error("Failed to load recent or saved searches");
+      throw err; // Re-throw to handle in consolidated error handler
     }
   };
 
@@ -79,7 +79,7 @@ const Dashboard = () => {
       setLists(res.data || []);
     } catch (err) {
       console.error("Failed to fetch lists:", err);
-      toast.error("Failed to load lists");
+      throw err; // Re-throw to handle in consolidated error handler
     }
   };
 
@@ -199,15 +199,27 @@ const Dashboard = () => {
       setTeams(teamsRes.data || []);
     } catch (err) {
       console.error("Failed to fetch teams:", err);
-      toast.error("Failed to load team data");
+      throw err; // Re-throw to handle in consolidated error handler
     }
   };
 
   useEffect(() => {
-    refreshUser();
-    fetchRecentAndSavedSearches();
-    fetchTeams();
-    fetchLists();
+    const loadDashboardData = async () => {
+      try {
+        await Promise.all([
+          refreshUser(),
+          fetchRecentAndSavedSearches(),
+          fetchTeams(),
+          fetchLists(),
+        ]);
+      } catch (err) {
+        console.error("Failed to load dashboard data:", err);
+        // Show a single consolidated toast instead of multiple toasts
+        toast.error("Failed to load dashboard data. Please refresh the page.");
+      }
+    };
+
+    loadDashboardData();
   }, [lastSavedUpdate, lastListUpdate]); // Re-fetch when saved searches or lists change
 
   // Setup Socket.io for Real-time Credits Updates
