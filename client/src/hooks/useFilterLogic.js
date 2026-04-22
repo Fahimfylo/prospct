@@ -14,7 +14,9 @@ const useFilterLogic = (filterName) => {
     isDataLoading,
     setLastRecentUpdate,
   } = useStore();
-  const [visibleSection, setVisibleSection] = useState(filterName || null);
+  // If filterName contains multiple filters separated by dashes, use the first one
+  const initialVisibleSection = filterName ? filterName.split('-')[0] : null;
+  const [visibleSection, setVisibleSection] = useState(initialVisibleSection);
   const [searchInputs, setSearchInputs] = useState({});
   const filterRef = useRef(null);
 

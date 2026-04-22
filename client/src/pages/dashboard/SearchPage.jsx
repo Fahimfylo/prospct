@@ -33,10 +33,10 @@ export default function SearchPage() {
     );
 
     if (filterKeys.length > 0) {
-      // Use the first active filter for the URL
-      const activeFilter = filterKeys[0];
-      if (filterName !== activeFilter) {
-        navigate(`/search/${activeFilter}`, { replace: true });
+      // Concatenate all active filters with dashes
+      const activeFilters = filterKeys.join('-');
+      if (filterName !== activeFilters) {
+        navigate(`/search/${activeFilters}`, { replace: true });
       }
     } else if (filterName) {
       // No filters selected, go back to /search
