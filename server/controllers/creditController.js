@@ -21,113 +21,136 @@ const creditsController = {
    * Deduct credits atomically with race-condition protection
    * Uses MongoDB $gte check in query to prevent negative balances
    * Records all transactions in CreditLedger for audit trail
+   * Includes retry logic for transient transaction errors
    */
   deductCredits: async (req, res) => {
     // CRITICAL: Always deduct from workspace owner, never from member account
     const userId = req.workspaceOwner;
-    const session = await mongoose.startSession();
+    const MAX_RETRIES = 3;
+    let retryCount = 0;
 
-    try {
-      let { type, quantity = 1, metadata = {} } = req.body;
+    const executeDeduction = async () => {
+      const session = await mongoose.startSession();
 
-      // 1. STRICT VALIDATION: Prevent negative balance exploit
-      quantity = parseInt(quantity, 10);
-      if (!userId || !type || isNaN(quantity) || quantity <= 0 || !Number.isInteger(quantity)) {
-        return res.status(400).json({ 
-          error: "INVALID_PARAMETERS",
-          message: "Invalid parameters. Quantity must be a positive integer." 
-        });
-      }
+      try {
+        let { type, quantity = 1, metadata = {} } = req.body;
 
-      const creditField = CREDIT_TYPE_MAP[type];
-      const creditEnum = CREDIT_TYPE_ENUM[type];
-      
-      if (!creditField) {
-        return res.status(400).json({ 
-          error: "INVALID_CREDIT_TYPE",
-          message: "Invalid credit type" 
-        });
-      }
+        // 1. STRICT VALIDATION: Prevent negative balance exploit
+        quantity = parseInt(quantity, 10);
+        if (!userId || !type || isNaN(quantity) || quantity <= 0 || !Number.isInteger(quantity)) {
+          return res.status(400).json({ 
+            error: "INVALID_PARAMETERS",
+            message: "Invalid parameters. Quantity must be a positive integer." 
+          });
+        }
 
-      session.startTransaction();
+        const creditField = CREDIT_TYPE_MAP[type];
+        const creditEnum = CREDIT_TYPE_ENUM[type];
+        
+        if (!creditField) {
+          return res.status(400).json({ 
+            error: "INVALID_CREDIT_TYPE",
+            message: "Invalid credit type" 
+          });
+        }
 
-      // Get current user state within transaction
-      const user = await User.findById(userId).session(session);
-      if (!user) {
-        await session.abortTransaction();
-        return res.status(404).json({ 
-          error: "USER_NOT_FOUND",
-          message: "User not found" 
-        });
-      }
+        session.startTransaction();
 
-      const currentBalance = user.credits[creditField].current || 0;
+        // Get current user state within transaction
+        const user = await User.findById(userId).session(session);
+        if (!user) {
+          await session.abortTransaction();
+          return res.status(404).json({ 
+            error: "USER_NOT_FOUND",
+            message: "User not found" 
+          });
+        }
 
-      if (currentBalance < quantity) {
-        await session.abortTransaction();
-        return res.status(400).json({ 
-          error: "INSUFFICIENT_FUNDS",
-          message: "Insufficient credits",
-          details: {
-            required: quantity,
-            available: currentBalance,
-            shortfall: quantity - currentBalance,
-            type: type
+        const currentBalance = user.credits[creditField].current || 0;
+
+        if (currentBalance < quantity) {
+          await session.abortTransaction();
+          return res.status(400).json({ 
+            error: "INSUFFICIENT_FUNDS",
+            message: "Insufficient credits",
+            details: {
+              required: quantity,
+              available: currentBalance,
+              shortfall: quantity - currentBalance,
+              type: type
+            }
+          });
+        }
+
+        // 2. ATOMIC DEDUCTION
+        const fieldPath = `credits.${creditField}.current`;
+        const updatedUser = await User.findOneAndUpdate(
+          { _id: userId, [fieldPath]: { $gte: quantity } },
+          { $inc: { [fieldPath]: -quantity } },
+          { new: true, session, runValidators: true }
+        );
+        
+        if (!updatedUser) {
+          await session.abortTransaction();
+          return res.status(400).json({ 
+            error: "CONCURRENT_CONFLICT",
+            message: "Concurrent transaction conflict or balance changed. Please retry." 
+          });
+        }
+
+        // 3. RECORD IN LEDGER (Audit Trail)
+        await CreditLedger.create([{
+          userId,
+          creditType: creditEnum,
+          transactionType: "DEDUCTION",
+          amount: -quantity,
+          balanceAfter: currentBalance - quantity,
+          balanceType: "TOTAL",
+          metadata: { ...metadata, totalDeducted: quantity },
+          createdAt: new Date()
+        }], { session });
+
+        await session.commitTransaction();
+
+        res.status(200).json({ 
+          message: "Credits deducted successfully", 
+          deducted: {
+            total: quantity
+          },
+          remaining: {
+            current: currentBalance - quantity,
+            total: currentBalance - quantity
           }
         });
-      }
 
-      // 2. ATOMIC DEDUCTION
-      const fieldPath = `credits.${creditField}.current`;
-      const updatedUser = await User.findOneAndUpdate(
-        { _id: userId, [fieldPath]: { $gte: quantity } },
-        { $inc: { [fieldPath]: -quantity } },
-        { new: true, session, runValidators: true }
-      );
-      
-      if (!updatedUser) {
+      } catch (error) {
         await session.abortTransaction();
-        return res.status(400).json({ 
-          error: "CONCURRENT_CONFLICT",
-          message: "Concurrent transaction conflict or balance changed. Please retry." 
-        });
-      }
+        
+        // Check for transient transaction errors that should be retried
+        const isTransientError = 
+          error.code === 112 || // WriteConflict
+          error.codeName === 'WriteConflict' ||
+          error.hasErrorLabel('TransientTransactionError');
 
-      // 3. RECORD IN LEDGER (Audit Trail)
-      await CreditLedger.create([{
-        userId,
-        creditType: creditEnum,
-        transactionType: "DEDUCTION",
-        amount: -quantity,
-        balanceAfter: currentBalance - quantity,
-        balanceType: "TOTAL",
-        metadata: { ...metadata, totalDeducted: quantity },
-        createdAt: new Date()
-      }], { session });
-
-      await session.commitTransaction();
-
-      res.status(200).json({ 
-        message: "Credits deducted successfully", 
-        deducted: {
-          total: quantity
-        },
-        remaining: {
-          current: currentBalance - quantity,
-          total: currentBalance - quantity
+        if (isTransientError && retryCount < MAX_RETRIES) {
+          retryCount++;
+          console.warn(`[CREDIT DEDUCTION] Transient error, retrying (${retryCount}/${MAX_RETRIES}):`, error.message);
+          // Exponential backoff: 100ms, 200ms, 400ms
+          await new Promise(resolve => setTimeout(resolve, 100 * Math.pow(2, retryCount - 1)));
+          return executeDeduction();
         }
-      });
 
-    } catch (error) {
-      await session.abortTransaction();
-      console.error("[CREDIT DEDUCTION ERROR]", error);
-      res.status(500).json({ 
-        error: "INTERNAL_ERROR",
-        message: "Something went wrong during credit deduction." 
-      });
-    } finally {
-      session.endSession();
-    }
+        console.error("[CREDIT DEDUCTION ERROR]", error);
+        res.status(500).json({ 
+          error: "INTERNAL_ERROR",
+          message: "Something went wrong during credit deduction." 
+        });
+      } finally {
+        session.endSession();
+      }
+    };
+
+    await executeDeduction();
   },
 
   /**

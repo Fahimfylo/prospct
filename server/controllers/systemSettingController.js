@@ -444,3 +444,46 @@ exports.testSettings = async (req, res) => {
     res.status(500).json({ message: "Failed to test settings", error: err.message });
   }
 };
+
+// Send test email
+exports.sendTestEmail = async (req, res) => {
+  try {
+    const { email } = req.body;
+    const settings = await SystemSetting.findOne({});
+    
+    if (!settings?.smtpHost || !settings?.smtpUser || !settings?.smtpPass || !settings?.smtpFrom) {
+      return res.status(400).json({ message: "SMTP settings not configured" });
+    }
+
+    if (!email) {
+      return res.status(400).json({ message: "Email address is required" });
+    }
+
+    const nodemailer = require("nodemailer");
+    const transporter = nodemailer.createTransport({
+      host: settings.smtpHost,
+      port: settings.smtpPort || 587,
+      secure: settings.smtpSecure || false,
+      auth: {
+        user: settings.smtpUser,
+        pass: settings.smtpPass,
+      },
+    });
+
+    await transporter.verify();
+    
+    const mailOptions = {
+      from: settings.smtpFrom,
+      to: email,
+      subject: "SMTP Test Email",
+      text: "This is a test email to verify your SMTP configuration is working correctly.",
+      html: "<p>This is a test email to verify your SMTP configuration is working correctly.</p>",
+    };
+
+    await transporter.sendMail(mailOptions);
+    res.json({ message: "Test email sent successfully" });
+  } catch (err) {
+    console.error("[sendTestEmail] Error:", err);
+    res.status(500).json({ message: "Failed to send test email", error: err.message });
+  }
+};

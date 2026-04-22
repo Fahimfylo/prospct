@@ -113,21 +113,19 @@ export default function UsageChart({
               </span>
             </div>
           )}
-          {exportCredits && (
-            <div className="flex items-center justify-end gap-3">
-              <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
-                Export credits
-              </span>
-              <span className="text-sm font-bold text-gray-900">
-                {exportCredits.current} / {exportCredits.max}
-              </span>
-            </div>
-          )}
+          <div className="flex items-center justify-end gap-3">
+            <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
+              Export credits
+            </span>
+            <span className="text-sm font-bold text-gray-900">
+              {exportCredits.current} / {exportCredits.max}
+            </span>
+          </div>
         </div>
       </div>
 
       {/* Chart Container — UNCHANGED */}
-      <div className="h-[250px] w-full">
+      <div className="h-[250px] w-full mt-10">
         <ResponsiveContainer width="100%" height="100%">
           <AreaChart
             data={chartData}

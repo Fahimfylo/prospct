@@ -157,7 +157,7 @@ function SettingsPage() {
                   )}
 
                   {activeTab === "usage" && (
-                    <div className="p-6">
+                    <div className="p-6 mt-5">
                       <UsageChart
                         selectedDate={new Date()}
                         planName={user?.plan?.name ?? "Free"}
@@ -168,7 +168,7 @@ function SettingsPage() {
                           user?.credits?.phoneCredits || { current: 0, max: 0 }
                         }
                         exportCredits={
-                          user?.credits?.exportCredits || { current: 0, max: 0 }
+                          user?.credits?.exportCredits || { current: 0, max: 30 }
                         }
                       />
                     </div>

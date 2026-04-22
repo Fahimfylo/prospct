@@ -15,7 +15,7 @@ async function resetFreeCredits() {
           "credits.emailCredits.current": 100,
           "credits.phoneCredits.current": 30,
           "credits.verificationCredits.current": 50,
-          "credits.exportCredits.current": 0,
+          "credits.exportCredits.current": 50,
         },
       }
     );

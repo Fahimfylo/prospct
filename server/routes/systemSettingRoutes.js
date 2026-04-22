@@ -7,6 +7,7 @@ const {
   getPublicSettings,
   uploadSlideImage,
   testSettings,
+  sendTestEmail,
 } = require("../controllers/systemSettingController");
 const adminMiddleware = require("../middleware/adminMiddleware");
 const { imageUpload } = require("../config/multerConfig");
@@ -27,5 +28,6 @@ router.post(
 router.get("/", adminMiddleware, getSettings);
 router.put("/", adminMiddleware, updateSettings);
 router.post("/test", adminMiddleware, testSettings);
+router.post("/test-email", adminMiddleware, sendTestEmail);
 
 module.exports = router;

@@ -542,6 +542,7 @@ const Dashboard = () => {
                       planName={user?.plan?.name}
                       emailCredits={emailCredits}
                       phoneCredits={phoneCredits}
+                      exportCredits={exportCredits}
                     />
                   </div>
                 </div>

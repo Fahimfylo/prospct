@@ -45,6 +45,8 @@ export default function AdminSettings() {
   const [uploadingImage, setUploadingImage] = useState(false);
   const [testingCategory, setTestingCategory] = useState(null);
   const [savingCategory, setSavingCategory] = useState(null);
+  const [sendingTestEmail, setSendingTestEmail] = useState(false);
+  const [testEmailAddress, setTestEmailAddress] = useState("");
 
   // Define fields per category
   const categoryFields = {
@@ -64,13 +66,15 @@ export default function AdminSettings() {
       "linkedinClientId",
       "linkedinClientSecret",
     ],
-    Infrastructure: [
+    "SMTP Configuration": [
       "smtpHost",
       "smtpPort",
       "smtpUser",
       "smtpPass",
       "smtpFrom",
       "smtpSecure",
+    ],
+    Infrastructure: [
       "debounceApi",
       "telegramBotUsername",
       "telegramBotToken",
@@ -203,6 +207,29 @@ export default function AdminSettings() {
       toast.error(`Failed to test ${category}: ${err.response?.data?.message || err.message}`);
     } finally {
       setTestingCategory(null);
+    }
+  };
+
+  // Send test email
+  const handleSendTestEmail = async () => {
+    const token = Cookies.get("adminAccessToken");
+    if (!token) return;
+    if (!testEmailAddress) {
+      toast.error("Please enter an email address");
+      return;
+    }
+    setSendingTestEmail(true);
+    try {
+      const res = await axios.post(
+        `${BASE_URL}/api/admin/settings/test-email`,
+        { email: testEmailAddress },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      toast.success("Test email sent successfully!");
+    } catch (err) {
+      toast.error(`Failed to send test email: ${err.response?.data?.message || err.message}`);
+    } finally {
+      setSendingTestEmail(false);
     }
   };
 
@@ -473,11 +500,18 @@ export default function AdminSettings() {
                     bg: "bg-purple-50 dark:bg-purple-900/20",
                   },
                   {
-                    title: "Infrastructure",
-                    desc: "SMTP, Telegram & Service APIs",
+                    title: "SMTP Configuration",
+                    desc: "Email Server Configuration",
                     icon: TbCloudDataConnection,
                     color: "text-emerald-500",
                     bg: "bg-emerald-50 dark:bg-emerald-900/20",
+                  },
+                  {
+                    title: "Infrastructure",
+                    desc: "Telegram & Service APIs",
+                    icon: TbApi,
+                    color: "text-orange-500",
+                    bg: "bg-orange-50 dark:bg-orange-900/20",
                   },
                   {
                     title: "UI & Branding",
@@ -513,64 +547,66 @@ export default function AdminSettings() {
               {activeCategory === "Payments & Billing" && (
                 <>
                   <SectionHeader icon={GrStripe} title="Stripe" />
-                  <div className="grid md:grid-cols-2 gap-x-8">
-                    <SettingInput name="stripeSecretKey" label="Secret Key" />
-                    <SettingInput
-                      name="stripePublishableKey"
-                      label="Publishable Key"
-                    />
-                  </div>
+                  <div className="p-6 rounded-2xl border border-gray-200 dark:border-gray-700">
+                    <div className="grid md:grid-cols-2 gap-x-8 gap-y-2">
+                      <SettingInput name="stripeSecretKey" label="Secret Key" />
+                      <SettingInput
+                        name="stripePublishableKey"
+                        label="Publishable Key"
+                      />
+                    </div>
 
-                  <SectionHeader icon={RiCoinsLine} title="CoinPayments" />
-                  <div className="grid md:grid-cols-2 gap-x-8">
-                    <SettingInput
-                      name="coinPaymentsPublicKey"
-                      label="Public Key"
-                    />
-                    <SettingInput
-                      name="coinPaymentsPrivateKey"
-                      label="Private Key"
-                    />
-                  </div>
+                    <SectionHeader icon={RiCoinsLine} title="CoinPayments" />
+                    <div className="grid md:grid-cols-2 gap-x-8 gap-y-2">
+                      <SettingInput
+                        name="coinPaymentsPublicKey"
+                        label="Public Key"
+                      />
+                      <SettingInput
+                        name="coinPaymentsPrivateKey"
+                        label="Private Key"
+                      />
+                    </div>
 
-                  <SectionHeader
-                    icon={MdOutlinePayment}
-                    title="Alternative Gateways"
-                  />
-                  <div className="grid md:grid-cols-2 gap-x-8">
-                    <SettingInput
-                      name="payProGlobalEncryptionKey"
-                      label="PayPro Encryption"
+                    <SectionHeader
+                      icon={MdOutlinePayment}
+                      title="Alternative Gateways"
                     />
-                    <SettingInput name="payProGlobalIV" label="PayPro IV" />
-                    <SettingInput
-                      name="heleketMerchantId"
-                      label="Heleket Merchant ID"
-                    />
-                    <SettingInput
-                      name="heleketPaymentApiUrl"
-                      label="Heleket API URL"
-                    />
-                  </div>
+                    <div className="grid md:grid-cols-2 gap-x-8 gap-y-2">
+                      <SettingInput
+                        name="payProGlobalEncryptionKey"
+                        label="PayPro Encryption"
+                      />
+                      <SettingInput name="payProGlobalIV" label="PayPro IV" />
+                      <SettingInput
+                        name="heleketMerchantId"
+                        label="Heleket Merchant ID"
+                      />
+                      <SettingInput
+                        name="heleketPaymentApiUrl"
+                        label="Heleket API URL"
+                      />
+                    </div>
 
-                  {/* Category Actions */}
-                  <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
-                    <button
-                      onClick={() => handleTestCategory("Payments & Billing")}
-                      disabled={testingCategory === "Payments & Billing"}
-                      className="flex items-center gap-2 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/20"
-                    >
-                      <FiPlay className={testingCategory === "Payments & Billing" ? "animate-spin" : ""} />
-                      {testingCategory === "Payments & Billing" ? "Testing..." : "Test Connection"}
-                    </button>
-                    <button
-                      onClick={() => handleSaveCategory("Payments & Billing")}
-                      disabled={savingCategory === "Payments & Billing"}
-                      className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-500 to-purple-500 hover:opacity-90 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-purple-500/20"
-                    >
-                      <FiSave className={savingCategory === "Payments & Billing" ? "animate-bounce" : ""} />
-                      {savingCategory === "Payments & Billing" ? "Saving..." : "Save All"}
-                    </button>
+                    {/* Category Actions */}
+                    <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
+                      <button
+                        onClick={() => handleTestCategory("Payments & Billing")}
+                        disabled={testingCategory === "Payments & Billing"}
+                        className="flex items-center gap-2 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/20"
+                      >
+                        <FiPlay className={testingCategory === "Payments & Billing" ? "animate-spin" : ""} />
+                        {testingCategory === "Payments & Billing" ? "Testing..." : "Test Connection"}
+                      </button>
+                      <button
+                        onClick={() => handleSaveCategory("Payments & Billing")}
+                        disabled={savingCategory === "Payments & Billing"}
+                        className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-500 to-purple-500 hover:opacity-90 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-purple-500/20"
+                      >
+                        <FiSave className={savingCategory === "Payments & Billing" ? "animate-bounce" : ""} />
+                        {savingCategory === "Payments & Billing" ? "Saving..." : "Save All"}
+                      </button>
+                    </div>
                   </div>
                 </>
               )}
@@ -578,96 +614,142 @@ export default function AdminSettings() {
               {activeCategory === "Authentication" && (
                 <>
                   <SectionHeader icon={FaGoogle} title="Google Auth" />
-                  <div className="grid md:grid-cols-2 gap-x-8">
-                    <SettingInput name="googleClientId" label="Client ID" />
-                    <SettingInput
-                      name="googleClientSecret"
-                      label="Client Secret"
-                    />
-                  </div>
+                  <div className="p-6 rounded-2xl border border-gray-200 dark:border-gray-700">
+                    <div className="grid md:grid-cols-2 gap-x-8 gap-y-2">
+                      <SettingInput name="googleClientId" label="Client ID" />
+                      <SettingInput
+                        name="googleClientSecret"
+                        label="Client Secret"
+                      />
+                    </div>
 
-                  <SectionHeader icon={FaLinkedin} title="LinkedIn Auth" />
-                  <div className="grid md:grid-cols-2 gap-x-8">
-                    <SettingInput name="linkedinClientId" label="Client ID" />
-                    <SettingInput
-                      name="linkedinClientSecret"
-                      label="Client Secret"
-                    />
-                  </div>
+                    <SectionHeader icon={FaLinkedin} title="LinkedIn Auth" />
+                    <div className="grid md:grid-cols-2 gap-x-8 gap-y-2">
+                      <SettingInput name="linkedinClientId" label="Client ID" />
+                      <SettingInput
+                        name="linkedinClientSecret"
+                        label="Client Secret"
+                      />
+                    </div>
 
-                  {/* Category Actions */}
-                  <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
-                    <button
-                      onClick={() => handleTestCategory("Authentication")}
-                      disabled={testingCategory === "Authentication"}
-                      className="flex items-center gap-2 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/20"
-                    >
-                      <FiPlay className={testingCategory === "Authentication" ? "animate-spin" : ""} />
-                      {testingCategory === "Authentication" ? "Testing..." : "Test Connection"}
-                    </button>
-                    <button
-                      onClick={() => handleSaveCategory("Authentication")}
-                      disabled={savingCategory === "Authentication"}
-                      className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-500 to-purple-500 hover:opacity-90 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-purple-500/20"
-                    >
-                      <FiSave className={savingCategory === "Authentication" ? "animate-bounce" : ""} />
-                      {savingCategory === "Authentication" ? "Saving..." : "Save All"}
-                    </button>
+                    {/* Category Actions */}
+                    <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
+                      <button
+                        onClick={() => handleTestCategory("Authentication")}
+                        disabled={testingCategory === "Authentication"}
+                        className="flex items-center gap-2 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/20"
+                      >
+                        <FiPlay className={testingCategory === "Authentication" ? "animate-spin" : ""} />
+                        {testingCategory === "Authentication" ? "Testing..." : "Test Connection"}
+                      </button>
+                      <button
+                        onClick={() => handleSaveCategory("Authentication")}
+                        disabled={savingCategory === "Authentication"}
+                        className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-500 to-purple-500 hover:opacity-90 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-purple-500/20"
+                      >
+                        <FiSave className={savingCategory === "Authentication" ? "animate-bounce" : ""} />
+                        {savingCategory === "Authentication" ? "Saving..." : "Save All"}
+                      </button>
+                    </div>
+                  </div>
+                </>
+              )}
+
+              {activeCategory === "SMTP Configuration" && (
+                <>
+                  <SectionHeader icon={TbCloudDataConnection} title="SMTP Configuration" />
+                  <div className="p-6 rounded-2xl border border-gray-200 dark:border-gray-700">
+                    <div className="grid md:grid-cols-2 gap-x-8 gap-y-2">
+                      <SettingInput name="smtpHost" label="Host" />
+                      <SettingInput name="smtpPort" label="Port" type="number" />
+                      <SettingInput name="smtpUser" label="Username" />
+                      <SettingInput
+                        name="smtpPass"
+                        label="Password"
+                        type="password"
+                      />
+                      <SettingInput name="smtpFrom" label="From Email" />
+                      <SettingInput
+                        name="smtpSecure"
+                        label="Use SSL/TLS"
+                        type="checkbox"
+                      />
+                    </div>
+
+                    {/* Save Configuration */}
+                    <div className="flex justify-end mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
+                      <button
+                        onClick={() => handleSaveCategory("SMTP Configuration")}
+                        disabled={savingCategory === "SMTP Configuration"}
+                        className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-500 to-purple-500 hover:opacity-90 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-purple-500/20"
+                      >
+                        <FiSave className={savingCategory === "SMTP Configuration" ? "animate-bounce" : ""} />
+                        {savingCategory === "SMTP Configuration" ? "Saving..." : "Save Configuration"}
+                      </button>
+                    </div>
+
+                    {/* Test Email Section */}
+                    <div className="mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
+                      <h3 className="font-bold text-gray-800 dark:text-gray-100 mb-2">
+                        Send Test Email
+                      </h3>
+                      <div className="flex items-center gap-4">
+                        <input
+                          type="email"
+                          value={testEmailAddress}
+                          onChange={(e) => setTestEmailAddress(e.target.value)}
+                          placeholder="Enter email address"
+                          className="flex-1 bg-white dark:bg-gray-900 border border-gray-300 dark:border-gray-700 rounded-lg px-4 py-2 text-sm outline-none focus:ring-2 focus:ring-sky-500 transition-all"
+                        />
+                        <button
+                          onClick={handleSendTestEmail}
+                          disabled={sendingTestEmail}
+                          className="flex items-center gap-2 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/20 whitespace-nowrap"
+                        >
+                          <FiPlay className={sendingTestEmail ? "animate-spin" : ""} />
+                          {sendingTestEmail ? "Testing..." : "Test Connection"}
+                        </button>
+                      </div>
+                    </div>
                   </div>
                 </>
               )}
 
               {activeCategory === "Infrastructure" && (
                 <>
-                  <SectionHeader icon={TbCloudDataConnection} title="SMTP" />
-                  <div className="grid md:grid-cols-2 gap-x-8">
-                    <SettingInput name="smtpHost" label="Host" />
-                    <SettingInput name="smtpPort" label="Port" type="number" />
-                    <SettingInput name="smtpUser" label="Username" />
-                    <SettingInput
-                      name="smtpPass"
-                      label="Password"
-                      type="password"
-                    />
-                    <SettingInput name="smtpFrom" label="From Email" />
-                    <SettingInput
-                      name="smtpSecure"
-                      label="Use SSL/TLS"
-                      type="checkbox"
-                    />
-                  </div>
-
                   <SectionHeader icon={TbApi} title="Service APIs" />
-                  <div className="grid md:grid-cols-2 gap-x-8">
-                    <SettingInput name="debounceApi" label="Debounce API Key" />
-                    <SettingInput
-                      name="telegramBotUsername"
-                      label="Telegram Username"
-                    />
-                    <SettingInput
-                      name="telegramBotToken"
-                      label="Telegram Token"
-                    />
-                  </div>
+                  <div className="p-6 rounded-2xl border border-gray-200 dark:border-gray-700">
+                    <div className="grid md:grid-cols-2 gap-x-8 gap-y-2">
+                      <SettingInput name="debounceApi" label="Debounce API Key" />
+                      <SettingInput
+                        name="telegramBotUsername"
+                        label="Telegram Username"
+                      />
+                      <SettingInput
+                        name="telegramBotToken"
+                        label="Telegram Token"
+                      />
+                    </div>
 
-                  {/* Category Actions */}
-                  <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
-                    <button
-                      onClick={() => handleTestCategory("Infrastructure")}
-                      disabled={testingCategory === "Infrastructure"}
-                      className="flex items-center gap-2 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/20"
-                    >
-                      <FiPlay className={testingCategory === "Infrastructure" ? "animate-spin" : ""} />
-                      {testingCategory === "Infrastructure" ? "Testing..." : "Test Connection"}
-                    </button>
-                    <button
-                      onClick={() => handleSaveCategory("Infrastructure")}
-                      disabled={savingCategory === "Infrastructure"}
-                      className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-500 to-purple-500 hover:opacity-90 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-purple-500/20"
-                    >
-                      <FiSave className={savingCategory === "Infrastructure" ? "animate-bounce" : ""} />
-                      {savingCategory === "Infrastructure" ? "Saving..." : "Save All"}
-                    </button>
+                    {/* Category Actions */}
+                    <div className="flex justify-end gap-4 mt-8 pt-6 border-t border-gray-100 dark:border-gray-800">
+                      <button
+                        onClick={() => handleTestCategory("Infrastructure")}
+                        disabled={testingCategory === "Infrastructure"}
+                        className="flex items-center gap-2 px-6 py-2.5 bg-emerald-500 hover:bg-emerald-600 disabled:bg-emerald-300 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-emerald-500/20"
+                      >
+                        <FiPlay className={testingCategory === "Infrastructure" ? "animate-spin" : ""} />
+                        {testingCategory === "Infrastructure" ? "Testing..." : "Test Connection"}
+                      </button>
+                      <button
+                        onClick={() => handleSaveCategory("Infrastructure")}
+                        disabled={savingCategory === "Infrastructure"}
+                        className="flex items-center gap-2 px-6 py-2.5 bg-gradient-to-r from-blue-500 to-purple-500 hover:opacity-90 disabled:opacity-50 text-white rounded-xl font-semibold text-sm transition-all shadow-lg shadow-purple-500/20"
+                      >
+                        <FiSave className={savingCategory === "Infrastructure" ? "animate-bounce" : ""} />
+                        {savingCategory === "Infrastructure" ? "Saving..." : "Save All"}
+                      </button>
+                    </div>
                   </div>
                 </>
               )}
@@ -675,12 +757,13 @@ export default function AdminSettings() {
               {activeCategory === "UI & Branding" && (
                 <>
                   <SectionHeader icon={FiSettings} title="UI Content" />
-                  <SettingInput
-                    name="loginHeroStat"
-                    label="Login Hero Statistics"
-                  />
+                  <div className="p-6 rounded-2xl border border-gray-200 dark:border-gray-700">
+                    <SettingInput
+                      name="loginHeroStat"
+                      label="Login Hero Statistics"
+                    />
 
-                  <div className="mt-12 p-8 bg-blue-50/30 dark:bg-purple-900/10 rounded-2xl border border-blue-100 dark:border-purple-900/30">
+                    <div className="mt-12 p-8 bg-blue-50/30 dark:bg-purple-900/10 rounded-2xl border border-blue-100 dark:border-purple-900/30">
                     <div className="mb-6">
                       <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">
                         Login Carousel
@@ -856,6 +939,7 @@ export default function AdminSettings() {
                       <FiSave className={savingCategory === "UI & Branding" ? "animate-bounce" : ""} />
                       {savingCategory === "UI & Branding" ? "Saving..." : "Save All"}
                     </button>
+                  </div>
                   </div>
                 </>
               )}
