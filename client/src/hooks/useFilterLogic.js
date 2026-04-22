@@ -2,7 +2,7 @@ import { useState, useEffect, useRef } from "react";
 import useStore from "../store/store";
 import { saveRecentSearch } from "../services/searchServices";
 
-const useFilterLogic = () => {
+const useFilterLogic = (filterName) => {
   const {
     filters,
     setFilters,
@@ -14,7 +14,7 @@ const useFilterLogic = () => {
     isDataLoading,
     setLastRecentUpdate,
   } = useStore();
-  const [visibleSection, setVisibleSection] = useState(null);
+  const [visibleSection, setVisibleSection] = useState(filterName || null);
   const [searchInputs, setSearchInputs] = useState({});
   const filterRef = useRef(null);
 

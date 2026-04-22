@@ -334,13 +334,18 @@ const OptionFilter = ({
                       (optionType === "city" ? citySuggestions : companyDomainSuggestions).length > 0 ? (
                         (optionType === "city" ? citySuggestions : companyDomainSuggestions).map((item, index) => {
                           const itemName = typeof item === 'string' ? item : item.name;
+                          const itemDomain = typeof item === 'object' && item.domain ? item.domain : null;
+                          const capitalizedItemName = itemName.charAt(0).toUpperCase() + itemName.slice(1);
                           return (
                             <div
                               key={index}
                               className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
                               onClick={() => handleSuggestionClick(item)}
                             >
-                              {itemName}
+                              <div className="font-medium">{capitalizedItemName}</div>
+                              {itemDomain && optionType === "organizationName" && (
+                                <div className="text-xs text-gray-500">{itemDomain}</div>
+                              )}
                             </div>
                           );
                         })

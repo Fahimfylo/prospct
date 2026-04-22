@@ -5,7 +5,7 @@ import { useState } from "react";
 import Exports from "./Exports";
 import LeadProfile from "./LeadProfile";
 
-export default function LeadsSearch() {
+export default function LeadsSearch({ filterName }) {
   const [hoveredText, setHoveredText] = useState("");
   const [hoveredPosition, setHoveredPosition] = useState({});
   const [dataItem, setDataItem] = useState(null);
@@ -56,7 +56,7 @@ export default function LeadsSearch() {
         className="block overflow-hidden sm:flex bg-gray-50"
         style={{ height: "100%" }}
       >
-        <LeadSearchFilter />
+        <LeadSearchFilter filterName={filterName} />
         <LeadRightSec
           handleMouseEnter={handleMouseEnter}
           handleMouseLeave={handleMouseLeave}

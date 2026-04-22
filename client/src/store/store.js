@@ -148,6 +148,10 @@ const useStore = create((set) => ({
   lastListUpdate: null,
   setLastListUpdate: (val) => set({ lastListUpdate: val }),
 
+  // selected employee count for display in table
+  selectedEmployeeCount: null,
+  setSelectedEmployeeCount: (val) => set({ selectedEmployeeCount: val }),
+
   // filter state
 
   filters: initialFilters,

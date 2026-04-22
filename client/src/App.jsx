@@ -142,7 +142,7 @@ function App() {
 
               <Route element={<RequiredAuth />}>
                 <Route path="/dashboard" element={<Dashboard />} />
-                <Route path="/search" element={<SearchPage />} />
+                <Route path="/search/:filterName?" element={<SearchPage />} />
                 <Route
                   path="/recent-searches"
                   element={<RecentSearchesPage />}

@@ -47,7 +47,7 @@ const LeadTable = memo(function LeadTable({
   setDataItem,
   showEmailStatus,
 }) {
-  const { checkedItems, toggleCheckedItems, setLeadProfileVisible, visibleColumns } =
+  const { checkedItems, toggleCheckedItems, setLeadProfileVisible, visibleColumns, selectedEmployeeCount } =
     useStore();
 
   const handleCheckboxChange = (item) => {
@@ -525,7 +525,7 @@ const LeadTable = memo(function LeadTable({
                         onMouseEnter={handleMouseEnter}
                         onMouseLeave={handleMouseLeave}
                       >
-                        {item.employees || 'N/A'}
+                        {selectedEmployeeCount ? selectedEmployeeCount : (item.employees || 'N/A')}
                       </p>
                     </td>
                   )}

@@ -202,18 +202,25 @@ const searchController = {
 
       const startTime = Date.now();
 
-      // Use terms aggregation with include pattern for lightning fast performance
+      // Use wildcard query with case_insensitive for better matching
       const esQuery = {
         index: "contacts_search",
         body: {
           size: 0,
+          query: {
+            wildcard: {
+              "company_city": {
+                value: `${query}*`,
+                case_insensitive: true
+              }
+            }
+          },
           aggs: {
             cities: {
               terms: {
                 field: "company_city",
                 size: 5,
-                min_doc_count: 1,
-                include: `${query}.*`
+                min_doc_count: 1
               }
             }
           }
@@ -242,7 +249,7 @@ const searchController = {
 
       const startTime = Date.now();
 
-      // Use aggregation to get company names with employee counts
+      // Use aggregation to get company names with domains
       const esQuery = {
         index: "contacts_search",
         body: {
@@ -261,6 +268,15 @@ const searchController = {
                 field: "company_name.keyword",
                 size: 5,
                 min_doc_count: 1
+              },
+              aggs: {
+                domains: {
+                  terms: {
+                    field: "company_domain",
+                    size: 1,
+                    min_doc_count: 1
+                  }
+                }
               }
             }
           }
@@ -270,9 +286,10 @@ const searchController = {
       const response = await esClient.search(esQuery);
       const companyBuckets = response.aggregations.companies.buckets;
 
-      // Format suggestions with company name and employee count
+      // Format suggestions with company name and domain
       const suggestions = companyBuckets.map(bucket => ({
         name: bucket.key,
+        domain: bucket.domains.buckets[0]?.key || '',
         employeeCount: bucket.doc_count
       }));
 

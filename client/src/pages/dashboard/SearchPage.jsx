@@ -2,19 +2,47 @@ import MainLayout from "../../components/layout/MainLayout";
 import LeadSearch from "../../components/search/LeadSearch";
 import SearchHeader from "../../components/search/SearchHeader";
 import { useEffect } from "react";
-import { useSearchParams } from "react-router-dom";
+import { useSearchParams, useParams, useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import useStore from "../../store/store";
 import { getSharedSearchState } from "../../api/mutation";
 import { decodeStateFromUrl } from "../../utils/shareableUrl";
 
 export default function SearchPage() {
-  const { setInitialFilters, setFilters, resetFilters } = useStore((state) => ({
+  const { setInitialFilters, setFilters, resetFilters, filters } = useStore((state) => ({
     setInitialFilters: state.setInitialFilters,
     setFilters: state.setFilters,
     resetFilters: state.resetFilters,
+    filters: state.filters,
   }));
   const [searchParams, setSearchParams] = useSearchParams();
+  const { filterName } = useParams();
+  const navigate = useNavigate();
+
+  // Sync URL with filter state when filters change
+  useEffect(() => {
+    // Determine which filter has active selections
+    const filterKeys = Object.keys(filters).filter(
+      (key) =>
+        key !== 'currentPage' &&
+        key !== 'limit' &&
+        key !== 'viewType' &&
+        key !== 'sortOrder' &&
+        Array.isArray(filters[key]) &&
+        filters[key].length > 0
+    );
+
+    if (filterKeys.length > 0) {
+      // Use the first active filter for the URL
+      const activeFilter = filterKeys[0];
+      if (filterName !== activeFilter) {
+        navigate(`/search/${activeFilter}`, { replace: true });
+      }
+    } else if (filterName) {
+      // No filters selected, go back to /search
+      navigate('/search', { replace: true });
+    }
+  }, [filters, filterName, navigate]);
 
   useEffect(() => {
     // Check for encoded state in URL (Direct Main URL sharing)
@@ -92,7 +120,7 @@ export default function SearchPage() {
       <div className="z-20 w-full bg-gray-50" style={{ height: "100%" }}>
         <SearchHeader />
 
-        <LeadSearch className="h-[100vh]" />
+        <LeadSearch className="h-[100vh]" filterName={filterName} />
       </div>
     </MainLayout>
   );

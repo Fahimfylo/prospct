@@ -5,7 +5,7 @@ import useFilterLogic from "../../hooks/useFilterLogic";
 import { saveSearch } from "../../services/searchServices";
 import filterList from "./filterList";
 
-const LeadSearchFilter = () => {
+const LeadSearchFilter = ({ filterName }) => {
   const { lists } = useFetchLists();
   const {
     filters,
@@ -23,7 +23,7 @@ const LeadSearchFilter = () => {
     resetFilters,
     totalFiltersApplied,
     isDataLoading,
-  } = useFilterLogic();
+  } = useFilterLogic(filterName);
 
   const handleSaveSearch = async () => {
     try {
