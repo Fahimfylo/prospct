@@ -205,70 +205,48 @@ const creditsController = {
       if (!user) {
         return res.status(404).json({ message: "User not found" });
       }
-
-      const emailTotal = user.credits.emailCredits.current || 0;
-      const phoneTotal = user.credits.phoneCredits.current || 0;
       
       const end = endDate ? new Date(endDate) : new Date();
       end.setHours(23, 59, 59, 999);
       
       const start = new Date(end);
-      start.setDate(start.getDate() - 9); // 10 days total window
+      start.setDate(start.getDate() - 6); // 7 days total window (endDate - 6 days)
       start.setHours(0, 0, 0, 0);
 
-      // Fetch all ledgers within the 10 day window
+      // Fetch all ledgers within the 7 day window
       const ledgers = await CreditLedger.find({
         userId,
-        createdAt: { $gte: start }
+        createdAt: { $gte: start, $lte: end }
       }).sort({ createdAt: 1 });
 
       const dailyChanges = {};
       ledgers.forEach(l => {
         const dateStr = l.createdAt.toISOString().split('T')[0];
         if (!dailyChanges[dateStr]) {
-          dailyChanges[dateStr] = { email: 0, phone: 0 };
+          dailyChanges[dateStr] = { email: 0, phone: 0, export: 0 };
         }
-        if (l.creditType === "EMAIL") dailyChanges[dateStr].email += l.amount;
-        else if (l.creditType === "PHONE") dailyChanges[dateStr].phone += l.amount;
+        // Deductions are negative amounts in ledger, so we take absolute value for usage
+        if (l.creditType === "EMAIL") dailyChanges[dateStr].email += Math.abs(l.amount);
+        else if (l.creditType === "PHONE") dailyChanges[dateStr].phone += Math.abs(l.amount);
+        else if (l.creditType === "EXPORT") dailyChanges[dateStr].export += Math.abs(l.amount);
       });
 
-      // Roll back balances from "now" to the exact end of our `endDate` window (if looking at history)
-      const futureLedgers = await CreditLedger.find({
-        userId,
-        createdAt: { $gt: end } // Any transactions that happened AFTER our selected end date
-      });
-      
-      let currentEmailBalance = emailTotal;
-      let currentPhoneBalance = phoneTotal;
-      
-      futureLedgers.forEach(l => {
-        if (l.creditType === "EMAIL") currentEmailBalance -= l.amount;
-        else if (l.creditType === "PHONE") currentPhoneBalance -= l.amount;
-      });
-
-      // Reconstruct exactly 10 days backwards from `endDate`
+      // Reconstruct exactly 7 days backwards from `endDate`
       const history = [];
-      let rollingEmail = currentEmailBalance;
-      let rollingPhone = currentPhoneBalance;
 
-      for (let i = 0; i < 10; i++) {
+      for (let i = 0; i < 7; i++) {
         const d = new Date(end);
         d.setDate(d.getDate() - i);
         const dateStr = d.toISOString().split('T')[0];
         const displayDate = d.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" });
 
-        // Record the balance exactly at the end of this day
+        // Record the daily usage (credits consumed)
         history.unshift({
           date: displayDate,
-          email: Math.max(0, rollingEmail),
-          phone: Math.max(0, rollingPhone)
+          email: dailyChanges[dateStr]?.email || 0,
+          phone: dailyChanges[dateStr]?.phone || 0,
+          export: dailyChanges[dateStr]?.export || 0
         });
-
-        // Roll back the day's changes to calculate the opening balance for the previous day
-        if (dailyChanges[dateStr]) {
-          rollingEmail -= dailyChanges[dateStr].email;
-          rollingPhone -= dailyChanges[dateStr].phone;
-        }
       }
 
       res.status(200).json(history);

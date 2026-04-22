@@ -167,6 +167,9 @@ function SettingsPage() {
                         phoneCredits={
                           user?.credits?.phoneCredits || { current: 0, max: 0 }
                         }
+                        exportCredits={
+                          user?.credits?.exportCredits || { current: 0, max: 0 }
+                        }
                       />
                     </div>
                   )}

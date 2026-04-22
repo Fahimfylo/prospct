@@ -263,8 +263,6 @@ function LeadSelectBar({ data }) {
               handleAdvanceClick={handleAdvanceClick}
               numberPeopleValue={numberPeopleValue}
               handlePeopleChange={handlePeopleChange}
-              numberPagesValue={numberPagesValue}
-              handlePagesChange={handlePagesChange}
               onSelectAllCheckBox={handleSelectAllCheckBox}
               onApplySelection={handleApplySelection}
               onClearCheckedItems={handleClearAllCheckBox}

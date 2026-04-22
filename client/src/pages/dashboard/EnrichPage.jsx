@@ -36,7 +36,7 @@ const EnrichPage = () => {
     setIsLoading(true);
     try {
       const token = localStorage.getItem("userAccessToken");
-      const response = await axios.get(`${BASE_URL}/api/search/enrich/findleads`, {
+      const response = await axios.post(`${BASE_URL}/api/search/find-leads`, {}, {
         params,
         timeout: 60000, // allow up to 60s for the request (database queries can be slow)
         headers: {
@@ -84,9 +84,21 @@ const EnrichPage = () => {
       return;
     }
 
+    // Extract domain from full URL if provided
+    let cleanedDomain = leadDomain;
+    if (leadDomain && leadDomain.includes('http')) {
+      try {
+        const url = new URL(leadDomain);
+        cleanedDomain = url.hostname.replace('www.', '');
+      } catch {
+        // If URL parsing fails, use the original value
+        cleanedDomain = leadDomain;
+      }
+    }
+
     await performEnrichSearch({
       name: leadName || undefined,
-      company: leadDomain || undefined,
+      company: cleanedDomain || undefined,
     });
   };
 

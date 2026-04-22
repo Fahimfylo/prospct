@@ -19,10 +19,11 @@ export default function UsageChart({
   planName,
   emailCredits = { current: 0, max: 0 },
   phoneCredits = { current: 0, max: 0 },
+  exportCredits = { current: 0, max: 0 },
 }) {
   const totalCredits =
-    (emailCredits.current || 0) + (phoneCredits.current || 0);
-  const maxCredits = (emailCredits.max || 0) + (phoneCredits.max || 0);
+    (emailCredits.current || 0) + (phoneCredits.current || 0) + (exportCredits.current || 0);
+  const maxCredits = (emailCredits.max || 0) + (phoneCredits.max || 0) + (exportCredits.max || 0);
 
   const [chartData, setChartData] = useState([]);
 
@@ -41,21 +42,37 @@ export default function UsageChart({
       }
     };
     fetchHistory();
-  }, [selectedDate, emailCredits.current, phoneCredits.current]);
+  }, [selectedDate, emailCredits.current, phoneCredits.current, exportCredits.current]);
 
   // 🔥 auto stats
   const total = totalCredits;
-  const todayEmail = chartData[chartData.length - 1]?.email ?? 0;
-  const todayPhone = chartData[chartData.length - 1]?.phone ?? 0;
-  const yesterdayEmail = chartData[chartData.length - 2]?.email ?? 0;
-  const yesterdayPhone = chartData[chartData.length - 2]?.phone ?? 0;
-  
-  const avg = chartData.length > 0 
-    ? Math.round(chartData.reduce((acc, d) => acc + (d.email || 0) + (d.phone || 0), 0) / chartData.length) 
+
+  const formatDate = (d) => d.toISOString().split("T")[0];
+
+  const todayData = chartData.find(
+    (d) => d.date === formatDate(selectedDate)
+  );
+
+  const yesterday = new Date(selectedDate);
+  yesterday.setDate(yesterday.getDate() - 1);
+
+  const yesterdayData = chartData.find(
+    (d) => d.date === formatDate(yesterday)
+  );
+
+  const todayEmail = todayData?.email ?? 0;
+  const todayPhone = todayData?.phone ?? 0;
+  const todayExport = todayData?.export ?? 0;
+  const yesterdayEmail = yesterdayData?.email ?? 0;
+  const yesterdayPhone = yesterdayData?.phone ?? 0;
+  const yesterdayExport = yesterdayData?.export ?? 0;
+
+  const avg = chartData.length > 0
+    ? Math.round(chartData.reduce((acc, d) => acc + (d.email || 0) + (d.phone || 0) + (d.export || 0), 0) / chartData.length)
     : 0;
-    
-  const peak = chartData.length > 0 
-    ? Math.max(...chartData.map((d) => (d.email || 0) + (d.phone || 0))) 
+
+  const peak = chartData.length > 0
+    ? Math.max(...chartData.map((d) => (d.email || 0) + (d.phone || 0) + (d.export || 0)))
     : 0;
 
   return (
@@ -96,23 +113,16 @@ export default function UsageChart({
               </span>
             </div>
           )}
-          <div className="flex items-center justify-end gap-3">
-            <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
-              Selected Date
-            </span>
-            <span className="text-sm font-bold text-gray-900">
-              {todayEmail.toLocaleString()} / {todayPhone.toLocaleString()}
-            </span>
-          </div>
-          <div className="flex items-center justify-end gap-3">
-            <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
-              Previous Day
-            </span>
-            <span className="text-sm font-semibold text-gray-500">
-              {yesterdayEmail.toLocaleString()} /{" "}
-              {yesterdayPhone.toLocaleString()}
-            </span>
-          </div>
+          {exportCredits && (
+            <div className="flex items-center justify-end gap-3">
+              <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
+                Export credits
+              </span>
+              <span className="text-sm font-bold text-gray-900">
+                {exportCredits.current} / {exportCredits.max}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -132,6 +142,10 @@ export default function UsageChart({
                 <stop offset="0%" stopColor="#38bdf8" stopOpacity={0.15} />
                 <stop offset="100%" stopColor="#38bdf8" stopOpacity={0.05} />
               </linearGradient>
+              <linearGradient id="exportGradient" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#10b981" stopOpacity={0.15} />
+                <stop offset="100%" stopColor="#10b981" stopOpacity={0.05} />
+              </linearGradient>
 
               <linearGradient id="emailLine" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stopColor="#3b82f6" />
@@ -140,6 +154,10 @@ export default function UsageChart({
               <linearGradient id="phoneLine" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stopColor="#38bdf8" />
                 <stop offset="100%" stopColor="#38bdf8" />
+              </linearGradient>
+              <linearGradient id="exportLine" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#10b981" />
+                <stop offset="100%" stopColor="#10b981" />
               </linearGradient>
             </defs>
 
@@ -165,6 +183,14 @@ export default function UsageChart({
                 borderRadius: "12px",
                 boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.05)",
               }}
+              itemStyle={{
+                padding: "4px 0",
+              }}
+              labelStyle={{
+                marginBottom: "8px",
+                fontWeight: 600,
+                color: "#374151",
+              }}
             />
             <Legend
               verticalAlign="top"
@@ -176,7 +202,7 @@ export default function UsageChart({
             <Area
               type="monotone"
               dataKey="email"
-              name="Email credits"
+              name="Email usage"
               stroke="url(#emailLine)"
               strokeWidth={3}
               fillOpacity={1}
@@ -186,11 +212,21 @@ export default function UsageChart({
             <Area
               type="monotone"
               dataKey="phone"
-              name="Phone credits"
+              name="Phone usage"
               stroke="url(#phoneLine)"
               strokeWidth={3}
               fillOpacity={1}
               fill="url(#phoneGradient)"
+              animationDuration={1500}
+            />
+            <Area
+              type="monotone"
+              dataKey="export"
+              name="Export usage"
+              stroke="url(#exportLine)"
+              strokeWidth={3}
+              fillOpacity={1}
+              fill="url(#exportGradient)"
               animationDuration={1500}
             />
           </AreaChart>

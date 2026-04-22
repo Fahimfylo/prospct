@@ -1,10 +1,4 @@
 import { ChevronDown, Lock } from "lucide-react";
-import { useState, useEffect, useRef } from "react";
-import axios from "axios";
-import Cookies from "js-cookie";
-import API_CONFIG from "../../utils/apiConstant";
-
-const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function SelectOptions({
   dropdownRef,
@@ -12,8 +6,6 @@ export default function SelectOptions({
   handleAdvanceClick,
   numberPeopleValue,
   handlePeopleChange,
-  numberPagesValue,
-  handlePagesChange,
   onSelectAllCheckBox,
   onApplySelection,
   onClearCheckedItems,

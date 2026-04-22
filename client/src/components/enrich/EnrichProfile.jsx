@@ -1,3 +1,8 @@
+import { useState } from "react";
+import axios from "axios";
+import { toast } from "react-toastify";
+import API_CONFIG from "../../utils/apiConstant";
+
 export default function EnrichProfile({ contact }) {
   const {
     initials,
@@ -11,10 +16,46 @@ export default function EnrichProfile({ contact }) {
     employees,
     industry,
     keywords,
+    _id,
+    _source,
   } = contact || {};
 
-  const handleSaveClick = () => {
-    alert("Save functionality is not implemented yet.");
+  const [isSaving, setIsSaving] = useState(false);
+  const BASE_URL = API_CONFIG.API_ENDPOINT;
+
+  const handleSaveClick = async () => {
+    if (!contact || !_id) {
+      toast.error("No contact data to save");
+      return;
+    }
+
+    setIsSaving(true);
+    try {
+      const token = localStorage.getItem("userAccessToken");
+      const response = await axios.post(
+        `${BASE_URL}/api/saved/add`,
+        {
+          savedItems: [{ _id }],
+          listNames: [],
+        },
+        {
+          headers: {
+            Authorization: token ? `Bearer ${token}` : "",
+          },
+        }
+      );
+
+      if (response.status === 200) {
+        toast.success("Contact saved successfully!");
+      }
+    } catch (error) {
+      console.error("Error saving contact:", error);
+      const message =
+        error.response?.data?.error || error.message || "Failed to save contact";
+      toast.error(message);
+    } finally {
+      setIsSaving(false);
+    }
   };
 
   return (
@@ -39,9 +80,10 @@ export default function EnrichProfile({ contact }) {
           <button
             type="button"
             onClick={handleSaveClick}
-            className="w-24 h-10 bg-blue-600 text-white rounded-sm"
+            disabled={isSaving}
+            className="w-24 h-10 bg-blue-600 text-white rounded-sm disabled:opacity-50 disabled:cursor-not-allowed"
           >
-            Save
+            {isSaving ? "Saving..." : "Save"}
           </button>
         </div>
       </div>
