@@ -191,6 +191,7 @@ const buildBaseQuery = (filters = {}) => {
                   const maxVal = parseNumber(parts[1]);
                   if (!Number.isNaN(minVal)) rParams.gte = minVal / divider;
                   if (!Number.isNaN(maxVal)) rParams.lte = maxVal / divider;
+                  console.log(`[Employee Range] Input: "${range}" → Clean: "${cleanStr}" → Min: ${minVal}, Max: ${maxVal} → Query:`, rParams);
                 }
               } else if (cleanStr.startsWith(">=")) {
                 rParams.gte = parseNumber(cleanStr.slice(2)) / divider;
