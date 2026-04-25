@@ -92,6 +92,23 @@ const safeClient = {
             console.error('Redis set error:', err.message);
         }
     },
+    keys: async (...args) => {
+        if (!client.isOpen || hasGivenUp) return [];
+        try {
+            return await client.keys(...args);
+        } catch (err) {
+            console.error('Redis keys error:', err.message);
+            return [];
+        }
+    },
+    del: async (...args) => {
+        if (!client.isOpen || hasGivenUp) return;
+        try {
+            return await client.del(...args);
+        } catch (err) {
+            console.error('Redis del error:', err.message);
+        }
+    },
     isOpen: () => client.isOpen && !hasGivenUp,
     connect: () => client.connect(),
     on: (...args) => client.on(...args),

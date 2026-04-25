@@ -4,6 +4,7 @@ import { FaList } from "react-icons/fa";
 import { IoPersonSharp } from "react-icons/io5";
 import { FaUserGroup } from "react-icons/fa6";
 import { useState } from "react";
+import { useQueryClient } from "@tanstack/react-query";
 import useStore from "../../store/store";
 
 import LeadProfileProspect from "./LeadProfileProspect";
@@ -11,7 +12,8 @@ import LeadProfileContacts from "./LeadProfileContacts";
 import LeadProfileActions from "./LeadProfileActivities";
 
 export default function LeadProfile({ dataItem }) {
-  const { isLeadProfileVisible, setLeadProfileVisible } = useStore();
+  const { isLeadProfileVisible, setLeadProfileVisible, filters } = useStore();
+  const queryClient = useQueryClient();
 
   const [activeDiv, setActiveDiv] = useState(1);
 
@@ -32,8 +34,8 @@ export default function LeadProfile({ dataItem }) {
         <X />
       </div>
 
-      {activeDiv === 1 && <LeadProfileProspect item={dataItem} />}
-      {activeDiv === 2 && <LeadProfileContacts dataItem={dataItem} />}
+      {activeDiv === 1 && <LeadProfileProspect item={dataItem} queryClient={queryClient} viewType={filters?.viewType} />}
+      {activeDiv === 2 && <LeadProfileContacts dataItem={dataItem} queryClient={queryClient} />}
       {activeDiv === 3 && <LeadProfileActions />}
 
       <div className="absolute bottom-0 flex justify-between w-full p-4 bg-white">

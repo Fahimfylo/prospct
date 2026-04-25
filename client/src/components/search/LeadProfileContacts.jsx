@@ -2,9 +2,12 @@ import { useEffect, useMemo, useState } from "react";
 import PropTypes from "prop-types";
 import axios from "axios";
 import Cookies from "js-cookie";
+import { toast } from "react-toastify";
 import API_CONFIG from "../../utils/apiConstant";
 import { MdEmail } from "react-icons/md";
 import useCreditDeduction from "../../hooks/useCreditDeduction";
+import { ClipLoader } from "react-spinners";
+import useStore from "../../store/store";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -19,8 +22,9 @@ const formatLocation = (source) => {
   return city || country || 'N/A';
 };
 
-export default function LeadProfileContacts({ dataItem }) {
+export default function LeadProfileContacts({ dataItem, queryClient }) {
   const { deductCredit } = useCreditDeduction();
+  const { incrementSavedCount } = useStore();
   const [activeTab, setActiveTab] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [allContacts, setAllContacts] = useState([]);
@@ -28,8 +32,7 @@ export default function LeadProfileContacts({ dataItem }) {
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState(null);
   const [visibleEmails, setVisibleEmails] = useState({});
-
-
+  const [loadingEmails, setLoadingEmails] = useState({});
 
   const fetchSavedContacts = async () => {
     try {
@@ -44,11 +47,13 @@ export default function LeadProfileContacts({ dataItem }) {
         const source = contact._source || contact;
         return {
           id: contact._id || (source && source._id) || Math.random().toString(36).slice(2),
+          _id: contact._id || (source && source._id),
           name: source?.person_name || source?.name || "Unknown",
           title: source?.person_title || source?.title || "-",
           company: source?.organization_name || source?.company || "-",
           location: formatLocation(source),
           email: source?.person_email || source?.email || "-",
+          is_saved: true, // All contacts from saved list are already saved
         };
       });
 
@@ -72,21 +77,56 @@ export default function LeadProfileContacts({ dataItem }) {
     load();
   }, []);
 
-
-
   const handleShowEmail = async (contactId) => {
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+    if (!token) {
+      toast.error("Please log in to save contacts.");
+      return;
+    }
+
+    setLoadingEmails((prev) => ({ ...prev, [contactId]: true }));
     try {
-      // Deduct both email credit and export credit in parallel
-      await Promise.all([
-        deductCredit({ type: "email", quantity: 1 }),
-        deductCredit({ type: "export", quantity: 1 }),
-      ]);
+      // Check if contact is already saved by finding it in the contacts list
+      const contact = allContacts.find(c => c._id === contactId || c.contactId === contactId);
+      const hasEmail = contact?.email && contact.email !== "-";
+      
+      // Only save if not already saved
+      if (contact && !contact.is_saved) {
+        // Save the contact (without specifying a list)
+        const saveResponse = await axios.post(
+          `${BASE_URL}/api/saved/add`,
+          { savedItems: [contactId], listNames: [] },
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        // Only increment count if the contact was newly saved (inserted)
+        if (saveResponse.data?.inserted > 0) {
+          incrementSavedCount(1);
+        }
+
+        // Invalidate query cache to refresh counts
+        if (queryClient) {
+          queryClient.invalidateQueries({ queryKey: ["data"] });
+        }
+      }
+
+      // Only deduct credits if email is not already visible and has email
+      if (!visibleEmails[contactId] && hasEmail) {
+        // Deduct both email credit and export credit in parallel
+        await Promise.all([
+          deductCredit({ type: "email", quantity: 1 }),
+          deductCredit({ type: "export", quantity: 1 }),
+        ]);
+      }
       setVisibleEmails((prev) => ({
         ...prev,
         [contactId]: true,
       }));
     } catch (error) {
-      console.error("Failed to deduct credits:", error);
+      console.error("Failed to save or deduct credits:", error);
+      toast.error(error?.response?.data?.message || "Failed to reveal email. Insufficient credits.");
+    } finally {
+      setLoadingEmails((prev) => ({ ...prev, [contactId]: false }));
     }
   };
 
@@ -229,7 +269,9 @@ export default function LeadProfileContacts({ dataItem }) {
                 <div className="flex items-center gap-2">
                   <MdEmail className="text-gray-400" size={14} />
                   {visibleEmails[contact.id] ? (
-                    <span className="text-xs text-blue-500">{contact.email}</span>
+                    <span className="text-xs text-gray-500">{contact.email}</span>
+                  ) : loadingEmails[contact.id] ? (
+                    <ClipLoader color="#0570B9" size={12} />
                   ) : (
                     <button
                       type="button"

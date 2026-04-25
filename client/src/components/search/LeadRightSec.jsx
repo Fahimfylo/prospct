@@ -21,13 +21,16 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
    ✅ FIXED: fetchData FUNCTION (was causing syntax error)
 ===================================================== */
 const fetchData = async (filters, excludedFilters, viewType) => {
+  const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+
+  // Use search endpoint for all view types to ensure consistent data structure
   const response = await axios.post(
     `${BASE_URL}/api/search`,
     { filters, excludedFilters, viewType },
     {
       headers: {
         "Content-Type": "application/json",
-        Authorization: `Bearer ${localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken")}`,
+        Authorization: `Bearer ${token}`,
       },
     },
   );

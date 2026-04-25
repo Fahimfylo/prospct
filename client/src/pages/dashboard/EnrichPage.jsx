@@ -1,4 +1,4 @@
-import { useEffect, useState } from "react";
+import { useEffect, useState, useRef } from "react";
 import axios from "axios";
 import MainLayout from "../../components/layout/MainLayout";
 import { MdGroupAdd, MdEmail } from "react-icons/md";
@@ -7,6 +7,7 @@ import { HiLink } from "react-icons/hi";
 import EnrichProfile from "../../components/enrich/EnrichProfile";
 import API_CONFIG from "../../utils/apiConstant";
 import { formatContact } from "../../utils/contactFormatter";
+import Cookies from "js-cookie";
 
 const EnrichPage = () => {
   const [activeTab, setActiveTab] = useState("lead");
@@ -18,6 +19,10 @@ const EnrichPage = () => {
   const [enrichedContact, setEnrichedContact] = useState(null);
   const [isLoading, setIsLoading] = useState(false);
   const [error, setError] = useState("");
+  const [companySuggestions, setCompanySuggestions] = useState([]);
+  const [showSuggestions, setShowSuggestions] = useState(false);
+  const [loadingSuggestions, setLoadingSuggestions] = useState(false);
+  const suggestionRef = useRef(null);
 
   const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -31,11 +36,55 @@ const EnrichPage = () => {
     clearResults();
   }, [activeTab]);
 
+  // Fetch company suggestions with debounce
+  useEffect(() => {
+    const timer = setTimeout(async () => {
+      if (companyName.length >= 2) {
+        setLoadingSuggestions(true);
+        try {
+          const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+          const res = await axios.get(`${BASE_URL}/api/search/company-domain-suggestions?query=${companyName}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          setCompanySuggestions(res.data.suggestions || []);
+          setShowSuggestions(true);
+        } catch (error) {
+          console.error("Failed to fetch company suggestions:", error);
+          setCompanySuggestions([]);
+        } finally {
+          setLoadingSuggestions(false);
+        }
+      } else {
+        setCompanySuggestions([]);
+        setShowSuggestions(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [companyName, BASE_URL]);
+
+  // Click outside handler to close suggestions
+  useEffect(() => {
+    const handleClickOutside = (event) => {
+      if (suggestionRef.current && !suggestionRef.current.contains(event.target)) {
+        setShowSuggestions(false);
+      }
+    };
+
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => {
+      document.removeEventListener("mousedown", handleClickOutside);
+    };
+  }, []);
+
   const performEnrichSearch = async (params) => {
+    console.log("[performEnrichSearch] Starting search with params:", params);
     setError("");
     setIsLoading(true);
     try {
       const token = localStorage.getItem("userAccessToken");
+      console.log("[performEnrichSearch] Token exists:", !!token);
+      console.log("[performEnrichSearch] Making request to:", `${BASE_URL}/api/search/find-leads`);
       const response = await axios.post(`${BASE_URL}/api/search/find-leads`, {}, {
         params,
         timeout: 60000, // allow up to 60s for the request (database queries can be slow)
@@ -43,6 +92,7 @@ const EnrichPage = () => {
           Authorization: token ? `Bearer ${token}` : "",
         },
       });
+      console.log("[performEnrichSearch] Response received:", response.status);
 
       if (!response.data || !Array.isArray(response.data.results)) {
         setError("Unexpected response from server");
@@ -59,7 +109,7 @@ const EnrichPage = () => {
 
       setEnrichedContact(formatContact(first));
     } catch (err) {
-      console.error("Enrich search error", err);
+      console.error("[performEnrichSearch] Error:", err);
       let message = "Something went wrong while searching";
       if (err.response?.data?.error) {
         message = err.response.data.error;
@@ -103,10 +153,12 @@ const EnrichPage = () => {
   };
 
   const handleFindCompany = async () => {
+    console.log("[handleFindCompany] companyName:", companyName);
     if (!companyName) {
       setError("Please provide a company name.");
       return;
     }
+    console.log("[handleFindCompany] Calling performEnrichSearch with:", { company: companyName });
     await performEnrichSearch({ company: companyName });
   };
 
@@ -124,6 +176,15 @@ const EnrichPage = () => {
       return;
     }
     await performEnrichSearch({ email });
+  };
+
+  const handleSuggestionClick = async (item) => {
+    const actualValue = typeof item === 'string' ? item : item.name;
+    setCompanyName(actualValue);
+    setShowSuggestions(false);
+    setCompanySuggestions([]);
+    // Automatically trigger the search
+    await performEnrichSearch({ company: actualValue });
   };
 
   return (
@@ -246,16 +307,45 @@ const EnrichPage = () => {
           {activeTab === "company" && (
             <div
               id="company-form"
-              className="items-center justify-between block my-5 enrich-sec-form md:flex"
+              className="relative items-center justify-between block my-5 enrich-sec-form md:flex"
+              ref={suggestionRef}
             >
-              <input
-                className="box-border w-full h-10 p-3 mr-2 border border-gray-300 rounded-md other-box"
-                value={companyName}
-                onChange={(e) => setCompanyName(e.target.value)}
-                type="text"
-                name="name"
-                placeholder="Enter company name"
-              />
+              <div className="relative w-full">
+                <input
+                  className="box-border w-full h-10 p-3 mr-2 border border-gray-300 rounded-md other-box"
+                  value={companyName}
+                  onChange={(e) => setCompanyName(e.target.value)}
+                  type="text"
+                  name="name"
+                  placeholder="Enter company name"
+                />
+                {/* Company suggestions dropdown */}
+                {showSuggestions && companySuggestions.length > 0 && (
+                  <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded shadow-lg max-h-60 overflow-y-auto">
+                    {loadingSuggestions ? (
+                      <div className="p-2 text-sm text-gray-500">Loading...</div>
+                    ) : (
+                      companySuggestions.map((item, index) => {
+                        const itemName = typeof item === 'string' ? item : item.name;
+                        const itemDomain = typeof item === 'object' && item.domain ? item.domain : null;
+                        const capitalizedItemName = itemName.charAt(0).toUpperCase() + itemName.slice(1);
+                        return (
+                          <div
+                            key={index}
+                            className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
+                            onClick={() => handleSuggestionClick(item)}
+                          >
+                            <div className="font-medium">{capitalizedItemName}</div>
+                            {itemDomain && (
+                              <div className="text-xs text-gray-500">{itemDomain}</div>
+                            )}
+                          </div>
+                        );
+                      })
+                    )}
+                  </div>
+                )}
+              </div>
               <button
                 type="button"
                 onClick={handleFindCompany}

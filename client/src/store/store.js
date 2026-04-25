@@ -326,6 +326,10 @@ const useStore = create((set) => ({
     set((state) => ({
       savedCount: state.savedCount + delta,
     })),
+  decrementSavedCount: (delta = 1) =>
+    set((state) => ({
+      savedCount: Math.max(0, state.savedCount - delta),
+    })),
   resetSavedCount: () =>
     set({
       savedCount: 0,

@@ -1,9 +1,13 @@
 import { useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
+import { useNavigate } from "react-router-dom";
+import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
 
 export default function EnrichProfile({ contact }) {
+  const navigate = useNavigate();
+  const { setInitialFilters } = useStore();
   const {
     initials,
     name,
@@ -58,77 +62,20 @@ export default function EnrichProfile({ contact }) {
     }
   };
 
+  const handleEmployeesClick = () => {
+    if (!company) {
+      toast.error("No company data available");
+      return;
+    }
+    // Set the organizationName filter in the store
+    setInitialFilters({ organizationName: [company] }, {});
+    // Navigate to search page
+    navigate("/search");
+  };
+
   return (
-    <div className="w-full m-8 bg-white border-b border-gray-200 shadow">
-      <div className="p-4">
-        <div className="flex justify-between">
-          <div className="flex">
-            <div className="flex justify-center items-center">
-              <div className="rounded-full w-10 h-10 bg-blue-600 flex font-semibold text-white items-center justify-center text-center">
-                {initials || "?"}
-              </div>
-            </div>
-
-            <div className="ml-2">
-              <div className="text-lg font-semibold text-gray-700">
-                {name || "No name available"}
-              </div>
-              <div className="text-gray-700 text-sm">{email || "No email"}</div>
-            </div>
-          </div>
-
-          <button
-            type="button"
-            onClick={handleSaveClick}
-            disabled={isSaving}
-            className="w-24 h-10 bg-blue-600 text-white rounded-sm disabled:opacity-50 disabled:cursor-not-allowed"
-          >
-            {isSaving ? "Saving..." : "Save"}
-          </button>
-        </div>
-      </div>
-
-      <div className="border-t p-4">
-        <div className="text-sm font-semibold text-gray-700 mb-5">Lead details</div>
-        <div className="mb-5 flex">
-          <div className="text-sm font-semibold text-gray-500">Name</div>
-          <div className="ml-8 text-gray-700">{name || "—"}</div>
-        </div>
-        <div className="mb-5 flex">
-          <div className="text-sm font-semibold text-gray-500">Title</div>
-          <div className="ml-8 text-gray-700">{title || "—"}</div>
-        </div>
-        <div className="mb-5 flex">
-          <div className="text-sm font-semibold text-gray-500">Email</div>
-          <div className="ml-8 text-gray-700">{email || "—"}</div>
-        </div>
-      </div>
-
-      <div className="p-4">
-        <div className="text-sm font-semibold text-gray-700 mb-5">Additional information</div>
-        <div className="mb-5 flex">
-          <div className="text-sm font-semibold text-gray-500">LinkedIn URL</div>
-          <div className="ml-8 text-blue-600 truncate overflow-hidden">
-            {linkedinUrl ? (
-              <a
-                href={linkedinUrl}
-                target="_blank"
-                rel="noopener noreferrer"
-              >
-                {linkedinUrl}
-              </a>
-            ) : (
-              "—"
-            )}
-          </div>
-        </div>
-        <div className="mb-5 flex">
-          <div className="text-sm font-semibold text-gray-500">Location</div>
-          <div className="ml-8 text-gray-700">{location || "—"}</div>
-        </div>
-      </div>
-
-      <div className="p-4 border-t">
+    <div className="w-full mt-4 p-4 bg-white border-b border-gray-200 shadow">
+      <div>
         <div className="flex justify-between">
           <div className="flex">
             <div className="flex justify-center items-center">
@@ -149,6 +96,7 @@ export default function EnrichProfile({ contact }) {
 
           <button
             type="button"
+            onClick={handleEmployeesClick}
             className="w-48 h-10 border border-gray-300 text-sm bg-white text-gray-600 rounded-sm"
           >
             {employees != null ? `+${employees} employees found` : "Employees"}
@@ -156,7 +104,7 @@ export default function EnrichProfile({ contact }) {
         </div>
       </div>
 
-      <div className="border-t p-4">
+      <div className="border-t p-4 mt-3">
         <div className="text-sm font-semibold text-gray-700 mb-5">
           General Information
         </div>

@@ -4,18 +4,21 @@ import axios from "axios";
 import Cookies from "js-cookie";
 import { toast } from "react-toastify";
 import API_CONFIG from "../../utils/apiConstant";
-import useLists from "../../hooks/useList";
 import useCreditDeduction from "../../hooks/useCreditDeduction";
+import useLists from "../../hooks/useList";
+import { getCompanyLogo } from "../../utils/logoHelper";
 import { MdEmail, MdOutlineDescription } from "react-icons/md";
 import { FaPhoneAlt, FaList, FaBriefcase, FaCalendar } from "react-icons/fa";
-import { ClipLoader } from "react-spinners";
 import { Link } from "react-router-dom";
-import { getCompanyLogo } from "../../utils/logoHelper";
+import { ClipLoader } from "react-spinners";
+import CreateListModal from "../lists/CreateListModal";
+import useStore from "../../store/store";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
-export default function LeadProfileProspect({ item }) {
+export default function LeadProfileProspect({ item, queryClient, viewType }) {
   const { deductCredit } = useCreditDeduction();
+  const { incrementSavedCount } = useStore();
 
   // State for loading a new item
   const [loadingItem, setLoadingItem] = useState(true);
@@ -34,6 +37,10 @@ export default function LeadProfileProspect({ item }) {
   const [isDropdownOpen, setDropdownOpen] = useState(false);
   const [selectedList, setSelectedList] = useState(null);
   const [saving, setSaving] = useState(false);
+  const [savingAndShowingEmail, setSavingAndShowingEmail] = useState(false);
+  const [isCreateListModalOpen, setIsCreateListModalOpen] = useState(false);
+  const [isAlreadySavedWithEmail, setIsAlreadySavedWithEmail] = useState(false);
+  const [savedContactData, setSavedContactData] = useState(null);
 
   const { lists, isLoading: listsLoading, error: listsError, refetch } = useLists();
 
@@ -42,6 +49,47 @@ export default function LeadProfileProspect({ item }) {
     setShowEmail(false); // Reset email visibility
     setShowPhone(false); // Reset phone visibility
     setSelectedList(null); // reset list selection on item change
+    setIsAlreadySavedWithEmail(false); // Reset saved status
+    setSavedContactData(null); // Reset saved contact data
+
+    // Check if contact is already saved and has email/phone data
+    const checkSavedStatus = async () => {
+      try {
+        const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+        if (!token) return;
+
+        const contactId = item._id || item._source?._id || item._source?.person_email;
+        if (!contactId) return;
+
+        const res = await axios.get(`${BASE_URL}/api/saved/list`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const savedItems = res.data?.data || [];
+        
+        // Check if this contact is in the saved list
+        const savedContact = savedItems.find(savedItem => {
+          const savedContactId = savedItem.contactId?._id || savedItem.contactId || savedItem._id;
+          return savedContactId === contactId;
+        });
+
+        if (savedContact) {
+          // Contact is saved, check if it has email/phone data
+          const source = savedContact.contactId?._source || savedContact.contactId || savedContact;
+          setSavedContactData(source);
+          if (source?.person_email || source?.email) {
+            setShowEmail(true);
+            setIsAlreadySavedWithEmail(true);
+          }
+          if (source?.person_phone || source?.phone) {
+            setShowPhone(true);
+          }
+        }
+      } catch (error) {
+        console.error("Failed to check saved status:", error);
+      }
+    };
+
+    checkSavedStatus();
 
     setTimeout(() => {
       setLoadingItem(false);
@@ -71,6 +119,15 @@ export default function LeadProfileProspect({ item }) {
 
     const contactId = item._id || item._source?._id || item._source?.person_email;
 
+    // Check if contact is already in the selected list
+    const selectedListObj = lists.find(list => list.name === selectedList);
+    if (selectedListObj && selectedListObj.items && selectedListObj.items.includes(contactId)) {
+      toast.info("Contact is already in this list.");
+      setDropdownOpen(false); // Auto close when already in list
+      setSelectedList(null);
+      return;
+    }
+
     setSaving(true);
     try {
       await axios.post(
@@ -79,7 +136,7 @@ export default function LeadProfileProspect({ item }) {
         { headers: { Authorization: `Bearer ${token}` } },
       );
       toast.success("Contact added to list successfully.");
-      setDropdownOpen(false);
+      setDropdownOpen(false); // Auto close after adding to list
       setSelectedList(null);
       refetch();
     } catch (err) {
@@ -90,18 +147,87 @@ export default function LeadProfileProspect({ item }) {
     }
   };
 
+  const handleCreateList = async (listName) => {
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+    if (!token) {
+      toast.error("Please log in to create lists.");
+      return;
+    }
+
+    if (!item?._id && !item?._source?._id && !item?._source?.person_email) {
+      toast.error("Cannot save this item: missing identifiers.");
+      return;
+    }
+
+    const contactId = item._id || item._source?._id || item._source?.person_email;
+
+    try {
+      await axios.post(
+        `${BASE_URL}/api/list/add`,
+        { list: { name: listName, items: [contactId] } },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+      toast.success("List created and contact added!");
+      setDropdownOpen(false); // Auto close after creating list
+      setIsCreateListModalOpen(false);
+      refetch();
+    } catch (err) {
+      console.error(err);
+      toast.error(err.response?.data?.message || "Failed to create list");
+    }
+  };
+
   // Handler to Show Email
   const handleShowEmail = async () => {
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+    if (!token) {
+      toast.error("Please log in to save contacts.");
+      return;
+    }
+
+    if (!item?._id && !item?._source?._id && !item?._source?.person_email) {
+      toast.error("Cannot save this item: missing identifiers.");
+      return;
+    }
+
+    const contactId = item._id || item._source?._id || item._source?.person_email;
+    const hasEmail = item._source?.person_email || item.person_email;
+
     setLoadingEmail(true);
     try {
-      // Deduct both email credit and export credit in parallel
-      await Promise.all([
-        deductCredit({ type: "email", quantity: 1 }),
-        deductCredit({ type: "export", quantity: 1 }),
-      ]);
+      // Check if contact is already saved
+      if (!item.is_saved) {
+        // Save the contact (without specifying a list)
+        const saveResponse = await axios.post(
+          `${BASE_URL}/api/saved/add`,
+          { savedItems: [contactId], listNames: [] },
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        // Only increment count if the contact was newly saved (inserted)
+        if (saveResponse.data?.inserted > 0) {
+          incrementSavedCount(1);
+        }
+
+        // Invalidate query cache to refresh counts
+        if (queryClient) {
+          queryClient.invalidateQueries({ queryKey: ["data"] });
+        }
+      }
+
+      // Only deduct credits if email is not already visible
+      if (!showEmail && hasEmail) {
+        // Deduct both email credit and export credit in parallel
+        await Promise.all([
+          deductCredit({ type: "email", quantity: 1 }),
+          deductCredit({ type: "export", quantity: 1 }),
+        ]);
+      }
       setShowEmail(true);
     } catch (error) {
-      toast.error(error?.response?.data?.message || "Failed to deduct credits");
+      console.error(error);
+      const errorMessage = error.response?.data?.message || error.response?.data?.error || "Failed to show email";
+      toast.error(errorMessage);
     } finally {
       setLoadingEmail(false);
     }
@@ -109,16 +235,55 @@ export default function LeadProfileProspect({ item }) {
 
   // Handler to Show Phone
   const handleShowPhone = async () => {
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+    if (!token) {
+      toast.error("Please log in to save contacts.");
+      return;
+    }
+
+    if (!item?._id && !item?._source?._id && !item?._source?.person_email) {
+      toast.error("Cannot save this item: missing identifiers.");
+      return;
+    }
+
+    const contactId = item._id || item._source?._id || item._source?.person_email;
+    const hasPhone = item._source?.person_phone || item.person_phone;
+
     setLoadingPhone(true);
     try {
-      // Deduct both phone credit and export credit in parallel
-      await Promise.all([
-        deductCredit({ type: "phone", quantity: 1 }),
-        deductCredit({ type: "export", quantity: 1 }),
-      ]);
+      // Check if contact is already saved
+      if (!item.is_saved) {
+        // Save the contact (without specifying a list)
+        const saveResponse = await axios.post(
+          `${BASE_URL}/api/saved/add`,
+          { savedItems: [contactId], listNames: [] },
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        // Only increment count if the contact was newly saved (inserted)
+        if (saveResponse.data?.inserted > 0) {
+          incrementSavedCount(1);
+        }
+
+        // Invalidate query cache to refresh counts
+        if (queryClient) {
+          queryClient.invalidateQueries({ queryKey: ["data"] });
+        }
+      }
+
+      // Only deduct credits if phone is not already visible
+      if (!showPhone && hasPhone) {
+        // Deduct both phone credit and export credit in parallel
+        await Promise.all([
+          deductCredit({ type: "phone", quantity: 1 }),
+          deductCredit({ type: "export", quantity: 1 }),
+        ]);
+      }
       setShowPhone(true);
     } catch (error) {
-      toast.error(error?.response?.data?.message || "Failed to deduct credits");
+      console.error(error);
+      const errorMessage = error.response?.data?.message || error.response?.data?.error || "Failed to show phone";
+      toast.error(errorMessage);
     } finally {
       setLoadingPhone(false);
     }
@@ -127,6 +292,44 @@ export default function LeadProfileProspect({ item }) {
   // Handler to Toggle Organization Description
   const toggleDescription = () => {
     setShowFullDescription((prevState) => !prevState);
+  };
+
+  // Handler to Save and Show Email
+  const handleSaveAndShowEmail = async () => {
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+    if (!token) {
+      toast.error("Please log in to save contacts.");
+      return;
+    }
+
+    if (!item?._id && !item?._source?._id && !item?._source?.person_email) {
+      toast.error("Cannot save this item: missing identifiers.");
+      return;
+    }
+
+    const contactId = item._id || item._source?._id || item._source?.person_email;
+
+    setSavingAndShowingEmail(true);
+    try {
+      // Save the contact (without specifying a list)
+      await axios.post(
+        `${BASE_URL}/api/saved/add`,
+        { savedItems: [contactId], listNames: [] },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      // Deduct email credit
+      await deductCredit({ type: "email", quantity: 1 });
+
+      setShowEmail(true);
+      toast.success("Contact saved and email revealed!");
+    } catch (err) {
+      console.error(err);
+      const errorMessage = err.response?.data?.message || err.response?.data?.error || "Failed to save and show email";
+      toast.error(errorMessage);
+    } finally {
+      setSavingAndShowingEmail(false);
+    }
   };
 
   // Function to Truncate Text
@@ -185,98 +388,146 @@ export default function LeadProfileProspect({ item }) {
           </div>
 
           {/* Save and Show Email Button */}
-          <button className="py-1.5 px-2 mb-5 w-full bg-blue-500 text-white text-sm rounded-sm">
-            Save and show email
+          <button
+            onClick={handleSaveAndShowEmail}
+            disabled={savingAndShowingEmail || showEmail || viewType === "saved"}
+            className="py-1.5 px-2 mb-5 w-full bg-blue-500 text-white text-sm rounded-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+          >
+            {savingAndShowingEmail ? (
+              <>
+                <ClipLoader color="#ffffff" size={16} className="mr-2" />
+                Processing...
+              </>
+            ) : viewType === "saved" ? (
+              "Revealed"
+            ) : isAlreadySavedWithEmail ? (
+              "Already revealed"
+            ) : showEmail ? (
+              "Email revealed"
+            ) : (
+              "Save and show email"
+            )}
           </button>
 
           {/* Email Section */}
-          <div className="flex items-center ml-3 mb-2">
-            <MdEmail className="text-gray-400" size={19} />
-            <div className="ml-3">
-              {!showEmail && !loadingEmail && (
+          <div className="flex items-start gap-3 mb-2">
+            <div className="w-5 flex justify-center">
+              <MdEmail className="text-gray-400" size={18} />
+            </div>
+
+            <div>
+              {viewType === "saved" ? (
+                <span className="text-sm text-gray-500">
+                  {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || "Not Found"}
+                </span>
+              ) : !showEmail && !loadingEmail ? (
                 <span
                   className="text-sm text-blue-500 cursor-pointer"
                   onClick={handleShowEmail}
                 >
                   Show Email
                 </span>
-              )}
-              {loadingEmail && <ClipLoader color="#0570B9" size={20} />}
-              {showEmail && (
-                <span className="text-sm text-blue-500">
-                  {item?._source?.person_email || "Not Found"}
+              ) : loadingEmail ? (
+                <ClipLoader color="#0570B9" size={18} />
+              ) : (
+                <span className="text-sm text-gray-500">
+                  {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || "Not Found"}
                 </span>
               )}
             </div>
           </div>
 
           {/* Phone Section */}
-          <div className="flex items-center ml-3 mb-2">
-            <FaPhoneAlt className="text-gray-400" />
-            <div className="ml-3">
-              {!showPhone && !loadingPhone && (
+          <div className="flex items-start gap-3 mb-2">
+            <div className="w-5 flex justify-center">
+              <FaPhoneAlt className="text-gray-400" size={16} />
+            </div>
+
+            <div>
+              {viewType === "saved" ? (
+                <span className="text-sm text-gray-500">
+                  {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || "Not Found"}
+                </span>
+              ) : !showPhone && !loadingPhone ? (
                 <span
                   className="text-sm text-blue-500 cursor-pointer"
                   onClick={handleShowPhone}
                 >
                   Show Phone
                 </span>
-              )}
-              {loadingPhone && <ClipLoader color="#0570B9" size={20} />}
-              {showPhone && (
-                <span className="text-sm text-blue-500">
-                  {item?._source?.person_phone || "Not Found"}
+              ) : loadingPhone ? (
+                <ClipLoader color="#0570B9" size={18} />
+              ) : (
+                <span className="text-sm text-gray-500">
+                  {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || "Not Found"}
                 </span>
               )}
             </div>
           </div>
 
           {/* Add to List Section */}
-          <div className="ml-3 mb-3 w-full">
-            <button
-              type="button"
-              onClick={() => setDropdownOpen((prev) => !prev)}
-              className="flex items-center gap-2 text-sm text-blue-500 hover:text-blue-700"
-            >
-              <FaList className="text-gray-500" />
-              {isDropdownOpen ? "Close list menu" : "Add to list"}
-            </button>
+          <div className="flex items-start gap-3 mb-3">
+            <div className="w-5 flex justify-center">
+              <FaList className="text-gray-500" size={16} />
+            </div>
 
-            {isDropdownOpen && (
-              <div className="mt-2 space-y-2 p-3 border border-gray-200 bg-gray-50 rounded">
-                {listsLoading && <div className="text-sm text-gray-500">Loading lists...</div>}
-                {listsError && <div className="text-sm text-red-500">Failed to load lists.</div>}
-                {!listsLoading && !listsError && lists.length === 0 && (
-                  <div className="text-sm text-gray-600">No lists found. Create one first.</div>
-                )}
+            <div className="w-full">
+              <button
+                type="button"
+                onClick={() => setDropdownOpen((prev) => !prev)}
+                className="flex items-center gap-2 text-sm text-blue-500 hover:text-blue-700"
+              >
+                {isDropdownOpen ? "Close list menu" : "Add to list"}
+              </button>
 
-                {!listsLoading && !listsError && lists.length > 0 && (
-                  <select
-                    value={selectedList || ""}
-                    onChange={handleListChange}
-                    className="w-full px-2 py-1 border border-gray-300 rounded"
-                  >
-                    <option value="" disabled>
-                      Select a list
-                    </option>
-                    {lists.map((list) => (
-                      <option key={list._id} value={list.name}>
-                        {list.name}
-                      </option>
-                    ))}
-                  </select>
-                )}
+              {isDropdownOpen && (
+                <div className="mt-2 space-y-2 p-3 border border-gray-200 bg-gray-50 rounded">
+                  {listsLoading && (
+                    <div className="text-sm text-gray-500">Loading lists...</div>
+                  )}
+                  {listsError && (
+                    <div className="text-sm text-red-500">Failed to load lists.</div>
+                  )}
 
-                <button
-                  type="button"
-                  onClick={handleAddToList}
-                  disabled={saving || !selectedList}
-                  className="w-full px-2 py-1 bg-blue-500 text-white rounded disabled:opacity-50"
-                >
-                  {saving ? "Saving..." : "Save to list"}
-                </button>
-              </div>
-            )}
+                  {!listsLoading && !listsError && lists.length === 0 && (
+                    <button
+                      onClick={() => setIsCreateListModalOpen(true)}
+                      className="w-full px-2 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600 transition-colors"
+                    >
+                      Create list
+                    </button>
+                  )}
+
+                  {!listsLoading && !listsError && lists.length > 0 && (
+                    <>
+                      <select
+                        value={selectedList || ""}
+                        onChange={handleListChange}
+                        className="w-full px-2 py-1 border border-gray-300 rounded"
+                      >
+                        <option value="" disabled>
+                          Select a list
+                        </option>
+                        {lists.map((list) => (
+                          <option key={list._id} value={list.name}>
+                            {list.name}
+                          </option>
+                        ))}
+                      </select>
+
+                      <button
+                        type="button"
+                        onClick={handleAddToList}
+                        disabled={saving || !selectedList}
+                        className="w-full px-2 py-1 bg-blue-500 text-white rounded disabled:opacity-50"
+                      >
+                        {saving ? "Saving..." : "Save to list"}
+                      </button>
+                    </>
+                  )}
+                </div>
+              )}
+            </div>
           </div>
           <hr className="mt-5" />
 
@@ -353,6 +604,13 @@ export default function LeadProfileProspect({ item }) {
           </div>
         </>
       )}
+
+      {/* Create List Modal */}
+      <CreateListModal
+        isOpen={isCreateListModalOpen}
+        onClose={() => setIsCreateListModalOpen(false)}
+        onCreate={handleCreateList}
+      />
     </div>
   );
 }

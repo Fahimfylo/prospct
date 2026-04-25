@@ -6,16 +6,24 @@ import {
   Forward,
   ChevronDown,
   ArrowDownNarrowWide,
+  MoreVertical,
+  Trash2,
 } from "lucide-react";
+import { useQueryClient } from "@tanstack/react-query";
 import RelevanceDown from "./RelevanceDown";
 import LayoutDown from "./LayoutDown";
 import { ImSpinner9 } from "react-icons/im";
 
 import { useEffect, useRef, useState } from "react";
 import { toast } from "react-toastify";
+import axios from "axios";
+import Cookies from "js-cookie";
+import API_CONFIG from "../../utils/apiConstant";
 
 import useStore from "../../store/store";
 import { saveSearchShareState } from "../../api/mutation";
+
+const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 function LeadRightTopbar({ data, isLoading }) {
   const {
@@ -28,10 +36,13 @@ function LeadRightTopbar({ data, isLoading }) {
     savedCount: storeSavedCount,
   } = useStore();
 
+  const queryClient = useQueryClient();
+
   const [isLayoutVisible, setIsLayoutVisible] = useState(false);
   const [isLayoutActive, setIsLayoutActive] = useState(false);
   const [isRelevanceVisible, setIsRelevanceVisible] = useState(false);
   const [isRelevanceActive, setIsRelevanceActive] = useState(false);
+  const [isSavedMenuVisible, setIsSavedMenuVisible] = useState(false);
   const viewType = filters.viewType;
 
   const isAllSelected =
@@ -76,6 +87,8 @@ function LeadRightTopbar({ data, isLoading }) {
   const relevanceRef = useRef(null);
   const layoutToggleRef = useRef(null);
   const relevanceToggleRef = useRef(null);
+  const savedMenuRef = useRef(null);
+  const savedMenuToggleRef = useRef(null);
 
   const handleViewChange = (value) => {
     setFilters("viewType", value);
@@ -92,6 +105,114 @@ function LeadRightTopbar({ data, isLoading }) {
     event.stopPropagation();
     setIsRelevanceVisible((prev) => !prev);
     setIsRelevanceActive(!isRelevanceActive);
+  };
+
+  const handleSavedMenuClick = (event) => {
+    event.stopPropagation();
+    setIsSavedMenuVisible((prev) => !prev);
+  };
+
+  const handleDeleteAllSaved = async () => {
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+    if (!token) {
+      toast.error("Please log in to delete saved contacts.");
+      return;
+    }
+
+    const toastId = toast.info(
+      <div className="flex flex-col gap-2">
+        <span>Are you sure you want to delete all saved contacts?</span>
+        <div className="flex gap-2">
+          <button
+            onClick={async () => {
+              try {
+                const response = await axios.delete(`${BASE_URL}/api/saved/all`, {
+                  headers: { Authorization: `Bearer ${token}` } },
+                );
+                const deletedCount = response.data?.deleted || 0;
+                toast.success(`${deletedCount} contacts deleted successfully.`);
+                setIsSavedMenuVisible(false);
+                toast.dismiss(toastId);
+                // Reset saved count to 0
+                const { setSavedCount } = useStore.getState();
+                setSavedCount(0);
+                // Invalidate query to refresh data immediately
+                queryClient.invalidateQueries({ queryKey: ["data"] });
+              } catch (error) {
+                console.error("Failed to delete saved contacts:", error);
+                const errorMessage = error?.response?.data?.error || error?.response?.data?.message || error?.message || "Failed to delete saved contacts";
+                toast.error(errorMessage);
+              }
+            }}
+            className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 text-sm"
+          >
+            Delete
+          </button>
+          <button
+            onClick={() => toast.dismiss(toastId)}
+            className="px-3 py-1 bg-gray-300 text-gray-700 rounded hover:bg-gray-400 text-sm"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, closeOnClick: false }
+    );
+  };
+
+  const handleDeleteSelectedSaved = async () => {
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+    if (!token) {
+      toast.error("Please log in to delete saved contacts.");
+      return;
+    }
+
+    const { checkedItems, decrementSavedCount, clearCheckedItems } = useStore.getState();
+    
+    if (checkedItems.length === 0) {
+      toast.error("Please select contacts to delete.");
+      return;
+    }
+
+    const toastId = toast.info(
+      <div className="flex flex-col gap-2">
+        <span>Are you sure you want to delete {checkedItems.length} selected contacts?</span>
+        <div className="flex gap-2">
+          <button
+            onClick={async () => {
+              try {
+                const response = await axios.delete(`${BASE_URL}/api/saved`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                  data: { contactIds: checkedItems.map(item => item._id) },
+                });
+                const deletedCount = response.data?.deleted || checkedItems.length;
+                toast.success(`${deletedCount} contacts deleted successfully.`);
+                setIsSavedMenuVisible(false);
+                toast.dismiss(toastId);
+                decrementSavedCount(deletedCount);
+                clearCheckedItems();
+                // Invalidate query to refresh data immediately
+                queryClient.invalidateQueries({ queryKey: ["data"] });
+              } catch (error) {
+                console.error("Failed to delete saved contacts:", error);
+                const errorMessage = error?.response?.data?.error || error?.response?.data?.message || error?.message || "Failed to delete saved contacts";
+                toast.error(errorMessage);
+              }
+            }}
+            className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 text-sm"
+          >
+            Delete
+          </button>
+          <button
+            onClick={() => toast.dismiss(toastId)}
+            className="px-3 py-1 bg-gray-300 text-gray-700 rounded hover:bg-gray-400 text-sm"
+          >
+            Cancel
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, closeOnClick: false }
+    );
   };
 
   const handleSortApply = ({ sortByFields, sortOrder }) => {
@@ -118,6 +239,14 @@ function LeadRightTopbar({ data, isLoading }) {
     ) {
       setIsRelevanceVisible(false);
       setIsRelevanceActive(false);
+    }
+
+    if (
+      savedMenuRef.current &&
+      !savedMenuRef.current.contains(event.target) &&
+      !savedMenuToggleRef.current.contains(event.target)
+    ) {
+      setIsSavedMenuVisible(false);
     }
   };
 
@@ -175,7 +304,7 @@ function LeadRightTopbar({ data, isLoading }) {
                 </div>
 
                 <div
-                  className={`total-leads font-normal flex hover:text-blue-500 items-center px-1 pb-[3px] ${
+                  className={`total-leads font-normal flex hover:text-blue-500 items-center px-1 pb-[3px] relative ${
                     viewType === "saved" &&
                     "text-blue-500 border-b border-blue-500"
                   }`}
@@ -191,6 +320,38 @@ function LeadRightTopbar({ data, isLoading }) {
                     )}
                     )
                   </div>
+                  <button
+                    ref={savedMenuToggleRef}
+                    onClick={(e) => {
+                      e.stopPropagation();
+                      handleSavedMenuClick(e);
+                    }}
+                    className="ml-2 p-1 hover:bg-gray-100 rounded"
+                    style={{ display: viewType === "saved" ? "block" : "none" }}
+                  >
+                    <MoreVertical size={16} />
+                  </button>
+                  {isSavedMenuVisible && viewType === "saved" && (
+                    <div
+                      ref={savedMenuRef}
+                      className="absolute top-full left-0 mt-2 bg-white border border-gray-200 rounded shadow-lg z-50 min-w-[150px]"
+                    >
+                      <button
+                        onClick={handleDeleteSelectedSaved}
+                        className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+                      >
+                        <Trash2 size={12} />
+                        Delete selected
+                      </button>
+                      <button
+                        onClick={handleDeleteAllSaved}
+                        className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+                      >
+                        <Trash2 size={12} />
+                        Delete all saved
+                      </button>
+                    </div>
+                  )}
                 </div>
               </div>
             </div>

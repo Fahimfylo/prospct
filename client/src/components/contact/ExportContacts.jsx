@@ -15,9 +15,35 @@ const ExportContacts = () => {
   const sectionRef = useRef(null);
   const contentRef = useRef(null);
 
+  // Strict column order matching backend EXPORT_ORDER
   const exportFields = isCompanyPage
     ? ["Name", "Domain", "Industry", "Employees", "Headquarters", "Created at", "Source"]
-    : ["Name", "Job Title", "Company", "Email", "Phone", "Location", "Employees", "Industry", "Keywords", "Domain", "Headquarters", "Created at", "Source"];
+    : [
+        "First Name",
+        "Last Name",
+        "Title",
+        "Company Name",
+        "Email",
+        "Email Status",
+        "Mobile Phone",
+        "City",
+        "State",
+        "Country",
+        "Person Linkedin Url",
+        "Website",
+        "Company Linkedin Url",
+        "Facebook Url",
+        "Twitter Url",
+        "Company Address",
+        "Company City",
+        "Company State",
+        "Company Country",
+        "Company Phone",
+        "Employees",
+        "Industry",
+        "Keywords",
+        "Annual Revenue",
+      ];
 
   const [shouldRender, setShouldRender] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
@@ -78,18 +104,37 @@ const ExportContacts = () => {
 
     const resolveKey = (col) => {
       const mapping = {
+        // STANDARDIZED FIELDS (matching backend EXPORT_ORDER)
+        "First Name": ["firstName", "first_name"],
+        "Last Name": ["lastName", "last_name"],
+        "Title": ["title", "job_title", "person_title"],
+        "Company Name": ["company", "company_name", "organization_name"],
+        "Email": ["email", "person_email"],
+        "Email Status": ["emailStatus", "email_status", "person_email_status"],
+        "Mobile Phone": ["mobilePhone", "mobile_phone", "phone", "person_phone", "sanitized_phone"],
+        "City": ["city", "person_location_city"],
+        "State": ["state", "person_location_state"],
+        "Country": ["country", "person_location_country"],
+        "Person Linkedin Url": ["linkedinUrl", "linkedin_url", "person_linkedin_url", "person_linkedin"],
+        "Website": ["website", "organization_website_url", "domain"],
+        "Company Linkedin Url": ["companyLinkedin", "company_linkedin", "organization_linkedin_url"],
+        "Facebook Url": ["facebook", "person_facebook"],
+        "Twitter Url": ["twitter", "person_twitter"],
+        "Company Address": ["companyAddress", "company_address", "organization_address"],
+        "Company City": ["companyCity", "company_city", "organization_city"],
+        "Company State": ["companyState", "company_state", "organization_state"],
+        "Company Country": ["companyCountry", "company_country", "organization_country"],
+        "Company Phone": ["companyPhone", "company_phone", "organization_phone"],
+        "Employees": ["employees", "employee_count", "organization_num_current_employees"],
+        "Industry": ["industry", "industries", "organization_industries"],
+        "Keywords": ["keywords", "keywords_str", "organization_relevant_keywords_str"],
+        "Annual Revenue": ["revenue", "annual_revenue", "organization_revenue"],
+        
+        // COMPANY PAGE FIELDS (unchanged)
         Name: ["name", "company"],
-        "Job Title": ["title"],
-        Company: ["company"],
-        Email: ["email"],
-        Phone: ["phone"],
-        Location: ["location"],
-        Employees: ["employees"],
-        Industry: ["industry"],
-        Keywords: ["keywords"],
-        Domain: ["organizationWebsite", "organization_website_url"],
-        Headquarters: ["location"],
-        "Created at": ["createdAt"],
+        Domain: ["domain", "organizationWebsite", "organization_website_url"],
+        Headquarters: ["location", "headquarters"],
+        "Created at": ["createdAt", "created_at"],
         Source: ["source"],
       };
 

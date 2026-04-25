@@ -185,7 +185,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
 
   await timed("es_saved_count", async () => {
     if (viewType === "saved") {
-      savedCount = pageTotalHits;
+      savedCount = savedContactIds.length;
       newCount = 0;
     } else if (viewType === "new") {
       newCount = pageTotalHits;

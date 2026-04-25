@@ -6,6 +6,7 @@ import useStore from "../../store/store";
 import LeadTableSkeleton from "./LeadTableSkeleton";
 import { useState, memo } from "react";
 import { getCompanyLogo } from "../../utils/logoHelper";
+import EmptyState from "../admin/EmptyState";
 
 // ─── Email Status Badge Helper ────────────────────────────────────────────────
 const EMAIL_STATUS_CONFIG = {
@@ -138,6 +139,18 @@ const LeadTable = memo(function LeadTable({
   const visibleColumnCount = visibleColumns?.length ?? 8;
   const dynamicPadding = visibleColumnCount === 1 ? "pl-5" : "pl-4";
 
+  // Show empty state when no data
+  if (!data || data.length === 0) {
+    return (
+      <EmptyState
+        title="No leads found"
+        subtitle="Try adjusting your filters or search criteria to find more results."
+        size="md"
+        iconColor="text-blue-600"
+      />
+    );
+  }
+
   return (
     <div>
       <table className="w-full text-left text-gray-800 bg-white table-fixed lead-table">
@@ -231,8 +244,7 @@ const LeadTable = memo(function LeadTable({
           </tr>
         </thead>
         <tbody className={dynamicPadding}>
-          {data && data.length > 0 ? (
-            data.map((item) => {
+          {data.map((item) => {
               const randomColor = colors[index];
               if (index < 5) {
                 index++;
@@ -242,7 +254,7 @@ const LeadTable = memo(function LeadTable({
               const textColor = shadeColor(randomColor, -90);
               // Use formatted fields from the mapping layer
               const initials = item.initials || "??";
-              const initials2 = item.companyInitials || "??";
+              const initials2 = item.companyInitials ?? "??";
 
               // NEW: Get logo URL (calculated from formatted domain)
               const logoUrl = getCompanyLogo(item.organizationDomain);
@@ -555,14 +567,7 @@ const LeadTable = memo(function LeadTable({
                   )}
                 </tr>
               );
-            })
-          ) : (
-            <tr>
-              <td className="px-4 py-3 border-y" colSpan="6">
-                No leads found.
-              </td>
-            </tr>
-          )}
+            })}
         </tbody>
       </table>
     </div>

@@ -160,12 +160,12 @@ const savedController = {
         return res.status(400).json({ error: "Contact IDs are required" });
       }
 
-      console.log("[Delete Controller] Deleting SavedContacts documents by _id:", contactIds);
+      console.log("[Delete Controller] Deleting SavedContacts documents by contactId:", contactIds);
 
-      // Delete from SavedContacts by document _id
+      // Delete from SavedContacts by contactId (Elasticsearch ID)
       const savedContactsResult = await SavedContacts.deleteMany({
         userId,
-        _id: { $in: contactIds },
+        contactId: { $in: contactIds },
       });
 
       console.log("[Delete Controller] Deleted from SavedContacts:", savedContactsResult.deletedCount);

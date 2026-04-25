@@ -2,6 +2,78 @@ const fastCsv = require("fast-csv");
 const esClient = require("../config/elasticsearch");
 const contacts_v5 = require("../models/Contacts");
 
+// Strict column order for export
+const EXPORT_ORDER = [
+  "First Name",
+  "Last Name",
+  "Title",
+  "Company Name",
+  "Email",
+  "Email Status",
+  "Mobile Phone",
+  "City",
+  "State",
+  "Country",
+  "Person Linkedin Url",
+  "Website",
+  "Company Linkedin Url",
+  "Facebook Url",
+  "Twitter Url",
+  "Company Address",
+  "Company City",
+  "Company State",
+  "Company Country",
+  "Company Phone",
+  "Employees",
+  "Industry",
+  "Keywords",
+  "Annual Revenue",
+];
+
+// Helper function to extract first name from full name
+const extractFirstName = (fullName) => {
+  if (!fullName || typeof fullName !== 'string') return "";
+  const [firstName, ...rest] = fullName.trim().split(/\s+/);
+  return firstName || "";
+};
+
+// Helper function to extract last name from full name
+const extractLastName = (fullName) => {
+  if (!fullName || typeof fullName !== 'string') return "";
+  const [firstName, ...rest] = fullName.trim().split(/\s+/);
+  return rest.join(" ") || "";
+};
+
+// Helper function to extract city from location
+const extractCity = (location) => {
+  if (!location) return "";
+  if (typeof location === 'string') {
+    const parts = location.split(",").map(p => p.trim());
+    return parts[0] || "";
+  }
+  return location.city || location.person_location_city || "";
+};
+
+// Helper function to extract state from location
+const extractState = (location) => {
+  if (!location) return "";
+  if (typeof location === 'string') {
+    const parts = location.split(",").map(p => p.trim());
+    return parts.length > 1 ? parts[1] : "";
+  }
+  return location.state || location.person_location_state || "";
+};
+
+// Helper function to extract country from location
+const extractCountry = (location) => {
+  if (!location) return "";
+  if (typeof location === 'string') {
+    const parts = location.split(",").map(p => p.trim());
+    return parts.length > 2 ? parts[2] : (parts.length > 1 ? parts[1] : "");
+  }
+  return location.country || location.person_location_country || "";
+};
+
 const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) => {
   const requestId = `EXPORT-${Date.now()}`;
   const BATCH_SIZE = 2000;
@@ -85,30 +157,54 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
           ...mongoSource,
         };
 
+        const fullName = src.full_name || src.person_name || "";
+        const locationString = [
+          src.city || src.person_location_city,
+          src.state || src.person_location_state,
+          src.country || src.person_location_country
+        ].filter(Boolean).join(", ") || "";
+
         const fullRowData = {
-          "Name": src.full_name || src.person_name || "N/A",
-          "Company": src.company_name || src.organization_name || "N/A",
-          "Email": src.email || src.person_email || "N/A",
-          "Phone": src.sanitized_phone || src.person_phone || "N/A",
-          "Location": [
-            src.city || src.person_location_city,
-            src.state || src.person_location_state,
-            src.country || src.person_location_country
-          ].filter(Boolean).join(", ") || "N/A",
-          "Employees": src.employee_count !== undefined ? src.employee_count : (src.organization_num_current_employees || "N/A"),
+          // NEW STANDARDIZED FIELDS (no legacy Name/Location duplicates)
+          "First Name": extractFirstName(fullName) || "",
+          "Last Name": extractLastName(fullName) || "",
+          "Title": src.title || src.person_title || src.job_title || "",
+          "Company Name": src.company_name || src.organization_name || "",
+          "Email": src.email || src.person_email || "",
+          "Email Status": src.email_status || src.person_email_status || "",
+          "Mobile Phone": src.sanitized_phone || src.person_phone || src.mobile_phone || "",
+          "City": src.city || src.person_location_city || "",
+          "State": src.state || src.person_location_state || "",
+          "Country": src.country || src.person_location_country || "",
+          "Person Linkedin Url": src.linkedin_url || src.person_linkedin_url || src.person_linkedin || "",
+          "Website": src.website || src.organization_website_url || src.domain || "",
+          "Company Linkedin Url": src.company_linkedin || src.organization_linkedin_url || "",
+          "Facebook Url": src.facebook || src.person_facebook || "",
+          "Twitter Url": src.twitter || src.person_twitter || "",
+          "Company Address": src.company_address || src.organization_address || "",
+          "Company City": src.company_city || src.organization_city || "",
+          "Company State": src.company_state || src.organization_state || "",
+          "Company Country": src.company_country || src.organization_country || "",
+          "Company Phone": src.company_phone || src.organization_phone || "",
+          "Employees": src.employee_count !== undefined ? String(src.employee_count) : (src.organization_num_current_employees ? String(src.organization_num_current_employees) : ""),
           "Industry": Array.isArray(src.industries || src.organization_industries)
             ? (src.industries || src.organization_industries).join(", ")
-            : src.industry ||
-              src.organization_industries ||
-              "N/A",
-          "Keywords": src.keywords_str || src.organization_relevant_keywords_str || "N/A",
+            : src.industry || src.organization_industries || "",
+          "Keywords": src.keywords_str || src.organization_relevant_keywords_str || "",
+          "Annual Revenue": src.revenue || src.annual_revenue || src.organization_revenue || "",
         };
+
+        // Apply strict column order
+        const orderedRowData = {};
+        EXPORT_ORDER.forEach(field => {
+          orderedRowData[field] = fullRowData[field] || "";
+        });
 
         const rowData = selectedColumns && selectedColumns.length > 0
           ? Object.fromEntries(
-              Object.entries(fullRowData).filter(([key]) => selectedColumns.includes(key))
+              Object.entries(orderedRowData).filter(([key]) => selectedColumns.includes(key))
             )
-          : fullRowData;
+          : orderedRowData;
 
         await writeRow(rowData);
       }
