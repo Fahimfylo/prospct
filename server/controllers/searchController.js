@@ -177,15 +177,21 @@ const searchController = {
 
       await sharedSearch.save();
 
-      const frontendUrl =
-        process.env.CLIENT_URL || process.env.FRONTEND_URL || "http://localhost:5173";
+      // Use CLIENT_URL or FRONTEND_URL from environment, fallback to request host
+      const frontendUrl = process.env.CLIENT_URL || process.env.FRONTEND_URL;
+      
+      if (!frontendUrl && process.env.NODE_ENV === "production") {
+        console.error("⚠️ WARNING: CLIENT_URL/FRONTEND_URL not set in production! Share links will use server host.");
+      }
+
+      const finalUrl = frontendUrl || `${req.protocol}://${req.get("host")}`;
 
       const page = filters?.currentPage || 1;
       const limit = filters?.limit || 25;
 
       res.json({
         shareId,
-        url: `${frontendUrl}/search?s=${shareId}&page=${page}&limit=${limit}`,
+        url: `${finalUrl}/search?s=${shareId}&page=${page}&limit=${limit}`,
       });
     } catch (error) {
       console.error("Error saving share state:", error);
