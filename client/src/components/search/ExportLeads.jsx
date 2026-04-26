@@ -12,6 +12,33 @@ import { toast } from "react-toastify";
 import useStore from "../../store/store";
 import { saveList } from "../../api/mutation";
 
+const exportFields = [
+  "First Name",
+  "Last Name",
+  "Title",
+  "Company Name",
+  "Email",
+  "Email Status",
+  "Mobile Phone",
+  "City",
+  "State",
+  "Country",
+  "Person Linkedin Url",
+  "Website",
+  "Company Linkedin Url",
+  "Facebook Url",
+  "Twitter Url",
+  "Company Address",
+  "Company City",
+  "Company State",
+  "Company Country",
+  "Company Phone",
+  "Employees",
+  "Industry",
+  "Keywords",
+  "Annual Revenue",
+];
+
 export default function ExportLeads() {
   const navigate = useNavigate();
   const containerRef = useRef(null);

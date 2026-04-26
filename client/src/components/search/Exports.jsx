@@ -11,14 +11,30 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 const EXPORT_TIMEOUT_MS = 5 * 60 * 1000;
 
 const exportFields = [
-  "Name",
-  "Company",
+  "First Name",
+  "Last Name",
+  "Title",
+  "Company Name",
   "Email",
-  "Phone",
-  "Location",
+  "Email Status",
+  "Mobile Phone",
+  "City",
+  "State",
+  "Country",
+  "Person Linkedin Url",
+  "Website",
+  "Company Linkedin Url",
+  "Facebook Url",
+  "Twitter Url",
+  "Company Address",
+  "Company City",
+  "Company State",
+  "Company Country",
+  "Company Phone",
   "Employees",
   "Industry",
   "Keywords",
+  "Annual Revenue",
 ];
 
 const Exports = () => {

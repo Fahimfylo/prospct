@@ -56,14 +56,30 @@ export default function SaveLeads() {
     : "Unknown user";
 
   const exportFields = [
-    "Name",
-    "Company",
+    "First Name",
+    "Last Name",
+    "Title",
+    "Company Name",
     "Email",
-    "Phone",
-    "Location",
+    "Email Status",
+    "Mobile Phone",
+    "City",
+    "State",
+    "Country",
+    "Person Linkedin Url",
+    "Website",
+    "Company Linkedin Url",
+    "Facebook Url",
+    "Twitter Url",
+    "Company Address",
+    "Company City",
+    "Company State",
+    "Company Country",
+    "Company Phone",
     "Employees",
     "Industry",
     "Keywords",
+    "Annual Revenue",
   ];
 
   const [exportColumns, setExportColumns] = useState(exportFields);
