@@ -39,6 +39,7 @@ const recentSearchRoutes = require("./routes/recentSearchRoutes");
 const notificationRoutes = require("./routes/notificationRoutes");
 const inviteRoutes = require("./routes/inviteRoutes");
 const exampleRoutes = require("./routes/exampleRoutes");
+const contactRoutes = require("./routes/contactRoutes");
 
 const app = express();
 const PORT = 4000;
@@ -156,6 +157,7 @@ app.use("/api/import", importRoutes);
 app.use("/settings/notifications", notificationRoutes);
 app.use("/api/invite", inviteRoutes);
 app.use("/api/example", exampleRoutes);
+app.use("/api/contact", contactRoutes);
 
 /* -------------------- Root -------------------- */
 app.get("/", (req, res) => res.send("Server is working fine."));

@@ -8,6 +8,7 @@ import Cookies from "js-cookie";
 import { toast } from "react-toastify";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import API_CONFIG from "../../utils/apiConstant";
+import { notifyContactDeleted } from "../../utils/notificationHelper";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -65,6 +66,8 @@ function ContactHeader() {
       localStorage.removeItem("savedContactsCache");
       queryClient.removeQueries({ queryKey: ["savedContacts"] });
       await queryClient.refetchQueries({ queryKey: ["savedContacts"] });
+      
+      notifyContactDeleted(contactIds.length);
     } catch (error) {
       console.error("[Delete] Error:", error);
       console.error("[Delete] Error response:", error.response?.data);
@@ -102,6 +105,8 @@ function ContactHeader() {
       localStorage.removeItem("savedContactsCache");
       queryClient.removeQueries({ queryKey: ["savedContacts"] });
       await queryClient.refetchQueries({ queryKey: ["savedContacts"] });
+      
+      notifyContactDeleted(response.data.deletedFromSavedContacts);
     } catch (error) {
       console.error("[DeleteAll] Error:", error);
       console.error("[DeleteAll] Error response:", error.response?.data);

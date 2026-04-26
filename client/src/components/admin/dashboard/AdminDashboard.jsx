@@ -1,4 +1,5 @@
 import { useState, useEffect } from "react";
+import { useNavigate } from "react-router-dom";
 import AdminComponent from "../AdminComponent";
 import {
   Users,
@@ -18,6 +19,7 @@ import {
 } from "./apiService.js";
 
 export default function AdminDashboard() {
+  const navigate = useNavigate();
   const [data, setData] = useState({
     totalUsers: null,
     totalTransactions: null,
@@ -114,11 +116,11 @@ export default function AdminDashboard() {
           </div>
 
           <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-5 gap-4 md:gap-6">
-            <SubMetric label="Free Plan" value={data.plans?.free} icon={Zap} color="text-sky-500" bg="bg-sky-50 dark:bg-sky-900/20" className="shadow-md"/>
-            <SubMetric label="Basic" value={data.plans?.basic} icon={Award} color="text-blue-500" bg="bg-blue-50 dark:bg-blue-900/20" />
-            <SubMetric label="Professional" value={data.plans?.professional} icon={Layers} color="text-indigo-500" bg="bg-indigo-50 dark:bg-indigo-900/20" />
-            <SubMetric label="Premium" value={data.plans?.premium} icon={Crown} color="text-purple-500" bg="bg-purple-50 dark:bg-purple-900/20" />
-            <SubMetric label="Custom" value={data.plans?.custom} icon={Wrench} color="text-slate-500" bg="bg-slate-50 dark:bg-slate-900/20" />
+            <SubMetric label="Free Plan" value={data.plans?.free} icon={Zap} color="text-sky-500" bg="bg-sky-50 dark:bg-sky-900/20" className="shadow-md" onClick={() => navigate('/admin/plans')}/>
+            <SubMetric label="Basic" value={data.plans?.basic} icon={Award} color="text-blue-500" bg="bg-blue-50 dark:bg-blue-900/20" onClick={() => navigate('/admin/plans')} />
+            <SubMetric label="Professional" value={data.plans?.professional} icon={Layers} color="text-indigo-500" bg="bg-indigo-50 dark:bg-indigo-900/20" onClick={() => navigate('/admin/plans')} />
+            <SubMetric label="Premium" value={data.plans?.premium} icon={Crown} color="text-purple-500" bg="bg-purple-50 dark:bg-purple-900/20" onClick={() => navigate('/admin/plans')} />
+            <SubMetric label="Custom" value={data.plans?.custom} icon={Wrench} color="text-slate-500" bg="bg-slate-50 dark:bg-slate-900/20" onClick={() => navigate('/admin/plans')} />
           </div>
         </div>
       </div>
@@ -159,8 +161,11 @@ const KPICard = ({ title, value, icon: Icon, isCurrency, percentage, loading }) 
   </div>
 );
 
-const SubMetric = ({ label, value, icon: Icon, color, bg }) => (
-  <div className="group bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl transition-all hover:border-indigo-300 dark:hover:border-indigo-500 hover:shadow-2xl hover:shadow-indigo-500/10 dark:hover:shadow-none">
+const SubMetric = ({ label, value, icon: Icon, color, bg, onClick }) => (
+  <div 
+    className="group bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl transition-all hover:border-indigo-300 dark:hover:border-indigo-500 hover:shadow-2xl hover:shadow-indigo-500/10 dark:hover:shadow-none cursor-pointer"
+    onClick={onClick}
+  >
     <div className="flex items-center gap-4 mb-5">
       <div className={`p-3 rounded-xl ${bg} ${color} group-hover:scale-110 transition-transform duration-300 shadow-sm`}>
         <Icon size={20} />

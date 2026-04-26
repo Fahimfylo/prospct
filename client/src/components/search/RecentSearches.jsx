@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import { saveSearch, deleteRecentSearch, deleteSavedSearch } from "../../services/searchServices";
 import useStore from "../../store/store";
+import { notifySearchSaved, notifyRecentToSaved } from "../../utils/notificationHelper";
 
 const VALID_FILTER_KEYS = [
   "countries", "city", "zip", "jobTitle", "list", "industry", "seniority",
@@ -83,6 +84,7 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
         if (success) {
           setLastSavedUpdate(Date.now());
           toast.success("Added to saved searches");
+          notifyRecentToSaved("Custom Search");
         }
       }
     } catch (err) {
@@ -102,6 +104,7 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
       if (success) {
         setLastSavedUpdate(Date.now());
         toast.success("Saved search");
+        notifyRecentToSaved("Custom Search");
       }
     } catch (error) {
       console.error("save failed", error);

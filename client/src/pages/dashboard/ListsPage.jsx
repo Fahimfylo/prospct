@@ -4,6 +4,7 @@ import API_CONFIG from "../../utils/apiConstant";
 import { toast } from "react-toastify";
 import { createFolder, deleteFolder, deleteList, saveList, updateList } from "../../api/mutation";
 import { useQueryClient } from "@tanstack/react-query";
+import { notifyListCreated, notifyListDeleted, notifyFolderCreated, notifyFolderDeleted } from "../../utils/notificationHelper";
 
 import ListsHeader from "../../components/lists/ListsHeader";
 import ListsSidebar from "../../components/lists/ListsSidebar";
@@ -101,6 +102,8 @@ function ListsPage() {
                 localStorage.removeItem("savedContactsCache");
 
                 await fetchListsPageData(selectedFolderId);
+                
+                notifyListDeleted();
               } catch (err) {
                 console.error("Failed to delete list:", err);
 
@@ -130,6 +133,8 @@ function ListsPage() {
       toast.success("Folder created");
       await fetchListsPageData(selectedFolderId);
       setIsCreateFolderModalOpen(false);
+      
+      notifyFolderCreated(folderName);
     } catch (err) {
       console.error("Failed to create folder:", err);
       const message =
@@ -168,6 +173,8 @@ function ListsPage() {
       toast.success("List created");
       await fetchListsPageData(selectedFolderId);
       setIsCreateListModalOpen(false);
+      
+      notifyListCreated(listName);
     } catch (err) {
       console.error("Failed to create list:", err);
       const message =
@@ -245,6 +252,8 @@ function ListsPage() {
                 toast.success("Folder deleted");
                 setSelectedFolderId(null);
                 await fetchListsPageData(null);
+                
+                notifyFolderDeleted();
               } catch (err) {
                 console.error("Failed to delete folder:", err);
 

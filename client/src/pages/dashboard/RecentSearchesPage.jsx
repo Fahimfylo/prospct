@@ -6,6 +6,7 @@ import Cookies from "js-cookie";
 import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
 import { toast } from "react-toastify";
+import { notifySearchSaved, notifySearchDeleted, notifyRecentToSaved } from "../../utils/notificationHelper";
 
 const ITEMS_PER_PAGE = 8;
 
@@ -101,6 +102,8 @@ const RecentSearchesPage = () => {
                 toast.success(
                   `${saved} search${saved !== 1 ? "es" : ""} saved`,
                 );
+                
+                notifyRecentToSaved("Custom Search");
               } catch (err) {
                 console.error("Save all failed", err);
                 toast.error("Failed to save all searches");
@@ -149,6 +152,8 @@ const RecentSearchesPage = () => {
                 );
                 setLastSavedUpdate(Date.now());
                 toast.success(`${removed} items removed from saved`);
+                
+                notifySearchDeleted("Saved", removed);
               } catch (err) {
                 toast.error("Failed to unsave all");
               }
@@ -198,6 +203,8 @@ const RecentSearchesPage = () => {
 
                 setSearches([]);
                 toast.success(`${deleted} searches deleted`);
+                
+                notifySearchDeleted("Recent", deleted);
               } catch (err) {
                 toast.error("Failed to delete all");
               }

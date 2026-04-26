@@ -32,17 +32,35 @@ export default function BillingPage() {
 
   const BASE_URL = API_CONFIG.API_ENDPOINT;
 
-  const sortPlansByMinPrice = (plansList) => {
-    return [...plansList].sort((a, b) => {
-      const aMin = Math.min(
-        a.pricing?.monthly?.price ?? Infinity,
-        a.pricing?.yearly?.price ?? Infinity,
-      );
-      const bMin = Math.min(
-        b.pricing?.monthly?.price ?? Infinity,
-        b.pricing?.yearly?.price ?? Infinity,
-      );
-      return aMin - bMin;
+  const sortPlansByName = (plansList) => {
+    if (!plansList || plansList.length === 0) return [];
+    
+    const plansCopy = [...plansList];
+    
+    return plansCopy.sort((a, b) => {
+      const nameA = (a.name || "").toLowerCase().trim();
+      const nameB = (b.name || "").toLowerCase().trim();
+      
+      const getPlanOrder = (name) => {
+        if (name === 'free' || name === 'free plan') return 1;
+        if (name === 'basic' || name === 'basic plan') return 2;
+        if (name === 'professional' || name === 'professional plan') return 3;
+        if (name === 'premium' || name === 'premium plan') return 4;
+        if (name === 'custom' || name === 'custom plan') return 5;
+        
+        if (name.includes('free')) return 1;
+        if (name.includes('basic')) return 2;
+        if (name.includes('professional')) return 3;
+        if (name.includes('premium')) return 4;
+        if (name.includes('custom')) return 5;
+        
+        return 999;
+      };
+      
+      const orderA = getPlanOrder(nameA);
+      const orderB = getPlanOrder(nameB);
+      
+      return orderA - orderB;
     });
   };
 
@@ -59,7 +77,7 @@ export default function BillingPage() {
         });
 
         const fetchedPlans = response.data.plans || [];
-        const sortedPlans = sortPlansByMinPrice(fetchedPlans);
+        const sortedPlans = sortPlansByName(fetchedPlans);
         setPlans(sortedPlans);
 
         if (sortedPlans.length > 0) {

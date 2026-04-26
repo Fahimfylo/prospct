@@ -17,14 +17,44 @@ const PLAN_ORDER = {
   basic: 2,
   professional: 3,
   premium: 4,
+  custom: 5,
 };
 
 const sortPlansByType = (plansArray) => {
-  return plansArray.sort((a, b) => {
-    const typeA = (a.type || a.name || "").toLowerCase();
-    const typeB = (b.type || b.name || "").toLowerCase();
-    const orderA = PLAN_ORDER[typeA] || 999;
-    const orderB = PLAN_ORDER[typeB] || 999;
+  if (!plansArray || plansArray.length === 0) return [];
+  
+  // Create a copy to avoid mutating original array
+  const plansCopy = [...plansArray];
+  
+  return plansCopy.sort((a, b) => {
+    // Use the name field for sorting
+    const nameA = (a.name || "").toLowerCase().trim();
+    const nameB = (b.name || "").toLowerCase().trim();
+    
+    // Match plan names to order keys
+    const getPlanOrder = (name) => {
+      // Check for exact matches first
+      if (name === 'free' || name === 'free plan') return 1;
+      if (name === 'basic' || name === 'basic plan') return 2;
+      if (name === 'professional' || name === 'professional plan') return 3;
+      if (name === 'premium' || name === 'premium plan') return 4;
+      if (name === 'custom' || name === 'custom plan') return 5;
+      
+      // Then check for partial matches
+      if (name.includes('free')) return 1;
+      if (name.includes('basic')) return 2;
+      if (name.includes('professional')) return 3;
+      if (name.includes('premium')) return 4;
+      if (name.includes('custom')) return 5;
+      
+      return 999;
+    };
+    
+    const orderA = getPlanOrder(nameA);
+    const orderB = getPlanOrder(nameB);
+    
+    console.log(`Sorting: ${nameA} (order: ${orderA}) vs ${nameB} (order: ${orderB})`);
+    
     return orderA - orderB;
   });
 };
@@ -54,7 +84,9 @@ export default function ViewPlans() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
+      console.log("Fetched plans:", response.data.plans);
       const sortedPlans = sortPlansByType(response.data.plans || []);
+      console.log("Sorted plans:", sortedPlans);
       setPlans(sortedPlans);
       setTotalCount(response.data.totalCount || 0);
       setError("");

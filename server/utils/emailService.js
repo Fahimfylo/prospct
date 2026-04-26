@@ -12,10 +12,11 @@ const createTransporter = async () => {
   const host = (await getSetting("smtpHost")) || process.env.SMTP_HOST || "smtp.gmail.com";
   const port = Number((await getSetting("smtpPort")) || process.env.SMTP_PORT) || 587;
   const secureSetting = await getSetting("smtpSecure");
+  // For Gmail: port 465 uses secure: true (SSL), port 587 uses secure: false (STARTTLS)
   const secure =
     typeof secureSetting === "boolean"
       ? secureSetting
-      : process.env.SMTP_SECURE === "true";
+      : process.env.SMTP_SECURE === "true" || port === 465;
   const user = (await getSetting("smtpUser")) || process.env.SMTP_USER;
   const pass = (await getSetting("smtpPass")) || process.env.SMTP_PASS;
 

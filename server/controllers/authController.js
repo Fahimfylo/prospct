@@ -1384,6 +1384,24 @@ const authController = {
           },
         });
         await user.save();
+
+        // Create a free subscription for the user
+        const startDate = new Date();
+        const endDate = new Date(startDate);
+        endDate.setFullYear(endDate.getFullYear() + 100); // Lifetime subscription
+
+        const newSubscription = new Subscription({
+          user: user._id,
+          plan: freePlan._id,
+          startDate,
+          endDate,
+          status: "active",
+          billingCycle: "lifetime",
+        });
+
+        const savedSubscription = await newSubscription.save();
+        user.subscription = savedSubscription._id;
+        await user.save();
       } else {
         // Update existing user if necessary
         user.firstName = req.body.first_name;
@@ -1617,6 +1635,24 @@ const authController = {
           },
         });
 
+        await user.save();
+
+        // Create a free subscription for the user
+        const startDate = new Date();
+        const endDate = new Date(startDate);
+        endDate.setFullYear(endDate.getFullYear() + 100); // Lifetime subscription
+
+        const newSubscription = new Subscription({
+          user: user._id,
+          plan: freePlan._id,
+          startDate,
+          endDate,
+          status: "active",
+          billingCycle: "lifetime",
+        });
+
+        const savedSubscription = await newSubscription.save();
+        user.subscription = savedSubscription._id;
         await user.save();
       } else if (!user.linkedInId) {
         user.linkedInId = profileResponse.data.id;

@@ -5,6 +5,7 @@ import Cookies from "js-cookie";
 import { toast } from "react-toastify";
 import API_CONFIG from "../../utils/apiConstant";
 import { MdEmail } from "react-icons/md";
+import { MoreVertical, Trash2 } from "lucide-react";
 import useCreditDeduction from "../../hooks/useCreditDeduction";
 import { ClipLoader } from "react-spinners";
 import useStore from "../../store/store";
@@ -33,6 +34,40 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
   const [error, setError] = useState(null);
   const [visibleEmails, setVisibleEmails] = useState({});
   const [loadingEmails, setLoadingEmails] = useState({});
+  const [menuOpenId, setMenuOpenId] = useState(null);
+  const [deletingContactId, setDeletingContactId] = useState(null);
+
+  const fetchAllContacts = async () => {
+    try {
+      const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+      const res = await axios.post(
+        `${BASE_URL}/api/search`,
+        { filters: {}, excludedFilters: {}, viewType: "total" },
+        { headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" } }
+      );
+      const rawItems = res.data?.results || [];
+      console.log("[fetchAllContacts] Fetched", rawItems.length, "contacts");
+
+      const normalized = rawItems.map((item) => {
+        const source = item._source || item;
+        return {
+          id: item._id || source._id || Math.random().toString(36).slice(2),
+          _id: item._id || source._id,
+          name: source?.person_name || source?.name || "Unknown",
+          title: source?.person_title || source?.title || "-",
+          company: source?.organization_name || source?.company || "-",
+          location: formatLocation(source),
+          email: source?.person_email || source?.email || "-",
+          is_saved: item.is_saved || false,
+        };
+      });
+
+      setAllContacts(normalized);
+    } catch (err) {
+      console.error("Failed to fetch all contacts", err);
+      setError("Failed to load all contacts.");
+    }
+  };
 
   const fetchSavedContacts = async () => {
     try {
@@ -41,24 +76,29 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
         headers: { Authorization: `Bearer ${token}` },
       });
       const rawItems = res.data?.data || [];
+      console.log("[fetchSavedContacts] Fetched", rawItems.length, "saved contacts");
+      console.log("[fetchSavedContacts] Sample item:", rawItems[0]);
 
       const normalized = rawItems.map((item) => {
-        const contact = item.contactId || item;
-        const source = contact._source || contact;
+        const source = item.contactData?._source || item.contactData;
+        const contactId = item.contactId;
+        console.log("[fetchSavedContacts] Processing item - contactId:", contactId, "hasSource:", !!source);
         return {
-          id: contact._id || (source && source._id) || Math.random().toString(36).slice(2),
-          _id: contact._id || (source && source._id),
+          id: contactId || Math.random().toString(36).slice(2),
+          _id: contactId,
+          contactId: contactId, // This is the Elasticsearch ID needed for deletion
           name: source?.person_name || source?.name || "Unknown",
           title: source?.person_title || source?.title || "-",
           company: source?.organization_name || source?.company || "-",
           location: formatLocation(source),
           email: source?.person_email || source?.email || "-",
-          is_saved: true, // All contacts from saved list are already saved
+          is_saved: true,
         };
       });
 
+      console.log("[fetchSavedContacts] Normalized sample:", normalized[0]);
+      console.log("[fetchSavedContacts] Normalized count:", normalized.length);
       setSavedContacts(normalized);
-      setAllContacts(normalized);
     } catch (err) {
       console.error("Failed to fetch saved contacts", err);
       setError("Failed to load saved contacts.");
@@ -70,7 +110,7 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
     setError(null);
 
     const load = async () => {
-      await fetchSavedContacts();
+      await Promise.all([fetchAllContacts(), fetchSavedContacts()]);
       setLoading(false);
     };
 
@@ -130,19 +170,49 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
     }
   };
 
-  const displayedContacts = useMemo(() => {
-    // Format the current dataItem (person being viewed)
-    const currentPerson = dataItem ? {
-      id: dataItem._id || dataItem._source?._id || "current",
-      name: dataItem._source?.person_name || dataItem.person_name || "Unknown",
-      title: dataItem._source?.person_title || dataItem.person_title || "-",
-      company: dataItem._source?.organization_name || dataItem.organization_name || "-",
-      location: formatLocation(dataItem._source || dataItem),
-      email: dataItem._source?.person_email || dataItem.person_email || "-",
-    } : null;
+  const handleDeleteContact = async (contactId) => {
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+    if (!token) {
+      toast.error("Please log in to delete contacts.");
+      return;
+    }
 
+    console.log("[handleDeleteContact] Attempting to delete contact:", contactId);
+    setDeletingContactId(contactId);
+    try {
+      const response = await axios.delete(`${BASE_URL}/api/saved`, {
+        headers: { Authorization: `Bearer ${token}` },
+        data: { contactIds: [contactId] },
+      });
+      
+      console.log("[handleDeleteContact] Delete response:", response.data);
+      const deletedCount = response.data?.deleted || 1;
+      toast.success(`${deletedCount} contact deleted successfully.`);
+      setMenuOpenId(null);
+      
+      // Refresh saved contacts list
+      await fetchSavedContacts();
+      
+      // Invalidate query to refresh counts
+      if (queryClient) {
+        queryClient.invalidateQueries({ queryKey: ["data"] });
+      }
+    } catch (error) {
+      console.error("[handleDeleteContact] Failed to delete saved contact:", error);
+      console.error("[handleDeleteContact] Error response:", error.response?.data);
+      const errorMessage = error?.response?.data?.error || error?.response?.data?.message || error?.message || "Failed to delete contact";
+      toast.error(errorMessage);
+    } finally {
+      setDeletingContactId(null);
+    }
+  };
+
+  const displayedContacts = useMemo(() => {
     const query = searchTerm.trim();
     let contacts = [];
+
+    // Create a Set of saved contact IDs for quick lookup
+    const savedContactIds = new Set(savedContacts.map(c => c._id));
 
     const isQuery = Boolean(query);
     if (isQuery) {
@@ -158,8 +228,17 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
       contacts = allContacts;
     }
 
-    // Prioritize current person (if exists)
-    if (currentPerson) {
+    // Format the current dataItem (person being viewed) - only add if it's in the all contacts tab
+    if (activeTab === "all" && dataItem) {
+      const currentPerson = {
+        id: dataItem._id || dataItem._source?._id || "current",
+        name: dataItem._source?.person_name || dataItem.person_name || "Unknown",
+        title: dataItem._source?.person_title || dataItem.person_title || "-",
+        company: dataItem._source?.organization_name || dataItem.organization_name || "-",
+        location: formatLocation(dataItem._source || dataItem),
+        email: dataItem._source?.person_email || dataItem.person_email || "-",
+      };
+
       const matchesCurrent = [currentPerson.name, currentPerson.title, currentPerson.company, currentPerson.location]
         .join(" ")
         .toLowerCase()
@@ -169,6 +248,12 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
         contacts = [currentPerson, ...contacts.filter((c) => c.id !== currentPerson.id)];
       }
     }
+
+    // Mark contacts as saved if their ID exists in savedContacts
+    contacts = contacts.map(c => ({
+      ...c,
+      is_saved: c.is_saved || savedContactIds.has(c._id) || savedContactIds.has(c.id),
+    }));
 
     // Default display limit for non-search mode
     if (!query && contacts.length > 25) {
@@ -227,8 +312,40 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
             {displayedContacts.map((contact) => (
               <div
                 key={contact.id}
-                className="p-3 border border-gray-200 rounded hover:bg-gray-50"
+                className="p-3 border border-gray-200 rounded hover:bg-gray-50 relative"
               >
+                {/* 3-dot menu - only show in saved tab */}
+                {activeTab === "saved" && (
+                  <div className="absolute top-2 right-2">
+                    <button
+                      onClick={() => setMenuOpenId(menuOpenId === contact.id ? null : contact.id)}
+                      className="p-1 hover:bg-gray-100 rounded"
+                    >
+                      <MoreVertical size={16} className="text-gray-500" />
+                    </button>
+                    {menuOpenId === contact.id && (
+                      <div className="absolute right-0 top-8 bg-white border border-gray-200 rounded shadow-lg z-10 w-32">
+                        <button
+                          onClick={() => {
+                            console.log("[Delete Button Clicked] Contact object:", contact);
+                            console.log("[Delete Button Clicked] Contact.contactId:", contact.contactId);
+                            handleDeleteContact(contact.contactId);
+                          }}
+                          disabled={deletingContactId === contact.contactId}
+                          className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2 disabled:opacity-50"
+                        >
+                          {deletingContactId === contact.contactId ? (
+                            <ClipLoader color="#dc2626" size={12} />
+                          ) : (
+                            <Trash2 size={14} />
+                          )}
+                          {deletingContactId === contact.contactId ? "Deleting..." : "Delete"}
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
+
                 {/* Name & Avatar */}
                 <div className="flex items-center gap-2 mb-2">
                   <div className="relative w-6 h-6 flex-shrink-0">
@@ -268,7 +385,9 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
                 {/* Email */}
                 <div className="flex items-center gap-2">
                   <MdEmail className="text-gray-400" size={14} />
-                  {visibleEmails[contact.id] ? (
+                  {activeTab === "saved" || contact.is_saved ? (
+                    <span className="text-xs text-gray-500">{contact.email}</span>
+                  ) : visibleEmails[contact.id] ? (
                     <span className="text-xs text-gray-500">{contact.email}</span>
                   ) : loadingEmails[contact.id] ? (
                     <ClipLoader color="#0570B9" size={12} />

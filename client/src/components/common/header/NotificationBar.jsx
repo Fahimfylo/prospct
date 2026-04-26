@@ -13,7 +13,7 @@ function NotificationBar({
   // Filter notifications based on user preferences
   const filteredNotifications = notifications.filter((note) => {
     if (!note.category) return true; // Always show uncategorized notifications
-    return notificationPrefs.email[note.category] !== false;
+    return notificationPrefs.inApp.bell !== false; // Show all notifications if bell is enabled
   });
 
   // Clear unread count when notification bar is opened

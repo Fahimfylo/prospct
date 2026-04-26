@@ -469,8 +469,8 @@ const useStore = create((set) => ({
       return { selectedRelevances: [...current, relevance] };
     }),
   // Notifications
-  notifications: [],
-  unreadCount: 0,
+  notifications: JSON.parse(localStorage.getItem("notifications") || "[]"),
+  unreadCount: parseInt(localStorage.getItem("unreadCount") || "0", 10),
   notificationPrefs: {
     inApp: { bell: true, popup: true, sound: true, tabDot: true },
     email: { export: false, search: false, onboarding: false, database: false, credit: false },
@@ -483,11 +483,18 @@ const useStore = create((set) => ({
       },
     })),
   incrementUnread: () =>
-    set((state) => ({ unreadCount: state.unreadCount + 1 })),
-  resetUnread: () => set({ unreadCount: 0 }),
+    set((state) => {
+      const newCount = state.unreadCount + 1;
+      localStorage.setItem("unreadCount", newCount.toString());
+      return { unreadCount: newCount };
+    }),
+  resetUnread: () => {
+    localStorage.setItem("unreadCount", "0");
+    return set({ unreadCount: 0 });
+  },
   addNotification: (notification) =>
-    set((state) => ({
-      notifications: [
+    set((state) => {
+      const newNotifications = [
         {
           id: `${Date.now()}-${Math.random().toString(16).slice(2)}`,
           timestamp: new Date().toISOString(),
@@ -495,13 +502,20 @@ const useStore = create((set) => ({
           ...notification,
         },
         ...state.notifications,
-      ].slice(0, 50),
-    })),
+      ].slice(0, 6);
+      localStorage.setItem("notifications", JSON.stringify(newNotifications));
+      return { notifications: newNotifications };
+    }),
   removeNotification: (id) =>
-    set((state) => ({
-      notifications: state.notifications.filter((n) => n.id !== id),
-    })),
-  clearNotifications: () => set({ notifications: [] }),
+    set((state) => {
+      const newNotifications = state.notifications.filter((n) => n.id !== id);
+      localStorage.setItem("notifications", JSON.stringify(newNotifications));
+      return { notifications: newNotifications };
+    }),
+  clearNotifications: () => {
+    localStorage.setItem("notifications", "[]");
+    return set({ notifications: [] });
+  },
   resetRelevances: () =>
     set({
       selectedRelevances: defaultSelectedRelevances,

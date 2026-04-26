@@ -21,6 +21,7 @@ import DropdownList from "./DropdownList";
 import CreateListModal from "../lists/CreateListModal";
 import useLists from "../../hooks/useList";
 import { exportToCSV } from "../../utils/export";
+import { notifySave, notifyExport, notifyListCreated } from "../../utils/notificationHelper";
 
 export default function SaveLeads() {
   const navigate = useNavigate();
@@ -138,6 +139,7 @@ export default function SaveLeads() {
       for (const listName of missingLists) {
         await saveList(listName);
         toast.success(`List "${listName}" created.`);
+        notifyListCreated(listName);
       }
 
       if (missingLists.length > 0) {
@@ -195,6 +197,8 @@ export default function SaveLeads() {
           queryClient.refetchQueries({ queryKey: ["data"] });
           queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
           localStorage.removeItem("savedContactsCache");
+          
+          notifySave(validItems.length, selectedList);
         }
 
         if (activeTab === "export") {
@@ -237,6 +241,8 @@ export default function SaveLeads() {
           console.log("[Export] Calling exportToCSV with:", { fileName, fieldsToExport, dataLength: mappedExportData.length });
           exportToCSV(mappedExportData, fileName, fieldsToExport);
           console.log("[Export] Export completed");
+          
+          notifyExport(validItems.length, exportFormat);
         }
       }
 
