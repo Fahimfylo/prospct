@@ -9,6 +9,7 @@ import { MoreVertical, Trash2 } from "lucide-react";
 import useCreditDeduction from "../../hooks/useCreditDeduction";
 import { ClipLoader } from "react-spinners";
 import useStore from "../../store/store";
+import { notifyContactDeleted, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -187,7 +188,7 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
       
       console.log("[handleDeleteContact] Delete response:", response.data);
       const deletedCount = response.data?.deleted || 1;
-      toast.success(`${deletedCount} contact deleted successfully.`);
+      showToastIfPopupDisabled(`${deletedCount} contact deleted successfully.`);
       setMenuOpenId(null);
       
       // Refresh saved contacts list
@@ -197,6 +198,7 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
       if (queryClient) {
         queryClient.invalidateQueries({ queryKey: ["data"] });
       }
+      notifyContactDeleted(deletedCount);
     } catch (error) {
       console.error("[handleDeleteContact] Failed to delete saved contact:", error);
       console.error("[handleDeleteContact] Error response:", error.response?.data);

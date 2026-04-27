@@ -21,7 +21,7 @@ import DropdownList from "./DropdownList";
 import CreateListModal from "../lists/CreateListModal";
 import useLists from "../../hooks/useList";
 import { exportToCSV } from "../../utils/export";
-import { notifySave, notifyExport, notifyListCreated } from "../../utils/notificationHelper";
+import { notifySave, notifyExport, notifyListCreated, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
 export default function SaveLeads() {
   const navigate = useNavigate();
@@ -154,7 +154,7 @@ export default function SaveLeads() {
 
       for (const listName of missingLists) {
         await saveList(listName);
-        toast.success(`List "${listName}" created.`);
+        showToastIfPopupDisabled(`List "${listName}" created.`);
         notifyListCreated(listName);
       }
 
@@ -163,7 +163,7 @@ export default function SaveLeads() {
       }
 
       // 1. Create missing lists
-      toast.success("Save leads confirmed.");
+      showToastIfPopupDisabled("Save leads confirmed.");
 
       // 2. Save selected leads to SavedContacts DB (if checkedItems exist)
       console.log("[SaveLeads] checkedItems before save:", checkedItems);
@@ -241,6 +241,16 @@ export default function SaveLeads() {
                 ? src.organization_industries.join(", ")
                 : src.organization_industries || src.industry || "",
               Keywords: src.organization_relevant_keywords_str || "",
+              "Facebook Url": src.organization_facebook_url || "",
+              "Twitter Url": src.organization_twitter_url || "",
+              "Company Address": [src.organization_hq_location_city, src.organization_hq_location_state, src.organization_hq_location_country].filter(Boolean).join(", ") || "",
+              "Company City": src.organization_hq_location_city || "",
+              "Company State": src.organization_hq_location_state || "",
+              "Company Country": src.organization_hq_location_country || "",
+              "Company Phone": src.organization_phone || src.company_phone || "",
+              "Website": src.organization_website_url || src.website || src.domain || "",
+              "Company Linkedin Url": src.organization_linkedin_url || src.company_linkedin || src.companyLinkedin || "",
+              "Person Linkedin Url": src.person_linkedin_url || src.linkedin_url || src.linkedinUrl || "",
             };
             return mapped;
           });

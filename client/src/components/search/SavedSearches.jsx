@@ -3,6 +3,7 @@ import { useState } from "react";
 import { toast } from "react-toastify";
 import { deleteSavedSearch } from "../../services/searchServices";
 import useStore from "../../store/store";
+import { notifySearchDeleted, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 const VALID_FILTER_KEYS = [
   "countries",
   "city",
@@ -50,7 +51,8 @@ const SavedSearches = ({ searches = [], onDelete }) => {
     e.stopPropagation();
     const ok = await deleteSavedSearch(id);
     if (ok) {
-      toast.success("Removed from saved searches");
+      showToastIfPopupDisabled("Removed from saved searches");
+      notifySearchDeleted("Saved", 1);
       // Trigger Dashboard refetch first
       setLastSavedUpdate(Date.now());
       // Then update local filter
@@ -67,7 +69,8 @@ const SavedSearches = ({ searches = [], onDelete }) => {
     const ok = await deleteSavedSearch(id);
     if (ok) {
       setOpenMenuId(null);
-      toast.success("Deleted saved search");
+      showToastIfPopupDisabled("Deleted saved search");
+      notifySearchDeleted("Saved", 1);
       // Trigger Dashboard refetch first
       setLastSavedUpdate(Date.now());
       // Then update local filter

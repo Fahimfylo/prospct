@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import { deleteSavedSearch } from "../../services/searchServices";
 import useStore from "../../store/store";
 import { useNavigate } from "react-router-dom";
+import { notifySearchDeleted, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
 const VALID_FILTER_KEYS = [
   "countries",
@@ -61,7 +62,8 @@ const SavedSearches = ({ searches = [], onDelete }) => {
     const ok = await deleteSavedSearch(id);
 
     if (ok) {
-      toast.success("Removed from saved searches");
+      showToastIfPopupDisabled("Removed from saved searches");
+      notifySearchDeleted("Saved", 1);
       setLastSavedUpdate(Date.now());
 
       if (onDelete) {
@@ -78,7 +80,8 @@ const SavedSearches = ({ searches = [], onDelete }) => {
 
     if (ok) {
       setOpenMenuId(null);
-      toast.success("Deleted saved search");
+      showToastIfPopupDisabled("Deleted saved search");
+      notifySearchDeleted("Saved", 1);
       setLastSavedUpdate(Date.now());
 
       if (onDelete) {

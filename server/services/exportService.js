@@ -157,12 +157,27 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
           ...mongoSource,
         };
 
+        // Debug log for social media fields
+        console.log({
+          linkedin: src.organization_linkedin_numerical_urls,
+          facebook: src.organization_facebook_url,
+          twitter: src.organization_twitter_url
+        });
+
         const fullName = src.full_name || src.person_name || "";
         const locationString = [
           src.city || src.person_location_city,
           src.state || src.person_location_state,
           src.country || src.person_location_country
         ].filter(Boolean).join(", ") || "";
+
+        // Helper to extract value from array or string
+        const extractValue = (val) => {
+          if (Array.isArray(val) && val.length > 0) {
+            return val[0];
+          }
+          return val || "";
+        };
 
         const fullRowData = {
           // NEW STANDARDIZED FIELDS (no legacy Name/Location duplicates)
@@ -176,16 +191,16 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
           "City": src.city || src.person_location_city || "",
           "State": src.state || src.person_location_state || "",
           "Country": src.country || src.person_location_country || "",
-          "Person Linkedin Url": src.linkedin_url || src.person_linkedin_url || src.person_linkedin || "",
+          "Person Linkedin Url": extractValue(src.linkedin_url || src.person_linkedin_url || src.person_linkedin) || "",
           "Website": src.website || src.organization_website_url || src.domain || "",
-          "Company Linkedin Url": src.company_linkedin || src.organization_linkedin_url || "",
-          "Facebook Url": src.facebook || src.person_facebook || "",
-          "Twitter Url": src.twitter || src.person_twitter || "",
-          "Company Address": src.company_address || src.organization_address || "",
-          "Company City": src.company_city || src.organization_city || "",
-          "Company State": src.company_state || src.organization_state || "",
-          "Company Country": src.company_country || src.organization_country || "",
-          "Company Phone": src.company_phone || src.organization_phone || "",
+          "Company Linkedin Url": extractValue(src.organization_linkedin_numerical_urls || src.company_linkedin || src.organization_linkedin_url) || "",
+          "Facebook Url": extractValue(src.organization_facebook_url || src.facebook || src.person_facebook) || "",
+          "Twitter Url": extractValue(src.organization_twitter_url || src.twitter || src.person_twitter) || "",
+          "Company Address": [src.organization_hq_location_city, src.organization_hq_location_state, src.organization_hq_location_country, src.organization_hq_location_postal_code].filter(Boolean).join(", ") || src.company_address || src.organization_address || "",
+          "Company City": src.organization_hq_location_city || src.company_city || src.organization_city || "",
+          "Company State": src.organization_hq_location_state || src.company_state || src.organization_state || "",
+          "Company Country": src.organization_hq_location_country || src.company_country || src.organization_country || "",
+          "Company Phone": src.organization_phone || src.company_phone || "",
           "Employees": src.employee_count !== undefined ? String(src.employee_count) : (src.organization_num_current_employees ? String(src.organization_num_current_employees) : ""),
           "Industry": Array.isArray(src.industries || src.organization_industries)
             ? (src.industries || src.organization_industries).join(", ")

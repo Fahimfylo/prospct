@@ -22,6 +22,7 @@ import API_CONFIG from "../../utils/apiConstant";
 
 import useStore from "../../store/store";
 import { saveSearchShareState } from "../../api/mutation";
+import { notifyContactDeleted, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -120,9 +121,19 @@ function LeadRightTopbar({ data, isLoading }) {
     }
 
     const toastId = toast.info(
-      <div className="flex flex-col gap-2">
-        <span>Are you sure you want to delete all saved contacts?</span>
-        <div className="flex gap-2">
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Are you sure you want to delete all saved contacts?
+        </p>
+
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss(toastId)}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+
           <button
             onClick={async () => {
               try {
@@ -130,9 +141,10 @@ function LeadRightTopbar({ data, isLoading }) {
                   headers: { Authorization: `Bearer ${token}` } },
                 );
                 const deletedCount = response.data?.deleted || 0;
-                toast.success(`${deletedCount} contacts deleted successfully.`);
+                showToastIfPopupDisabled(`${deletedCount} contacts deleted successfully.`);
                 setIsSavedMenuVisible(false);
                 toast.dismiss(toastId);
+                notifyContactDeleted(deletedCount);
                 // Reset saved count to 0
                 const { setSavedCount } = useStore.getState();
                 setSavedCount(0);
@@ -144,15 +156,9 @@ function LeadRightTopbar({ data, isLoading }) {
                 toast.error(errorMessage);
               }
             }}
-            className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 text-sm"
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
           >
-            Delete
-          </button>
-          <button
-            onClick={() => toast.dismiss(toastId)}
-            className="px-3 py-1 bg-gray-300 text-gray-700 rounded hover:bg-gray-400 text-sm"
-          >
-            Cancel
+            Confirm
           </button>
         </div>
       </div>,
@@ -175,9 +181,19 @@ function LeadRightTopbar({ data, isLoading }) {
     }
 
     const toastId = toast.info(
-      <div className="flex flex-col gap-2">
-        <span>Are you sure you want to delete {checkedItems.length} selected contacts?</span>
-        <div className="flex gap-2">
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Are you sure you want to delete {checkedItems.length} selected contacts?
+        </p>
+
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss(toastId)}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+
           <button
             onClick={async () => {
               try {
@@ -186,9 +202,10 @@ function LeadRightTopbar({ data, isLoading }) {
                   data: { contactIds: checkedItems.map(item => item._id) },
                 });
                 const deletedCount = response.data?.deleted || checkedItems.length;
-                toast.success(`${deletedCount} contacts deleted successfully.`);
+                showToastIfPopupDisabled(`${deletedCount} contacts deleted successfully.`);
                 setIsSavedMenuVisible(false);
                 toast.dismiss(toastId);
+                notifyContactDeleted(deletedCount);
                 decrementSavedCount(deletedCount);
                 clearCheckedItems();
                 // Invalidate query to refresh data immediately
@@ -199,15 +216,9 @@ function LeadRightTopbar({ data, isLoading }) {
                 toast.error(errorMessage);
               }
             }}
-            className="px-3 py-1 bg-red-600 text-white rounded hover:bg-red-700 text-sm"
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
           >
-            Delete
-          </button>
-          <button
-            onClick={() => toast.dismiss(toastId)}
-            className="px-3 py-1 bg-gray-300 text-gray-700 rounded hover:bg-gray-400 text-sm"
-          >
-            Cancel
+            Confirm
           </button>
         </div>
       </div>,

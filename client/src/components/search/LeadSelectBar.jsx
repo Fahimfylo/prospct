@@ -176,7 +176,7 @@ function LeadSelectBar({ data }) {
 
     // Define CSV header
     const header =
-      "ID,Name,Title,Email,Phone Number,Company,Company Website URL,Company Linkedin URL,Company Facebook URL,Company Twitter URL";
+      "ID,Name,Title,Email,Phone Number,Company,Company Website URL,Company Linkedin URL,Company Facebook URL,Company Twitter URL,Company Address";
 
     // Function to escape CSV fields
     const escapeCsvField = (field) => {
@@ -193,20 +193,23 @@ function LeadSelectBar({ data }) {
       header +
       "\n" + // Add header to CSV content
       selectedItemsData
-        .map((item) =>
-          [
+        .map((item) => {
+          const src = item._source || {};
+          const companyAddress = [src.organization_hq_location_city, src.organization_hq_location_state, src.organization_hq_location_country].filter(Boolean).join(", ");
+          return [
             escapeCsvField(item._id),
-            escapeCsvField(item._source.person_name),
-            escapeCsvField(item._source.person_title),
-            escapeCsvField(item._source.person_email),
-            escapeCsvField(item._source.person_phone),
-            escapeCsvField(item._source.organization_name),
-            escapeCsvField(item._source.organization_website_url),
-            escapeCsvField(item._source.organization_linkedin_url),
-            escapeCsvField(item._source.organization_facebook_url),
-            escapeCsvField(item._source.organization_twitter_url),
-          ].join(",")
-        )
+            escapeCsvField(src.person_name),
+            escapeCsvField(src.person_title),
+            escapeCsvField(src.person_email),
+            escapeCsvField(src.person_phone),
+            escapeCsvField(src.organization_name),
+            escapeCsvField(src.organization_website_url),
+            escapeCsvField(src.organization_linkedin_url),
+            escapeCsvField(src.organization_facebook_url),
+            escapeCsvField(src.organization_twitter_url),
+            escapeCsvField(companyAddress),
+          ].join(",");
+        })
         .join("\n");
 
     // Create download link

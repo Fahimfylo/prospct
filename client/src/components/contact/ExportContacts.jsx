@@ -4,6 +4,7 @@ import { X, ChevronDown, GripVertical, Search } from "lucide-react";
 import { toast } from "react-toastify";
 import useStore from "../../store/store";
 import { exportToCSV } from "../../utils/export";
+import { notifyExport } from "../../utils/notificationHelper";
 
 const ExportContacts = () => {
   const location = useLocation();
@@ -17,7 +18,7 @@ const ExportContacts = () => {
 
   // Strict column order matching backend EXPORT_ORDER
   const exportFields = isCompanyPage
-    ? ["Name", "Domain", "Industry", "Employees", "Headquarters", "Created at", "Source"]
+    ? ["Name", "Domain", "Industry", "Employees", "Headquarters"]
     : [
         "First Name",
         "Last Name",
@@ -101,6 +102,7 @@ const ExportContacts = () => {
     }
 
     const sample = checkedItems[0] || {};
+    const source = sample._source || sample;
 
     const resolveKey = (col) => {
       const mapping = {
@@ -118,12 +120,12 @@ const ExportContacts = () => {
         "Person Linkedin Url": ["linkedinUrl", "linkedin_url", "person_linkedin_url", "person_linkedin"],
         "Website": ["website", "organization_website_url", "domain"],
         "Company Linkedin Url": ["companyLinkedin", "company_linkedin", "organization_linkedin_url"],
-        "Facebook Url": ["facebook", "person_facebook"],
-        "Twitter Url": ["twitter", "person_twitter"],
-        "Company Address": ["companyAddress", "company_address", "organization_address"],
-        "Company City": ["companyCity", "company_city", "organization_city"],
-        "Company State": ["companyState", "company_state", "organization_state"],
-        "Company Country": ["companyCountry", "company_country", "organization_country"],
+        "Facebook Url": ["organization_facebook_url", "facebook", "person_facebook"],
+        "Twitter Url": ["organization_twitter_url", "twitter", "person_twitter"],
+        "Company Address": ["organization_hq_location_city", "companyAddress", "company_address", "organization_address", "location", "headquarters"],
+        "Company City": ["organization_hq_location_city", "companyCity", "company_city", "organization_city"],
+        "Company State": ["organization_hq_location_state", "companyState", "company_state", "organization_state"],
+        "Company Country": ["organization_hq_location_country", "companyCountry", "company_country", "organization_country"],
         "Company Phone": ["companyPhone", "company_phone", "organization_phone"],
         "Employees": ["employees", "employee_count", "organization_num_current_employees"],
         "Industry": ["industry", "industries", "organization_industries"],
@@ -139,7 +141,7 @@ const ExportContacts = () => {
       };
 
       const candidates = mapping[col] || [col.toLowerCase().replace(/\s+/g, "")];
-      return candidates.find((k) => sample[k] !== undefined);
+      return candidates.find((k) => source[k] !== undefined);
     };
 
     const defaultColumns = isCompanyPage
@@ -172,6 +174,7 @@ const ExportContacts = () => {
           .slice(0, 10)}.${fileFormat.toLowerCase()}`;
 
     exportToCSV(checkedItems, filename, fieldsToUse);
+    notifyExport(checkedItems.length, fileFormat);
     setExportVisible(false);
   };
 

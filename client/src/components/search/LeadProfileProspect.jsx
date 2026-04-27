@@ -13,6 +13,7 @@ import { Link } from "react-router-dom";
 import { ClipLoader } from "react-spinners";
 import CreateListModal from "../lists/CreateListModal";
 import useStore from "../../store/store";
+import { showToastIfPopupDisabled, notifyListCreated } from "../../utils/notificationHelper";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -135,7 +136,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         { savedItems: [contactId], listNames: [selectedList] },
         { headers: { Authorization: `Bearer ${token}` } },
       );
-      toast.success("Contact added to list successfully.");
+      showToastIfPopupDisabled("Contact added to list successfully.");
       setDropdownOpen(false); // Auto close after adding to list
       setSelectedList(null);
       refetch();
@@ -167,7 +168,8 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         { list: { name: listName, items: [contactId] } },
         { headers: { Authorization: `Bearer ${token}` } },
       );
-      toast.success("List created and contact added!");
+      showToastIfPopupDisabled("List created and contact added!");
+      notifyListCreated(listName);
       setDropdownOpen(false); // Auto close after creating list
       setIsCreateListModalOpen(false);
       refetch();
@@ -322,7 +324,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
       await deductCredit({ type: "email", quantity: 1 });
 
       setShowEmail(true);
-      toast.success("Contact saved and email revealed!");
+      showToastIfPopupDisabled("Contact saved and email revealed!");
     } catch (err) {
       console.error(err);
       const errorMessage = err.response?.data?.message || err.response?.data?.error || "Failed to save and show email";

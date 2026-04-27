@@ -11,6 +11,7 @@ import {
 import { toast } from "react-toastify";
 import useStore from "../../store/store";
 import { saveList } from "../../api/mutation";
+import { notifyListCreated, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
 const exportFields = [
   "First Name",
@@ -125,7 +126,8 @@ export default function ExportLeads() {
     try {
       if (selections.list) {
         await saveList(createList.trim());
-        toast.success(`List "${createList}" created`);
+        showToastIfPopupDisabled(`List "${createList}" created`);
+        notifyListCreated(createList.trim());
       }
       // Add logic for other selections (assign, export, etc.) here
       setExportLeadsVisible(false);

@@ -4,6 +4,7 @@ import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
+import { showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
 export default function EnrichProfile({ contact }) {
   const navigate = useNavigate();
@@ -50,7 +51,7 @@ export default function EnrichProfile({ contact }) {
       );
 
       if (response.status === 200) {
-        toast.success("Contact saved successfully!");
+        showToastIfPopupDisabled("Contact saved successfully!");
       }
     } catch (error) {
       console.error("Error saving contact:", error);

@@ -20,8 +20,6 @@ export default function EditCompanyColumns() {
     "Industry",
     "Employees",
     "Headquarters",
-    "Created at",
-    "Source",
   ];
 
   useEffect(() => {

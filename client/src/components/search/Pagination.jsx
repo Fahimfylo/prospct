@@ -2,6 +2,7 @@ import { GoTriangleLeft, GoTriangleRight } from "react-icons/go";
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import useStore from "../../store/store";
 import { useEffect } from "react";
+import { toast } from "react-toastify";
 
 export default function Pagination({ data }) {
   const { filters, setFilters } = useStore();
@@ -39,7 +40,7 @@ export default function Pagination({ data }) {
   // ──────────────────────────────────────────────────────────────────────────
 
   const showAlert = () => {
-    alert(
+    toast.warning(
       "You are on a limited version of Prospct which allows viewing up to 3 pages of Prospects."
     );
   };

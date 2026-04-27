@@ -4,6 +4,7 @@ import useFetchLists from "../../hooks/useFetchList";
 import useFilterLogic from "../../hooks/useFilterLogic";
 import { saveSearch } from "../../services/searchServices";
 import filterList from "./filterList";
+import { showToastIfPopupDisabled, notifySearchSaved } from "../../utils/notificationHelper";
 
 const LeadSearchFilter = ({ filterName }) => {
   const { lists } = useFetchLists();
@@ -28,7 +29,10 @@ const LeadSearchFilter = ({ filterName }) => {
   const handleSaveSearch = async () => {
     try {
       const success = await saveSearch(filters, excludedFilters);
-      if (success) toast.success("Search saved successfully");
+      if (success) {
+        showToastIfPopupDisabled("Search saved successfully");
+        notifySearchSaved("Custom Search");
+      }
     } catch (error) {
       console.error("saveSearch error", error);
       const msg = error.response?.data?.error || error.message || "Failed to save search";

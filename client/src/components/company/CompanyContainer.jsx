@@ -134,14 +134,6 @@ function CompanyContainer() {
           ...formatted,
           is_saved: companyFilter === "all" ? Boolean(saved?.is_saved) : true,
           listIds,
-          createdAt: saved?.createdAt || saved?.updatedAt || null,
-          source:
-            raw?._index ||
-            raw?._type ||
-            raw?._source?.source ||
-            raw?._source?.person_source ||
-            raw?._source?.organization_source ||
-            "unknown",
         };
       })
       .filter(Boolean);
@@ -243,8 +235,6 @@ function CompanyContainer() {
     "Industry": { key: "industry", label: "Industry", width: "300px" },
     "Employees": { key: "employees", label: "Employees", width: "200px" },
     "Headquarters": { key: "location", label: "Headquarters", width: "300px" },
-    "Created at": { key: "createdAt", label: "Created at", width: "300px", isDate: true },
-    "Source": { key: "source", label: "Source", width: "300px" },
   };
 
   // Get visible column definitions

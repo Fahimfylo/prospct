@@ -8,7 +8,7 @@ import Cookies from "js-cookie";
 import { toast } from "react-toastify";
 import { useQueryClient, useQuery } from "@tanstack/react-query";
 import API_CONFIG from "../../utils/apiConstant";
-import { notifyContactDeleted } from "../../utils/notificationHelper";
+import { notifyContactDeleted, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -41,40 +41,61 @@ function ContactHeader() {
       return;
     }
 
-    const confirmDelete = window.confirm(
-      `Are you sure you want to delete ${checkedItems.length} contact(s)?`
+    const toastId = toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Are you sure you want to delete {checkedItems.length} contact(s)?
+        </p>
+
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss(toastId)}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={async () => {
+              toast.dismiss(toastId);
+              setIsDeleting(true);
+              try {
+                const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+                const contactIds = checkedItems.map((item) => item.savedContactId || item._id);
+                console.log("[Delete] Sending contactIds:", contactIds);
+
+                const response = await axios({
+                  method: "DELETE",
+                  url: `${BASE_URL}/api/saved/`,
+                  headers: { Authorization: `Bearer ${token}` },
+                  data: { contactIds },
+                });
+
+                console.log("[Delete] Response:", response.data);
+                showToastIfPopupDisabled(`${contactIds.length} contact(s) deleted`);
+                clearCheckedItems();
+                // Clear cache first, then refetch
+                localStorage.removeItem("savedContactsCache");
+                queryClient.removeQueries({ queryKey: ["savedContacts"] });
+                await queryClient.refetchQueries({ queryKey: ["savedContacts"] });
+                
+                notifyContactDeleted(contactIds.length);
+              } catch (error) {
+                console.error("[Delete] Error:", error);
+                console.error("[Delete] Error response:", error.response?.data);
+                toast.error(error.response?.data?.error || "Failed to delete contacts");
+              } finally {
+                setIsDeleting(false);
+              }
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, closeOnClick: false }
     );
-    if (!confirmDelete) return;
-
-    setIsDeleting(true);
-    try {
-      const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-      const contactIds = checkedItems.map((item) => item.savedContactId || item._id);
-      console.log("[Delete] Sending contactIds:", contactIds);
-
-      const response = await axios({
-        method: "DELETE",
-        url: `${BASE_URL}/api/saved/`,
-        headers: { Authorization: `Bearer ${token}` },
-        data: { contactIds },
-      });
-
-      console.log("[Delete] Response:", response.data);
-      toast.success(`${contactIds.length} contact(s) deleted`);
-      clearCheckedItems();
-      // Clear cache first, then refetch
-      localStorage.removeItem("savedContactsCache");
-      queryClient.removeQueries({ queryKey: ["savedContacts"] });
-      await queryClient.refetchQueries({ queryKey: ["savedContacts"] });
-      
-      notifyContactDeleted(contactIds.length);
-    } catch (error) {
-      console.error("[Delete] Error:", error);
-      console.error("[Delete] Error response:", error.response?.data);
-      toast.error(error.response?.data?.error || "Failed to delete contacts");
-    } finally {
-      setIsDeleting(false);
-    }
   };
 
   const handleDeleteAllContacts = async () => {
@@ -83,37 +104,58 @@ function ContactHeader() {
       return;
     }
 
-    const confirmDelete = window.confirm(
-      `Are you sure you want to delete ALL ${filteredContactCount} contacts? This action cannot be undone.`
+    const toastId = toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Are you sure you want to delete ALL {filteredContactCount} contacts? This action cannot be undone.
+        </p>
+
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss(toastId)}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={async () => {
+              toast.dismiss(toastId);
+              setIsDeletingAll(true);
+              try {
+                const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+
+                const response = await axios({
+                  method: "DELETE",
+                  url: `${BASE_URL}/api/saved/all`,
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+
+                console.log("[DeleteAll] Response:", response.data);
+                showToastIfPopupDisabled(`All ${response.data.deletedFromSavedContacts} contact(s) deleted`);
+                clearCheckedItems();
+                // Clear cache first, then refetch
+                localStorage.removeItem("savedContactsCache");
+                queryClient.removeQueries({ queryKey: ["savedContacts"] });
+                await queryClient.refetchQueries({ queryKey: ["savedContacts"] });
+                
+                notifyContactDeleted(response.data.deletedFromSavedContacts);
+              } catch (error) {
+                console.error("[DeleteAll] Error:", error);
+                console.error("[DeleteAll] Error response:", error.response?.data);
+                toast.error(error.response?.data?.error || "Failed to delete all contacts");
+              } finally {
+                setIsDeletingAll(false);
+              }
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, closeOnClick: false }
     );
-    if (!confirmDelete) return;
-
-    setIsDeletingAll(true);
-    try {
-      const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-
-      const response = await axios({
-        method: "DELETE",
-        url: `${BASE_URL}/api/saved/all`,
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      console.log("[DeleteAll] Response:", response.data);
-      toast.success(`All ${response.data.deletedFromSavedContacts} contact(s) deleted`);
-      clearCheckedItems();
-      // Clear cache first, then refetch
-      localStorage.removeItem("savedContactsCache");
-      queryClient.removeQueries({ queryKey: ["savedContacts"] });
-      await queryClient.refetchQueries({ queryKey: ["savedContacts"] });
-      
-      notifyContactDeleted(response.data.deletedFromSavedContacts);
-    } catch (error) {
-      console.error("[DeleteAll] Error:", error);
-      console.error("[DeleteAll] Error response:", error.response?.data);
-      toast.error(error.response?.data?.error || "Failed to delete all contacts");
-    } finally {
-      setIsDeletingAll(false);
-    }
   };
 
   const handleCleanupDuplicates = async () => {

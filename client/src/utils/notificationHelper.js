@@ -1,4 +1,20 @@
 import useStore from "../store/store";
+import { toast } from "react-toastify";
+
+/**
+ * Helper to show toast only if popup notifications are disabled
+ * This prevents duplicate notifications when popup is enabled
+ */
+export const showToastIfPopupDisabled = (message, type = "success") => {
+  const { notificationPrefs } = useStore.getState();
+  const { popup } = notificationPrefs.inApp;
+
+  // Only show toast if popup is disabled
+  if (!popup) {
+    const toastType = type === "error" ? toast.error : type === "info" ? toast.info : toast.success;
+    toastType(message);
+  }
+};
 
 /**
  * Notification helper function to add notifications with consistent formatting
@@ -9,16 +25,56 @@ import useStore from "../store/store";
  * @param {string} options.category - Notification category (export, database, search, credit)
  */
 export const addNotification = ({ title, message, type = "success", category }) => {
-  const { addNotification: storeAddNotification, incrementUnread } = useStore.getState();
-  
-  storeAddNotification({
-    title,
-    message,
-    type,
-    category,
-  });
-  
-  incrementUnread();
+  const { addNotification: storeAddNotification, incrementUnread, notificationPrefs } = useStore.getState();
+
+  // Check user preferences for notification delivery
+  const { bell, popup } = notificationPrefs.inApp;
+
+  // Show popup toast if enabled
+  if (popup) {
+    const toastType = type === "error" ? toast.error : type === "info" ? toast.info : toast.success;
+    toastType(`${title}: ${message}`);
+  }
+
+  // Add to bell if enabled
+  if (bell) {
+    storeAddNotification({
+      title,
+      message,
+      type,
+      category,
+    });
+
+    incrementUnread();
+  }
+};
+
+/**
+ * Notification helper function that only adds to bell (no toast)
+ * Use this when you want to handle toast separately with showToastIfPopupDisabled
+ * @param {Object} options - Notification options
+ * @param {string} options.title - Notification title
+ * @param {string} options.message - Notification message
+ * @param {string} options.type - Notification type (success, error, info)
+ * @param {string} options.category - Notification category (export, database, search, credit)
+ */
+export const addBellNotification = ({ title, message, type = "success", category }) => {
+  const { addNotification: storeAddNotification, incrementUnread, notificationPrefs } = useStore.getState();
+
+  // Check user preferences for notification delivery
+  const { bell } = notificationPrefs.inApp;
+
+  // Add to bell if enabled
+  if (bell) {
+    storeAddNotification({
+      title,
+      message,
+      type,
+      category,
+    });
+
+    incrementUnread();
+  }
 };
 
 /**
@@ -43,7 +99,7 @@ export const notifySave = (count, listNames) => {
 };
 
 export const notifyListCreated = (name) => {
-  addNotification({
+  addBellNotification({
     title: "List created",
     message: `List "${name}" created successfully`,
     type: "success",
@@ -52,7 +108,7 @@ export const notifyListCreated = (name) => {
 };
 
 export const notifyListDeleted = () => {
-  addNotification({
+  addBellNotification({
     title: "List deleted",
     message: "List has been deleted successfully",
     type: "success",
@@ -61,7 +117,7 @@ export const notifyListDeleted = () => {
 };
 
 export const notifyFolderCreated = (name) => {
-  addNotification({
+  addBellNotification({
     title: "Folder created",
     message: `Folder "${name}" created successfully`,
     type: "success",
@@ -70,7 +126,7 @@ export const notifyFolderCreated = (name) => {
 };
 
 export const notifyFolderDeleted = () => {
-  addNotification({
+  addBellNotification({
     title: "Folder deleted",
     message: "Folder has been deleted successfully",
     type: "success",
@@ -88,7 +144,7 @@ export const notifyContactDeleted = (count) => {
 };
 
 export const notifySearchDeleted = (type, count) => {
-  addNotification({
+  addBellNotification({
     title: `${type} search deleted`,
     message: `${count} ${type.toLowerCase()} search(es) deleted successfully`,
     type: "success",
@@ -97,7 +153,7 @@ export const notifySearchDeleted = (type, count) => {
 };
 
 export const notifySearchSaved = (name) => {
-  addNotification({
+  addBellNotification({
     title: "Search saved",
     message: `Search saved as "${name}"`,
     type: "success",
@@ -106,7 +162,7 @@ export const notifySearchSaved = (name) => {
 };
 
 export const notifyRecentToSaved = (name) => {
-  addNotification({
+  addBellNotification({
     title: "Search converted",
     message: `Recent search converted to saved search "${name}"`,
     type: "success",

@@ -111,8 +111,8 @@ const SettingsNotification = () => {
               : "text-gray-500 hover:text-gray-700"
           }`}
         >
-          Email
-          {activeTab === "email" && (
+          Options
+          {activeTab === "options" && (
             <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600" />
           )}
         </button>
@@ -121,7 +121,7 @@ const SettingsNotification = () => {
       <div className="space-y-6">
         <div>
           <h2 className="text-lg font-semibold mb-1">How you get notified</h2>
-          <p className="text-sm text-gray-500 italic">
+          <p className="text-sm text-gray-500">
             Please note: You can't turn off notifications for important messages
             about your account, like status and billing updates.
           </p>
@@ -156,43 +156,51 @@ const SettingsNotification = () => {
                 showLink
               />
             </div>
-
-            <hr className="border-gray-100" />
-
-            <div className="space-y-4">
-              <h3 className="text-lg font-semibold">Sound and Appearance</h3>
-              <CheckboxRow
-                label="Play a sound when you receive a new pop-up notification"
-                checked={inAppToggles.sound}
-                onChange={() => handleToggle("inApp", "sound")}
-              />
-              <CheckboxRow
-                label="Display a red dot in your browser tab when you have unread bell notifications in GetProspect"
-                checked={inAppToggles.tabDot}
-                onChange={() => handleToggle("inApp", "tabDot")}
-              />
-            </div>
           </div>
         ) : (
           /* Email Tab Content */
           <div className="space-y-4 py-4">
             <EmailToggleRow
+              title="Save leads"
+              description="Get notified when leads are saved to your lists."
+              checked={emailToggles.saveLeads}
+              onChange={() => handleToggle("email", "saveLeads")}
+            />
+            <EmailToggleRow
+              title="Export leads"
+              description="Get notified when leads are exported."
+              checked={emailToggles.exportLeads}
+              onChange={() => handleToggle("email", "exportLeads")}
+            />
+            <EmailToggleRow
+              title="Delete leads"
+              description="Get notified when leads are deleted."
+              checked={emailToggles.deleteLeads}
+              onChange={() => handleToggle("email", "deleteLeads")}
+            />
+            <EmailToggleRow
+              title="List"
+              description="Get notified when lists are created or deleted."
+              checked={emailToggles.list}
+              onChange={() => handleToggle("email", "list")}
+            />
+            <EmailToggleRow
+              title="Folder"
+              description="Get notified when folders are created or deleted."
+              checked={emailToggles.folder}
+              onChange={() => handleToggle("email", "folder")}
+            />
+            <EmailToggleRow
+              title="Saved search"
+              description="Get notified when saved searches are created or deleted."
+              checked={emailToggles.savedSearch}
+              onChange={() => handleToggle("email", "savedSearch")}
+            />
+            <EmailToggleRow
               title="Export"
               description="Export notifications will be sent to your email."
               checked={emailToggles.export}
               onChange={() => handleToggle("email", "export")}
-            />
-            <EmailToggleRow
-              title="Search"
-              description="You will be notified when your search is completed."
-              checked={emailToggles.search}
-              onChange={() => handleToggle("email", "search")}
-            />
-            <EmailToggleRow
-              title="Onboarding"
-              description="A series of letters with useful info and tips for your start."
-              checked={emailToggles.onboarding}
-              onChange={() => handleToggle("email", "onboarding")}
             />
             <EmailToggleRow
               title="Database updates"

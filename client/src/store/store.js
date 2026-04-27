@@ -63,8 +63,6 @@ const defaultVisibleCompanyColumns = [
   "Industry",
   "Employees",
   "Headquarters",
-  "Created at",
-  "Source",
 ];
 
 const defaultSelectedRelevances = ["Relevance"];
@@ -473,7 +471,17 @@ const useStore = create((set) => ({
   unreadCount: parseInt(localStorage.getItem("unreadCount") || "0", 10),
   notificationPrefs: {
     inApp: { bell: true, popup: true, sound: true, tabDot: true },
-    email: { export: false, search: false, onboarding: false, database: false, credit: false },
+    email: { 
+      saveLeads: false, 
+      exportLeads: false, 
+      deleteLeads: false, 
+      list: false, 
+      folder: false, 
+      savedSearch: false, 
+      export: false, 
+      database: false, 
+      credit: false 
+    },
   },
   setNotificationPrefs: (prefs) =>
     set((state) => ({
@@ -502,7 +510,7 @@ const useStore = create((set) => ({
           ...notification,
         },
         ...state.notifications,
-      ].slice(0, 6);
+      ];
       localStorage.setItem("notifications", JSON.stringify(newNotifications));
       return { notifications: newNotifications };
     }),

@@ -4,7 +4,7 @@ import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
 import { saveSearch, deleteRecentSearch, deleteSavedSearch } from "../../services/searchServices";
 import useStore from "../../store/store";
-import { notifySearchSaved, notifyRecentToSaved } from "../../utils/notificationHelper";
+import { notifySearchSaved, notifyRecentToSaved, notifySearchDeleted, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
 const VALID_FILTER_KEYS = [
   "countries", "city", "zip", "jobTitle", "list", "industry", "seniority",
@@ -73,7 +73,8 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
         if (savedItem) {
           await deleteSavedSearch(savedItem._id);
           setLastSavedUpdate(Date.now());
-          toast.success("Removed from saved searches");
+          showToastIfPopupDisabled("Removed from saved searches");
+          notifySearchDeleted("Saved", 1);
         }
       } else {
         // Save
@@ -83,7 +84,7 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
         );
         if (success) {
           setLastSavedUpdate(Date.now());
-          toast.success("Added to saved searches");
+          showToastIfPopupDisabled("Added to saved searches");
           notifyRecentToSaved("Custom Search");
         }
       }
@@ -103,7 +104,7 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
       );
       if (success) {
         setLastSavedUpdate(Date.now());
-        toast.success("Saved search");
+        showToastIfPopupDisabled("Saved search");
         notifyRecentToSaved("Custom Search");
       }
     } catch (error) {
@@ -118,7 +119,7 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
     const ok = await deleteRecentSearch(id);
     if (ok) {
       setOpenMenuId(null);
-      toast.success("Deleted");
+      showToastIfPopupDisabled("Deleted");
       if (onDelete) onDelete(id);
     } else {
       toast.error("Delete failed");
