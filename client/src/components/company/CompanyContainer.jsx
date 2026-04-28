@@ -462,13 +462,12 @@ function CompanyContainer() {
 
   return (
     <div className="mx-4 w-full py-4 h-full overflow-y-hidden">
-      <div className="overflow-x-auto">
-        <table className="min-w-full text-left text-gray-800 bg-white table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0 0 10px 0" }}>
+      <div className="overflow-x-auto border border-gray-300 rounded-lg relative h-[calc(100vh-220px)] overflow-y-auto bg-white shadow-sm">
+        <table className="min-w-full text-left text-gray-800 table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
-            className="text-xs bg-white border-b"
-            style={{ position: "sticky", top: 0, zIndex: 20 }}
+            className="text-xs bg-white border-b sticky top-0 z-30"
           >
-            <tr>
+            <tr className="bg-gray-50">
               <th className="w-16 py-3 px-5 text-center border-b">
                 <input
                   type="checkbox"
@@ -480,8 +479,7 @@ function CompanyContainer() {
               {visibleColumnDefs.map((col, index) => (
                 <th
                   key={col.key}
-                  className={`border-b py-2 px-5 text-start font-medium ${col.width} ${index === 0 ? 'lg:sticky left-0 bg-white border-r' : ''}`}
-                  style={index === 0 ? { zIndex: 10 } : {}}
+                  className={`border-b py-3 px-5 text-start font-semibold text-gray-600 ${col.width} ${index === 0 ? 'sticky left-0 bg-gray-50 z-40 border-r shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]' : ''}`}
                 >
                   {col.label}
                 </th>
@@ -489,7 +487,7 @@ function CompanyContainer() {
             </tr>
           </thead>
 
-          <tbody>
+          <tbody className="divide-y divide-gray-100">
             {isLoading && (
               <tr>
                 <td colSpan={visibleColumnDefs.length + 1} className="py-12 text-center">
@@ -533,8 +531,8 @@ function CompanyContainer() {
               const logoUrl = getCompanyLogo(company.organizationWebsite);
 
               return (
-                <tr key={company._id} className="text-sm hover:bg-gray-50">
-                  <td className="border-b text-center py-3 px-5">
+                <tr key={company._id} className="text-sm hover:bg-gray-50 transition-colors">
+                  <td className="text-center py-4 px-5">
                     <input
                       type="checkbox"
                       checked={isChecked}
@@ -545,8 +543,7 @@ function CompanyContainer() {
                   {visibleColumnDefs.map((col, index) => (
                     <td
                       key={col.key}
-                      className={`border-b py-3 px-5 font-medium ${index === 0 ? 'lg:sticky left-0 bg-white border-r' : ''}`}
-                      style={index === 0 ? { zIndex: 10 } : {}}
+                      className={`py-4 px-5 ${index === 0 ? 'sticky left-0 bg-white z-20 border-r shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]' : ''}`}
                     >
                       {col.key === "company" ? (
                         <div className="flex items-center">

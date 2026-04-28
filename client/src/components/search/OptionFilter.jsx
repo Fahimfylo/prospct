@@ -30,6 +30,7 @@ const OptionFilter = ({
 }) => {
   const [citySuggestions, setCitySuggestions] = useState([]);
   const [companyDomainSuggestions, setCompanyDomainSuggestions] = useState([]);
+  const [keywordSuggestions, setKeywordSuggestions] = useState([]);
   const [showSuggestions, setShowSuggestions] = useState(false);
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
   const suggestionRef = useRef(null);
@@ -87,40 +88,43 @@ const OptionFilter = ({
     };
   }, []);
 
-  // Fetch city or company domain suggestions with debounce
+  // Fetch city, company domain or keyword suggestions with debounce
   useEffect(() => {
-    if (optionType === "city" || optionType === "organizationName") {
+    if (optionType === "city" || optionType === "organizationName" || optionType === "keywords") {
       const timer = setTimeout(async () => {
         if (searchInput.length >= 2) {
           setLoadingSuggestions(true);
           try {
             const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-            const endpoint = optionType === "city" ? "/api/search/city-suggestions" : "/api/search/company-domain-suggestions";
+            let endpoint = "";
+            if (optionType === "city") endpoint = "/api/search/city-suggestions";
+            else if (optionType === "organizationName") endpoint = "/api/search/company-domain-suggestions";
+            else if (optionType === "keywords") endpoint = "/api/search/keywords-suggestions";
+
             const res = await axios.get(`${BASE_URL}${endpoint}?query=${searchInput}`, {
               headers: { Authorization: `Bearer ${token}` },
             });
+
             if (optionType === "city") {
               setCitySuggestions(res.data.suggestions || []);
-            } else {
+            } else if (optionType === "organizationName") {
               setCompanyDomainSuggestions(res.data.suggestions || []);
+            } else if (optionType === "keywords") {
+              setKeywordSuggestions(res.data.suggestions || []);
             }
             setShowSuggestions(true);
           } catch (error) {
             console.error(`Failed to fetch ${optionType} suggestions:`, error);
-            if (optionType === "city") {
-              setCitySuggestions([]);
-            } else {
-              setCompanyDomainSuggestions([]);
-            }
+            if (optionType === "city") setCitySuggestions([]);
+            else if (optionType === "organizationName") setCompanyDomainSuggestions([]);
+            else if (optionType === "keywords") setKeywordSuggestions([]);
           } finally {
             setLoadingSuggestions(false);
           }
         } else {
-          if (optionType === "city") {
-            setCitySuggestions([]);
-          } else {
-            setCompanyDomainSuggestions([]);
-          }
+          if (optionType === "city") setCitySuggestions([]);
+          else if (optionType === "organizationName") setCompanyDomainSuggestions([]);
+          else if (optionType === "keywords") setKeywordSuggestions([]);
           setShowSuggestions(false);
         }
       }, 300);
@@ -138,6 +142,8 @@ const OptionFilter = ({
       setCitySuggestions([]);
     } else if (optionType === "organizationName") {
       setCompanyDomainSuggestions([]);
+    } else if (optionType === "keywords") {
+      setKeywordSuggestions([]);
     }
     // Clear the search input
     onSearchInputChange({ target: { value: '' } });
@@ -322,8 +328,8 @@ const OptionFilter = ({
                     </button>
                   )}
                 </div>
-                {/* City/Company Domain suggestions dropdown */}
-                {(optionType === "city" || optionType === "organizationName") && showSuggestions && (
+                {/* City/Company Domain/Keywords suggestions dropdown */}
+                {(optionType === "city" || optionType === "organizationName" || optionType === "keywords") && showSuggestions && (
                   <div
                     ref={suggestionRef}
                     className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded shadow-lg max-h-60 overflow-y-auto"
@@ -331,8 +337,8 @@ const OptionFilter = ({
                     {loadingSuggestions ? (
                       <div className="p-2 text-sm text-gray-500">Loading...</div>
                     ) : (
-                      (optionType === "city" ? citySuggestions : companyDomainSuggestions).length > 0 ? (
-                        (optionType === "city" ? citySuggestions : companyDomainSuggestions).map((item, index) => {
+                      (optionType === "city" ? citySuggestions : optionType === "organizationName" ? companyDomainSuggestions : keywordSuggestions).length > 0 ? (
+                        (optionType === "city" ? citySuggestions : optionType === "organizationName" ? companyDomainSuggestions : keywordSuggestions).map((item, index) => {
                           const itemName = typeof item === 'string' ? item : item.name;
                           const itemDomain = typeof item === 'object' && item.domain ? item.domain : null;
                           const capitalizedItemName = itemName.charAt(0).toUpperCase() + itemName.slice(1);

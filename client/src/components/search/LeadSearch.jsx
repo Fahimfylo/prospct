@@ -51,10 +51,9 @@ export default function LeadsSearch({ filterName }) {
   };
 
   return (
-    <div>
+    <div className="h-[calc(100vh-120px)]">
       <div
-        className="block overflow-hidden sm:flex bg-gray-50"
-        style={{ height: "100%" }}
+        className="block overflow-hidden sm:flex bg-gray-50 h-full"
       >
         <LeadSearchFilter filterName={filterName} />
         <LeadRightSec
