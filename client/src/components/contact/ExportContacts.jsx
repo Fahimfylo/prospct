@@ -10,7 +10,7 @@ const ExportContacts = () => {
   const location = useLocation();
   const isCompanyPage = location.pathname.startsWith("/companies");
 
-  const { isExportVisible, setExportVisible, checkedItems, visibleColumns } =
+  const { isExportVisible, setExportVisible, checkedItems, visibleColumns, companyCounts, setCompanyCounts } =
     useStore();
 
   const sectionRef = useRef(null);
@@ -175,6 +175,17 @@ const ExportContacts = () => {
 
     exportToCSV(checkedItems, filename, fieldsToUse);
     notifyExport(checkedItems.length, fileFormat);
+
+    // Update company counts saved count after export on company page
+    if (isCompanyPage && companyCounts) {
+      const exportedCount = checkedItems.length;
+      setCompanyCounts({
+        total: companyCounts.total,
+        saved: companyCounts.saved + exportedCount,
+        new: Math.max(0, companyCounts.new - exportedCount),
+      });
+    }
+
     setExportVisible(false);
   };
 

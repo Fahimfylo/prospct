@@ -60,7 +60,9 @@ const defaultVisibleColumns = [
 const defaultVisibleCompanyColumns = [
   "Name",
   "Domain",
+  "Links",
   "Industry",
+  "Keywords",
   "Employees",
   "Headquarters",
 ];
@@ -393,6 +395,21 @@ const useStore = create((set) => ({
   setCompanySearchQuery: (value) => set({ companySearchQuery: value }),
   companyListId: null,
   setCompanyListId: (value) => set({ companyListId: value }),
+  companyActiveFilters: {},
+  setCompanyActiveFilters: (filters) => set({ companyActiveFilters: filters }),
+  addCompanyActiveFilter: (field, value) =>
+    set((state) => ({
+      companyActiveFilters: { ...state.companyActiveFilters, [field]: value },
+    })),
+  removeCompanyActiveFilter: (field) =>
+    set((state) => {
+      const next = { ...state.companyActiveFilters };
+      delete next[field];
+      return { companyActiveFilters: next };
+    }),
+  clearCompanyActiveFilters: () => set({ companyActiveFilters: {} }),
+  companyCounts: { total: 0, saved: 0, new: 0 },
+  setCompanyCounts: (counts) => set({ companyCounts: counts }),
 
   // Plans and Pricing States
   selectedPlan: null,

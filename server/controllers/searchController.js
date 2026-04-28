@@ -208,17 +208,56 @@ const searchController = {
 
       const startTime = Date.now();
 
-      // Use wildcard query with case_insensitive for better matching
+      // Search across company_city, company_state, company_country, and postal code fields
       const esQuery = {
         index: "contacts_search",
         body: {
           size: 0,
           query: {
-            wildcard: {
-              "company_city": {
-                value: `${query}*`,
-                case_insensitive: true
-              }
+            bool: {
+              should: [
+                {
+                  wildcard: {
+                    "company_city": {
+                      value: `${query}*`,
+                      case_insensitive: true
+                    }
+                  }
+                },
+                {
+                  wildcard: {
+                    "company_state": {
+                      value: `${query}*`,
+                      case_insensitive: true
+                    }
+                  }
+                },
+                {
+                  wildcard: {
+                    "company_country": {
+                      value: `${query}*`,
+                      case_insensitive: true
+                    }
+                  }
+                },
+                {
+                  wildcard: {
+                    "company_postal_code": {
+                      value: `${query}*`,
+                      case_insensitive: true
+                    }
+                  }
+                },
+                {
+                  wildcard: {
+                    "company_zip": {
+                      value: `${query}*`,
+                      case_insensitive: true
+                    }
+                  }
+                }
+              ],
+              minimum_should_match: 1
             }
           },
           aggs: {
@@ -228,13 +267,38 @@ const searchController = {
                 size: 5,
                 min_doc_count: 1
               }
+            },
+            states: {
+              terms: {
+                field: "company_state",
+                size: 3,
+                min_doc_count: 1
+              }
+            },
+            countries: {
+              terms: {
+                field: "company_country",
+                size: 5,
+                min_doc_count: 1
+              }
+            },
+            postal_codes: {
+              terms: {
+                field: "company_postal_code",
+                size: 3,
+                min_doc_count: 1
+              }
             }
           }
         }
       };
 
       const response = await esClient.search(esQuery);
-      const suggestions = response.aggregations?.cities?.buckets?.map(bucket => bucket.key) || [];
+      const cityBuckets = response.aggregations?.cities?.buckets?.map(bucket => bucket.key) || [];
+      const stateBuckets = response.aggregations?.states?.buckets?.map(bucket => bucket.key) || [];
+      const countryBuckets = response.aggregations?.countries?.buckets?.map(bucket => bucket.key) || [];
+      const postalBuckets = response.aggregations?.postal_codes?.buckets?.map(bucket => bucket.key) || [];
+      const suggestions = [...cityBuckets, ...stateBuckets, ...countryBuckets, ...postalBuckets];
 
       const duration = Date.now() - startTime;
       console.log(`[City Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${suggestions.length}`);
@@ -307,6 +371,53 @@ const searchController = {
     } catch (error) {
       console.error("Error fetching company domain suggestions:", error);
       res.status(500).json({ error: "Failed to fetch company domain suggestions" });
+    }
+  },
+
+  getKeywordsSuggestions: async (req, res) => {
+    try {
+      const { query } = req.query;
+      if (!query || query.length < 2) {
+        return res.status(200).json({ suggestions: [] });
+      }
+
+      const startTime = Date.now();
+
+      // Search for keywords using prefix wildcard for better performance
+      const esQuery = {
+        index: "contacts_search",
+        body: {
+          size: 0,
+          query: {
+            wildcard: {
+              "keywords": {
+                value: `${query}*`,
+                case_insensitive: true
+              }
+            }
+          },
+          aggs: {
+            keywords: {
+              terms: {
+                field: "keywords",
+                size: 10,
+                min_doc_count: 1
+              }
+            }
+          }
+        }
+      };
+
+      const response = await esClient.search(esQuery);
+      const suggestions = response.aggregations?.keywords?.buckets?.map(bucket => bucket.key) || [];
+
+      const duration = Date.now() - startTime;
+      console.log(`[Keywords Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${suggestions.length}`);
+
+      res.status(200).json({ suggestions });
+    } catch (error) {
+      console.error("Error fetching keywords suggestions:", error);
+      res.status(500).json({ error: "Failed to fetch keywords suggestions" });
     }
   },
 

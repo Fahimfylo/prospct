@@ -29,6 +29,13 @@ export const formatContact = (contact) => {
       .toUpperCase()
       .slice(0, 2) || '??',
     location: formatLocation(source),
+    // Raw location fields for client-side filtering (ES flat fields + nested fallbacks)
+    _locationCity: source.company_city || source.organization_hq_location_city || '',
+    _locationState: source.company_state || source.organization_hq_location_state || '',
+    _locationCountry: source.company_country || source.organization_hq_location_country || '',
+    _locationPostalCode: source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || '',
+    _locationCityWithStateOrCountry: source.organization_hq_location_city_with_state_or_country || '',
+    _locationStateWithCountry: source.organization_hq_location_state_with_country || '',
     employees: source.organization_num_current_employees || 0,
     industry: source.organization_industries?.[0] || 'N/A',
     keywords: source.organization_relevant_keywords_str || 'N/A',
@@ -58,13 +65,22 @@ export const formatContact = (contact) => {
  * @returns {String} Formatted location string
  */
 const formatLocation = (source) => {
-  const city = source.person_location_city || '';
-  const country = source.person_location_country || '';
+  // Use organization HQ location fields (company location) with ES flat field fallbacks
+  const city = source.company_city || source.organization_hq_location_city || '';
+  const state = source.company_state || source.organization_hq_location_state || '';
+  const country = source.company_country || source.organization_hq_location_country || '';
+  const postalCode = source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || '';
+  const cityWithStateOrCountry = source.organization_hq_location_city_with_state_or_country || '';
+  const stateWithCountry = source.organization_hq_location_state_with_country || '';
   
-  if (city && country) {
-    return `${city}, ${country}`;
-  }
-  return city || country || 'N/A';
+  // Build display string: prefer combined field, then build from parts
+  if (cityWithStateOrCountry) return cityWithStateOrCountry;
+  if (stateWithCountry) return stateWithCountry;
+  
+  const parts = [city, state, country].filter(Boolean);
+  if (parts.length > 0) return parts.join(', ');
+  
+  return postalCode || 'N/A';
 };
 
 /**

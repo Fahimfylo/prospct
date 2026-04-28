@@ -1,8 +1,11 @@
-import { useEffect, useMemo } from "react";
+import { useEffect, useMemo, useRef } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import { useQuery } from "@tanstack/react-query";
 import { PulseLoader } from "react-spinners";
+import { getCompanyLogo } from "../../utils/logoHelper";
+import { FaLinkedinIn, FaLink, FaFacebookF } from "react-icons/fa";
+import { FaXTwitter } from "react-icons/fa6";
 
 import Pagination from "../search/Pagination";
 import EditCompanyColumns from "./EditCompanyColumns";
@@ -20,6 +23,7 @@ function CompanyContainer() {
     companyFilter,
     companySearchQuery,
     companyListId,
+    companyActiveFilters,
     filters,
     setFilters,
     checkedItems,
@@ -27,12 +31,50 @@ function CompanyContainer() {
     toggleAllCheckedItems,
     setHasCompanyData,
     visibleCompanyColumns,
+    setCompanyCounts,
   } = useStore();
 
   const page = filters?.currentPage || 1;
   const perPage = filters?.limit || 25;
 
   const BASE_URL = API_CONFIG.API_ENDPOINT;
+  const prevCountsRef = useRef({ total: 0, saved: 0, new: 0 });
+
+  // Function to generate a deeper shade of a color
+  const shadeColor = (color, percent) => {
+    let R = parseInt(color.substring(1, 3), 16);
+    let G = parseInt(color.substring(3, 5), 16);
+    let B = parseInt(color.substring(5, 7), 16);
+
+    R = parseInt((R * (100 + percent)) / 100);
+    G = parseInt((G * (100 + percent)) / 100);
+    B = parseInt((B * (100 + percent)) / 100);
+
+    R = R < 255 ? R : 255;
+    G = G < 255 ? G : 255;
+    B = B < 255 ? B : 255;
+
+    const RR =
+      R.toString(16).length === 1 ? "0" + R.toString(16) : R.toString(16);
+    const GG =
+      G.toString(16).length === 1 ? "0" + G.toString(16) : G.toString(16);
+    const BB =
+      B.toString(16).length === 1 ? "0" + B.toString(16) : B.toString(16);
+
+    return `#${RR}${GG}${BB}`;
+  };
+
+  // Array of colors for company initials
+  const colors = [
+    "#EEDEBE",
+    "#D8BEEE",
+    "#EEC4BE",
+    "#BED1EE",
+    "#BEEEC6",
+    "#EEBECC",
+  ];
+
+  let colorIndex = 0;
 
   const {
     data: response,
@@ -44,6 +86,7 @@ function CompanyContainer() {
       companyFilter,
       companySearchQuery,
       companyListId,
+      JSON.stringify(companyActiveFilters),
       page,
       perPage,
     ],
@@ -52,15 +95,64 @@ function CompanyContainer() {
       const token =
         localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
-      if (companyFilter === "all") {
+      // Handle new filter values: total, saved, new, list
+      const effectiveFilter = companyFilter === "total" ? "all"
+        : companyFilter === "saved" ? "my"
+          : companyFilter;
+
+      // When list filter is active, use saved contacts API like /lists does
+      if (effectiveFilter === "list" && companyListId) {
+        const res = await axios.get(`${BASE_URL}/api/saved/list`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+
+        if (res.status !== 200) {
+          throw new Error("Failed to fetch saved contacts");
+        }
+
+        return res.data;
+      }
+
+      if (effectiveFilter === "all" || effectiveFilter === "new") {
+        const postData = {
+          filters: {
+            currentPage: page,
+            limit: perPage,
+          },
+        };
+
+        // Add sidebar filters to the request (like /search does)
+        if (companyActiveFilters && Object.keys(companyActiveFilters).length > 0) {
+          Object.entries(companyActiveFilters).forEach(([field, value]) => {
+            // Map sidebar filter names to API field names
+            const apiField = (() => {
+              switch (field?.toLowerCase()) {
+                case "company":
+                case "name":
+                  return "organizationName";
+                case "domain":
+                  return "organizationDomain";
+                case "location":
+                  return "location";
+                case "industry":
+                  return "industry";
+                case "employees":
+                  return "employeeRange";
+                case "keywords":
+                  return "keywords";
+                default:
+                  return field;
+              }
+            })();
+
+            // Add as array (like /search expects)
+            postData.filters[apiField] = [value];
+          });
+        }
+
         const res = await axios.post(
           `${BASE_URL}/api/search`,
-          {
-            filters: {
-              currentPage: page,
-              limit: perPage,
-            },
-          },
+          postData,
           {
             headers: { Authorization: `Bearer ${token}` },
           },
@@ -84,26 +176,31 @@ function CompanyContainer() {
       return res.data;
     },
 
-    staleTime: 5 * 60 * 1000,
+    select: (data) => {
+      // Extract and format companies at query level for better performance
+      let items = [];
+      if (Array.isArray(data?.results)) items = data.results;
+      else if (Array.isArray(data)) items = data;
+      else if (Array.isArray(data?.data)) items = data.data;
+
+      return {
+        ...data,
+        results: items
+      };
+    },
+
+    staleTime: 15 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     keepPreviousData: true,
     refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
-  const savedItems = useMemo(() => {
-    if (!response) return [];
+  const savedItems = response?.results || [];
 
-    if (Array.isArray(response?.results)) return response.results;
-
-    if (Array.isArray(response)) return response;
-
-    if (Array.isArray(response?.data)) return response.data;
-
-    return [];
-  }, [response]);
-
-  const formattedCompanies = useMemo(() => {
-    return savedItems
+  // Combine formatting and filtering into one useMemo for better performance
+  const filteredCompanies = useMemo(() => {
+    const afterFormat = savedItems
       .map((saved) => {
         // Use contactData from SavedContacts instead of contactId
         const raw = saved?.contactData || saved?.contactId || saved?.itemId || saved;
@@ -137,86 +234,113 @@ function CompanyContainer() {
         };
       })
       .filter(Boolean);
-  }, [savedItems, companyFilter]);
 
-  const filteredCompanies = useMemo(() => {
-    if (!companyFilter) return formattedCompanies;
+    const afterFilter = afterFormat.filter((company) => {
+      // If list filter is active, handle it separately
+      if (companyFilter === "list" && companyListId) {
+        if (company.listIds && Array.isArray(company.listIds)) {
+          if (!company.listIds.includes(String(companyListId))) return false;
+        }
+      }
 
-    if (companyFilter === "list" && companyListId) {
-      return formattedCompanies.filter((company) =>
-        (company.listIds || []).includes(String(companyListId)),
-      );
-    }
+      // Apply sidebar filters (company, location, industry, etc.) when in list mode
+      if (companyActiveFilters && Object.keys(companyActiveFilters).length > 0) {
+        for (const [field, value] of Object.entries(companyActiveFilters)) {
+          if (!value) continue;
 
-    return formattedCompanies.filter((company) => {
-      switch (companyFilter) {
-        case "all":
-          return true;
+          // Handle employees filter specially (returns boolean)
+          if (field?.toLowerCase() === "employees") {
+            const employeeCount = parseInt(company.employees, 10) || 0;
+            const rangeStr = value?.toString().trim() || '';
+            let matches = false;
 
-        case "my":
-          return company.is_saved;
+            if (rangeStr.includes('and more')) {
+              const min = parseInt(rangeStr.replace(/\D/g, ''), 10);
+              matches = employeeCount >= min;
+            } else if (rangeStr.includes('-')) {
+              const [minStr, maxStr] = rangeStr.split('-').map(s => s.trim());
+              const min = parseInt(minStr, 10) || 0;
+              const max = parseInt(maxStr, 10) || Number.MAX_SAFE_INTEGER;
+              matches = employeeCount >= min && employeeCount <= max;
+            } else {
+              matches = String(company.employees).toLowerCase().includes(rangeStr.toLowerCase());
+            }
 
-        case "custom": {
-          if (!companySearchQuery?.trim()) return true;
-
-          const raw = companySearchQuery.trim();
-          const [field, ...rest] = raw.split(":");
-          const value = rest.join(":").trim().toLowerCase();
-
-          if (!field || !value) return true;
+            if (!matches) return false;
+            continue;
+          }
 
           const fieldValue = (() => {
             switch (field?.toLowerCase()) {
+              case "company":
+              case "name":
+                return company.company || company.organization_name;
               case "domain":
                 return company.organizationWebsite;
+              case "location":
+                return [
+                  company.location,
+                  company._locationCity,
+                  company._locationState,
+                  company._locationCountry,
+                  company._locationPostalCode,
+                  company._locationCityWithStateOrCountry,
+                  company._locationStateWithCountry,
+                ].filter(Boolean).join(' ');
               case "industry":
                 return company.industry;
-              case "location":
-                return company.location;
-              case "name":
+              case "keywords":
+                return company.keywords;
               default:
-                return company.company;
+                return company[field];
             }
           })();
 
-          return String(fieldValue || "")
-            .toLowerCase()
-            .includes(value);
+          // Case-insensitive partial match
+          if (fieldValue && typeof fieldValue === 'string') {
+            if (!fieldValue.toLowerCase().includes(value.toLowerCase())) {
+              return false;
+            }
+          } else if (fieldValue && Array.isArray(fieldValue)) {
+            if (!fieldValue.some(v => String(v).toLowerCase().includes(value.toLowerCase()))) {
+              return false;
+            }
+          } else {
+            return false;
+          }
         }
-
-        default:
-          return true;
       }
+
+      // Apply tab filter (Total/Saved/New)
+      switch (companyFilter) {
+        case "all":
+        case "total":
+          break;
+        case "my":
+        case "saved":
+          if (!company.is_saved) return false;
+          break;
+        case "new":
+          if (company.is_saved) return false;
+          break;
+        default:
+          break;
+      }
+
+      return true;
     });
-  }, [formattedCompanies, companyFilter, companySearchQuery, companyListId]);
 
-  // Helper: Calculate data completeness score for a company
-  const getCompanyCompleteness = (company) => {
-    const fields = [
-      company.company,
-      company.organizationWebsite,
-      company.industry,
-      company.employees,
-      company.location,
-    ];
-    return fields.filter((f) => f && String(f).trim() && f !== "—").length;
-  };
+    return afterFilter;
+  }, [savedItems, companyFilter, companySearchQuery, companyListId, companyActiveFilters]);
 
-  // Sort by completeness and limit sparse entries
-  const optimizedCompanies = useMemo(() => {
-    const complete = filteredCompanies.filter((c) => getCompanyCompleteness(c) >= 3);
-    const sparse = filteredCompanies
-      .filter((c) => getCompanyCompleteness(c) < 3)
-      .slice(0, 2); // Show max 2 sparse entries
-
-    return [...complete, ...sparse];
-  }, [filteredCompanies]);
+  // Remove completeness sorting for better performance
+  const optimizedCompanies = filteredCompanies;
 
   const totalItems = response?.counts?.total ?? optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
   const paginatedCompanies =
-    companyFilter === "all"
+    companyFilter === "all" || companyFilter === "total"
       ? optimizedCompanies
       : optimizedCompanies.slice((page - 1) * perPage, page * perPage);
 
@@ -230,11 +354,13 @@ function CompanyContainer() {
 
   // Column definitions for companies table
   const columnDefinitions = {
-    "Name": { key: "company", label: "Name", width: "300px" },
-    "Domain": { key: "organizationWebsite", label: "Domain", width: "300px" },
+    "Name": { key: "company", label: "Name", width: "380px" },
+    "Domain": { key: "organizationWebsite", label: "Domain", width: "320px" },
+    "Links": { key: "links", label: "Links", width: "220px" },
     "Industry": { key: "industry", label: "Industry", width: "300px" },
-    "Employees": { key: "employees", label: "Employees", width: "200px" },
-    "Headquarters": { key: "location", label: "Headquarters", width: "300px" },
+    "Keywords": { key: "keywords", label: "Keywords", width: "380px" },
+    "Employees": { key: "employees", label: "Employees", width: "220px" },
+    "Headquarters": { key: "location", label: "Headquarters", width: "320px" },
   };
 
   // Get visible column definitions
@@ -252,7 +378,7 @@ function CompanyContainer() {
 
   useEffect(() => {
     setFilters("currentPage", 1);
-  }, [companyFilter, companySearchQuery, companyListId, setFilters]);
+  }, [companyFilter, companySearchQuery, companyListId, companyActiveFilters, setFilters]);
 
   // Update store with data availability
   useEffect(() => {
@@ -273,6 +399,56 @@ function CompanyContainer() {
     };
   }, [optimizedCompanies, totalItems]);
 
+  // Update store with counts (only when API response changes)
+  useEffect(() => {
+    if (!response) return;
+
+    // When in list mode, calculate from actual filtered companies
+    if (companyFilter === "list" && companyListId) {
+      const totalItems = optimizedCompanies.length;
+      const newCounts = {
+        total: totalItems,
+        saved: 0,
+        new: totalItems,
+      };
+
+      // Only update if counts actually changed
+      if (
+        prevCountsRef.current.total === newCounts.total &&
+        prevCountsRef.current.saved === newCounts.saved &&
+        prevCountsRef.current.new === newCounts.new
+      ) {
+        return;
+      }
+
+      prevCountsRef.current = newCounts;
+      setCompanyCounts(newCounts);
+      return;
+    }
+
+    // For other modes, use API response counts
+    const totalItems = response?.counts?.total ?? 0;
+
+    // Treat all items as new until explicitly saved/exported
+    const newCounts = {
+      total: totalItems,
+      saved: 0,
+      new: totalItems,
+    };
+
+    // Only update if counts actually changed
+    if (
+      prevCountsRef.current.total === newCounts.total &&
+      prevCountsRef.current.saved === newCounts.saved &&
+      prevCountsRef.current.new === newCounts.new
+    ) {
+      return;
+    }
+
+    prevCountsRef.current = newCounts;
+    setCompanyCounts(newCounts);
+  }, [response, companyFilter, companyListId, optimizedCompanies, setCompanyCounts]);
+
   if (isCompanyEmpty) {
     return (
       <div className="mx-4 w-full py-10 h-full overflow-y-hidden">
@@ -287,10 +463,13 @@ function CompanyContainer() {
   return (
     <div className="mx-4 w-full py-4 h-full overflow-y-hidden">
       <div className="overflow-x-auto">
-        <table className="border border-gray-300 bg-white">
-          <thead>
+        <table className="min-w-full text-left text-gray-800 bg-white table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0 0 10px 0" }}>
+          <thead
+            className="text-xs bg-white border-b"
+            style={{ position: "sticky", top: 0, zIndex: 20 }}
+          >
             <tr>
-              <th className="border w-16 py-3 px-4 text-center">
+              <th className="w-16 py-3 px-5 text-center border-b">
                 <input
                   type="checkbox"
                   checked={allChecked}
@@ -298,8 +477,12 @@ function CompanyContainer() {
                 />
               </th>
 
-              {visibleColumnDefs.map((col) => (
-                <th key={col.key} className={`border ${col.width} py-3 px-4 text-start`}>
+              {visibleColumnDefs.map((col, index) => (
+                <th
+                  key={col.key}
+                  className={`border-b py-2 px-5 text-start font-medium ${col.width} ${index === 0 ? 'lg:sticky left-0 bg-white border-r' : ''}`}
+                  style={index === 0 ? { zIndex: 10 } : {}}
+                >
                   {col.label}
                 </th>
               ))}
@@ -320,7 +503,7 @@ function CompanyContainer() {
 
             {error && (
               <tr>
-                <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-red-600">
+                <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-red-600 font-medium">
                   Error loading companies
                 </td>
               </tr>
@@ -328,7 +511,7 @@ function CompanyContainer() {
 
             {!isLoading && !error && paginatedCompanies.length === 0 && (
               <tr>
-                <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-gray-500">
+                <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-gray-500 font-medium">
                   No companies to display
                 </td>
               </tr>
@@ -339,9 +522,19 @@ function CompanyContainer() {
                 (item) => item._id === company._id,
               );
 
+              const randomColor = colors[colorIndex];
+              if (colorIndex < 5) {
+                colorIndex++;
+              } else {
+                colorIndex = 0;
+              }
+              const textColor = shadeColor(randomColor, -90);
+              const companyInitials = company.company?.substring(0, 2).toUpperCase() ?? "??";
+              const logoUrl = getCompanyLogo(company.organizationWebsite);
+
               return (
-                <tr key={company._id} className="hover:bg-gray-50">
-                  <td className="border text-center">
+                <tr key={company._id} className="text-sm hover:bg-gray-50">
+                  <td className="border-b text-center py-3 px-5">
                     <input
                       type="checkbox"
                       checked={isChecked}
@@ -349,21 +542,110 @@ function CompanyContainer() {
                     />
                   </td>
 
-                  {visibleColumnDefs.map((col) => (
-                    <td key={col.key} className="border py-2 px-4">
+                  {visibleColumnDefs.map((col, index) => (
+                    <td
+                      key={col.key}
+                      className={`border-b py-3 px-5 font-medium ${index === 0 ? 'lg:sticky left-0 bg-white border-r' : ''}`}
+                      style={index === 0 ? { zIndex: 10 } : {}}
+                    >
                       {col.key === "company" ? (
                         <div className="flex items-center">
-                          <div className="w-7 h-7 bg-blue-500 text-white rounded-md flex items-center justify-center mr-2">
-                            {company.company?.[0] || "C"}
+                          <div className="relative w-8 h-8 flex-shrink-0">
+                            {logoUrl && (
+                              <img
+                                src={logoUrl}
+                                alt={`${company.company} logo`}
+                                className="absolute inset-0 w-full h-full object-contain rounded-md bg-white"
+                                onError={(e) => {
+                                  e.currentTarget.style.display = "none";
+                                  e.currentTarget.nextElementSibling.style.display = "flex";
+                                }}
+                              />
+                            )}
+                            <div
+                              className="flex items-center justify-center w-full h-full text-xs text-white rounded-md"
+                              style={{
+                                backgroundColor: randomColor,
+                                color: textColor,
+                                display: logoUrl ? "none" : "flex",
+                              }}
+                            >
+                              {companyInitials}
+                            </div>
                           </div>
-                          <span>{company.company || "—"}</span>
+                          <span className="ml-2 truncate">
+                            {company.company && company.company.length > 8 ? company.company.substring(0, 8) + '...' : (company.company || "—")}
+                          </span>
                         </div>
+                      ) : col.key === "links" ? (
+                        <div className="flex items-center gap-2">
+                          {company.organizationWebsite && (
+                            <a
+                              href={company.organizationWebsite}
+                              onClick={(e) => e.stopPropagation()}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <FaLink
+                                size={17}
+                                className="text-gray-400 transition-colors hover:text-blue-500"
+                              />
+                            </a>
+                          )}
+                          {company.organizationLinkedin && (
+                            <a
+                              href={company.organizationLinkedin}
+                              onClick={(e) => e.stopPropagation()}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <FaLinkedinIn
+                                size={19}
+                                className="text-gray-400 transition-colors hover:text-blue-500"
+                              />
+                            </a>
+                          )}
+                          {company.organizationFacebook && (
+                            <a
+                              href={company.organizationFacebook}
+                              onClick={(e) => e.stopPropagation()}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <FaFacebookF
+                                size={17}
+                                className="text-gray-400 transition-colors hover:text-blue-500"
+                              />
+                            </a>
+                          )}
+                          {company.organizationTwitter && (
+                            <a
+                              href={company.organizationTwitter}
+                              onClick={(e) => e.stopPropagation()}
+                              target="_blank"
+                              rel="noopener noreferrer"
+                            >
+                              <FaXTwitter
+                                size={17}
+                                className="text-gray-400 transition-colors hover:text-blue-500"
+                              />
+                            </a>
+                          )}
+                        </div>
+                      ) : col.key === "keywords" ? (
+                        <span className="truncate">
+                          {company[col.key] ? (() => {
+                            const words = company[col.key].split(',').map(w => w.trim());
+                            const truncatedWords = words.slice(0, 2).map(w => w.length > 15 ? w.substring(0, 15) + '...' : w);
+                            return truncatedWords.join(', ') + (words.length > 2 ? '...' : '');
+                          })() : "—"}
+                        </span>
                       ) : col.isDate ? (
                         company[col.key]
                           ? new Date(company[col.key]).toLocaleString()
                           : "—"
                       ) : (
-                        company[col.key] || "—"
+                        <span className="truncate">{company[col.key] || "—"}</span>
                       )}
                     </td>
                   ))}

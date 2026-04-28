@@ -25,5 +25,6 @@ router.post("/save-share-state", searchLimiter, authMiddleware, workspaceContext
 router.get("/share-state/:shareId", searchLimiter, searchController.getShareState);
 router.get("/city-suggestions", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getCitySuggestions);
 router.get("/company-domain-suggestions", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getCompanyDomainSuggestions);
+router.get("/keywords-suggestions", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getKeywordsSuggestions);
 
 module.exports = router;
