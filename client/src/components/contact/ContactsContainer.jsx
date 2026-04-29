@@ -3,7 +3,7 @@ import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import { useQuery } from "@tanstack/react-query";
-import ContactPagination from "./ContactPagination";
+import Pagination from "../search/Pagination";
 import EditColumns from "./EditColumns";
 import CreateNewProperty from "./CreateNewProperty";
 import ExportContacts from "./ExportContacts";
@@ -12,6 +12,7 @@ import EmptyPage from "../common/EmptyPage";
 import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
 import { formatContact } from "../../utils/contactFormatter";
+import { getCompanyLogo } from "../../utils/logoHelper";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -33,9 +34,11 @@ function ContactsContainer() {
     setTotalSavedContacts,
     setFilteredContactCount,
     visibleColumns,
+    filters,
+    setFilters,
   } = useStore();
-  const [page, setPage] = useState(1);
-  const perPage = 10;
+  const page = filters?.currentPage || 1;
+  const perPage = filters?.limit || 25;
 
   const { isLoggedIn } = useStore();
 
@@ -214,17 +217,25 @@ function ContactsContainer() {
     setFilteredContactCount(filteredContacts.length);
   }, [filteredContacts, setFilteredContactCount]);
 
-  const totalPages = Math.max(1, Math.ceil(filteredContacts.length / perPage));
+  const totalItems = filteredContacts.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
   const paginatedContacts = filteredContacts.slice(
     (page - 1) * perPage,
     page * perPage,
   );
 
   // Ensure pagination resets when filter criteria change
-  // (so the UI does not show empty page after switching filters)
   useEffect(() => {
-    setPage(1);
-  }, [contactFilter, contactSearchQuery, contactListId]);
+    setFilters("currentPage", 1);
+  }, [contactFilter, contactSearchQuery, contactListId, setFilters]);
+
+  const paginationData = useMemo(() => {
+    return {
+      total: totalItems,
+      saved: 0,
+      new: totalItems,
+    };
+  }, [totalItems]);
 
   // Update store with data availability
   useEffect(() => {
@@ -269,7 +280,7 @@ function ContactsContainer() {
 
   if (isContactEmpty) {
     return (
-      <div className="mx-4 w-full py-4 h-full overflow-y-auto">
+      <div className="mx-4 w-full py-4 flex flex-col h-full">
         <EmptyPage
           title="No contacts to display."
           description="No saved contacts match your criteria. Try changing filters or add new contacts."
@@ -279,52 +290,51 @@ function ContactsContainer() {
   }
 
   return (
-    <div className="mx-4 w-full py-4 h-full overflow-y-auto">
-      <div className="overflow-x-auto">
-        <table className="border border-gray-300 bg-white min-w-[900px]">
-          <thead>
-            <tr>
-              <th className="border w-16 py-3 px-5 text-center">
+    <div className="mx-4 w-full py-4 flex flex-col h-full">
+      <div className="flex-1 overflow-x-auto overflow-y-auto border border-gray-300 rounded-lg relative bg-white shadow-sm min-h-0">
+        <table className="min-w-full text-left text-gray-800 table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
+          <thead
+            className="text-xs bg-white border-b sticky top-0 z-30"
+          >
+            <tr className="bg-gray-50">
+              <th className="w-12 py-3 px-3 text-center border-b">
                 <input
                   type="checkbox"
                   checked={allChecked}
                   onChange={handleToggleAll}
                 />
               </th>
-              {columns.map((column) => (
+              {columns.map((column, index) => (
                 <th
                   key={column}
-                  className="border w-[220px] py-3 px-4 text-start"
+                  className={`py-3 px-5 text-start font-semibold text-gray-600 w-[220px] ${index === 0 ? 'sticky left-0 bg-gray-50 z-40 border-b border-gray-200' : 'border-b border-gray-200'}`}
                 >
                   {column}
                 </th>
               ))}
             </tr>
           </thead>
-          <tbody>
+          <tbody className="divide-y divide-gray-200">
             {isLoading && (
               <tr>
-                <td colSpan={1 + columns.length} className="text-center py-12">
-                  Loading contacts...
+                <td colSpan={1 + columns.length} className="py-12 text-center">
+                  <div className="flex flex-col items-center justify-center space-y-4">
+                    <span className="text-gray-500 font-medium">Loading contacts...</span>
+                  </div>
                 </td>
               </tr>
             )}
             {error && (
               <tr>
-                <td colSpan={1 + columns.length} className="text-center py-12 text-red-600">
-                  Error loading contacts.
+                <td colSpan={1 + columns.length} className="text-center py-12 text-red-600 font-medium">
+                  Error loading contacts
                 </td>
               </tr>
             )}
             {!isLoading && !error && paginatedContacts.length === 0 && (
               <tr>
-                <td colSpan={1 + columns.length} className="text-center py-12 text-gray-500">
-                  <div>No contacts to display.</div>
-                  {process.env.NODE_ENV === "development" && (
-                    <div className="mt-2 text-xs text-gray-400">
-                      Debug: {JSON.stringify(response, null, 2)}
-                    </div>
-                  )}
+                <td colSpan={1 + columns.length} className="text-center py-12 text-gray-500 font-medium">
+                  No contacts to display
                 </td>
               </tr>
             )}
@@ -333,95 +343,116 @@ function ContactsContainer() {
                 (item) => item._id === contact._id,
               );
               return (
-                <tr key={contact._id} className="hover:bg-gray-50">
-                  <td className="border w-16 text-center">
+                <tr key={contact._id} className="text-sm hover:bg-gray-50 transition-colors border-b border-gray-200 h-14">
+                  <td className="text-center py-4 px-3 border-b border-gray-200 h-14">
                     <input
                       type="checkbox"
                       checked={isChecked}
                       onChange={() => handleToggleRow(contact)}
                     />
                   </td>
-                  {columns.map((column) => {
+                  {columns.map((column, colIndex) => {
+                    const cellClass = `py-2 px-5 border-b border-gray-200 h-14 truncate max-w-[200px] ${colIndex === 0 ? 'sticky left-0 bg-white z-20 border-b border-gray-200' : ''}`;
                     switch (column) {
                       case "Name":
                         return (
-                          <td key={column} className="border w-80 py-2 px-4">
-                            <div className="flex items-center">
-                              <div className="w-8 h-8 bg-green-200 text-green-800 rounded-full flex items-center justify-center mr-2">
+                          <td key={column} className={cellClass}>
+                            <div className="flex items-center truncate">
+                              <div className="w-8 h-8 bg-green-200 text-green-800 rounded-full flex items-center justify-center mr-2 flex-shrink-0">
                                 {contact.initials}
                               </div>
-                              <span>{contact.name}</span>
+                              <span className="truncate">{contact.name}</span>
                             </div>
                           </td>
                         );
                       case "Email":
                         return (
-                          <td key={column} className="border w-80 py-3 px-4">
-                            <div className="flex items-center">
-                              <Mail size={16} className="mr-2 text-green-500" />
-                              <span>{contact.email || "—"}</span>
+                          <td key={column} className={cellClass}>
+                            <div className="flex items-center truncate">
+                              <Mail size={16} className="mr-2 text-green-500 flex-shrink-0" />
+                              <span className="truncate">{contact.email || "—"}</span>
                             </div>
                           </td>
                         );
                       case "Job Title":
                         return (
-                          <td key={column} className="border w-80 py-2 px-4">
-                            {contact.title}
+                          <td key={column} className={cellClass} title={contact.title}>
+                            <span className="truncate block">{contact.title}</span>
                           </td>
                         );
-                      case "Company":
+                      case "Company": {
+                        const logoUrl = getCompanyLogo(contact.organizationDomain);
                         return (
-                          <td key={column} className="border w-80 py-2 px-4">
-                            <div className="flex items-center">
-                              <div className="w-8 h-8 bg-green-200 text-green-800 rounded-full flex items-center justify-center mr-2">
-                                {contact.companyInitials}
+                          <td key={column} className={cellClass} title={contact.company}>
+                            <div className="flex items-center truncate">
+                              <div className="relative w-8 h-8 flex-shrink-0 mr-2">
+                                {logoUrl && (
+                                  <img
+                                    src={logoUrl}
+                                    alt={`${contact.company} logo`}
+                                    className="absolute inset-0 w-full h-full object-contain rounded-md bg-white"
+                                    onError={(e) => {
+                                      e.currentTarget.style.display = "none";
+                                      e.currentTarget.nextElementSibling.style.display = "flex";
+                                    }}
+                                  />
+                                )}
+                                <div
+                                  className="w-8 h-8 bg-green-200 text-green-800 rounded-full flex items-center justify-center"
+                                  style={{ display: logoUrl ? "none" : "flex" }}
+                                >
+                                  {contact.companyInitials}
+                                </div>
                               </div>
-                              <span>{contact.company}</span>
+                              <span className="truncate">{contact.company}</span>
                             </div>
                           </td>
                         );
+                      }
                       case "Location":
                         return (
-                          <td key={column} className="border w-80 py-2 px-4">
-                            {contact.location}
+                          <td key={column} className={cellClass} title={contact.location}>
+                            <span className="truncate block">{contact.location}</span>
                           </td>
                         );
                       case "Created at":
                         return (
-                          <td key={column} className="border w-80 py-2 px-4">
-                            {contact.createdAt
-                              ? new Date(contact.createdAt).toLocaleString()
-                              : "—"}
+                          <td key={column} className={cellClass}>
+                            <span className="truncate block">
+                              {contact.createdAt
+                                ? new Date(contact.createdAt).toLocaleString()
+                                : "—"}
+                            </span>
                           </td>
                         );
                       case "Source":
                         return (
-                          <td key={column} className="border w-80 py-2 px-4">
-                            {contact.source || "—"}
+                          <td key={column} className={cellClass} title={contact.source}>
+                            <span className="truncate block">{contact.source || "—"}</span>
                           </td>
                         );
                       case "Status":
                         return (
-                          <td key={column} className="border w-80 py-2 px-4">
-                            {contact.emailStatus || "unknown"}
+                          <td key={column} className={cellClass}>
+                            <span className="truncate block">{contact.emailStatus || "unknown"}</span>
                           </td>
                         );
                       case "Phone":
                         return (
-                          <td key={column} className="border w-80 py-2 px-4">
-                            {contact.phone || "—"}
+                          <td key={column} className={cellClass}>
+                            <span className="truncate block">{contact.phone || "—"}</span>
                           </td>
                         );
                       case "Employees":
                         return (
-                          <td key={column} className="border w-80 py-2 px-4">
-                            {contact.employees ?? "—"}
+                          <td key={column} className={cellClass}>
+                            <span className="truncate block">{contact.employees ?? "—"}</span>
                           </td>
                         );
                       case "Industry":
                         return (
-                          <td key={column} className="border w-80 py-2 px-4">
-                            {contact.industry || "—"}
+                          <td key={column} className={cellClass} title={contact.industry}>
+                            <span className="truncate block">{contact.industry || "—"}</span>
                           </td>
                         );
                       case "Keywords": {
@@ -436,14 +467,10 @@ function ContactsContainer() {
                             : keywordString;
 
                         return (
-                          <td key={column} className="border w-80 py-2 px-4">
+                          <td key={column} className={cellClass}>
                             <span
-                              className="block max-w-[260px] truncate cursor-pointer text-ellipsis"
-                              title={
-                                keywordString
-                                  ? `${keywordString} (click to view full)`
-                                  : "No keywords"
-                              }
+                              className="block truncate cursor-pointer"
+                              title={keywordString || "No keywords"}
                               onClick={() => {
                                 if (keywordString.length > maxLength) {
                                   window.alert(keywordString);
@@ -457,8 +484,8 @@ function ContactsContainer() {
                       }
                       default:
                         return (
-                          <td key={column} className="border w-80 py-2 px-4">
-                            {contact[column.toLowerCase()] ?? "—"}
+                          <td key={column} className={cellClass}>
+                            <span className="truncate block">{contact[column.toLowerCase()] ?? "—"}</span>
                           </td>
                         );
                     }
@@ -470,11 +497,7 @@ function ContactsContainer() {
         </table>
       </div>
 
-      <ContactPagination
-        currentPage={page}
-        totalPages={totalPages}
-        onPageChange={setPage}
-      />
+      {paginationData.total > 0 && <Pagination data={paginationData} />}
       <EditColumns />
       <CreateNewProperty />
       <ExportContacts />

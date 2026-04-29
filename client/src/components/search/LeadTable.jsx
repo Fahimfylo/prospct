@@ -152,15 +152,14 @@ const LeadTable = memo(function LeadTable({
   }
 
   return (
-    <div>
-      <table className="w-full text-left text-gray-800 bg-white table-fixed lead-table">
+    <table className="min-w-full text-left text-gray-800 table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
         <thead
           className="text-xs bg-white border-b"
           style={{ position: "sticky", top: 0, zIndex: 20 }}
         >
           <tr>
             {isColumnVisible("Name") && (
-              <th className={`pl-4 py-2 ${columnConfig.Name.width} lg:sticky left-0 bg-white z-10`}>
+              <th className={`pl-4 py-2 ${columnConfig.Name.width} lg:sticky left-0 bg-white z-10 shadow-none border-b border-gray-200`}>
                 <div className="flex items-center">
                   <span>Name</span>
                   <ChevronsUpDown size={14} className="ml-1 text-gray-500 " />
@@ -243,7 +242,7 @@ const LeadTable = memo(function LeadTable({
             )}
           </tr>
         </thead>
-        <tbody className={dynamicPadding}>
+        <tbody className={`divide-y divide-gray-200 ${dynamicPadding}`}>
           {data.map((item) => {
               const randomColor = colors[index];
               if (index < 5) {
@@ -262,14 +261,14 @@ const LeadTable = memo(function LeadTable({
               return (
                 <tr
                   key={item._id}
-                  className={`text-sm hover:bg-gray-50 group ${dynamicPadding}`}
+                  className={`text-sm hover:bg-gray-50 group border-b border-gray-200 ${dynamicPadding}`}
                   onClick={() => {
                     setLeadProfileVisible(true);
                     setDataItem(item);
                   }}
                 >
                   {isColumnVisible("Name") && (
-                    <td className={`left-0 z-10 w-16 py-3 pr-8 overflow-hidden bg-white shadow lg:sticky border-y whitespace-nowrap group-hover:bg-gray-50 text-ellipsis ${dynamicPadding}`}>
+                    <td className={`left-0 z-10 w-16 py-3 pr-8 overflow-hidden bg-white lg:sticky border-b border-gray-200 whitespace-nowrap group-hover:bg-gray-50 text-ellipsis ${dynamicPadding}`}>
                       <div className="flex items-center contact-row">
                         <div className="flex items-center">
                           <input
@@ -318,6 +317,7 @@ const LeadTable = memo(function LeadTable({
                                     e.stopPropagation();
                                   }}
                                   href={item.linkedinUrl}
+                                  title={item.linkedinUrl}
                                   className="text-gray-600 transition-colors delay-75 hover:text-blue-700"
                                 >
                                   <FaLinkedin size={16} />
@@ -378,6 +378,7 @@ const LeadTable = memo(function LeadTable({
                               onClick={(e) => {
                                 e.stopPropagation();
                               }}
+                              title={item.organizationWebsite}
                             >
                               <FaLink
                                 size={17}
@@ -389,6 +390,7 @@ const LeadTable = memo(function LeadTable({
                               onClick={(e) => {
                                 e.stopPropagation();
                               }}
+                              title={item.organizationLinkedin}
                             >
                               <FaLinkedinIn
                                 size={19}
@@ -400,6 +402,7 @@ const LeadTable = memo(function LeadTable({
                               onClick={(e) => {
                                 e.stopPropagation();
                               }}
+                              title={item.organizationFacebook}
                             >
                               <FaFacebookF
                                 size={17}
@@ -411,6 +414,7 @@ const LeadTable = memo(function LeadTable({
                               onClick={(e) => {
                                 e.stopPropagation();
                               }}
+                              title={item.organizationTwitter}
                             >
                               <FaXTwitter
                                 size={17}
@@ -557,11 +561,15 @@ const LeadTable = memo(function LeadTable({
                   {isColumnVisible("Keywords") && (
                     <td className={`px-8 py-3 border-b ${dynamicPadding}`}>
                       <p
-                        className="truncate whitespace-nowrap"
+                        className="truncate"
                         onMouseEnter={handleMouseEnter}
                         onMouseLeave={handleMouseLeave}
                       >
-                        {item.keywords}
+                        {item.keywords ? (() => {
+                          const words = item.keywords.split(',').map(w => w.trim());
+                          const truncatedWords = words.slice(0, 2).map(w => w.length > 15 ? w.substring(0, 15) + '...' : w);
+                          return truncatedWords.join(', ') + (words.length > 2 ? '...' : '');
+                        })() : "—"}
                       </p>
                     </td>
                   )}
@@ -570,7 +578,6 @@ const LeadTable = memo(function LeadTable({
             })}
         </tbody>
       </table>
-    </div>
   );
 });
 

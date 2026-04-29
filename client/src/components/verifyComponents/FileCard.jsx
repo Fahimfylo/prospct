@@ -1,5 +1,7 @@
 import { ImBin } from "react-icons/im";
-function FileCard({ onRemove, file, onVerify }) {
+import ClipLoader from "react-spinners/ClipLoader";
+
+function FileCard({ onRemove, file, onVerify, isDeleting }) {
   const handleDownload = () => {
     const fileUrl = file.filePath; // Replace with the actual file URL
     location.href = fileUrl;
@@ -8,14 +10,20 @@ function FileCard({ onRemove, file, onVerify }) {
   return (
     <div className="relative p-6 text-center bg-white border rounded-lg shadow-md hover:border-sky-500 group">
       {/* Cross Button (Top Right) */}
-      <div
-        className="absolute hidden p-1 text-gray-700 bg-gray-300 rounded top-2 right-2 group-hover:block hover:text-red-500 hover:cursor-pointer"
+      <button
+        className="absolute hidden p-1 text-gray-700 bg-gray-300 rounded top-2 right-2 group-hover:block hover:text-red-500 hover:cursor-pointer disabled:opacity-50"
         onClick={() => onRemove(file._id)}
+        disabled={isDeleting}
+        title="Delete file"
       >
-        <ImBin />
-      </div>
+        {isDeleting ? (
+          <ClipLoader size={14} color="#ef4444" />
+        ) : (
+          <ImBin />
+        )}
+      </button>
 
-      <p className="h-6 mb-1 overflow-hidden text-gray-600 truncate">
+      <p className="mb-1 text-sm text-center text-gray-600 break-all line-clamp-2 px-2" title={file.fileName}>
         {file.fileName}
       </p>
       <p className="text-xs text-gray-400">
@@ -51,7 +59,7 @@ function FileCard({ onRemove, file, onVerify }) {
       <div className="mt-6">
         {file.status === "unverified" && (
           <button
-            className="w-full px-4 py-2 text-white bg-blue-500 rounded hover:bg-blue-700"
+            className="w-full px-4 py-2 text-white bg-blue-500 rounded hover:bg-blue-700 flex items-center justify-center"
             onClick={() => onVerify(file)}
           >
             Verify emails
@@ -60,9 +68,10 @@ function FileCard({ onRemove, file, onVerify }) {
 
         {file.status === "processing" && (
           <button
-            className="w-full px-4 py-2 text-white bg-gray-500 rounded"
+            className="w-full px-4 py-2 text-white bg-gray-500 rounded flex items-center justify-center"
             disabled
           >
+            <ClipLoader size={16} color="#ffffff" className="mr-2" />
             Verifying...
           </button>
         )}

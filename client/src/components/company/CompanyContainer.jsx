@@ -355,7 +355,6 @@ function CompanyContainer() {
   // Column definitions for companies table
   const columnDefinitions = {
     "Name": { key: "company", label: "Name", width: "380px" },
-    "Domain": { key: "organizationWebsite", label: "Domain", width: "320px" },
     "Links": { key: "links", label: "Links", width: "220px" },
     "Industry": { key: "industry", label: "Industry", width: "300px" },
     "Keywords": { key: "keywords", label: "Keywords", width: "380px" },
@@ -367,10 +366,6 @@ function CompanyContainer() {
   const visibleColumnDefs = visibleCompanyColumns
     .map(col => columnDefinitions[col])
     .filter(Boolean);
-
-  const handleToggleAll = () => {
-    toggleAllCheckedItems(allChecked ? [] : paginatedCompanies);
-  };
 
   const handleToggleRow = (company) => {
     toggleCheckedItems(company);
@@ -460,26 +455,61 @@ function CompanyContainer() {
     );
   }
 
+  const handleSelectPage = () => {
+    if (allChecked) {
+      // Deselect all on current page
+      const pageIds = new Set(paginatedCompanies.map(c => c._id));
+      const remaining = checkedItems.filter(item => !pageIds.has(item._id));
+      toggleAllCheckedItems(remaining);
+    } else {
+      // Select all on current page
+      const newSelections = paginatedCompanies.filter(company =>
+        !checkedItems.some(item => item._id === company._id)
+      );
+      toggleAllCheckedItems([...checkedItems, ...newSelections]);
+    }
+  };
+
   return (
     <div className="mx-4 w-full py-4 h-full overflow-y-hidden">
-      <div className="overflow-x-auto border border-gray-300 rounded-lg relative h-[calc(100vh-220px)] overflow-y-auto bg-white shadow-sm">
+      {/* Topbar with Select Page button */}
+      <div className="flex items-center justify-between mb-3 px-1">
+        <div className="flex items-center gap-3">
+          {/* Select Page Toggle Button */}
+          <button
+            onClick={handleSelectPage}
+            className={`cursor-pointer py-1.5 px-3 flex items-center border rounded-sm font-medium text-sm transition-colors
+              ${allChecked
+                ? "border-blue-500 text-blue-500 bg-blue-50"
+                : "border-gray-300 hover:border-blue-500 hover:text-blue-500 bg-white"
+              }`}
+          >
+            {allChecked ? "Deselect Page" : "Select Page"}
+          </button>
+
+          {/* Selected count display */}
+          {checkedItems.length > 0 && (
+            <span className="text-sm font-medium text-blue-600">
+              {checkedItems.length} Selected
+            </span>
+          )}
+        </div>
+      </div>
+
+      <div className="overflow-x-auto border border-gray-300 relative h-[calc(100vh-180px)] overflow-y-auto bg-white shadow-sm">
         <table className="min-w-full text-left text-gray-800 table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
             className="text-xs bg-white border-b sticky top-0 z-30"
           >
             <tr className="bg-gray-50">
-              <th className="w-16 py-3 px-5 text-center border-b">
-                <input
-                  type="checkbox"
-                  checked={allChecked}
-                  onChange={handleToggleAll}
-                />
+              <th className="w-12 py-3 px-3 text-center border-b">
+                {/* Checkbox removed - use Select Page button above */}
               </th>
 
               {visibleColumnDefs.map((col, index) => (
                 <th
                   key={col.key}
-                  className={`border-b py-3 px-5 text-start font-semibold text-gray-600 ${col.width} ${index === 0 ? 'sticky left-0 bg-gray-50 z-40 border-r shadow-[2px_0_5px_-2px_rgba(0,0,0,0.1)]' : ''}`}
+                  className={`py-3 px-5 text-start font-semibold text-gray-600 ${col.width} ${index === 0 ? 'sticky left-0 bg-gray-50 z-40 border-b border-gray-200' : 'border-b border-gray-200'}`}
                 >
                   {col.label}
                 </th>
@@ -487,7 +517,7 @@ function CompanyContainer() {
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-gray-100">
+          <tbody className="divide-y divide-gray-200">
             {isLoading && (
               <tr>
                 <td colSpan={visibleColumnDefs.length + 1} className="py-12 text-center">
@@ -532,7 +562,7 @@ function CompanyContainer() {
 
               return (
                 <tr key={company._id} className="text-sm hover:bg-gray-50 transition-colors">
-                  <td className="text-center py-4 px-5">
+                  <td className="text-center py-4 px-5 border-b border-gray-200">
                     <input
                       type="checkbox"
                       checked={isChecked}
@@ -543,7 +573,7 @@ function CompanyContainer() {
                   {visibleColumnDefs.map((col, index) => (
                     <td
                       key={col.key}
-                      className={`py-4 px-5 ${index === 0 ? 'sticky left-0 bg-white z-20 border-r shadow-[2px_0_5px_-2px_rgba(0,0,0,0.05)]' : ''}`}
+                      className={`py-4 px-5 border-b border-gray-200 ${index === 0 ? 'sticky left-0 bg-white z-20 border-b border-gray-200' : ''}`}
                     >
                       {col.key === "company" ? (
                         <div className="flex items-center">
@@ -582,6 +612,7 @@ function CompanyContainer() {
                               onClick={(e) => e.stopPropagation()}
                               target="_blank"
                               rel="noopener noreferrer"
+                              title={company.organizationWebsite}
                             >
                               <FaLink
                                 size={17}
@@ -595,6 +626,7 @@ function CompanyContainer() {
                               onClick={(e) => e.stopPropagation()}
                               target="_blank"
                               rel="noopener noreferrer"
+                              title={company.organizationLinkedin}
                             >
                               <FaLinkedinIn
                                 size={19}
@@ -608,6 +640,7 @@ function CompanyContainer() {
                               onClick={(e) => e.stopPropagation()}
                               target="_blank"
                               rel="noopener noreferrer"
+                              title={company.organizationFacebook}
                             >
                               <FaFacebookF
                                 size={17}
@@ -621,6 +654,7 @@ function CompanyContainer() {
                               onClick={(e) => e.stopPropagation()}
                               target="_blank"
                               rel="noopener noreferrer"
+                              title={company.organizationTwitter}
                             >
                               <FaXTwitter
                                 size={17}

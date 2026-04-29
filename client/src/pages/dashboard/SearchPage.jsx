@@ -116,11 +116,11 @@ export default function SearchPage() {
   ]);
 
   return (
-    <MainLayout className="h-[100vh] bg-gray-50">
-      <div className="z-20 w-full bg-gray-50" style={{ height: "100%" }}>
+    <MainLayout className="bg-gray-50">
+      <div className="z-20 w-full h-[calc(100vh-48px)] bg-gray-50 flex flex-col">
         <SearchHeader />
 
-        <LeadSearch className="h-[100vh]" filterName={filterName} />
+        <LeadSearch filterName={filterName} />
       </div>
     </MainLayout>
   );

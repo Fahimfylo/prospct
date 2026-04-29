@@ -73,20 +73,32 @@ const emailVerificationController = {
       const userId = req.user.userId;
       const { fileId } = req.body;
 
-      // Get the file path
-      const { filePath } = req.body;
-      // console.log(filePath);
+      // Get the file from database
+      const file = await BulkEmailFile.findById(fileId);
+      if (!file) {
+        return res.status(404).json({ error: "File not found" });
+      }
 
-      // const filePath =
-      //   "https://server.prospct.io/uploads/csv/sample-emails.csv";
+      // Verify file ownership
+      if (file.user.toString() !== userId.toString()) {
+        return res.status(401).json({ error: "Unauthorized" });
+      }
+
+      // Construct full public URL for Debounce API
+      const serverBaseUrl = process.env.SERVER_BASE_URL || "https://server.prospct.io";
+      const publicFileUrl = `${serverBaseUrl}/${file.filePath}`;
+
+      // Debug: Log the URL being sent to Debounce
+      console.log("[Bulk Verify] Server Base URL:", serverBaseUrl);
+      console.log("[Bulk Verify] File path from DB:", file.filePath);
+      console.log("[Bulk Verify] Full public URL:", publicFileUrl);
 
       // Queue the email verification job
       emailVerificationQueue
         .add({
-          // listId: debounceListId,
           apiKey: debounce_api_key,
           fileId: fileId,
-          filePath,
+          filePath: publicFileUrl,
         })
         .then((job) => {
           console.log(`Job successfully added with ID: ${job.id}`);
@@ -155,9 +167,11 @@ const emailVerificationController = {
             totalEmails - duplicateEmails.length - invalidEmails.length;
 
           // Create a new file entry in the database
+          // Store relative URL path (forward slashes for cross-platform)
+          const relativePath = req.file.path.replace(/\\/g, "/");
           const newFile = new BulkEmailFile({
             fileName: req.file.originalname,
-            filePath: req.file.path,
+            filePath: relativePath,
             user: user._id,
             totalEmails,
             billableEmails,
@@ -198,7 +212,7 @@ const emailVerificationController = {
       if (!file) {
         return res.status(404).json({ message: "File not found" });
       }
-      if (file.user.toString() !== req.user.userId) {
+      if (file.user.toString() !== req.user.userId.toString()) {
         return res.status(401).json({ message: "Unauthorized" });
       }
       await BulkEmailFile.findByIdAndDelete(req.params.id);

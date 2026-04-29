@@ -2,6 +2,7 @@ import { useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import ClipLoader from "react-spinners/ClipLoader";
+import { toast } from "react-toastify";
 import useCreditDeduction from "../../hooks/useCreditDeduction";
 import API_CONFIG from "../../utils/apiConstant";
 
@@ -12,6 +13,7 @@ function SingleVerification() {
 
   const [emailInput, setEmailInput] = useState("");
   const [verifiedEmails, setVerifiedEmails] = useState([]);
+  const [isVerifying, setIsVerifying] = useState(false);
 
   // Limit the email list to 20
   const emailList = emailInput
@@ -63,7 +65,15 @@ function SingleVerification() {
   const handleVerifyEmails = async (e) => {
     e.preventDefault();
 
+    if (emailList.length === 0) {
+      toast.error("Please enter at least one email to verify");
+      return;
+    }
+
+    setIsVerifying(true);
     const verificationDate = new Date().toLocaleString();
+
+    toast.info(`Verifying ${emailList.length} email(s)...`);
 
     // Immediately show emails with "Loading..." status
     const newVerificationEntries = emailList.map((email) => ({
@@ -79,13 +89,15 @@ function SingleVerification() {
     );
 
     try {
+      const token = Cookies.get("userAccessToken") || localStorage.getItem("userAccessToken");
+
       const response = await axios.post(
         `${BASE_URL}/api/email-verify/single`,
         { emailList: emailList },
         {
           headers: {
             accept: "application/json",
-            Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
+            Authorization: `Bearer ${token}`,
           },
         }
       );
@@ -93,8 +105,13 @@ function SingleVerification() {
       if (response.status === 200) {
         const verificationResults = response.data.results;
 
-        // Deduct credits
-        deductCredit({ type: "email", quantity: verificationResults.length });
+        // Deduct credits (error toast handled by hook if insufficient)
+        try {
+          await deductCredit({ type: "verification", quantity: verificationResults.length });
+        } catch (error) {
+          // Error is already handled by useCreditDeduction
+          throw error;
+        }
 
         // Update only the emails from the current batch using timestamp
         setVerifiedEmails((prev) =>
@@ -112,11 +129,33 @@ function SingleVerification() {
             return item;
           })
         );
+
+        // Count results by status
+        const validCount = verificationResults.filter(r => r.status === "5").length;
+        const invalidCount = verificationResults.filter(r => r.status === "6").length;
+
+        if (validCount > 0) {
+          toast.success(`${validCount} email(s) are valid!`);
+        }
+        if (invalidCount > 0) {
+          toast.error(`${invalidCount} email(s) are invalid`);
+        }
+
+        // Clear input after successful verification
+        setEmailInput("");
       } else {
-        //console.log("Failed to verify emails");
+        toast.error("Failed to verify emails. Please try again.");
       }
     } catch (error) {
-      console.log(error);
+      console.error("Error verifying emails:", error);
+      toast.error(error.response?.data?.message || "An error occurred during verification.");
+
+      // Remove loading entries on error
+      setVerifiedEmails((prev) =>
+        prev.filter((item) => item.date !== verificationDate)
+      );
+    } finally {
+      setIsVerifying(false);
     }
   };
 
@@ -168,8 +207,18 @@ function SingleVerification() {
               onChange={handleInputChange}
             />
           </div>
-          <button className="w-full h-10 font-semibold text-white bg-blue-500 rounded-sm hover:bg-blue-700">
-            Verify emails
+          <button
+            className="w-full h-10 font-semibold text-white bg-blue-500 rounded-sm hover:bg-blue-700 flex items-center justify-center disabled:opacity-50 disabled:cursor-not-allowed"
+            disabled={isVerifying || emailList.length === 0}
+          >
+            {isVerifying ? (
+              <>
+                <ClipLoader size={16} color="#ffffff" className="mr-2" />
+                Verifying...
+              </>
+            ) : (
+              "Verify emails"
+            )}
           </button>
         </form>
       </div>

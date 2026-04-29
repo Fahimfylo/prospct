@@ -88,11 +88,31 @@ const Exports = () => {
         return;
       }
 
+      const token = localStorage.getItem("userAccessToken");
+
+      const ids = checkedItems.map((item) =>
+        typeof item === "object" ? item._id : item,
+      );
+
+      // Step 1: Deduct credits for all three types (same quantity)
       await deductCreditMutation.mutateAsync({
         type: "export",
         quantity: quantity,
       });
-      const token = localStorage.getItem("userAccessToken");
+
+      await deductCreditMutation.mutateAsync({
+        type: "email",
+        quantity: quantity,
+      });
+
+      await deductCreditMutation.mutateAsync({
+        type: "phone",
+        quantity: quantity,
+      });
+
+      console.log("[Exports] Deducted credits:", { export: quantity, email: quantity, phone: quantity });
+
+      // Step 2: Proceed with export
       const response = await fetch(`${BASE_URL}/api/search/export`, {
         method: "POST",
         headers: {
@@ -100,9 +120,7 @@ const Exports = () => {
           Authorization: `Bearer ${token}`,
         },
         body: JSON.stringify({
-          ids: checkedItems.map((item) =>
-            typeof item === "object" ? item._id : item,
-          ),
+          ids: ids,
           exportOption: propertyOption,
           selectedColumns:
             propertyOption === "all"
@@ -126,7 +144,7 @@ const Exports = () => {
       anchor.href = blobUrl;
       const filename = customFilename && customFilename.trim()
         ? `${customFilename.trim()}.${exportFormat.toLowerCase()}`
-        : `export_${Date.now()}.${exportFormat.toLowerCase()}`;
+        : `Prospct Export_${Date.now()}.${exportFormat.toLowerCase()}`;
       anchor.download = filename;
       console.log("[Exports] Downloading file:", filename);
       anchor.click();

@@ -95,6 +95,7 @@ export default function SaveLeads() {
   const [exportPropertyType, setExportPropertyType] = useState("only_columns");
   const [columnSearch, setColumnSearch] = useState("");
   const [customFilename, setCustomFilename] = useState("");
+  const [checkedTabs, setCheckedTabs] = useState({ list: true, assign: false, phone: false, export: false });
 
   const [isCreateListModalOpen, setIsCreateListModalOpen] = useState(false);
   const [pendingCreateListName, setPendingCreateListName] = useState("");
@@ -148,6 +149,19 @@ export default function SaveLeads() {
 
   const handleConfirm = async () => {
     try {
+      // Check if at least one tab is checked
+      const hasCheckedTab = Object.values(checkedTabs).some(checked => checked);
+      if (!hasCheckedTab) {
+        toast.error("Please select at least one option (Add to list, Assign owner, or Export)");
+        return;
+      }
+
+      // Check if Add to list is checked but no list is selected
+      if (checkedTabs.list && selectedList.length === 0) {
+        toast.error("Please select at least one list to add contacts to");
+        return;
+      }
+
       const missingLists = selectedList.filter(
         (name) => !lists.some((item) => item.name === name),
       );
@@ -200,75 +214,79 @@ export default function SaveLeads() {
         console.log("[SaveLeads] Invalid items filtered:", checkedItems.length - validItems.length);
 
         if (validItems.length > 0) {
-          // Send IDs - backend fetches full data from Contacts_V5
-          const itemIds = validItems.map((item) => item._id);
-          await saveItemsMutation.mutateAsync({
-            savedItems: itemIds,
-            listNames: selectedList,
-          });
-          console.log("[SaveLeads] Save completed successfully");
+          // Only save to database if "list" tab is checked
+          if (checkedTabs.list) {
+            // Send IDs - backend fetches full data from Contacts_V5
+            const itemIds = validItems.map((item) => item._id);
+            await saveItemsMutation.mutateAsync({
+              savedItems: itemIds,
+              listNames: selectedList,
+            });
+            console.log("[SaveLeads] Save completed successfully");
 
-          incrementSavedCount(validItems.length);
-          queryClient.invalidateQueries({ queryKey: ["data"] });
-          queryClient.refetchQueries({ queryKey: ["data"] });
-          queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
-          localStorage.removeItem("savedContactsCache");
-          
-          notifySave(validItems.length, selectedList);
-        }
+            incrementSavedCount(validItems.length);
+            queryClient.invalidateQueries({ queryKey: ["data"] });
+            queryClient.refetchQueries({ queryKey: ["data"] });
+            queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
+            localStorage.removeItem("savedContactsCache");
+            
+            notifySave(validItems.length, selectedList);
+          }
 
-        if (activeTab === "export") {
-          console.log("[Export] Starting export with validItems:", validItems.length);
-          console.log("[Export] Sample item:", validItems[0]);
+          // Only export if "export" tab is checked
+          if (checkedTabs.export) {
+            console.log("[Export] Starting export with validItems:", validItems.length);
+            console.log("[Export] Sample item:", validItems[0]);
 
-          const mappedExportData = validItems.map((item) => {
-            const src = item._source || item || {};
-            const mapped = {
-              Name: src.person_name || "",
-              Company: src.organization_name || "",
-              Email: src.person_email || "",
-              Phone: src.person_phone || "",
-              Location:
-                [
-                  src.person_location_city,
-                  src.person_location_state,
-                  src.person_location_country,
-                ]
-                  .filter(Boolean)
-                  .join(", ") || "",
-              Employees: src.organization_num_current_employees || "",
-              Industry: Array.isArray(src.organization_industries)
-                ? src.organization_industries.join(", ")
-                : src.organization_industries || src.industry || "",
-              Keywords: src.organization_relevant_keywords_str || "",
-              "Facebook Url": src.organization_facebook_url || "",
-              "Twitter Url": src.organization_twitter_url || "",
-              "Company Address": [src.organization_hq_location_city, src.organization_hq_location_state, src.organization_hq_location_country].filter(Boolean).join(", ") || "",
-              "Company City": src.organization_hq_location_city || "",
-              "Company State": src.organization_hq_location_state || "",
-              "Company Country": src.organization_hq_location_country || "",
-              "Company Phone": src.organization_phone || src.company_phone || "",
-              "Website": src.organization_website_url || src.website || src.domain || "",
-              "Company Linkedin Url": src.organization_linkedin_url || src.company_linkedin || src.companyLinkedin || "",
-              "Person Linkedin Url": src.person_linkedin_url || src.linkedin_url || src.linkedinUrl || "",
-            };
-            return mapped;
-          });
+            const mappedExportData = validItems.map((item) => {
+              const src = item._source || item || {};
+              const mapped = {
+                Name: src.person_name || "",
+                Company: src.organization_name || "",
+                Email: src.person_email || "",
+                Phone: src.person_phone || "",
+                Location:
+                  [
+                    src.person_location_city,
+                    src.person_location_state,
+                    src.person_location_country,
+                  ]
+                    .filter(Boolean)
+                    .join(", ") || "",
+                Employees: src.organization_num_current_employees || "",
+                Industry: Array.isArray(src.organization_industries)
+                  ? src.organization_industries.join(", ")
+                  : src.organization_industries || src.industry || "",
+                Keywords: src.organization_relevant_keywords_str || "",
+                "Facebook Url": src.organization_facebook_url || "",
+                "Twitter Url": src.organization_twitter_url || "",
+                "Company Address": [src.organization_hq_location_city, src.organization_hq_location_state, src.organization_hq_location_country].filter(Boolean).join(", ") || "",
+                "Company City": src.organization_hq_location_city || "",
+                "Company State": src.organization_hq_location_state || "",
+                "Company Country": src.organization_hq_location_country || "",
+                "Company Phone": src.organization_phone || src.company_phone || "",
+                Website: src.organization_website_url || src.website || src.domain || "",
+                "Company Linkedin Url": src.organization_linkedin_url || src.company_linkedin || src.companyLinkedin || "",
+                "Person Linkedin Url": src.person_linkedin_url || src.linkedin_url || src.linkedinUrl || "",
+              };
+              return mapped;
+            });
 
-          console.log("[Export] Mapped data:", mappedExportData.length);
-          console.log("[Export] Sample mapped data:", mappedExportData[0]);
+            console.log("[Export] Mapped data:", mappedExportData.length);
+            console.log("[Export] Sample mapped data:", mappedExportData[0]);
 
-          const fileName = customFilename.trim()
-            ? `${customFilename.trim()}.${exportFormat.toLowerCase()}`
-            : `saved_leads_${Date.now()}.${exportFormat.toLowerCase()}`;
-          const fieldsToExport =
-            exportPropertyType === "all" ? [] : exportColumns;
+            const fileName = customFilename.trim()
+              ? `${customFilename.trim()}.${exportFormat.toLowerCase()}`
+              : `saved_leads_${Date.now()}.${exportFormat.toLowerCase()}`;
+            const fieldsToExport =
+              exportPropertyType === "all" ? [] : exportColumns;
 
-          console.log("[Export] Calling exportToCSV with:", { fileName, fieldsToExport, dataLength: mappedExportData.length });
-          exportToCSV(mappedExportData, fileName, fieldsToExport);
-          console.log("[Export] Export completed");
-          
-          notifyExport(validItems.length, exportFormat);
+            console.log("[Export] Calling exportToCSV with:", { fileName, fieldsToExport, dataLength: mappedExportData.length });
+            exportToCSV(mappedExportData, fileName, fieldsToExport);
+            console.log("[Export] Export completed");
+            
+            notifyExport(validItems.length, exportFormat);
+          }
         }
       }
 
@@ -590,25 +608,32 @@ export default function SaveLeads() {
                 label="Add to list"
                 active={activeTab === "list"}
                 onClick={() => setActiveTab("list")}
+                checked={checkedTabs.list}
+                onCheckboxChange={(checked) => setCheckedTabs(prev => ({ ...prev, list: checked }))}
               />
               <NavItem
                 icon={<UserPlus size={18} />}
                 label="Assign owner"
                 active={activeTab === "assign"}
                 onClick={() => setActiveTab("assign")}
-                checked
+                checked={checkedTabs.assign}
+                onCheckboxChange={(checked) => setCheckedTabs(prev => ({ ...prev, assign: checked }))}
               />
               <NavItem
                 icon={<Phone size={18} />}
                 label="Phone numbers"
                 active={activeTab === "phone"}
                 onClick={() => setActiveTab("phone")}
+                checked={checkedTabs.phone}
+                onCheckboxChange={(checked) => setCheckedTabs(prev => ({ ...prev, phone: checked }))}
               />
               <NavItem
                 icon={<Download size={18} />}
                 label="Export"
                 active={activeTab === "export"}
                 onClick={() => setActiveTab("export")}
+                checked={checkedTabs.export}
+                onCheckboxChange={(checked) => setCheckedTabs(prev => ({ ...prev, export: checked }))}
               />
             </div>
 
@@ -637,7 +662,7 @@ export default function SaveLeads() {
   );
 }
 
-function NavItem({ icon, label, active, onClick, checked = false }) {
+function NavItem({ icon, label, active, onClick, checked, onCheckboxChange }) {
   return (
     <div
       onClick={onClick}
@@ -656,9 +681,12 @@ function NavItem({ icon, label, active, onClick, checked = false }) {
       </div>
       <input
         type="checkbox"
-        checked={checked || active}
-        readOnly
-        className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500"
+        checked={checked}
+        onChange={(e) => {
+          e.stopPropagation();
+          onCheckboxChange(e.target.checked);
+        }}
+        className="w-4 h-4 rounded border-gray-300 text-blue-600 focus:ring-blue-500 cursor-pointer"
       />
     </div>
   );
@@ -670,4 +698,5 @@ NavItem.propTypes = {
   active: PropTypes.bool,
   onClick: PropTypes.func,
   checked: PropTypes.bool,
+  onCheckboxChange: PropTypes.func,
 };

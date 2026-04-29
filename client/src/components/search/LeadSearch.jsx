@@ -51,7 +51,7 @@ export default function LeadsSearch({ filterName }) {
   };
 
   return (
-    <div className="h-[calc(100vh-120px)]">
+    <div className="flex-1 overflow-hidden">
       <div
         className="block overflow-hidden sm:flex bg-gray-50 h-full"
       >

@@ -5,6 +5,7 @@ import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
 import CreateListModal from "../lists/CreateListModal";
 import { employeeRange, industryList } from "../../utils/data";
+import { getCompanyLogo } from "../../utils/logoHelper";
 import { saveSearch } from "../../services/searchServices";
 import { toast } from "react-toastify";
 import { showToastIfPopupDisabled, notifySearchSaved } from "../../utils/notificationHelper";
@@ -50,7 +51,7 @@ function CompanySidebar() {
 
   const [filterValue, setFilterValue] = useState("");
   const [lists, setLists] = useState([]);
-  const [activeFilter, setActiveFilter] = useState("lists");
+  const [activeFilter, setActiveFilter] = useState("");
   const [listSortBy, setListSortBy] = useState("mostCommon");
   const [isSortDropdownOpen, setIsSortDropdownOpen] = useState(false);
   const [isListsDropdownOpen, setIsListsDropdownOpen] = useState(false);
@@ -516,25 +517,49 @@ function CompanySidebar() {
                                     {loadingCompanySuggestions ? (
                                       <div className="px-3 py-2 text-sm text-gray-500">Loading...</div>
                                     ) : companySuggestions.length > 0 ? (
-                                      companySuggestions.map((item, index) => (
-                                        <div
-                                          key={index}
-                                          className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
-                                          onClick={() => {
-                                            const name = typeof item === "string" ? item : item.name;
-                                            setFilterValue(name);
-                                            applySearchFilter("company", name);
-                                            setShowCompanySuggestions(false);
-                                          }}
-                                        >
-                                          <div className="font-medium">
-                                            {typeof item === "string" ? item : (item.name || "—")}
+                                      companySuggestions.map((item, index) => {
+                                        const name = typeof item === "string" ? item : item.name;
+                                        const domain = typeof item === "object" ? item.domain : "";
+                                        const logoUrl = domain ? getCompanyLogo(domain) : null;
+                                        const initials = name ? name.substring(0, 2).toUpperCase() : "??";
+                                        return (
+                                          <div
+                                            key={index}
+                                            className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700 flex items-center gap-3"
+                                            onClick={() => {
+                                              setFilterValue(name);
+                                              applySearchFilter("company", name);
+                                              setShowCompanySuggestions(false);
+                                            }}
+                                          >
+                                            {/* Company Logo */}
+                                            <div className="relative w-8 h-8 flex-shrink-0">
+                                              {logoUrl && (
+                                                <img
+                                                  src={logoUrl}
+                                                  alt={`${name} logo`}
+                                                  className="w-full h-full object-contain rounded bg-white border border-gray-100"
+                                                  onError={(e) => {
+                                                    e.currentTarget.style.display = "none";
+                                                  }}
+                                                />
+                                              )}
+                                              {!logoUrl && (
+                                                <div className="w-full h-full bg-blue-500 rounded flex items-center justify-center text-white text-xs font-bold">
+                                                  {initials}
+                                                </div>
+                                              )}
+                                            </div>
+                                            {/* Company Info */}
+                                            <div className="flex-1 min-w-0">
+                                              <div className="font-medium truncate">{name || "—"}</div>
+                                              {domain && (
+                                                <div className="text-xs text-gray-500 truncate">{domain}</div>
+                                              )}
+                                            </div>
                                           </div>
-                                          {typeof item === "object" && item.domain && (
-                                            <div className="text-xs text-gray-500">{item.domain}</div>
-                                          )}
-                                        </div>
-                                      ))
+                                        );
+                                      })
                                     ) : (
                                       <div className="px-3 py-2 text-sm text-gray-500">No suggestions found</div>
                                     )}

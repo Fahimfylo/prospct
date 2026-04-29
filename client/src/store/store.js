@@ -389,7 +389,7 @@ const useStore = create((set) => ({
   setContactListId: (value) => set({ contactListId: value }),
 
   // Company page UI state
-  companyFilter: "all",
+  companyFilter: "total",
   setCompanyFilter: (value) => set({ companyFilter: value }),
   companySearchQuery: "",
   setCompanySearchQuery: (value) => set({ companySearchQuery: value }),

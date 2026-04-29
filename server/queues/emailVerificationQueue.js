@@ -3,20 +3,15 @@ const axios = require("axios");
 const BulkEmailFile = require("../models/BulkEmailFile");
 const { emitVerificationUpdate } = require("../utils/socket");
 
-// Temporarily disabled to prevent Redis connection loop
-// TODO: Re-enable when Redis issue is resolved
-console.log('[Email Verification Queue] Queue disabled temporarily due to Redis connection issues');
-const emailVerificationQueue = null;
-
-/* Original queue initialization - disabled
+// Email verification queue using Bull and Redis
 const emailVerificationQueue = new Queue("email-verification", {
   redis: {
     host: process.env.REDIS_HOST,
     port: process.env.REDIS_PORT,
     password: process.env.REDIS_PASSWORD,
-    maxRetriesPerRequest: null, // Remove limit on retries
+    maxRetriesPerRequest: null,
     retryStrategy(times) {
-      return Math.min(times * 50, 2000); // Retry strategy (exponential backoff)
+      return Math.min(times * 50, 2000);
     },
   },
 });
@@ -44,10 +39,19 @@ const pollVerificationStatus = async (
 
       console.log(`Polling attempt ${attempt + 1}:`, statusResponse.data);
 
-      if (
-        statusResponse.data.success &&
-        statusResponse.data.debounce.status === "completed"
-      ) {
+      // Check if the API returned an error
+      if (statusResponse.data.success === "0" || statusResponse.data.success === 0) {
+        console.error("Debounce API error:", statusResponse.data.debounce?.error || "Unknown error");
+        throw new Error(statusResponse.data.debounce?.error || "Debounce API error");
+      }
+
+      // Check if debounce object exists and has status
+      if (!statusResponse.data.debounce || !statusResponse.data.debounce.status) {
+        console.error("Invalid API response structure:", statusResponse.data);
+        throw new Error("Invalid response from Debounce API");
+      }
+
+      if (statusResponse.data.debounce.status === "completed") {
         console.log("Verification completed");
         return statusResponse.data.debounce;
       } else if (
@@ -61,7 +65,7 @@ const pollVerificationStatus = async (
           "Unexpected status:",
           statusResponse.data.debounce.status
         );
-        break;
+        throw new Error(`Unexpected status: ${statusResponse.data.debounce.status}`);
       }
     } catch (error) {
       console.error(`Polling attempt ${attempt + 1} failed:`, error.message);
@@ -80,10 +84,14 @@ emailVerificationQueue.process(1, async (job, done) => {
   const { listId, apiKey, fileId, filePath } = job.data;
   const debounce_bulk_api_url = "https://bulk.debounce.io/v1/upload/";
 
+  console.log("[Queue] Processing job with filePath:", filePath);
+
   try {
     // Step 1: Send the file link to Debounce API
-    const uploadResponse = await axios.get(
-      `${debounce_bulk_api_url}?url=${filePath}&api=${apiKey}`,
+    const requestUrl = `${debounce_bulk_api_url}?url=${encodeURIComponent(filePath)}&api=${apiKey}`;
+    console.log("[Queue] Debounce request URL:", requestUrl);
+
+    const uploadResponse = await axios.get(requestUrl,
       {
         headers: {
           "Content-Type": "application/json",
@@ -93,10 +101,15 @@ emailVerificationQueue.process(1, async (job, done) => {
 
     console.log("uploadresponse", uploadResponse.data);
 
-    if (uploadResponse.status !== 200 || !uploadResponse.data.success) {
-      return res
-        .status(500)
-        .json({ error: "Failed to upload file to Debounce" });
+    // Check for Debounce API errors
+    if (uploadResponse.data.success === "0" || uploadResponse.data.success === 0) {
+      const errorMsg = uploadResponse.data.debounce?.error || "Failed to upload file to Debounce";
+      throw new Error(errorMsg);
+    }
+
+    // Check if we have a valid list_id
+    if (!uploadResponse.data.debounce || !uploadResponse.data.debounce.list_id) {
+      throw new Error("Invalid response from Debounce: missing list_id");
     }
 
     const debounceListId = uploadResponse.data.debounce.list_id;
@@ -140,13 +153,10 @@ emailVerificationQueue.process(1, async (job, done) => {
 // Optional: Listen to job events for logging or notifications
 emailVerificationQueue.on("completed", (job, result) => {
   console.log(`Job completed`);
-  // Optionally, send a notification to the user here
 });
 
 emailVerificationQueue.on("failed", (job, err) => {
   console.log(`Job failed with error: ${err.message}`);
-  // Optionally, notify the user about the failure
 });
-*/
 
 module.exports = emailVerificationQueue;

@@ -2,19 +2,25 @@ import { useEffect, useRef, useState } from "react";
 import { IoDocumentTextOutline, IoClose } from "react-icons/io5";
 import axios from "axios";
 import Cookies from "js-cookie";
+import { toast } from "react-toastify";
 import API_CONFIG from "../../utils/apiConstant";
 import FileCard from "./FileCard";
 import io from "socket.io-client"; // Import Socket.io client
 import ClipLoader from "react-spinners/ClipLoader";
+import useCreditDeduction from "../../hooks/useCreditDeduction";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 function BulkVerification() {
+  const { deductCredit } = useCreditDeduction();
+
   const [selectedFile, setSelectedFile] = useState(null);
   const [uploadedFiles, setUploadedFiles] = useState([]);
   const fileInputRef = useRef(null);
   const socketRef = useRef(null);
   const [isLoading, setIsLoading] = useState(false);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isDeleting, setIsDeleting] = useState(null); // Track which file is being deleted
 
   // Connect to WebSocket server on component mount
   useEffect(() => {
@@ -75,19 +81,25 @@ function BulkVerification() {
   };
 
   const handleRemoveUploadedFile = async (id) => {
+    setIsDeleting(id);
     try {
+      const token = Cookies.get("userAccessToken") || localStorage.getItem("userAccessToken");
       await axios.delete(`${BASE_URL}/api/email-verify/files/${id}`, {
         headers: {
           "Content-Type": "application/json",
-          Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
+          Authorization: `Bearer ${token}`,
         },
       });
       // Update the uploadedFiles state by filtering out the deleted file
       setUploadedFiles((prevFiles) =>
         prevFiles.filter((file) => file._id !== id)
       );
+      toast.success("File deleted successfully");
     } catch (error) {
       console.error("Error removing file:", error);
+      toast.error(error.response?.data?.message || "Failed to delete file. Please try again.");
+    } finally {
+      setIsDeleting(null);
     }
   };
 
@@ -95,14 +107,17 @@ function BulkVerification() {
     e.preventDefault();
 
     if (!selectedFile) {
-      alert("Please select a file to upload");
+      toast.error("Please select a file to upload");
       return;
     }
 
+    setIsUploading(true);
     try {
       // Prepare form data for file upload
       const formData = new FormData();
       formData.append("file", selectedFile);
+
+      const token = Cookies.get("userAccessToken") || localStorage.getItem("userAccessToken");
 
       // Upload the file to the server
       const uploadResponse = await axios.post(
@@ -111,29 +126,31 @@ function BulkVerification() {
         {
           headers: {
             "Content-Type": "multipart/form-data",
-            Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
+            Authorization: `Bearer ${token}`,
           },
         }
       );
 
       if (uploadResponse.status === 200) {
-        //console.log("File uploaded successfully:", uploadResponse.data);
-
         // Update the uploadedFiles state with the new file
         setUploadedFiles((prevFiles) => [
           ...prevFiles,
-          uploadResponse.data.file, // Adjust this according to your response structure
+          uploadResponse.data.file,
         ]);
+
+        toast.success(`File "${selectedFile.name}" uploaded successfully!`);
 
         // Clear the input field and reset the file state
         setSelectedFile(null);
-        fileInputRef.current.value = null; // Clear the input field
+        fileInputRef.current.value = null;
       } else {
-        alert("File upload failed");
+        toast.error("File upload failed");
       }
     } catch (error) {
       console.error("Error uploading file:", error);
-      alert("An error occurred during the upload.");
+      toast.error(error.response?.data?.message || "An error occurred during the upload.");
+    } finally {
+      setIsUploading(false);
     }
   };
 
@@ -146,6 +163,10 @@ function BulkVerification() {
         )
       );
 
+      toast.info(`Starting verification for "${file.fileName}"...`);
+
+      const token = Cookies.get("userAccessToken") || localStorage.getItem("userAccessToken");
+
       const response = await axios.post(
         `${BASE_URL}/api/email-verify/bulk`,
         {
@@ -154,27 +175,52 @@ function BulkVerification() {
         },
         {
           headers: {
-            Authorization: `Bearer ${Cookies.get("userAccessToken")}`,
+            Authorization: `Bearer ${token}`,
           },
         }
       );
 
-      //console.log(response);
+      // Deduct credits based on email count in the file
+      const emailCount = file.totalEmails || file.emailCount || response.data?.emailCount || 0;
+      if (emailCount > 0) {
+        try {
+          await deductCredit({ type: "verification", quantity: emailCount });
+        } catch (error) {
+          // Error toast is handled by useCreditDeduction hook
+          // Just re-throw to stop the flow
+          throw error;
+        }
+      }
+
       // Join the room for this fileId to receive updates
       socketRef.current.emit("joinRoom", file._id);
 
       // Listen for status updates
       socketRef.current.on("verificationUpdate", (data) => {
-        //console.log("Real-time update:", data);
         // Update the state of uploadedFiles based on the update received
         setUploadedFiles((prevFiles) =>
           prevFiles.map((f) =>
             f._id === file._id ? { ...f, status: data.status } : f
           )
         );
+
+        // Show toast when verification is completed
+        if (data.status === "completed") {
+          toast.success(`Verification completed for "${file.fileName}"!`);
+        } else if (data.status === "failed") {
+          toast.error(`Verification failed for "${file.fileName}"`);
+        }
       });
     } catch (error) {
-      console.log(error);
+      console.error("Error during bulk verification:", error);
+      toast.error(error.response?.data?.message || "Failed to start verification. Please try again.");
+
+      // Reset file status on error
+      setUploadedFiles((prevFiles) =>
+        prevFiles.map((f) =>
+          f._id === file._id ? { ...f, status: "unverified" } : f
+        )
+      );
     }
   };
 
@@ -220,14 +266,20 @@ function BulkVerification() {
               </p>
             </div>
           ) : (
-            <div className="relative flex items-center justify-between w-full h-40 p-4 mt-4 border-2 border-gray-300 rounded-lg cursor-pointer">
-              <div className="flex items-center">
-                <IoDocumentTextOutline size={50} />
-                <p className="text-gray-600">{selectedFile.name}</p>
+            <div className="relative flex flex-col items-center w-full h-40 p-4 mt-4 border-2 border-gray-300 rounded-lg cursor-pointer">
+              <div className="flex flex-col items-center w-full">
+                <IoDocumentTextOutline size={40} />
+                <p className="mt-2 text-sm text-center text-gray-600 break-all line-clamp-2 px-2" title={selectedFile.name}>
+                  {selectedFile.name}
+                </p>
+                <p className="text-xs text-gray-400 mt-1">
+                  {(selectedFile.size / 1024).toFixed(1)} KB
+                </p>
               </div>
               <button
                 onClick={handleRemoveFile}
                 className="absolute text-gray-400 top-2 right-2 hover:text-gray-600"
+                disabled={isUploading}
               >
                 <IoClose size={24} className="text-red-500" />
               </button>
@@ -235,15 +287,22 @@ function BulkVerification() {
           )}
 
           <button
-            className={`w-full px-4 py-2 mt-4 rounded ${
-              !selectedFile
+            className={`w-full px-4 py-2 mt-4 rounded flex items-center justify-center ${
+              !selectedFile || isUploading
                 ? "opacity-50 cursor-not-allowed bg-gray-200"
                 : "bg-blue-500 rounded hover:bg-blue-700 text-white"
             }`}
             onClick={handleFileUpload}
-            disabled={!selectedFile}
+            disabled={!selectedFile || isUploading}
           >
-            Upload
+            {isUploading ? (
+              <>
+                <ClipLoader size={16} color="#ffffff" className="mr-2" />
+                Uploading...
+              </>
+            ) : (
+              "Upload"
+            )}
           </button>
         </div>
 
@@ -258,6 +317,7 @@ function BulkVerification() {
                 file={file}
                 onVerify={handleBulkVerify}
                 onRemove={handleRemoveUploadedFile}
+                isDeleting={isDeleting === file._id}
               />
             ))}
       </div>
