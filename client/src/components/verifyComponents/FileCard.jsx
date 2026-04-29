@@ -1,4 +1,4 @@
-import { ImBin } from "react-icons/im";
+import { BsTrash } from "react-icons/bs";
 import ClipLoader from "react-spinners/ClipLoader";
 
 function FileCard({ onRemove, file, onVerify, isDeleting }) {
@@ -11,7 +11,7 @@ function FileCard({ onRemove, file, onVerify, isDeleting }) {
     <div className="relative p-6 text-center bg-white border rounded-lg shadow-md hover:border-sky-500 group">
       {/* Cross Button (Top Right) */}
       <button
-        className="absolute hidden p-1 text-gray-700 bg-gray-300 rounded top-2 right-2 group-hover:block hover:text-red-500 hover:cursor-pointer disabled:opacity-50"
+        className="absolute hidden text-gray-700 rounded top-2 right-2 group-hover:block hover:text-red-500 hover:cursor-pointer disabled:opacity-50"
         onClick={() => onRemove(file._id)}
         disabled={isDeleting}
         title="Delete file"
@@ -19,7 +19,7 @@ function FileCard({ onRemove, file, onVerify, isDeleting }) {
         {isDeleting ? (
           <ClipLoader size={14} color="#ef4444" />
         ) : (
-          <ImBin />
+          <BsTrash />
         )}
       </button>
 

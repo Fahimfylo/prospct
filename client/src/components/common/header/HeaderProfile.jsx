@@ -87,7 +87,7 @@ function HeaderProfile({ setProfileVisible }) {
     <section
       ref={profileRef}
       id="profile-section"
-      className="fixed z-50 top-14 md:right-0 bottom-0 h-[460px] w-64 bg-white text-gray-700 flex flex-col rounded-md shadow-lg transition-transform duration-300 ease-out border border-gray-300"
+      className="fixed z-50 top-14 md:right-0 bottom-0 h-[500px] w-64 bg-white text-gray-700 flex flex-col rounded-md shadow-lg transition-transform duration-300 ease-out border border-gray-300"
     >
       {/* Workspace Options Popup */}
       <div
@@ -109,7 +109,10 @@ function HeaderProfile({ setProfileVisible }) {
           </div>
         </div>
 
-        <div className="flex items-center justify-between h-12 p-4 cursor-pointer hover:bg-gray-100">
+        <div
+          className="flex items-center justify-between h-12 p-4 cursor-pointer hover:bg-gray-100"
+          onClick={() => navigate("/settings/teams")}
+        >
           <div className="flex items-center text-blue-500">
             <Plus className="mr-2 text-sm" />
             Add workspaces
@@ -118,7 +121,7 @@ function HeaderProfile({ setProfileVisible }) {
       </div>
 
       {/* Credits Section */}
-      <div className="px-5 pt-5 pb-2 bg-gray-100 profile-section-inner rounded-b-md">
+      <div className="px-5 pt-5 pb-2 bg-gray-100 profile-section-inner rounded-b-md border-b border-gray-300">
         <div className="flex justify-between mb-2">
           <div>{plan}</div>
         </div>

@@ -20,10 +20,11 @@ export default function UsageChart({
   emailCredits = { current: 0, max: 0 },
   phoneCredits = { current: 0, max: 0 },
   exportCredits = { current: 0, max: 0 },
+  verificationCredits = { current: 0, max: 0 },
 }) {
   const totalCredits =
-    (emailCredits.current || 0) + (phoneCredits.current || 0) + (exportCredits.current || 0);
-  const maxCredits = (emailCredits.max || 0) + (phoneCredits.max || 0) + (exportCredits.max || 0);
+    (emailCredits.current || 0) + (phoneCredits.current || 0) + (exportCredits.current || 0) + (verificationCredits.current || 0);
+  const maxCredits = (emailCredits.max || 0) + (phoneCredits.max || 0) + (exportCredits.max || 0) + (verificationCredits.max || 0);
 
   const [chartData, setChartData] = useState([]);
 
@@ -42,7 +43,7 @@ export default function UsageChart({
       }
     };
     fetchHistory();
-  }, [selectedDate, emailCredits.current, phoneCredits.current, exportCredits.current]);
+  }, [selectedDate, emailCredits.current, phoneCredits.current, exportCredits.current, verificationCredits.current]);
 
   // 🔥 auto stats
   const total = totalCredits;
@@ -63,16 +64,18 @@ export default function UsageChart({
   const todayEmail = todayData?.email ?? 0;
   const todayPhone = todayData?.phone ?? 0;
   const todayExport = todayData?.export ?? 0;
+  const todayVerification = todayData?.verification ?? 0;
   const yesterdayEmail = yesterdayData?.email ?? 0;
   const yesterdayPhone = yesterdayData?.phone ?? 0;
   const yesterdayExport = yesterdayData?.export ?? 0;
+  const yesterdayVerification = yesterdayData?.verification ?? 0;
 
   const avg = chartData.length > 0
-    ? Math.round(chartData.reduce((acc, d) => acc + (d.email || 0) + (d.phone || 0) + (d.export || 0), 0) / chartData.length)
+    ? Math.round(chartData.reduce((acc, d) => acc + (d.email || 0) + (d.phone || 0) + (d.export || 0) + (d.verification || 0), 0) / chartData.length)
     : 0;
 
   const peak = chartData.length > 0
-    ? Math.max(...chartData.map((d) => (d.email || 0) + (d.phone || 0) + (d.export || 0)))
+    ? Math.max(...chartData.map((d) => (d.email || 0) + (d.phone || 0) + (d.export || 0) + (d.verification || 0)))
     : 0;
 
   return (
@@ -121,6 +124,16 @@ export default function UsageChart({
               {exportCredits.current} / {exportCredits.max}
             </span>
           </div>
+          {verificationCredits && (
+            <div className="flex items-center justify-end gap-3">
+              <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
+                Verification credits
+              </span>
+              <span className="text-sm font-bold text-gray-900">
+                {verificationCredits.current} / {verificationCredits.max}
+              </span>
+            </div>
+          )}
         </div>
       </div>
 
@@ -144,6 +157,10 @@ export default function UsageChart({
                 <stop offset="0%" stopColor="#10b981" stopOpacity={0.15} />
                 <stop offset="100%" stopColor="#10b981" stopOpacity={0.05} />
               </linearGradient>
+              <linearGradient id="verificationGradient" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#f59e0b" stopOpacity={0.15} />
+                <stop offset="100%" stopColor="#f59e0b" stopOpacity={0.05} />
+              </linearGradient>
 
               <linearGradient id="emailLine" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stopColor="#3b82f6" />
@@ -156,6 +173,10 @@ export default function UsageChart({
               <linearGradient id="exportLine" x1="0" y1="0" x2="1" y2="0">
                 <stop offset="0%" stopColor="#10b981" />
                 <stop offset="100%" stopColor="#10b981" />
+              </linearGradient>
+              <linearGradient id="verificationLine" x1="0" y1="0" x2="1" y2="0">
+                <stop offset="0%" stopColor="#f59e0b" />
+                <stop offset="100%" stopColor="#f59e0b" />
               </linearGradient>
             </defs>
 
@@ -225,6 +246,16 @@ export default function UsageChart({
               strokeWidth={3}
               fillOpacity={1}
               fill="url(#exportGradient)"
+              animationDuration={1500}
+            />
+            <Area
+              type="monotone"
+              dataKey="verification"
+              name="Verification usage"
+              stroke="url(#verificationLine)"
+              strokeWidth={3}
+              fillOpacity={1}
+              fill="url(#verificationGradient)"
               animationDuration={1500}
             />
           </AreaChart>
