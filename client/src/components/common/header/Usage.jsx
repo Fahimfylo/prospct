@@ -196,21 +196,84 @@ export default function UsageChart({
             />
 
             <Tooltip
-              contentStyle={{
-                backgroundColor: "#fff",
-                border: "1px solid #f3f4f6",
-                borderRadius: "12px",
-                boxShadow: "0 10px 15px -3px rgb(0 0 0 / 0.05)",
-              }}
-              itemStyle={{
-                padding: "4px 0",
-              }}
-              labelStyle={{
-                marginBottom: "8px",
-                fontWeight: 600,
-                color: "#374151",
+              content={({ active, payload, label }) => {
+                if (!active || !payload || payload.length === 0) return null;
+
+                const colorMap = {
+                  "Email usage": "#3b82f6",
+                  "Phone usage": "#38bdf8",
+                  "Export usage": "#10b981",
+                  "Verification usage": "#f59e0b",
+                };
+
+                const fullPayload = [
+                  ...payload.map((p) => ({
+                    ...p,
+                    color: colorMap[p.name] || p.color,
+                  })),
+                  {
+                    name: "Verification credits",
+                    value: verificationCredits.current,
+                    extra: ` / ${verificationCredits.max}`,
+                    color: "#f59e0b",
+                  },
+                ];
+
+                return (
+                  <div
+                    style={{
+                      backgroundColor: "#fff",
+                      border: "1px solid #f3f4f6",
+                      borderRadius: "12px",
+                      boxShadow:
+                        "0 10px 25px -5px rgba(0, 0, 0, 0.2), 0 8px 10px -6px rgba(0, 0, 0, 0.1)",
+                      padding: "12px",
+                      minWidth: "220px",
+                    }}
+                  >
+                    <div
+                      style={{
+                        marginBottom: "8px",
+                        fontWeight: 600,
+                        color: "#374151",
+                      }}
+                    >
+                      {label}
+                    </div>
+
+                    {fullPayload.map((entry, index) => (
+                      <div
+                        key={index}
+                        style={{
+                          padding: "4px 0",
+                          display: "flex",
+                          alignItems: "center",
+                          gap: "8px",
+                          fontSize: "13px",
+                          fontWeight: 500,
+                          color: entry.color,
+                        }}
+                      >
+                        <span
+                          style={{
+                            width: 8,
+                            height: 8,
+                            borderRadius: "50%",
+                            backgroundColor: entry.color,
+                          }}
+                        />
+                        <span>
+                          {entry.name}:{" "}
+                          {entry.value.toLocaleString()}
+                          {entry.extra && entry.extra}
+                        </span>
+                      </div>
+                    ))}
+                  </div>
+                );
               }}
             />
+
             <Legend
               verticalAlign="top"
               align="right"

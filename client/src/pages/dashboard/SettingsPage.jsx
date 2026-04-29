@@ -170,6 +170,9 @@ function SettingsPage() {
                         exportCredits={
                           user?.credits?.exportCredits || { current: 0, max: 30 }
                         }
+                        verificationCredits={
+                          user?.credits?.verificationCredits || { current: 0, max: 0 }
+                        }
                       />
                     </div>
                   )}

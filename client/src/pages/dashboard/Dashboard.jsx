@@ -543,6 +543,7 @@ const Dashboard = () => {
                       emailCredits={emailCredits}
                       phoneCredits={phoneCredits}
                       exportCredits={exportCredits}
+                      verificationCredits={verificationCredits}
                     />
                   </div>
                 </div>
