@@ -73,6 +73,10 @@ const filterList = (lists) => [
     optionType: "industry",
     icon: Building2,
     hasSearch: true,
+    hasSubFilter: true,
+    subFilterType: "keywords",
+    subFilterLabel: "Keyword",
+    subFilterPlaceholder: "Search keywords...",
   },
   {
     id: 7,

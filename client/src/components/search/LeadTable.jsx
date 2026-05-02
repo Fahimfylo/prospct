@@ -284,15 +284,30 @@ const LeadTable = memo(function LeadTable({
                           />
                           <div className="flex items-center gap-5 contact-info">
                             <div className="relative w-8 h-8 flex-shrink-0">
-                              <img
-                                src={`https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=random`}
-                                alt={item.name}
-                                className="w-full h-full rounded-full object-cover"
-                                onError={(e) => {
-                                  e.currentTarget.style.display = 'none';
-                                  e.currentTarget.nextElementSibling.style.display = 'flex';
-                                }}
-                              />
+                              {item.avatarUrl ? (
+                                // Real LinkedIn profile image
+                                <img
+                                  src={item.avatarUrl}
+                                  alt={item.name}
+                                  className="w-full h-full rounded-full object-cover"
+                                  onError={(e) => {
+                                    // On error, fall back to generated avatar
+                                    e.currentTarget.style.display = 'none';
+                                    e.currentTarget.nextElementSibling.style.display = 'flex';
+                                  }}
+                                />
+                              ) : (
+                                // Generated avatar from initials
+                                <img
+                                  src={`https://ui-avatars.com/api/?name=${encodeURIComponent(item.name)}&background=random`}
+                                  alt={item.name}
+                                  className="w-full h-full rounded-full object-cover"
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = 'none';
+                                    e.currentTarget.nextElementSibling.style.display = 'flex';
+                                  }}
+                                />
+                              )}
                               <div
                                 className="hidden items-center justify-center w-full h-full text-xs text-white rounded-full name-color"
                                 style={{
@@ -318,6 +333,8 @@ const LeadTable = memo(function LeadTable({
                                   }}
                                   href={item.linkedinUrl}
                                   title={item.linkedinUrl}
+                                  target="_blank"
+                                  rel="noopener noreferrer"
                                   className="text-gray-600 transition-colors delay-75 hover:text-blue-700"
                                 >
                                   <FaLinkedin size={16} />
@@ -379,6 +396,8 @@ const LeadTable = memo(function LeadTable({
                                 e.stopPropagation();
                               }}
                               title={item.organizationWebsite}
+                              target="_blank"
+                              rel="noopener noreferrer"
                             >
                               <FaLink
                                 size={17}
@@ -391,6 +410,8 @@ const LeadTable = memo(function LeadTable({
                                 e.stopPropagation();
                               }}
                               title={item.organizationLinkedin}
+                              target="_blank"
+                              rel="noopener noreferrer"
                             >
                               <FaLinkedinIn
                                 size={19}
@@ -403,6 +424,8 @@ const LeadTable = memo(function LeadTable({
                                 e.stopPropagation();
                               }}
                               title={item.organizationFacebook}
+                              target="_blank"
+                              rel="noopener noreferrer"
                             >
                               <FaFacebookF
                                 size={17}
@@ -415,6 +438,8 @@ const LeadTable = memo(function LeadTable({
                                 e.stopPropagation();
                               }}
                               title={item.organizationTwitter}
+                              target="_blank"
+                              rel="noopener noreferrer"
                             >
                               <FaXTwitter
                                 size={17}

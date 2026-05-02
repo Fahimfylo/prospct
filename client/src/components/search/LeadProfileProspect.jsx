@@ -59,6 +59,8 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
         if (!token) return;
 
+        if (!item) return;
+
         const contactId = item._id || item._source?._id || item._source?.person_email;
         if (!contactId) return;
 

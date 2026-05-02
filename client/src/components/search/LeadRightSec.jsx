@@ -35,6 +35,14 @@ const fetchData = async (filters, excludedFilters, viewType) => {
     },
   );
 
+  console.log("[fetchData] Response:", {
+    status: response.status,
+    hasResults: !!response.data?.results,
+    resultsLength: response.data?.results?.length,
+    hasCounts: !!response.data?.counts,
+    counts: response.data?.counts,
+  });
+
   if (response.status !== 200) {
     throw new Error("Failed to fetch data");
   }
@@ -83,14 +91,19 @@ const LeadRightSec = ({
   =============================== */
   const queryClient = useQueryClient();
 
-  const { data, error, isLoading } = useQuery({
+  const { data, error, isLoading, refetch } = useQuery({
     queryKey: ["data", filters, excludedFilters],
     queryFn: () => fetchData(filters, excludedFilters, filters.viewType),
-    keepPreviousData: true,
+    keepPreviousData: false, // Disable stale data keeping
+    staleTime: 0, // Always fetch fresh data
+    cacheTime: 0, // Don't cache - always refetch
+    refetchOnMount: 'always', // Always refetch on mount
+    refetchOnWindowFocus: false, // Don't refetch when window regains focus
   });
 
   const recentSearchKeyRef = useRef(null);
   const currentShareIdRef = useRef(null);
+  const hasClearedCache = useRef(false);
 
   const getFiltersKey = (filtersObj, excludedObj) => {
     const stableStringify = (obj) => {
@@ -117,6 +130,28 @@ const LeadRightSec = ({
   useEffect(() => {
     setIsDataLoading(isLoading);
   }, [isLoading, setIsDataLoading]);
+
+  // Clear ALL stale cache on mount and force refetch - run only once
+  useEffect(() => {
+    const shareId = searchParams.get("s");
+    if (shareId) return; // Skip clearing if restoring from share link
+    
+    // Clear React Query cache
+    queryClient.clear();
+    queryClient.invalidateQueries({ queryKey: ["data"] });
+    // Clear localStorage search data to prevent stale filters
+    localStorage.removeItem("prospectSearchFilters");
+    localStorage.removeItem("prospectExcludedFilters");
+    hasClearedCache.current = true;
+    console.log("[LeadRightSec] All cache and localStorage cleared on mount");
+    // Force immediate refetch after a short delay
+    const timer = setTimeout(() => {
+      refetch();
+      console.log("[LeadRightSec] Forced refetch executed");
+    }, 100);
+    return () => clearTimeout(timer);
+  // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, []); // Empty deps = run once on mount
 
   const LOCAL_STORAGE_FILTERS_KEY = "prospectSearchFilters";
   const LOCAL_STORAGE_EXCLUDED_KEY = "prospectExcludedFilters";
@@ -228,6 +263,12 @@ const LeadRightSec = ({
   useEffect(() => {
     const shareId = searchParams.get("s");
     if (shareId) return; // share link already handles state restore
+    
+    // Skip if we just cleared cache (fresh load)
+    if (hasClearedCache.current) {
+      console.log("[LeadRightSec] Skipping filter restore - cache was cleared");
+      return;
+    }
 
     const savedFilters = localStorage.getItem("prospectSearchFilters");
     const savedExcluded = localStorage.getItem("prospectExcludedFilters");
@@ -254,6 +295,32 @@ const LeadRightSec = ({
   /* ===============================
      FORMAT CONTACTS
   =============================== */
+  // Debug: Log data structure
+  if (data) {
+    console.log("[LeadRightSec] data structure:", {
+      hasResults: !!data.results,
+      resultsLength: data.results?.length,
+      hasCounts: !!data.counts,
+      counts: data.counts,
+      firstResult: data.results?.[0] ? { _id: data.results[0]._id, keys: Object.keys(data.results[0]).slice(0, 5) } : null
+    });
+  }
+  
+  // Debug: Log error
+  if (error) {
+    console.error("[LeadRightSec] Query error:", error);
+  }
+  
+  // Debug: Track data changes
+  useEffect(() => {
+    console.log("[LeadRightSec] DATA CHANGED:", {
+      isLoading,
+      resultsLength: data?.results?.length,
+      counts: data?.counts,
+    });
+  }, [data, isLoading]);
+
+  
   const formattedContacts = data?.results ? formatContacts(data.results) : [];
 
   // Debug: Check for invalid items in search results

@@ -81,6 +81,10 @@ const LeadSearchFilter = ({ filterName }) => {
                 icon,
                 hasSearch,
                 hasYearFilter,
+                hasSubFilter,
+                subFilterType,
+                subFilterLabel,
+                subFilterPlaceholder,
               }) => (
                 <OptionFilter
                   key={optionType}
@@ -106,6 +110,14 @@ const LeadSearchFilter = ({ filterName }) => {
                   label={label}
                   optionType={optionType}
                   hasYearFilter={hasYearFilter}
+                  hasSubFilter={hasSubFilter}
+                  subFilterType={subFilterType}
+                  subFilterLabel={subFilterLabel}
+                  subFilterPlaceholder={subFilterPlaceholder}
+                  subFilterValue={searchInputs[`${optionType}_${subFilterType}`] || ""}
+                  onSubFilterChange={(value) =>
+                    handleSearchInputChange({ target: { value } }, `${optionType}_${subFilterType}`)
+                  }
                 />
               )
             )}

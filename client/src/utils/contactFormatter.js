@@ -7,11 +7,21 @@ export const formatContact = (contact) => {
   // Support both ElasticSearch hits (with _source) and Mongo documents (flat fields)
   const source = contact._source || contact || {};
   
+  // Extract profile image URL (check multiple possible fields)
+  const avatarUrl = source.person_image_url || 
+                      source.profile_image_url || 
+                      source.linkedin_profile_image || 
+                      source.photo_url || 
+                      null;
+
   return {
     // Original fields (for backward compatibility)
     _id: contact._id,
     _source: contact._source,
     is_saved: contact.is_saved,
+    
+    // Profile image (if available from LinkedIn or other sources)
+    avatarUrl,
     
     // Formatted fields
     initials: source.person_name

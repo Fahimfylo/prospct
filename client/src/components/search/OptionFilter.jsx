@@ -58,6 +58,18 @@ const OptionFilter = ({
 
   hasYearFilter = false,
 
+  hasSubFilter = false,
+
+  subFilterType,
+
+  subFilterLabel,
+
+  subFilterPlaceholder,
+
+  onSubFilterChange,
+
+  subFilterValue,
+
 }) => {
 
   const [citySuggestions, setCitySuggestions] = useState([]);
@@ -67,6 +79,12 @@ const OptionFilter = ({
   const [keywordSuggestions, setKeywordSuggestions] = useState([]);
 
   const [showSuggestions, setShowSuggestions] = useState(false);
+
+  const [showSubFilterSuggestions, setShowSubFilterSuggestions] = useState(false);
+
+  const [loadingSubFilter, setLoadingSubFilter] = useState(false);
+
+  const [subFilterSuggestions, setSubFilterSuggestions] = useState([]);
 
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
@@ -659,6 +677,43 @@ const OptionFilter = ({
                   )}
 
                 </div>
+
+                {/* Sub-filter for Industry with Keywords */}
+                {hasSubFilter && optionType === "industry" && (
+                  <div className="mt-3">
+                    <div className="flex items-center gap-2 mb-2">
+                      <span className="text-sm font-semibold text-gray-700">{subFilterLabel}</span>
+                    </div>
+                    <div className="relative flex items-center gap-2">
+                      <input
+                        type="text"
+                        className="w-full p-1 text-sm font-normal border border-gray-300 rounded shadow-sm search-bar-input focus:outline-1 focus:outline-blue-300"
+                        placeholder={subFilterPlaceholder}
+                        value={subFilterValue || ""}
+                        onChange={(e) => onSubFilterChange && onSubFilterChange(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            onSubFilterChange && onSubFilterChange(e.target.value);
+                            setShowSubFilterSuggestions(false);
+                          }
+                        }}
+                      />
+                      <button
+                        onClick={() => {
+                          if (subFilterValue) {
+                            onSubFilterChange && onSubFilterChange(subFilterValue);
+                            setShowSubFilterSuggestions(false);
+                          }
+                        }}
+                        disabled={isDataLoading || !subFilterValue}
+                        className="px-3 py-[5px] text-[13px] text-white bg-blue-500 rounded hover:bg-blue-600 disabled:opacity-50 disabled:cursor-not-allowed flex flex-shrink-0 items-center transition-colors"
+                      >
+                        Search
+                      </button>
+                    </div>
+                  </div>
+                )}
 
                 {/* City/Company Domain/Keywords suggestions dropdown */}
 

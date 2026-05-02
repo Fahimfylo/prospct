@@ -157,17 +157,12 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
 
   const esIds = esHits.map((hit) => hit._id);
 
-  // ── Phase 5: Mongo Result Enrichment (Field-pruned projection) ────────────
-  // Removing the $lookup — is_saved resolved in-memory using savedContactIdSet
+  // ── Phase 5: Mongo Result Enrichment ────────────
+  // Fetch full contact documents from MongoDB matching ES IDs
   let rawContacts;
   await timed("mongo_hydration", async () => {
     rawContacts = await contacts_v5.aggregate([
       { $match: { _id: { $in: esIds } } },
-      {
-        $project: {           // ✂ Field Pruning: only return fields the UI actually renders
-          _source: 1,
-        },
-      },
       { $addFields: { __order: { $indexOfArray: [esIds, "$_id"] } } },
       { $sort: { __order: 1 } },
     ]);
