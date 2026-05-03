@@ -206,6 +206,8 @@ export default function UsageChart({
                   "Verification usage": "#f59e0b",
                 };
 
+                const verificationEntry = payload.find((p) => p.name === "Verification usage");
+
                 const fullPayload = [
                   ...payload.map((p) => ({
                     ...p,
@@ -213,8 +215,8 @@ export default function UsageChart({
                   })),
                   {
                     name: "Verification credits",
-                    value: verificationCredits.current,
-                    extra: ` / ${verificationCredits.max}`,
+                    value: verificationEntry?.value || 0,
+                    extra: "",
                     color: "#f59e0b",
                   },
                 ];

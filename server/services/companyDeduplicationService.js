@@ -1,0 +1,830 @@
+/**
+ * Company Deduplication Service
+ * 
+ * Provides robust deduplication of companies from Elasticsearch contacts data.
+ * Handles real-world messy data with multiple fallback identifiers.
+ * 
+ * @author Senior Backend Engineer
+ * @version 1.0.0
+ */
+
+const esClient = require("../config/elasticsearch");
+const logger = require("../utils/logger");
+
+/**
+ * Company Deduplication Service
+ */
+class CompanyDeduplicationService {
+  constructor() {
+    this.ES_INDEX = "contacts_search";
+    this.DEFAULT_BATCH_SIZE = 1000;
+    this.MAX_RESULTS = 10000; // Safety limit for pagination
+  }
+
+  /**
+   * ============================================================================
+   * APPROACH 1: NODE.JS DEDUPLICATION (Recommended for complex logic)
+   * ============================================================================
+   * 
+   * Fetches contacts from Elasticsearch, normalizes and deduplicates using Map.
+   * Best for:
+   * - Complex deduplication logic with multiple fallback identifiers
+   * - When you need full control over the deduplication algorithm
+   * - Smaller datasets (< 100k contacts)
+   * 
+   * @param {Object} options - Search options
+   * @param {Object} options.filters - Elasticsearch filters to apply
+   * @param {number} options.batchSize - Number of contacts to fetch per batch (default: 1000)
+   * @param {number} options.maxResults - Maximum total contacts to process (default: 10000)
+   * @returns {Promise<Array>} - Array of unique companies
+   */
+  async getUniqueCompaniesNodeJs(options = {}) {
+    const { filters = {}, batchSize = this.DEFAULT_BATCH_SIZE, maxResults = this.MAX_RESULTS } = options;
+    
+    logger.info("[CompanyDeduplication] Starting Node.js deduplication approach", {
+      filters,
+      batchSize,
+      maxResults
+    });
+
+    const startTime = Date.now();
+    const uniqueCompanies = new Map(); // Map<dedupKey, companyObject>
+    let processedCount = 0;
+    let batchCount = 0;
+    let hasMore = true;
+    let searchAfter = null;
+
+    try {
+      while (hasMore && processedCount < maxResults) {
+        batchCount++;
+        
+        // Build Elasticsearch query with search_after for deep pagination
+        const esQuery = this._buildScrollQuery(filters, batchSize, searchAfter);
+        
+        const response = await esClient.search(esQuery);
+        const hits = response.hits.hits;
+        
+        if (hits.length === 0) {
+          hasMore = false;
+          break;
+        }
+
+        // Process each contact and extract unique companies
+        for (const hit of hits) {
+          const contact = hit._source;
+          const company = this._extractCompanyFromContact(contact);
+          
+          if (!company) {
+            // Skip invalid companies (no valid identifiers)
+            continue;
+          }
+
+          // Generate unique identifier with priority fallback
+          const dedupKey = this._generateDedupKey(company);
+          
+          if (!dedupKey) {
+            // Skip if we can't generate a valid dedup key
+            continue;
+          }
+
+          // Store in Map (automatically handles duplicates)
+          if (!uniqueCompanies.has(dedupKey)) {
+            uniqueCompanies.set(dedupKey, company);
+          } else {
+            // Merge with existing record (keep non-null values)
+            const existing = uniqueCompanies.get(dedupKey);
+            const merged = this._mergeCompanyRecords(existing, company);
+            uniqueCompanies.set(dedupKey, merged);
+          }
+        }
+
+        processedCount += hits.length;
+        
+        // Get search_after for next batch
+        const lastHit = hits[hits.length - 1];
+        searchAfter = lastHit.sort;
+
+        logger.debug(`[CompanyDeduplication] Batch ${batchCount} complete. Processed: ${processedCount}, Unique: ${uniqueCompanies.size}`);
+
+        // Safety check: if we got fewer results than batch size, we're done
+        if (hits.length < batchSize) {
+          hasMore = false;
+        }
+      }
+
+      const duration = Date.now() - startTime;
+      
+      logger.info("[CompanyDeduplication] Node.js deduplication complete", {
+        totalContactsProcessed: processedCount,
+        uniqueCompanies: uniqueCompanies.size,
+        batches: batchCount,
+        durationMs: duration
+      });
+
+      // Convert Map to array and format output
+      const results = Array.from(uniqueCompanies.values()).map(company => ({
+        name: company.name || null,
+        domain: company.domain || null,
+        id: company.id || null,
+        website: company.website || null,
+        // Additional metadata for debugging/auditing
+        _dedupKey: company._dedupKey || null,
+        _sourcesCount: company._sourcesCount || 1
+      }));
+
+      return {
+        companies: results,
+        meta: {
+          totalContactsProcessed: processedCount,
+          uniqueCompaniesCount: results.length,
+          batchesProcessed: batchCount,
+          durationMs: duration,
+          approach: "nodejs"
+        }
+      };
+
+    } catch (error) {
+      logger.error("[CompanyDeduplication] Error in Node.js deduplication", {
+        error: error.message,
+        stack: error.stack,
+        processedCount
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * ============================================================================
+   * APPROACH 2: ELASTICSEARCH AGGREGATION (Best for large datasets)
+   * ============================================================================
+   * 
+   * Uses Elasticsearch composite aggregation with script-based grouping.
+   * Best for:
+   * - Large datasets (100k+ contacts)
+   * - When you want ES to handle all the work
+   * - Better performance but less flexible deduplication logic
+   * 
+   * @param {Object} options - Search options
+   * @param {Object} options.filters - Elasticsearch filters to apply
+   * @param {number} options.maxCompanies - Maximum companies to return (default: 10000)
+   * @returns {Promise<Array>} - Array of unique companies
+   */
+  async getUniqueCompaniesElasticsearch(options = {}) {
+    const { filters = {}, maxCompanies = this.MAX_RESULTS } = options;
+    
+    logger.info("[CompanyDeduplication] Starting Elasticsearch aggregation approach", {
+      filters,
+      maxCompanies
+    });
+
+    const startTime = Date.now();
+    const uniqueCompanies = [];
+    let afterKey = null;
+    let batchCount = 0;
+    let hasMore = true;
+
+    try {
+      while (hasMore && uniqueCompanies.length < maxCompanies) {
+        batchCount++;
+
+        const esQuery = this._buildCompositeAggregationQuery(filters, afterKey);
+        
+        const response = await esClient.search(esQuery);
+        const buckets = response.aggregations?.unique_companies?.buckets || [];
+        
+        if (buckets.length === 0) {
+          hasMore = false;
+          break;
+        }
+
+        // Process each bucket (represents one unique company)
+        for (const bucket of buckets) {
+          const company = this._parseAggregationBucket(bucket);
+          if (company) {
+            uniqueCompanies.push(company);
+          }
+        }
+
+        // Get after_key for next pagination
+        afterKey = response.aggregations?.unique_companies?.after_key;
+        
+        if (!afterKey || buckets.length < 100) {
+          hasMore = false;
+        }
+
+        logger.debug(`[CompanyDeduplication] ES Batch ${batchCount} complete. Companies: ${uniqueCompanies.length}`);
+      }
+
+      const duration = Date.now() - startTime;
+      
+      logger.info("[CompanyDeduplication] Elasticsearch aggregation complete", {
+        uniqueCompanies: uniqueCompanies.length,
+        batches: batchCount,
+        durationMs: duration
+      });
+
+      return {
+        companies: uniqueCompanies,
+        meta: {
+          uniqueCompaniesCount: uniqueCompanies.length,
+          batchesProcessed: batchCount,
+          durationMs: duration,
+          approach: "elasticsearch"
+        }
+      };
+
+    } catch (error) {
+      logger.error("[CompanyDeduplication] Error in Elasticsearch aggregation", {
+        error: error.message,
+        stack: error.stack
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * ============================================================================
+   * HYBRID APPROACH (Best of both worlds)
+   * ============================================================================
+   * 
+   * Uses ES aggregation for initial deduplication, then Node.js for refinement.
+   * Handles edge cases that pure ES aggregation might miss.
+   * 
+   * @param {Object} options - Search options
+   * @returns {Promise<Array>} - Array of unique companies
+   */
+  async getUniqueCompaniesHybrid(options = {}) {
+    logger.info("[CompanyDeduplication] Starting hybrid approach");
+
+    // First pass: Get candidates using ES aggregation
+    const esResults = await this.getUniqueCompaniesElasticsearch({
+      ...options,
+      maxCompanies: 5000 // Limit initial candidates
+    });
+
+    // Second pass: Refine with Node.js logic for complex deduplication
+    const nodeJsResults = await this.getUniqueCompaniesNodeJs({
+      ...options,
+      maxResults: 5000
+    });
+
+    // Merge and deduplicate both results
+    const combined = new Map();
+    
+    // Add ES results
+    for (const company of esResults.companies) {
+      const key = this._generateDedupKey(company);
+      if (key && !combined.has(key)) {
+        combined.set(key, { ...company, _source: "elasticsearch" });
+      }
+    }
+    
+    // Add/merge Node.js results
+    for (const company of nodeJsResults.companies) {
+      const key = this._generateDedupKey(company);
+      if (!key) continue;
+      
+      if (combined.has(key)) {
+        const existing = combined.get(key);
+        combined.set(key, this._mergeCompanyRecords(existing, company));
+      } else {
+        combined.set(key, { ...company, _source: "nodejs" });
+      }
+    }
+
+    const results = Array.from(combined.values());
+    
+    logger.info("[CompanyDeduplication] Hybrid approach complete", {
+      esCandidates: esResults.companies.length,
+      nodeJsCandidates: nodeJsResults.companies.length,
+      finalUnique: results.length
+    });
+
+    return {
+      companies: results.map(c => ({
+        name: c.name,
+        domain: c.domain,
+        id: c.id,
+        website: c.website
+      })),
+      meta: {
+        uniqueCompaniesCount: results.length,
+        esCandidates: esResults.companies.length,
+        nodeJsCandidates: nodeJsResults.companies.length,
+        approach: "hybrid"
+      }
+    };
+  }
+
+  // ============================================================================
+  // PRIVATE HELPER METHODS
+  // ============================================================================
+
+  /**
+   * Extract company information from a contact document
+   * 
+   * @param {Object} contact - Elasticsearch contact document
+   * @returns {Object|null} - Company object or null if invalid
+   * @private
+   */
+  _extractCompanyFromContact(contact) {
+    if (!contact || typeof contact !== "object") {
+      return null;
+    }
+
+    // Extract fields with safe defaults
+    const company = {
+      name: this._sanitizeString(contact.organization_name),
+      domain: this._sanitizeString(contact.organization_domain),
+      id: this._sanitizeString(contact.organization_id),
+      website: this._sanitizeString(contact.organization_website_url),
+      sanitizedName: this._sanitizeString(contact.sanitized_organization_name_unanalyzed),
+      _raw: contact // Keep raw for debugging
+    };
+
+    // Validate: Must have at least one valid identifier
+    if (!this._hasValidIdentifier(company)) {
+      return null;
+    }
+
+    return company;
+  }
+
+  /**
+   * Check if company has at least one valid identifier
+   * 
+   * @param {Object} company - Company object
+   * @returns {boolean}
+   * @private
+   */
+  _hasValidIdentifier(company) {
+    // Must have a name at minimum
+    if (!company.name) {
+      return false;
+    }
+
+    // Must have at least one identifier field
+    return !!(
+      company.id || 
+      company.domain || 
+      company.sanitizedName || 
+      company.name
+    );
+  }
+
+  /**
+   * Generate unique deduplication key with priority fallback
+   * 
+   * Priority (highest to lowest):
+   * 1. organization_id
+   * 2. organization_domain
+   * 3. sanitized_organization_name_unanalyzed
+   * 4. organization_name (normalized: lowercase + trimmed)
+   * 
+   * @param {Object} company - Company object
+   * @returns {string|null} - Dedup key or null if invalid
+   * @private
+   */
+  _generateDedupKey(company) {
+    if (!company) return null;
+
+    // Priority 1: organization_id (highest priority - most reliable)
+    if (company.id) {
+      return `id:${company.id.toLowerCase().trim()}`;
+    }
+
+    // Priority 2: organization_domain
+    if (company.domain) {
+      const normalizedDomain = company.domain.toLowerCase().trim()
+        .replace(/^https?:\/\//, "")  // Remove protocol
+        .replace(/^www\./, "")         // Remove www
+        .replace(/\/+$/, "");          // Remove trailing slashes
+      return `domain:${normalizedDomain}`;
+    }
+
+    // Priority 3: sanitized_organization_name_unanalyzed
+    if (company.sanitizedName) {
+      return `sanitized:${company.sanitizedName.toLowerCase().trim()}`;
+    }
+
+    // Priority 4: organization_name (normalized)
+    if (company.name) {
+      const normalized = company.name.toLowerCase().trim()
+        .replace(/[^a-z0-9]/g, ""); // Remove special chars for better matching
+      return `name:${normalized}`;
+    }
+
+    return null;
+  }
+
+  /**
+   * Merge two company records, keeping best available data
+   * 
+   * @param {Object} existing - Existing company record
+   * @param {Object} incoming - New company record
+   * @returns {Object} - Merged company record
+   * @private
+   */
+  _mergeCompanyRecords(existing, incoming) {
+    return {
+      name: existing.name || incoming.name || null,
+      domain: existing.domain || incoming.domain || null,
+      id: existing.id || incoming.id || null,
+      website: existing.website || incoming.website || null,
+      sanitizedName: existing.sanitizedName || incoming.sanitizedName || null,
+      _sourcesCount: (existing._sourcesCount || 1) + 1,
+      _dedupKey: existing._dedupKey || incoming._dedupKey
+    };
+  }
+
+  /**
+   * Sanitize string value
+   * 
+   * @param {*} value - Any value
+   * @returns {string|null} - Sanitized string or null
+   * @private
+   */
+  _sanitizeString(value) {
+    if (value === null || value === undefined) {
+      return null;
+    }
+    
+    if (typeof value !== "string") {
+      return String(value).trim() || null;
+    }
+    
+    const trimmed = value.trim();
+    return trimmed || null;
+  }
+
+  /**
+   * Build Elasticsearch scroll query with search_after
+   * 
+   * @param {Object} filters - User filters
+   * @param {number} batchSize - Batch size
+   * @param {Array} searchAfter - Search after values
+   * @returns {Object} - ES query
+   * @private
+   */
+  _buildScrollQuery(filters, batchSize, searchAfter) {
+    const query = {
+      index: this.ES_INDEX,
+      body: {
+        size: batchSize,
+        _source: [
+          "organization_name",
+          "organization_domain",
+          "organization_id",
+          "organization_website_url",
+          "sanitized_organization_name_unanalyzed"
+        ],
+        sort: [
+          { "_id": "asc" }  // Sort by _id for stable pagination
+        ],
+        query: {
+          bool: {
+            must: [
+              // Must have at least one company identifier
+              {
+                bool: {
+                  should: [
+                    { exists: { field: "organization_id" } },
+                    { exists: { field: "organization_domain" } },
+                    { exists: { field: "organization_name" } }
+                  ],
+                  minimum_should_match: 1
+                }
+              }
+            ],
+            must_not: [
+              // Exclude documents without organization_name
+              {
+                bool: {
+                  must_not: [
+                    { exists: { field: "organization_name" } }
+                  ]
+                }
+              }
+            ]
+          }
+        }
+      }
+    };
+
+    // Apply additional user filters
+    if (Object.keys(filters).length > 0) {
+      const filterClauses = this._buildFilterClauses(filters);
+      if (filterClauses.length > 0) {
+        query.body.query.bool.filter = filterClauses;
+      }
+    }
+
+    // Add search_after for pagination
+    if (searchAfter) {
+      query.body.search_after = searchAfter;
+    }
+
+    return query;
+  }
+
+  /**
+   * Build Elasticsearch composite aggregation query
+   * 
+   * @param {Object} filters - User filters
+   * @param {Object} afterKey - After key for pagination
+   * @returns {Object} - ES query
+   * @private
+   */
+  _buildCompositeAggregationQuery(filters, afterKey) {
+    const query = {
+      index: this.ES_INDEX,
+      body: {
+        size: 0, // No hits, only aggregations
+        query: {
+          bool: {
+            must: [
+              {
+                bool: {
+                  should: [
+                    { exists: { field: "organization_id" } },
+                    { exists: { field: "organization_domain" } },
+                    { exists: { field: "organization_name" } }
+                  ],
+                  minimum_should_match: 1
+                }
+              }
+            ],
+            must_not: [
+              {
+                bool: {
+                  must_not: [
+                    { exists: { field: "organization_name" } }
+                  ]
+                }
+              }
+            ]
+          }
+        },
+        aggs: {
+          unique_companies: {
+            composite: {
+              size: 100,
+              sources: [
+                // Group by organization_id first (most reliable)
+                {
+                  by_id: {
+                    terms: {
+                      field: "organization_id",
+                      missing_bucket: true
+                    }
+                  }
+                },
+                // Then by domain as secondary
+                {
+                  by_domain: {
+                    terms: {
+                      field: "organization_domain.keyword",
+                      missing_bucket: true
+                    }
+                  }
+                },
+                // Finally by name
+                {
+                  by_name: {
+                    terms: {
+                      field: "organization_name.keyword",
+                      missing_bucket: true
+                    }
+                  }
+                }
+              ]
+            },
+            aggs: {
+              // Get top hits to extract additional fields
+              top_hit: {
+                top_hits: {
+                  size: 1,
+                  _source: [
+                    "organization_name",
+                    "organization_domain",
+                    "organization_id",
+                    "organization_website_url"
+                  ]
+                }
+              },
+              // Count documents per company
+              doc_count: {
+                value_count: {
+                  field: "_index"
+                }
+              }
+            }
+          }
+        }
+      }
+    };
+
+    // Apply additional filters
+    if (Object.keys(filters).length > 0) {
+      const filterClauses = this._buildFilterClauses(filters);
+      query.body.query.bool.filter = filterClauses;
+    }
+
+    // Add after key for pagination
+    if (afterKey) {
+      query.body.aggs.unique_companies.composite.after = afterKey;
+    }
+
+    return query;
+  }
+
+  /**
+   * Parse aggregation bucket into company object
+   * 
+   * @param {Object} bucket - ES aggregation bucket
+   * @returns {Object|null} - Company object or null
+   * @private
+   */
+  _parseAggregationBucket(bucket) {
+    if (!bucket) return null;
+
+    const hit = bucket.top_hit?.hits?.hits?.[0]?._source;
+    if (!hit) return null;
+
+    const company = {
+      name: hit.organization_name || null,
+      domain: hit.organization_domain || null,
+      id: hit.organization_id || null,
+      website: hit.organization_website_url || null,
+      _contactCount: bucket.doc_count?.value || 0
+    };
+
+    // Skip if no valid name
+    if (!company.name) return null;
+
+    return company;
+  }
+
+  /**
+   * ============================================================================
+   * GET UNIQUE COMPANY COUNTS (For Filter Display)
+   * ============================================================================
+   * 
+   * Returns counts of unique companies (not contacts) for the filter tabs.
+   * This is the key method to fix the "showing total database amount" issue.
+   * 
+   * @param {Object} options - Search options
+   * @param {Object} options.filters - Elasticsearch filters to apply
+   * @param {number} options.maxResults - Maximum contacts to scan (default: 50000)
+   * @returns {Promise<Object>} - Counts object { total, saved, new }
+   */
+  async getUniqueCompanyCounts(options = {}) {
+    const { filters = {}, maxResults = 50000 } = options;
+    
+    console.log("[CompanyDeduplication] Starting getUniqueCompanyCounts with filters:", filters);
+    logger.info("[CompanyDeduplication] Getting unique company counts", { filters });
+
+    const startTime = Date.now();
+    const uniqueCompanyIds = new Set(); // Set of dedup keys
+    let processedCount = 0;
+    let hasMore = true;
+    let searchAfter = null;
+
+    try {
+      while (hasMore && processedCount < maxResults) {
+        // Build Elasticsearch query with search_after for deep pagination
+        const esQuery = this._buildScrollQuery(filters, 2000, searchAfter);
+        
+        console.log("[CompanyDeduplication] ES Query:", JSON.stringify(esQuery, null, 2));
+        
+        let response;
+        try {
+          response = await esClient.search(esQuery);
+        } catch (esError) {
+          console.error("[CompanyDeduplication] Elasticsearch error:", esError.message);
+          console.error("[CompanyDeduplication] ES Error details:", esError.meta?.body?.error);
+          throw esError;
+        }
+        const hits = response.hits.hits;
+        
+        if (hits.length === 0) {
+          hasMore = false;
+          break;
+        }
+
+        // Extract unique company identifiers
+        for (const hit of hits) {
+          const contact = hit._source;
+          
+          // Quick check - must have organization_name
+          if (!contact.organization_name) continue;
+
+          // Generate dedup key
+          const company = {
+            name: this._sanitizeString(contact.organization_name),
+            domain: this._sanitizeString(contact.organization_domain),
+            id: this._sanitizeString(contact.organization_id),
+          };
+
+          const dedupKey = this._generateDedupKey(company);
+          if (dedupKey) {
+            uniqueCompanyIds.add(dedupKey);
+          }
+        }
+
+        processedCount += hits.length;
+        
+        // Get search_after for next batch
+        const lastHit = hits[hits.length - 1];
+        searchAfter = lastHit.sort;
+
+        // Safety check
+        if (hits.length < 2000) {
+          hasMore = false;
+        }
+      }
+
+      const duration = Date.now() - startTime;
+      const uniqueCount = uniqueCompanyIds.size;
+      
+      console.log("[CompanyDeduplication] Company counts complete:", {
+        totalContactsProcessed: processedCount,
+        uniqueCompanies: uniqueCount,
+        durationMs: duration
+      });
+      
+      logger.info("[CompanyDeduplication] Company counts complete", {
+        totalContactsProcessed: processedCount,
+        uniqueCompanies: uniqueCount,
+        durationMs: duration
+      });
+
+      // Return counts in the format expected by the frontend
+      // For now, we treat all as "total" and "new" since we don't track saved status per company
+      return {
+        total: uniqueCount,
+        saved: 0,  // TODO: Implement saved company tracking if needed
+        new: uniqueCount,
+        meta: {
+          totalContactsProcessed: processedCount,
+          uniqueCompaniesCount: uniqueCount,
+          durationMs: duration
+        }
+      };
+
+    } catch (error) {
+      logger.error("[CompanyDeduplication] Error getting company counts", {
+        error: error.message,
+        stack: error.stack
+      });
+      throw error;
+    }
+  }
+
+  /**
+   * Build filter clauses from user filters
+   * 
+   * @param {Object} filters - User filters
+   * @returns {Array} - ES filter clauses
+   * @private
+   */
+  _buildFilterClauses(filters) {
+    const clauses = [];
+
+    // Handle null/undefined filters
+    if (!filters || typeof filters !== "object") {
+      return clauses;
+    }
+
+    for (const [key, value] of Object.entries(filters)) {
+      // Skip null, undefined, or empty string values
+      if (value === null || value === undefined || value === "") continue;
+
+      // Handle different filter types
+      if (Array.isArray(value) && value.length > 0) {
+        clauses.push({
+          terms: { [key]: value }
+        });
+      } else if (typeof value === "string" && value.trim() !== "") {
+        clauses.push({
+          match: { [key]: value }
+        });
+      } else if (typeof value === "object" && !Array.isArray(value)) {
+        // Range filters, etc.
+        clauses.push({
+          range: { [key]: value }
+        });
+      }
+    }
+
+    return clauses;
+  }
+}
+
+// ============================================================================
+// EXPORT SINGLETON INSTANCE
+// ============================================================================
+
+const companyDeduplicationService = new CompanyDeduplicationService();
+
+module.exports = companyDeduplicationService;

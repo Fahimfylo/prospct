@@ -116,6 +116,14 @@ const OptionFilter = ({
 
     .filter((item) => item.toLowerCase().startsWith(searchInput.toLowerCase()))
 
+    .filter((item) => {
+      // Apply keyword sub-filter for industry
+      if (optionType === "industry" && hasSubFilter && subFilterValue) {
+        return item.toLowerCase().includes(subFilterValue.toLowerCase());
+      }
+      return true;
+    })
+
     .filter(
 
       (item) =>

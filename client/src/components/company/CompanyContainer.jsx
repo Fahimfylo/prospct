@@ -40,6 +40,57 @@ function CompanyContainer() {
   const BASE_URL = API_CONFIG.API_ENDPOINT;
   const prevCountsRef = useRef({ total: 0, saved: 0, new: 0 });
 
+  // Fetch unique COMPANY counts (not contact counts) from the new endpoint
+  const { data: companyCountsData } = useQuery({
+    queryKey: ["companyCounts", JSON.stringify(companyActiveFilters)],
+    queryFn: async () => {
+      const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+      
+      // Build query params from active filters
+      const params = new URLSearchParams();
+      Object.entries(companyActiveFilters).forEach(([key, value]) => {
+        if (value && typeof value === "string") params.append(key, value);
+      });
+
+      const url = `${BASE_URL}/api/companies/counts?${params.toString()}`;
+      console.log("[CompanyContainer] Fetching company counts with filters:", companyActiveFilters);
+      console.log("[CompanyContainer] Request URL:", url);
+
+      const res = await axios.get(
+        url,
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      
+      console.log("[CompanyContainer] Received company counts:", res.data?.data);
+      
+      return res.data?.data || { total: 0, saved: 0, new: 0 };
+    },
+    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
+    gcTime: 10 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
+  // Update store with unique COMPANY counts when data changes
+  useEffect(() => {
+    if (companyCountsData) {
+      const newCounts = {
+        total: companyCountsData.total || 0,
+        saved: companyCountsData.saved || 0,
+        new: companyCountsData.new || 0,
+      };
+
+      // Only update if counts actually changed
+      if (
+        prevCountsRef.current.total !== newCounts.total ||
+        prevCountsRef.current.saved !== newCounts.saved ||
+        prevCountsRef.current.new !== newCounts.new
+      ) {
+        prevCountsRef.current = newCounts;
+        setCompanyCounts(newCounts);
+      }
+    }
+  }, [companyCountsData, setCompanyCounts]);
+
   // Function to generate a deeper shade of a color
   const shadeColor = (color, percent) => {
     let R = parseInt(color.substring(1, 3), 16);
@@ -336,8 +387,9 @@ function CompanyContainer() {
   // Remove completeness sorting for better performance
   const optimizedCompanies = filteredCompanies;
 
-  const totalItems = response?.counts?.total ?? optimizedCompanies.length;
-  const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+  // Use unique company counts from the new API endpoint (not contact counts)
+  const totalUniqueCompanies = companyCountsData?.total ?? optimizedCompanies.length;
+  const totalPages = Math.max(1, Math.ceil(totalUniqueCompanies / perPage));
 
   const paginatedCompanies =
     companyFilter === "all" || companyFilter === "total"
@@ -383,66 +435,21 @@ function CompanyContainer() {
   }, [isLoading, response, savedItems, setHasCompanyData]);
 
   const paginationData = useMemo(() => {
+    // Use unique company counts from the new API endpoint
+    const totalCount = companyCountsData?.total ?? optimizedCompanies.length;
     const savedCount = optimizedCompanies.filter((c) => c.is_saved).length;
-
-    const newCount = Math.max(0, totalItems - savedCount);
+    const newCount = Math.max(0, totalCount - savedCount);
 
     return {
-      total: totalItems,
+      total: totalCount,
       saved: savedCount,
       new: newCount,
     };
-  }, [optimizedCompanies, totalItems]);
+  }, [optimizedCompanies, companyCountsData]);
 
-  // Update store with counts (only when API response changes)
-  useEffect(() => {
-    if (!response) return;
-
-    // When in list mode, calculate from actual filtered companies
-    if (companyFilter === "list" && companyListId) {
-      const totalItems = optimizedCompanies.length;
-      const newCounts = {
-        total: totalItems,
-        saved: 0,
-        new: totalItems,
-      };
-
-      // Only update if counts actually changed
-      if (
-        prevCountsRef.current.total === newCounts.total &&
-        prevCountsRef.current.saved === newCounts.saved &&
-        prevCountsRef.current.new === newCounts.new
-      ) {
-        return;
-      }
-
-      prevCountsRef.current = newCounts;
-      setCompanyCounts(newCounts);
-      return;
-    }
-
-    // For other modes, use API response counts
-    const totalItems = response?.counts?.total ?? 0;
-
-    // Treat all items as new until explicitly saved/exported
-    const newCounts = {
-      total: totalItems,
-      saved: 0,
-      new: totalItems,
-    };
-
-    // Only update if counts actually changed
-    if (
-      prevCountsRef.current.total === newCounts.total &&
-      prevCountsRef.current.saved === newCounts.saved &&
-      prevCountsRef.current.new === newCounts.new
-    ) {
-      return;
-    }
-
-    prevCountsRef.current = newCounts;
-    setCompanyCounts(newCounts);
-  }, [response, companyFilter, companyListId, optimizedCompanies, setCompanyCounts]);
+  // Company counts now come from the dedicated /api/companies/counts endpoint
+  // which returns unique company counts (not contact counts)
+  // See the useQuery hook above for "companyCounts"
 
   if (isCompanyEmpty) {
     return (

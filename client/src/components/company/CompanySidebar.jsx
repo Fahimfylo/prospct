@@ -307,6 +307,11 @@ function CompanySidebar() {
 
   const totalFiltersApplied = Object.keys(companyActiveFilters).length + (companyListId ? 1 : 0);
 
+  // Log company counts for debugging
+  useEffect(() => {
+    console.log("[CompanySidebar] Current company counts:", companyCounts);
+  }, [companyCounts]);
+
   return (
     <section id="company-section" className="mt-3 ml-3 company-section sm:w-auto">
       <div id="company-section-div" className="company-section-div">
