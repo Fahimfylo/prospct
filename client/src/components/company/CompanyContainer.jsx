@@ -478,7 +478,7 @@ function CompanyContainer() {
   };
 
   return (
-    <div className="mx-4 w-full py-4 h-full overflow-y-hidden">
+    <div className="mx-4 w-full py-4 h-full flex flex-col overflow-hidden">
       {/* Topbar with Select Page button */}
       <div className="flex items-center justify-between mb-3 px-1">
         <div className="flex items-center gap-3">
@@ -503,7 +503,7 @@ function CompanyContainer() {
         </div>
       </div>
 
-      <div className="overflow-x-auto border border-gray-300 relative h-[calc(100vh-180px)] overflow-y-auto bg-white shadow-sm">
+      <div className="overflow-x-auto border border-gray-300 relative flex-1 overflow-y-auto bg-white shadow-sm">
         <table className="min-w-full text-left text-gray-800 table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
             className="text-xs bg-white border-b sticky top-0 z-30"

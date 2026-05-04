@@ -12,6 +12,7 @@ const SystemSettingSchema = new mongoose.Schema(
     coinPaymentsPrivateKey: { type: String, default: "" },
     telegramBotUsername: { type: String, default: "" },
     telegramBotToken: { type: String, default: "" },
+    receiverEmail: { type: String, default: "" },
     linkedinClientId: { type: String, default: "" },
     linkedinClientSecret: { type: String, default: "" },
     debounceApi: { type: String, default: "" },

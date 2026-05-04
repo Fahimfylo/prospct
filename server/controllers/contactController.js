@@ -16,11 +16,8 @@ const sendCustomPlanRequest = async (req, res) => {
       });
     }
 
-    // Get support email from settings or use default
-    const supportEmail =
-      (await getSetting("supportEmail")) ||
-      process.env.SUPPORT_EMAIL ||
-      "support@prospct.com";
+    // Get receiver email from system settings
+    const receiverEmail = await getSetting("receiverEmail");
 
     // Prepare form data
     const formData = {
@@ -33,7 +30,7 @@ const sendCustomPlanRequest = async (req, res) => {
     };
 
     // Send email
-    await sendCustomPlanRequestEmail(supportEmail, formData);
+    await sendCustomPlanRequestEmail(receiverEmail, formData);
 
     res.status(200).json({
       success: true,

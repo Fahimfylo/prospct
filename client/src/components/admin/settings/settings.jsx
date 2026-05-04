@@ -78,6 +78,7 @@ export default function AdminSettings() {
       "debounceApi",
       "telegramBotUsername",
       "telegramBotToken",
+      "receiverEmail",
     ],
     "UI & Branding": ["loginHeroStat", "loginSwiperSlides"],
   };
@@ -152,7 +153,7 @@ export default function AdminSettings() {
     }
   };
 
-  // Save all fields in a category
+  // Save all fields in a category, including any currently edited field
   const handleSaveCategory = async (category) => {
     const token = Cookies.get("adminAccessToken");
     if (!token) return;
@@ -160,11 +161,18 @@ export default function AdminSettings() {
     try {
       const fields = categoryFields[category] || [];
       const payload = {};
+
+      // Include values from existing settings
       fields.forEach((field) => {
         if (settings[field] !== undefined) {
           payload[field] = settings[field];
         }
       });
+
+      // If a field in this category is being edited but not yet saved, merge its temp value
+      if (editableField && fields.includes(editableField)) {
+        payload[editableField] = tempValue;
+      }
 
       if (Object.keys(payload).length === 0) {
         toast.warn("No fields to save");
@@ -174,6 +182,15 @@ export default function AdminSettings() {
       await axios.put(`${BASE_URL}/api/admin/settings`, payload, {
         headers: { Authorization: `Bearer ${token}` },
       });
+
+      // Update local settings with saved values
+      setSettings((prev) => ({ ...prev, ...payload }));
+      // If we saved the currently edited field, clear edit mode
+      if (editableField && fields.includes(editableField)) {
+        setEditableField("");
+        setTempValue("");
+      }
+
       toast.success(`${category} settings saved successfully`);
     } catch (err) {
       toast.error(`Failed to save ${category} settings`);
@@ -725,10 +742,8 @@ export default function AdminSettings() {
                         name="telegramBotUsername"
                         label="Telegram Username"
                       />
-                      <SettingInput
-                        name="telegramBotToken"
-                        label="Telegram Token"
-                      />
+                        <SettingInput name="telegramBotToken" label="Telegram Token" />
+                        <SettingInput name="receiverEmail" label="Receiver Email" />
                     </div>
 
                     {/* Category Actions */}

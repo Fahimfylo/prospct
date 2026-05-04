@@ -479,33 +479,23 @@ class CompanyDeduplicationService {
           "sanitized_organization_name_unanalyzed"
         ],
         sort: [
-          { "_id": "asc" }  // Sort by _id for stable pagination
+          { "_doc": "asc" }  // Sort by _doc for stable pagination (ES 8.x compatible)
         ],
         query: {
           bool: {
             must: [
-              // Must have at least one company identifier
+              // Must have at least one company identifier (name or domain)
               {
                 bool: {
                   should: [
-                    { exists: { field: "organization_id" } },
                     { exists: { field: "organization_domain" } },
                     { exists: { field: "organization_name" } }
                   ],
                   minimum_should_match: 1
                 }
               }
-            ],
-            must_not: [
-              // Exclude documents without organization_name
-              {
-                bool: {
-                  must_not: [
-                    { exists: { field: "organization_name" } }
-                  ]
-                }
-              }
             ]
+            // No must_not clause needed – we accept records with either name or domain
           }
         }
       }
@@ -686,6 +676,7 @@ class CompanyDeduplicationService {
 
     const startTime = Date.now();
     const uniqueCompanyIds = new Set(); // Set of dedup keys
+    let domainMap = new Map(); // Set of normalized domains to dedup keys
     let processedCount = 0;
     let hasMore = true;
     let searchAfter = null;
@@ -712,25 +703,43 @@ class CompanyDeduplicationService {
           break;
         }
 
-        // Extract unique company identifiers
-        for (const hit of hits) {
-          const contact = hit._source;
-          
-          // Quick check - must have organization_name
-          if (!contact.organization_name) continue;
+          // Extract unique company identifiers
+          for (const hit of hits) {
+            const contact = hit._source;
+            
+            // Skip if the contact lacks any identifier (id, name, domain)
+            if (!contact.organization_id && !contact.organization_name && !contact.organization_domain) {
+              continue;
+            }
 
-          // Generate dedup key
-          const company = {
-            name: this._sanitizeString(contact.organization_name),
-            domain: this._sanitizeString(contact.organization_domain),
-            id: this._sanitizeString(contact.organization_id),
-          };
+            const company = {
+              name: this._sanitizeString(contact.organization_name),
+              domain: this._sanitizeString(contact.organization_domain),
+              id: this._sanitizeString(contact.organization_id),
+            };
 
-          const dedupKey = this._generateDedupKey(company);
-          if (dedupKey) {
+            const dedupKey = this._generateDedupKey(company);
+            if (!dedupKey) continue;
+
+            // Normalize domain for duplicate detection
+            const normalizedDomain = company.domain ? company.domain.toLowerCase().trim()
+              .replace(/^https?:\/\//, "")
+              .replace(/^www\./, "")
+              .replace(/\/+$/, "") : null;
+
+            // If domain already seen, treat as duplicate
+            if (normalizedDomain && domainMap.has(normalizedDomain)) {
+              continue;
+            }
+
+            if (uniqueCompanyIds.has(dedupKey)) {
+              if (normalizedDomain) domainMap.set(normalizedDomain, dedupKey);
+              continue;
+            }
+
             uniqueCompanyIds.add(dedupKey);
+            if (normalizedDomain) domainMap.set(normalizedDomain, dedupKey);
           }
-        }
 
         processedCount += hits.length;
         

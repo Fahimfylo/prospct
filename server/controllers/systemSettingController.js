@@ -212,7 +212,8 @@ exports.updateSettings = async (req, res) => {
       "smtpSecure",
       "smtpUser",
       "smtpPass",
-      "smtpFrom",
+        "receiverEmail",
+
     ];
 
     // Filter updates to only allowed fields
