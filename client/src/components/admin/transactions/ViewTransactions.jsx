@@ -15,28 +15,43 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 export default function ViewTransactions() {
   const [transactions, setTransactions] = useState([]);
   const [loading, setLoading] = useState(true);
+  const [isSearching, setIsSearching] = useState(false);
   const [error, setError] = useState("");
-  const [limit2, setLimit] = useState(10);
   const [totalCount, setTotalCount] = useState(0);
-  const [currentPage, setCurrentPage] = useState(1); // Current page state
-  const [totalPages, setTotalPages] = useState(0); // Total number of pages
-  const [activeId, setActiveId] = useState(null); // State to track active transaction
+  const [currentPage, setCurrentPage] = useState(1);
+  const [totalPages, setTotalPages] = useState(0);
+  const [activeId, setActiveId] = useState(null);
   const navigate = useNavigate();
   const [selectedTransaction, setSelectedTransaction] = useState(null);
   const [searchTerm, setSearchTerm] = useState("");
+  const dropdownRef = useRef(null);
 
-  const fetchTransactionData = useCallback(async (page = 1, query = "") => {
-    setLoading(true);
+  const fetchTransactionData = useCallback(async (page = 1, query = "", isSearch = false) => {
+    if (isSearch) {
+      setIsSearching(true);
+    } else {
+      setLoading(true);
+    }
     const token = Cookies.get("adminAccessToken");
     if (!token) {
       setError("Session expired. Please log in.");
       setLoading(false);
+      setIsSearching(false);
       return;
     }
 
     try {
-      const response = await axios.get(`${BASE_URL}/api/transactions/`, {
-        params: { page, searchQuery: query },
+      // Consolidate endpoints based on whether we are searching
+      let endpoint = `${BASE_URL}/api/transactions/`;
+      const params = { page };
+
+      if (query && query.trim()) {
+        endpoint = `${BASE_URL}/api/transactions/find/search`;
+        params.searchQuery = query.trim();
+      }
+
+      const response = await axios.get(endpoint, {
+        params,
         headers: { Authorization: `Bearer ${token}` },
       });
 
@@ -53,15 +68,28 @@ export default function ViewTransactions() {
       );
     } finally {
       setLoading(false);
+      setIsSearching(false);
     }
   }, []);
 
-  const handleNavigateToUpdate = (transaction, e) => {
-    e.stopPropagation();
-    navigate(`/admin/update-transaction/${transaction._id}`, {
-      state: { transaction },
-    }); // Navigate with user state
-  };
+  useEffect(() => {
+    const delayDebounceFn = setTimeout(() => {
+      if (searchTerm.trim()) {
+        setCurrentPage(1);
+        fetchTransactionData(1, searchTerm, true);
+      } else if (currentPage === 1) {
+        fetchTransactionData(1, "", false);
+      }
+    }, 800); // 800ms debounce
+
+    return () => clearTimeout(delayDebounceFn);
+  }, [searchTerm, currentPage, fetchTransactionData]);
+
+  useEffect(() => {
+    if (!searchTerm.trim() && currentPage > 1) {
+      fetchTransactionData(currentPage, "", false);
+    }
+  }, [currentPage, searchTerm, fetchTransactionData]);
 
   const handleNextPage = () => {
     if (currentPage < totalPages) {
@@ -73,18 +101,6 @@ export default function ViewTransactions() {
     if (currentPage > 1) {
       setCurrentPage((prevPage) => prevPage - 1);
     }
-  };
-
-  const handleJumpToPage = (pageNumber) => {
-    if (pageNumber >= 1 && pageNumber <= totalPages) {
-      setCurrentPage(pageNumber);
-    }
-  };
-
-  const dropdownRef = useRef(null);
-  const toggleDropdown = (id, event) => {
-    event.stopPropagation(); // Stops the click event from bubbling up
-    setActiveId(activeId === id ? null : id); // Toggle dropdown state
   };
 
   useEffect(() => {
@@ -99,52 +115,6 @@ export default function ViewTransactions() {
       document.removeEventListener("mousedown", handleOutsideClick);
     };
   }, []);
-
-  const handleSearch = async (searchQuery) => {
-    if (!searchQuery.trim()) {
-      fetchTransactionData();
-      return;
-    }
-
-    try {
-      setLoading(true);
-      const token = Cookies.get("adminAccessToken");
-
-      const response = await axios.get(
-        `${BASE_URL}/api/transactions/find/search?searchQuery=${encodeURIComponent(searchQuery)}`,
-        {
-          headers: { Authorization: `Bearer ${token}` },
-        },
-      );
-
-      setTransactions(response.data.transactions);
-      setTotalCount(response.data.totalCount);
-      setTotalPages(response.data.totalPages);
-      setError("");
-    } catch (err) {
-      console.error("Error searching transactions:", err);
-      setError(
-        err.response?.data?.message ||
-          "An error occurred while searching for transactions.",
-      );
-      fetchTransactionData();
-    } finally {
-      setLoading(false);
-    }
-  };
-
-  const handleSearchChange = (event) => {
-    setSearchTerm(event.target.value);
-    setCurrentPage(1);
-  };
-
-  useEffect(() => {
-    fetchTransactionData(currentPage, searchTerm);
-  }, [fetchTransactionData, currentPage, searchTerm]);
-
-  const handleRowClick = (transaction) => {
-    setSelectedTransaction(transaction);
-  };
 
   const handleDelete = (e, id) => {
     e.stopPropagation();
@@ -189,7 +159,7 @@ export default function ViewTransactions() {
     <AdminComponent>
       <div className="max-w-7xl mx-auto p-4 md:p-6">
         {/* Loading Overlay */}
-        {loading && (
+        {loading && !isSearching && (
           <div className="fixed inset-0 flex items-center justify-center bg-white/80 dark:bg-gray-900/80 backdrop-blur-sm z-40">
             <div className="text-center">
               <div className="inline-flex items-center justify-center w-16 h-16 mb-4">
@@ -209,15 +179,20 @@ export default function ViewTransactions() {
           </div>
 
           <div className="flex flex-col md:flex-row items-center gap-3 w-full md:w-auto">
-            <div className="flex-1 md:flex-none relative">
-              <RiSearchLine className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500" size={18} />
+            <div className="flex-1 md:flex-none relative group">
+              <RiSearchLine className="absolute left-3 top-1/2 transform -translate-y-1/2 text-gray-400 dark:text-gray-500 group-focus-within:text-sky-500" size={18} />
               <input
                 type="text"
                 placeholder="Search transactions..."
                 value={searchTerm}
-                onChange={handleSearchChange}
+                onChange={(e) => setSearchTerm(e.target.value)}
                 className="w-full md:w-64 pl-10 pr-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none text-sm"
               />
+              {isSearching && (
+                <div className="absolute right-3 top-1/2 -translate-y-1/2">
+                  <div className="w-4 h-4 border-2 border-sky-200 dark:border-sky-800 border-t-sky-600 rounded-full animate-spin"></div>
+                </div>
+              )}
             </div>
             <Link to="/admin/transactions/add" className="flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-none whitespace-nowrap">
               <RiAddLine size={18} /> Add Transaction
