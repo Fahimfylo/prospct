@@ -73,55 +73,55 @@ const SettingsNotification = () => {
 
   if (loading) {
     return (
-      <div className="max-w-4xl mx-auto p-6 bg-white rounded-lg shadow-sm border border-gray-100 flex items-center justify-center h-64">
-        <p className="text-sm text-gray-400">Loading notification settings...</p>
+      <div className="max-w-4xl mx-auto p-6 bg-white dark:bg-slate-900 rounded-lg shadow-sm border border-gray-100 dark:border-slate-800 flex items-center justify-center h-64">
+        <p className="text-sm text-gray-400 dark:text-gray-500">Loading notification settings...</p>
       </div>
     );
   }
 
   return (
-    <div className="max-w-4xl mx-auto p-6 bg-white rounded-lg shadow-sm border border-gray-100 font-sans text-gray-800">
+    <div className="max-w-4xl mx-auto p-6 bg-white dark:bg-slate-900 rounded-lg shadow-sm border border-gray-100 dark:border-slate-800 font-sans text-gray-800 dark:text-gray-200 transition-colors">
       <div className="flex items-center justify-between mb-6">
-        <h1 className="text-2xl font-bold">Notifications</h1>
+        <h1 className="text-2xl font-bold text-gray-900 dark:text-white">Notifications</h1>
         {saving && (
-          <span className="text-xs font-medium text-blue-600 animate-pulse">Saving...</span>
+          <span className="text-xs font-medium text-blue-600 dark:text-blue-400 animate-pulse">Saving...</span>
         )}
       </div>
 
       {/* Tabs */}
-      <div className="flex border-b border-gray-200 mb-8">
+      <div className="flex border-b border-gray-200 dark:border-slate-800 mb-8">
         <button
           onClick={() => setActiveTab("notifications")}
           className={`px-6 py-3 text-sm font-medium transition-colors relative ${
             activeTab === "notifications"
-              ? "text-blue-600"
-              : "text-gray-500 hover:text-gray-700"
+              ? "text-blue-600 dark:text-blue-400"
+              : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
           }`}
         >
           Notifications
           {activeTab === "notifications" && (
-            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600" />
+            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
           )}
         </button>
         <button
           onClick={() => setActiveTab("email")}
           className={`px-6 py-3 text-sm font-medium transition-colors relative ${
             activeTab === "email"
-              ? "text-blue-600"
-              : "text-gray-500 hover:text-gray-700"
+              ? "text-blue-600 dark:text-blue-400"
+              : "text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200"
           }`}
         >
           Options
-          {activeTab === "options" && (
-            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600" />
+          {activeTab === "email" && ( // Fixed activeTab check to "email" instead of "options"
+            <div className="absolute bottom-0 left-0 right-0 h-0.5 bg-blue-600 dark:bg-blue-400" />
           )}
         </button>
       </div>
 
       <div className="space-y-6">
         <div>
-          <h2 className="text-lg font-semibold mb-1">How you get notified</h2>
-          <p className="text-sm text-gray-500">
+          <h2 className="text-lg font-semibold mb-1 text-gray-900 dark:text-white">How you get notified</h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400">
             Please note: You can't turn off notifications for important messages
             about your account, like status and billing updates.
           </p>
@@ -232,13 +232,15 @@ const NotificationRow = ({
   showLink,
 }) => (
   <div className="flex items-start gap-4">
-    {icon}
+    {React.cloneElement(icon, {
+      className: `${icon.props.className} bg-gray-100 dark:bg-slate-800 border-gray-200 dark:border-slate-700`
+    })}
     <div className="flex-1">
-      <h4 className="font-bold text-gray-900">{title}</h4>
-      <p className="text-sm text-gray-600 leading-relaxed max-w-2xl">
+      <h4 className="font-bold text-gray-900 dark:text-white">{title}</h4>
+      <p className="text-sm text-gray-600 dark:text-gray-400 leading-relaxed max-w-2xl">
         {description}{" "}
         {showLink && (
-          <a href="#" className="text-blue-500 hover:underline">
+          <a href="#" className="text-blue-500 dark:text-blue-400 hover:underline">
             See example
           </a>
         )}
@@ -252,8 +254,8 @@ const EmailToggleRow = ({ title, description, checked, onChange }) => (
   <div className="flex items-start gap-4">
     <Toggle checked={checked} onChange={onChange} />
     <div className="flex-1">
-      <h4 className="font-bold text-gray-700">{title}</h4>
-      <p className="text-sm text-gray-400">{description}</p>
+      <h4 className="font-bold text-gray-700 dark:text-gray-300">{title}</h4>
+      <p className="text-sm text-gray-400 dark:text-gray-500">{description}</p>
     </div>
   </div>
 );
@@ -262,7 +264,7 @@ const Toggle = ({ checked, onChange }) => (
   <button
     onClick={onChange}
     className={`relative inline-flex h-6 w-11 items-center rounded-full transition-colors focus:outline-none ${
-      checked ? "bg-blue-500" : "bg-gray-300"
+      checked ? "bg-blue-500" : "bg-gray-300 dark:bg-slate-700"
     }`}
   >
     <span
@@ -283,12 +285,12 @@ const CheckboxRow = ({ label, checked, onChange }) => (
       className={`w-5 h-5 border rounded flex items-center justify-center transition-colors ${
         checked
           ? "bg-blue-500 border-blue-500"
-          : "bg-white border-gray-300 group-hover:border-blue-400"
+          : "bg-white dark:bg-slate-800 border-gray-300 dark:border-slate-700 group-hover:border-blue-400"
       }`}
     >
       {checked && <span className="text-white text-xs">✓</span>}
     </div>
-    <span className="text-sm text-gray-700">{label}</span>
+    <span className="text-sm text-gray-700 dark:text-gray-300">{label}</span>
   </label>
 );
 

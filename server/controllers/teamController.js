@@ -313,6 +313,51 @@ const teamController = {
       res.status(500).json({ error: error.message });
     }
   },
+
+  // 7️⃣ Update a member's role (team owner only)
+  updateMemberRole: async (req, res) => {
+    try {
+      // CRITICAL: Only team owners can update roles
+      if (req.user.teamRole !== "owner") {
+        return res.status(403).json({
+          error: "Access denied: Only team owners can update roles.",
+          code: "TEAM_OWNER_REQUIRED",
+          currentRole: req.user.teamRole
+        });
+      }
+
+      const { teamId } = req.params;
+      const { email, role } = req.body;
+
+      if (!email || !role) {
+        return res.status(400).json({ error: "Email and role are required" });
+      }
+
+      if (!["admin", "member"].includes(role)) {
+        return res.status(400).json({ error: "Invalid role. Must be 'admin' or 'member'." });
+      }
+
+      const team = await Team.findById(teamId);
+      if (!team) return res.status(404).json({ error: "Team not found" });
+
+      // Verify user is the team owner
+      if (team.owner.toString() !== req.user.userId.toString()) {
+        return res.status(403).json({ error: "Only the team owner can update roles" });
+      }
+
+      const member = team.members.find(m => m.email.toLowerCase() === email.toLowerCase());
+      if (!member) {
+        return res.status(404).json({ error: "Member not found in team" });
+      }
+
+      member.role = role;
+      await team.save();
+
+      res.status(200).json({ message: `Member role updated to ${role}`, team });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  },
 };
 
 module.exports = teamController;

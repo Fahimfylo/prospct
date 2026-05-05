@@ -57,4 +57,14 @@ router.delete(
   teamController.removeAllMembers,
 );
 
+// 7️⃣ Update a member's role (team owner only)
+router.patch(
+  "/member-role/:teamId",
+  authMiddleware,
+  workspaceContextMiddleware,
+  requireTeamOwner,
+  teamLimiter,
+  teamController.updateMemberRole,
+);
+
 module.exports = router;

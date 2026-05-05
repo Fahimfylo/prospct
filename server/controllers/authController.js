@@ -10,6 +10,7 @@ const { OAuth2Client } = require("google-auth-library");
 const axios = require("axios");
 const { sendOtpEmail } = require("../utils/emailService");
 const { extractInviteId } = require("../utils/inviteToken");
+const { resolveUserPermissions } = require("../services/permissionService");
 
 /* ================================
    ✅ ENV CONFIG (NEW — IMPORTANT)
@@ -596,6 +597,9 @@ const authController = {
       await existingUser.populate("plan");
       await existingUser.populate("subscription");
 
+      // Resolve fresh permissions (including teamRole from Team.members)
+      const permissions = await resolveUserPermissions(existingUser._id, existingUser.teamId);
+
       const fullName = `${existingUser.firstName || ""} ${existingUser.lastName || ""}`.trim();
       const userData = {
         _id: existingUser._id,
@@ -604,7 +608,7 @@ const authController = {
         firstName: existingUser.firstName,
         lastName: existingUser.lastName,
         role: existingUser.role,
-        teamRole: existingUser.teamRole,
+        teamRole: permissions.teamRole, // Use resolved role
         plan: existingUser.plan,
         subscription: existingUser.subscription,
         credits: existingUser.credits,
@@ -750,9 +754,12 @@ const authController = {
 
       // Include team context from DB
       if (user.teamId) {
+        // Resolve fresh permissions (including teamRole from Team.members)
+        const permissions = await resolveUserPermissions(user._id, user.teamId);
+        
         userData.teamId = user.teamId;
         userData.ownerId = user.invitedBy;
-        userData.teamRole = user.teamRole;
+        userData.teamRole = permissions.teamRole; // Use resolved role
       }
 
       // Refresh token if near expiration - always minimal payload
@@ -1464,7 +1471,7 @@ const authController = {
       if (user.teamId) {
         userData.teamId = user.teamId;
         userData.ownerId = user.invitedBy;
-        userData.teamRole = user.teamRole;
+        userData.teamRole = req.user.teamRole; // Use resolved role from middleware
       }
 
       res.status(200).json(userData);
