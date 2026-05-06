@@ -397,6 +397,43 @@ const planControllers = {
           .status(404)
           .json({ success: false, message: "Plan not found" });
 
+      // Sync credits for all assigned users in one bulk operation
+      const features = updatedPlan.features || {};
+      const credits = {
+        emailCredits: {
+          current: features.emailCredits?.max || 0,
+          max: features.emailCredits?.max || 0,
+        },
+        phoneCredits: {
+          current: features.phoneCredits?.max || 0,
+          max: features.phoneCredits?.max || 0,
+        },
+        verificationCredits: {
+          current: features.verificationCredits?.max || 0,
+          max: features.verificationCredits?.max || 0,
+        },
+        exportCredits: {
+          current: features.exportCredits?.max || 0,
+          max: features.exportCredits?.max || 0,
+        },
+      };
+
+      // Update all users assigned to this plan, regardless of planType
+      // This ensures users get updated credits immediately when plan is modified
+      const updateResult = await User.updateMany(
+        { plan: updatedPlan._id },
+        { 
+          $set: { 
+            credits: credits, 
+            updatedAt: new Date(),
+            // Ensure planType is set for official plans
+            ...(updatedPlan.type === 'official' && { planType: 'official' })
+          } 
+        }
+      );
+
+      console.log(`Updated credits for ${updateResult.modifiedCount} users assigned to plan: ${updatedPlan.name}`);
+
       res.json({
         success: true,
         message: "Plan updated successfully",

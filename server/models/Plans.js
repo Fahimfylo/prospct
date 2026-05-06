@@ -85,6 +85,11 @@ const planSchema = new mongoose.Schema(
       enum: ["monthly", "yearly", "lifetime"],
       default: "yearly",
     },
+
+    assigned: {
+      type: [String],
+      default: [],
+    },
   },
   { timestamps: true },
 );

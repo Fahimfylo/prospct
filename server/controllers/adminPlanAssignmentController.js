@@ -1,0 +1,207 @@
+const Plan = require('../models/Plans');
+const User = require('../models/User');
+const { applyPlanToUser, removePlanFromUser } = require('../services/planService');
+
+/**
+ * Assign official plan to user
+ * POST /api/admin/assign-plan
+ */
+const assignOfficialPlan = async (req, res) => {
+  try {
+    const { userId, planId } = req.body;
+
+    // Data validation
+    if (!userId || !planId) {
+      return res.status(400).json({
+        success: false,
+        message: 'User ID and Plan ID are required'
+      });
+    }
+
+    // Find user
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    // Find plan
+    const plan = await Plan.findById(planId);
+    if (!plan) {
+      return res.status(404).json({
+        success: false,
+        message: 'Plan not found'
+      });
+    }
+
+    // Check if plan is active
+    if (plan.status !== 'active') {
+      return res.status(400).json({
+        success: false,
+        message: 'Only active plans can be assigned to users'
+      });
+    }
+
+    // Check for duplicate assignment
+    if (user.plan && user.plan.toString() === planId) {
+      return res.status(400).json({
+        success: false,
+        message: 'User is already assigned to this plan'
+      });
+    }
+
+    // Apply plan to user
+    const updatedUser = await applyPlanToUser(userId, plan, 'official');
+
+    // Save assigned user email to Plan model
+    const assignedUser = await User.findById(userId);
+    if (assignedUser) {
+      await Plan.findByIdAndUpdate(
+        planId,
+        { 
+          $addToSet: { assigned: assignedUser.email },
+          updatedAt: new Date()
+        },
+        { new: true }
+      );
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Plan assigned successfully',
+      data: {
+        user: updatedUser,
+        plan: plan
+      }
+    });
+
+  } catch (error) {
+    console.error('Error assigning official plan:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error while assigning plan',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
+  }
+};
+
+/**
+ * Remove plan from user
+ * DELETE /api/admin/remove-plan-assignment
+ */
+const removePlanAssignment = async (req, res) => {
+  try {
+    const { userId } = req.body;
+
+    if (!userId) {
+      return res.status(400).json({
+        success: false,
+        message: 'User ID is required'
+      });
+    }
+
+    const user = await User.findById(userId);
+    if (!user) {
+      return res.status(404).json({
+        success: false,
+        message: 'User not found'
+      });
+    }
+
+    if (!user.plan) {
+      return res.status(400).json({
+        success: false,
+        message: 'User is not assigned to any plan'
+      });
+    }
+
+    const planId = user.plan;
+
+    // Remove plan from user
+    const updatedUser = await removePlanFromUser(userId);
+
+    // Remove user email from Plan model
+    if (planId) {
+      await Plan.findByIdAndUpdate(
+        planId,
+        {
+          $pull: { assigned: user.email },
+          updatedAt: new Date()
+        },
+        { new: true }
+      );
+    }
+
+    res.status(200).json({
+      success: true,
+      message: 'Plan assignment removed successfully',
+      data: {
+        user: updatedUser
+      }
+    });
+
+  } catch (error) {
+    console.error('Error removing plan assignment:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error while removing plan assignment',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
+  }
+};
+
+/**
+ * Get users assigned to specific plan
+ * GET /api/admin/plan-assignments/:planId
+ */
+const getPlanAssignments = async (req, res) => {
+  try {
+    const { planId } = req.params;
+
+    if (!planId) {
+      return res.status(400).json({
+        success: false,
+        message: 'Plan ID is required'
+      });
+    }
+
+    const plan = await Plan.findById(planId);
+    if (!plan) {
+      return res.status(404).json({
+        success: false,
+        message: 'Plan not found'
+      });
+    }
+
+    const users = await User.find({ 
+      plan: planId, 
+      planType: 'official' 
+    }).select('firstName lastName email credits planType createdAt');
+
+    res.status(200).json({
+      success: true,
+      message: 'Plan assignments retrieved successfully',
+      data: {
+        plan: plan,
+        users: users,
+        totalUsers: users.length
+      }
+    });
+
+  } catch (error) {
+    console.error('Error fetching plan assignments:', error);
+    res.status(500).json({
+      success: false,
+      message: 'Internal server error while fetching assignments',
+      error: process.env.NODE_ENV === 'development' ? error.message : undefined
+    });
+  }
+};
+
+module.exports = {
+  assignOfficialPlan,
+  removePlanAssignment,
+  getPlanAssignments
+};

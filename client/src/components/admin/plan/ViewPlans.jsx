@@ -156,17 +156,34 @@ export default function ViewPlans() {
               toast.dismiss();
               const token = Cookies.get("adminAccessToken");
               try {
-                const updatedAssigned = (selectedPlan.assigned || []).filter((e) => e !== email);
-                await axios.put(`${BASE_URL}/api/plans/${selectedPlan._id}`, {
-                  ...selectedPlan,
-                  assigned: updatedAssigned,
+                const response = await axios.delete(`${BASE_URL}/api/plans/remove-plan-assignment`, {
+                  data: { userId: user._id }
                 }, {
                   headers: { Authorization: `Bearer ${token}` },
                 });
-                setSelectedPlan(prev => ({ ...prev, assigned: updatedAssigned }));
-                toast.success("User removed from plan");
+
+                if (response.data.success) {
+                  const updatedAssigned = (selectedPlan.assigned || []).filter((e) => e !== email);
+                  setSelectedPlan(prev => ({ ...prev, assigned: updatedAssigned }));
+                  toast.success("User removed from plan successfully");
+                  
+                  // Refresh plan data to get updated assigned users
+                  try {
+                    const token = Cookies.get("adminAccessToken");
+                    const updatedPlanRes = await axios.get(`${BASE_URL}/api/plans/${selectedPlan._id}`, {
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    if (updatedPlanRes.data.success) {
+                      setSelectedPlan(updatedPlanRes.data.plan);
+                    }
+                  } catch (refreshError) {
+                    console.error("Error refreshing plan data:", refreshError);
+                  }
+                } else {
+                  toast.error(response.data.message || "Failed to remove user");
+                }
               } catch (err) {
-                toast.error(err?.response?.data?.message || "Failed to remove user.");
+                toast.error(err?.response?.data?.message || "Error removing user from plan");
               }
             }}
             className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
@@ -200,19 +217,39 @@ export default function ViewPlans() {
               toast.dismiss();
               const token = Cookies.get("adminAccessToken");
               try {
-                const updatedAssigned = [...(selectedPlan.assigned || []), user.email];
-                await axios.put(`${BASE_URL}/api/plans/${selectedPlan._id}`, {
-                  ...selectedPlan,
-                  assigned: updatedAssigned,
+                const response = await axios.post(`${BASE_URL}/api/plans/assign-plan`, {
+                  userId: user._id,
+                  planId: selectedPlan._id
                 }, {
                   headers: { Authorization: `Bearer ${token}` },
                 });
-                setSelectedPlan(prev => ({ ...prev, assigned: updatedAssigned }));
-                setSearchResults((prev) => prev.filter((u) => u._id !== user._id));
-                setUserSearchQuery("");
-                toast.success("User assigned to plan");
+
+                if (response.data.success) {
+                  setSelectedPlan(prev => ({ 
+                    ...prev, 
+                    assigned: [...(prev.assigned || []), user.email] 
+                  }));
+                  setSearchResults((prev) => prev.filter((u) => u._id !== user._id));
+                  setUserSearchQuery("");
+                  toast.success("User assigned to plan successfully");
+                  
+                  // Refresh plan data to get updated assigned users
+                  try {
+                    const token = Cookies.get("adminAccessToken");
+                    const updatedPlanRes = await axios.get(`${BASE_URL}/api/plans/${selectedPlan._id}`, {
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    if (updatedPlanRes.data.success) {
+                      setSelectedPlan(updatedPlanRes.data.plan);
+                    }
+                  } catch (refreshError) {
+                    console.error("Error refreshing plan data:", refreshError);
+                  }
+                } else {
+                  toast.error(response.data.message || "Failed to assign user");
+                }
               } catch (err) {
-                toast.error(err?.response?.data?.message || "Failed to assign user.");
+                toast.error(err?.response?.data?.message || "Error assigning user to plan");
               }
             }}
             className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
@@ -443,11 +480,11 @@ export default function ViewPlans() {
                       value={userSearchQuery}
                       onChange={(e) => handleUserSearch(e.target.value)}
                       placeholder="Search users by name or email..."
-                      className="w-full px-4 py-2.5 pr-10 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900 text-sm text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                      className="w-full px-4 py-2.5 pr-10 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900 text-sm text-gray-800 dark:text-gray-200 focus:border-transparent"
                     />
                     <div className="absolute right-3 top-2.5">
                       {searchingUsers ? (
-                        <div className="w-4 h-4 border-2 border-gray-300 border-t-sky-500 rounded-full animate-spin" />
+                        <div className="w-4 h-4 border rounded-full animate-spin" />
                       ) : (
                         <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                           <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -458,7 +495,7 @@ export default function ViewPlans() {
 
                   {/* Search Results */}
                   {searchResults.length > 0 && (
-                    <div className="mb-5 border border-gray-100 dark:border-gray-700 rounded-lg overflow-hidden">
+                    <div className="mb-5 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
                       <div className="bg-gray-50 dark:bg-gray-900/50 px-3 py-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">
                         Search Results
                       </div>

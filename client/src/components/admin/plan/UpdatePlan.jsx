@@ -32,7 +32,7 @@ export default function UpdatePlan() {
   const [loading, setLoading] = useState(true);
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
-  
+
   const [formData, setFormData] = useState({
     name: "",
     description: "",
@@ -76,7 +76,7 @@ export default function UpdatePlan() {
           axios.get(`${BASE_URL}/api/plans/${planId}`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
-          axios.get(`${BASE_URL}/api/users`, {
+          axios.get(`${BASE_URL}/api/users?limit=9999`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
@@ -233,13 +233,47 @@ export default function UpdatePlan() {
             Cancel
           </button>
           <button
-            onClick={() => {
+            onClick={async () => {
               toast.dismiss();
-              setFormData((prev) => ({
-                ...prev,
-                assigned: (prev.assigned || []).filter((e) => e !== email),
-              }));
-              toast.success("User removed from plan");
+              const token = Cookies.get("adminAccessToken");
+              const userToRemove = users.find(u => u.email === email);
+
+              if (!userToRemove) {
+                toast.error("User not found");
+                return;
+              }
+
+              try {
+                const response = await axios.delete(`${BASE_URL}/api/plans/remove-plan-assignment`, {
+                  data: { userId: userToRemove._id },
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+
+                if (response.data.success) {
+                  setFormData((prev) => ({
+                    ...prev,
+                    assigned: (prev.assigned || []).filter((e) => e !== email),
+                  }));
+                  toast.success("User removed from plan successfully");
+
+                  // Refresh plan data to get updated assigned users
+                  try {
+                    const token = Cookies.get("adminAccessToken");
+                    const updatedPlanRes = await axios.get(`${BASE_URL}/api/plans/${planId}`, {
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    if (updatedPlanRes.data.success) {
+                      setFormData(updatedPlanRes.data.plan);
+                    }
+                  } catch (refreshError) {
+                    console.error("Error refreshing plan data:", refreshError);
+                  }
+                } else {
+                  toast.error(response.data.message || "Failed to remove user");
+                }
+              } catch (error) {
+                toast.error(error?.response?.data?.message || "Error removing user from plan");
+              }
             }}
             className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
           >
@@ -260,6 +294,7 @@ export default function UpdatePlan() {
         <p className="text-sm text-gray-300 mt-1">
           {user.firstName} {user.lastName} ({user.email})
         </p>
+
         <div className="flex gap-2 justify-end mt-5">
           <button
             onClick={() => toast.dismiss()}
@@ -267,16 +302,43 @@ export default function UpdatePlan() {
           >
             Cancel
           </button>
+
           <button
-            onClick={() => {
+            onClick={async () => {
               toast.dismiss();
-              setFormData((prev) => ({
-                ...prev,
-                assigned: [...(prev.assigned || []), user.email],
-              }));
-              setSearchResults((prev) => prev.filter((u) => u._id !== user._id));
-              setUserSearchQuery("");
-              toast.success("User assigned to plan");
+              const token = Cookies.get("adminAccessToken");
+
+              try {
+                const response = await axios.post(
+                  `${BASE_URL}/api/plans/assign-plan`,
+                  {
+                    userId: user._id,
+                    planId: planId,
+                  },
+                  {
+                    headers: { Authorization: `Bearer ${token}` },
+                  }
+                );
+
+                if (response.data.success) {
+                  setFormData((prev) => ({
+                    ...prev,
+                    assigned: [...(prev.assigned || []), user.email],
+                  }));
+
+                  setSearchResults((prev) =>
+                    prev.filter((u) => u._id !== user._id)
+                  );
+
+                  setUserSearchQuery("");
+                  toast.success("User assigned to plan successfully");
+                }
+              } catch (error) {
+                toast.error(
+                  error?.response?.data?.message ||
+                  "Error assigning user to plan"
+                );
+              }
             }}
             className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
           >
@@ -314,7 +376,7 @@ export default function UpdatePlan() {
               <RiArrowLeftLine /> Back to Plans
             </button>
             <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-tight flex items-center gap-2">
-              <RiPriceTag3Line className="text-sky-500 dark:text-sky-400" /> Update Plan Details
+              <RiPriceTag3Line className="text-sky-500 dark:text-sky-400" /> Update Plan Detail
             </h1>
           </div>
         </div>
@@ -326,7 +388,7 @@ export default function UpdatePlan() {
               <RiInformationLine className="text-gray-400 dark:text-gray-500" />
               <h2 className="font-semibold text-gray-700 dark:text-gray-300">Basic Details</h2>
             </div>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="md:col-span-2">
                 <InputWrapper label="Plan Name">
@@ -361,7 +423,7 @@ export default function UpdatePlan() {
               <RiMoneyDollarCircleLine className="text-gray-400 dark:text-gray-500" />
               <h2 className="font-semibold text-gray-700 dark:text-gray-300">Pricing Strategy</h2>
             </div>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-6">
               <div className="grid grid-cols-2 gap-4">
                 <InputWrapper label="Monthly Base ($)">
@@ -451,7 +513,7 @@ export default function UpdatePlan() {
                 />
               </InputWrapper>
             </div>
-            
+
             <div className="mt-8 border-t border-gray-50 dark:border-gray-700 pt-6">
               <div className="flex items-center justify-between mb-4">
                 <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Custom Features</h3>
@@ -495,7 +557,7 @@ export default function UpdatePlan() {
               <RiSettings4Line className="text-gray-400 dark:text-gray-500" />
               <h2 className="font-semibold text-gray-700 dark:text-gray-300">Configuration & Scope</h2>
             </div>
-            
+
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
               <InputWrapper label="Plan Duration Scheme">
                 <select
@@ -515,11 +577,10 @@ export default function UpdatePlan() {
                   onClick={() =>
                     setFormData((p) => ({ ...p, status: p.status === "active" ? "inactive" : "active" }))
                   }
-                  className={`py-2 px-4 rounded-lg font-medium border transition-all ${
-                    formData.status === "inactive"
-                      ? "bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50"
-                      : "bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50"
-                  }`}
+                  className={`py-2 px-4 rounded-lg font-medium border transition-all ${formData.status === "inactive"
+                    ? "bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50"
+                    : "bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50"
+                    }`}
                 >
                   {formData.status === "active" ? "Active" : "Inactive"}
                 </button>
@@ -586,7 +647,7 @@ export default function UpdatePlan() {
               />
               <div className="absolute right-3 top-2.5">
                 {searchingUsers ? (
-                  <div className="w-4 h-4 border-2 border-gray-300 border-t-sky-500 rounded-full animate-spin" />
+                  <div className="w-4 h-4 border rounded-full animate-spin" />
                 ) : (
                   <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
@@ -597,7 +658,7 @@ export default function UpdatePlan() {
 
             {/* Search Results */}
             {searchResults.length > 0 && (
-              <div className="mb-5 border border-gray-100 dark:border-gray-700 rounded-lg overflow-hidden">
+              <div className="mb-5 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
                 <div className="bg-gray-50 dark:bg-gray-900/50 px-3 py-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">
                   Search Results
                 </div>

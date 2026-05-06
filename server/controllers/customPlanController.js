@@ -1,4 +1,5 @@
 const CustomPlan = require("../models/CustomPlan");
+const User = require("../models/User");
 
 const customPlanControllers = {
   /**
@@ -152,6 +153,43 @@ const customPlanControllers = {
         return res
           .status(404)
           .json({ success: false, message: "Custom plan not found" });
+
+      // Sync credits for all assigned users in one bulk operation
+      const features = updatedPlan.features || {};
+      const credits = {
+        emailCredits: {
+          current: features.emailCredits?.max || 0,
+          max: features.emailCredits?.max || 0,
+        },
+        phoneCredits: {
+          current: features.phoneCredits?.max || 0,
+          max: features.phoneCredits?.max || 0,
+        },
+        verificationCredits: {
+          current: features.verificationCredits?.max || 0,
+          max: features.verificationCredits?.max || 0,
+        },
+        exportCredits: {
+          current: features.exportCredits?.max || 0,
+          max: features.exportCredits?.max || 0,
+        },
+      };
+
+      // Update all users assigned to this custom plan, regardless of planType
+      // This ensures users get updated credits immediately when plan is modified
+      const updateResult = await User.updateMany(
+        { plan: updatedPlan._id },
+        { 
+          $set: { 
+            credits: credits, 
+            updatedAt: new Date(),
+            // Ensure planType is set for custom plans
+            planType: 'custom'
+          } 
+        }
+      );
+
+      console.log(`Updated credits for ${updateResult.modifiedCount} users assigned to custom plan: ${updatedPlan.name}`);
 
       res.json({
         success: true,

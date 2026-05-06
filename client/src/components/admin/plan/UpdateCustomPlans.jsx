@@ -76,7 +76,7 @@ export default function UpdateCustomPlans() {
           axios.get(`${BASE_URL}/api/custom-plans/${planId}`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
-          axios.get(`${BASE_URL}/api/users`, {
+          axios.get(`${BASE_URL}/api/users?limit=9999`, {
             headers: { Authorization: `Bearer ${token}` },
           }),
         ]);
@@ -201,13 +201,37 @@ export default function UpdateCustomPlans() {
             Cancel
           </button>
           <button
-            onClick={() => {
+            onClick={async () => {
               toast.dismiss();
-              setFormData((prev) => ({
-                ...prev,
-                assigned: (prev.assigned || []).filter((e) => e !== email),
-              }));
-              toast.success("User removed from plan");
+              const token = Cookies.get("adminAccessToken");
+              const userToRemove = users.find(u => u.email === email);
+              
+              if (!userToRemove) {
+                toast.error("User not found");
+                return;
+              }
+
+              try {
+                const response = await axios.delete(`${BASE_URL}/api/custom-plans/remove-custom-plan-assignment`, {
+                  data: { 
+                    userId: userToRemove._id,
+                    email: email 
+                  },
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+
+                if (response.data.success) {
+                  setFormData((prev) => ({
+                    ...prev,
+                    assigned: (prev.assigned || []).filter((e) => e !== email),
+                  }));
+                  toast.success("User removed from custom plan successfully");
+                } else {
+                  toast.error(response.data.message || "Failed to remove user");
+                }
+              } catch (error) {
+                toast.error(error?.response?.data?.message || "Error removing user from custom plan");
+              }
             }}
             className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
           >
@@ -236,15 +260,32 @@ export default function UpdateCustomPlans() {
             Cancel
           </button>
           <button
-            onClick={() => {
+            onClick={async () => {
               toast.dismiss();
-              setFormData((prev) => ({
-                ...prev,
-                assigned: [...(prev.assigned || []), user.email],
-              }));
-              setSearchResults((prev) => prev.filter((u) => u._id !== user._id));
-              setUserSearchQuery("");
-              toast.success("User assigned to plan");
+              const token = Cookies.get("adminAccessToken");
+              try {
+                const response = await axios.post(`${BASE_URL}/api/custom-plans/assign-custom-plan`, {
+                  userId: user._id,
+                  planId: planId,
+                  email: user.email
+                }, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+
+                if (response.data.success) {
+                  setFormData((prev) => ({
+                    ...prev,
+                    assigned: [...(prev.assigned || []), user.email],
+                  }));
+                  setSearchResults((prev) => prev.filter((u) => u._id !== user._id));
+                  setUserSearchQuery("");
+                  toast.success("User assigned to custom plan successfully");
+                } else {
+                  toast.error(response.data.message || "Failed to assign user");
+                }
+              } catch (error) {
+                toast.error(error?.response?.data?.message || "Error assigning user to custom plan");
+              }
             }}
             className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
           >
@@ -597,7 +638,7 @@ export default function UpdateCustomPlans() {
 
             {/* Search Results */}
             {searchResults.length > 0 && (
-              <div className="mb-5 border border-gray-100 dark:border-gray-700 rounded-lg overflow-hidden">
+              <div className="mb-5 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
                 <div className="bg-gray-50 dark:bg-gray-900/50 px-3 py-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">
                   Search Results
                 </div>
