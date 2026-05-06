@@ -170,6 +170,7 @@ export default function UpdateCustomPlans() {
     setUserSearchQuery(query);
     if (!query.trim()) {
       setSearchResults([]);
+      setSearchingUsers(false);
       return;
     }
     setSearchingUsers(true);
@@ -581,11 +582,11 @@ export default function UpdateCustomPlans() {
                 value={userSearchQuery}
                 onChange={(e) => handleUserSearch(e.target.value)}
                 placeholder="Search users by name or email..."
-                className="w-full px-4 py-2.5 pr-10 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900 text-sm text-gray-800 dark:text-gray-200 focus:ring-2 focus:ring-sky-500 focus:border-transparent"
+                className="w-full border px-4 py-2.5 pr-10 rounded-lg bg-gray-50 dark:bg-gray-900 text-sm text-gray-800 dark:text-gray-200 focus:border-transparent"
               />
               <div className="absolute right-3 top-2.5">
                 {searchingUsers ? (
-                  <div className="w-4 h-4 border-2 border-gray-300 border-t-sky-500 rounded-full animate-spin" />
+                  <div className="w-4 h-4 rounded-full animate-spin" />
                 ) : (
                   <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
                     <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
