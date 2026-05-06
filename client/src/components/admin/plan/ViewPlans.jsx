@@ -201,7 +201,7 @@ export default function ViewPlans() {
                   <RiAddLine size={18} /> Add Plan
                 </button>
               ) : (
-                <Link to="/admin/plans/add" className="flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-sm">
+                <Link to="/admin/plans/add?type=official" className="flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-sm">
                   <RiAddLine size={18} /> Add Plan
                 </Link>
               )}

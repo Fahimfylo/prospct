@@ -52,6 +52,8 @@ import UpdateAdmin from "./components/admin/admin/UpdateAdmin";
 import ViewPlans from "./components/admin/plan/ViewPlans";
 import AddPlan from "./components/admin/plan/AddPlan";
 import UpdatePlan from "./components/admin/plan/UpdatePlan";
+import ViewCustomPlans from "./components/admin/plan/ViewCustomPlans";
+import UpdateCustomPlans from "./components/admin/plan/UpdateCustomPlans";
 import ViewCoupons from "./components/admin/coupon/ViewCoupons";
 import AddCoupon from "./components/admin/coupon/AddCoupon";
 import UpdateCoupon from "./components/admin/coupon/UpdateCoupon";
@@ -177,10 +179,15 @@ function App() {
                   element={<UpdateAdmin />}
                 />
                 <Route path="/admin/plans" element={<ViewPlans />} />
+                <Route path="/admin/custom-plans" element={<ViewCustomPlans />} />
                 <Route path="/admin/plans/add" element={<AddPlan />} />
                 <Route
                   path="/admin/update-plan/:planId"
                   element={<UpdatePlan />}
+                />
+                <Route
+                  path="/admin/update-custom-plan/:planId"
+                  element={<UpdateCustomPlans />}
                 />
                 <Route path="/admin/coupons" element={<ViewCoupons />} />
                 <Route path="/admin/coupons/add" element={<AddCoupon />} />

@@ -1,5 +1,5 @@
-import { useState } from "react";
-import { useNavigate } from "react-router-dom";
+import { useState, useEffect } from "react";
+import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
 import { toast } from "react-toastify";
@@ -27,8 +27,12 @@ const InputWrapper = ({ label, children }) => (
 
 export default function AddPlan() {
   const navigate = useNavigate();
+  const [searchParams] = useSearchParams();
+  const planType = searchParams.get("type") || "official";
+  const isCustom = planType === "custom";
+  const assignedEmail = searchParams.get("assignedEmail");
   const [submitting, setSubmitting] = useState(false);
-  
+
   const [formData, setFormData] = useState({
     name: "",
     description: "",
@@ -48,8 +52,30 @@ export default function AddPlan() {
     recommended: false,
     duration: "yearly",
     status: "active",
-    type: "official",
+    type: planType,
+    assigned: [],
   });
+
+  useEffect(() => {
+    if (!isCustom || !assignedEmail) return;
+    const fetchUsersAndMatch = async () => {
+      const token = Cookies.get("adminAccessToken");
+      if (!token) return;
+      try {
+        const res = await axios.get(`${BASE_URL}/api/users`, {
+          headers: { Authorization: `Bearer ${token}` },
+        });
+        const allUsers = res.data?.users || res.data?.data || [];
+        const matched = allUsers.find((u) => u.email === assignedEmail);
+        if (matched) {
+          setFormData((prev) => ({ ...prev, assigned: [assignedEmail] }));
+        }
+      } catch (err) {
+        console.error("Error fetching users for assignment match:", err);
+      }
+    };
+    fetchUsersAndMatch();
+  }, [isCustom, assignedEmail]);
 
   const handleSubmit = async (e) => {
     e.preventDefault();
@@ -74,16 +100,18 @@ export default function AddPlan() {
           ),
         },
       },
-      type: "official",
+      type: planType,
     };
 
+    const endpoint = isCustom ? `${BASE_URL}/api/custom-plans/addPlan` : `${BASE_URL}/api/plans/addPlan`;
+
     try {
-      await axios.post(`${BASE_URL}/api/plans/addPlan`, validatedData, {
+      await axios.post(endpoint, validatedData, {
         headers: { Authorization: `Bearer ${token}` },
-        timeout: 30000, // 30 second timeout
+        timeout: 30000,
       });
-      toast.success("Plan created successfully!");
-      setTimeout(() => navigate("/admin/plans"), 1500);
+      toast.success(isCustom ? "Custom plan created successfully!" : "Plan created successfully!");
+      setTimeout(() => navigate(isCustom ? "/admin/custom-plans" : "/admin/plans"), 1500);
     } catch (error) {
       console.error("Error adding plan:", error);
       if (error.code === 'ECONNABORTED') {
@@ -173,13 +201,13 @@ export default function AddPlan() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <button
-              onClick={() => navigate(-1)}
+              onClick={() => navigate(isCustom ? "/admin/custom-plans" : "/admin/plans")}
               className="flex items-center gap-1 text-sm text-sky-600 dark:text-sky-400 font-medium hover:underline mb-2"
             >
-              <RiArrowLeftLine /> Back to Plans
+              <RiArrowLeftLine /> Back to {isCustom ? "Custom Plans" : "Plans"}
             </button>
             <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-tight flex items-center gap-2">
-              <RiPriceTag3Line className="text-sky-500 dark:text-sky-400" /> Create New Plan
+              <RiPriceTag3Line className="text-sky-500 dark:text-sky-400" /> {isCustom ? "Create Custom Plan" : "Create New Plan"}
             </h1>
           </div>
         </div>
@@ -195,20 +223,31 @@ export default function AddPlan() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="md:col-span-2">
                 <InputWrapper label="Plan Name">
-                  <select
-                    name="name"
-                    required
-                    value={formData.name}
-                    onChange={handleChange}
-                    className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all cursor-pointer"
-                  >
-                    <option value="">Select a plan</option>
-                    <option value="Free">Free</option>
-                    <option value="Basic">Basic</option>
-                    <option value="Professional">Professional</option>
-                    <option value="Premium">Premium</option>
-                    <option value="Custom">Custom</option>
-                  </select>
+                  {isCustom ? (
+                    <input
+                      type="text"
+                      name="name"
+                      required
+                      value={formData.name}
+                      onChange={handleChange}
+                      placeholder="Enter custom plan name"
+                      className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                    />
+                  ) : (
+                    <select
+                      name="name"
+                      required
+                      value={formData.name}
+                      onChange={handleChange}
+                      className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all cursor-pointer"
+                    >
+                      <option value="">Select a plan</option>
+                      <option value="Free">Free</option>
+                      <option value="Basic">Basic</option>
+                      <option value="Professional">Professional</option>
+                      <option value="Premium">Premium</option>
+                    </select>
+                  )}
                 </InputWrapper>
               </div>
               <div className="md:col-span-2">
@@ -442,7 +481,7 @@ export default function AddPlan() {
           <div className="flex items-center justify-end gap-4 pt-4">
             <button
               type="button"
-              onClick={() => navigate(-1)}
+              onClick={() => navigate(isCustom ? "/admin/custom-plans" : "/admin/plans")}
               disabled={submitting}
               className="px-6 py-2.5 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors disabled:opacity-50"
             >
@@ -459,7 +498,7 @@ export default function AddPlan() {
                   <span>Creating...</span>
                 </>
               ) : (
-                "Create Plan"
+                isCustom ? "Create Custom Plan" : "Create Plan"
               )}
             </button>
           </div>

@@ -32,7 +32,12 @@ const sendCustomPlanRequestEmail = async (to, formData) => {
       ? `"Prospct" <${process.env.SMTP_USER}>`
       : "noreply@prospct.com");
 
+  const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
+  const assignPlanUrl = `${clientUrl}/admin/plans/add?type=custom&assignedEmail=${encodeURIComponent(formData.email)}`;
+
   console.log("\n📤 FROM Address:", fromAddress);
+  console.log("🌐 CLIENT_URL:", clientUrl);
+  console.log("🔗 Assign Plan URL:", assignPlanUrl);
 
   const htmlContent = `
     <!DOCTYPE html>
@@ -58,6 +63,17 @@ const sendCustomPlanRequestEmail = async (to, formData) => {
         .divider { height: 1px; background-color: #e5e7eb; margin: 32px 0; }
         .footer { padding: 0 40px 40px; text-align: left; background-color: #f9fafb; }
         .footer-text { font-size: 13px; color: #9ca3af; line-height: 20px; }
+        .btn-container { margin: 24px 0; text-align: center; }
+        .btn {
+          display: inline-block;
+          background-color: #3B82F6;
+          color: #ffffff !important;
+          padding: 12px 24px;
+          border-radius: 6px;
+          text-decoration: none;
+          font-size: 15px;
+          font-weight: 600;
+        }
       </style>
     </head>
     <body>
@@ -115,6 +131,16 @@ const sendCustomPlanRequestEmail = async (to, formData) => {
 
           <p style="font-size: 13px; color: #9ca3af;">
             This request was submitted on ${new Date().toLocaleString()}.
+          </p>
+
+          <div class="divider"></div>
+
+          <div class="btn-container">
+            <a href="${assignPlanUrl}" class="btn">Assign Plan</a>
+          </div>
+
+          <p style="font-size: 13px; color: #9ca3af; text-align: center;">
+            Clicking the button above will open the custom plan creation page with the requester's email pre-selected for assignment.
           </p>
         </div>
 

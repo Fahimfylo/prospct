@@ -47,6 +47,7 @@ export default function Sidebar({ isExpanded, sidebarDivRef, expandSidebar }) {
       hasSubmenu: true,
       submenuLinks: [
         { label: "Plans List", link: "/admin/plans" },
+        { label: "Custom Plans", link: "/admin/custom-plans" },
         { label: "Add Plan", link: "/admin/plans/add" },
       ],
     },

@@ -1,0 +1,93 @@
+const mongoose = require("mongoose");
+
+const customPlanSchema = new mongoose.Schema(
+  {
+    name: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    description: {
+      type: String,
+      required: true,
+      trim: true,
+    },
+
+    pricing: {
+      monthly: {
+        price: {
+          type: Number,
+          min: [0, "Price cannot be negative"],
+          required: true,
+        },
+        discount: {
+          type: Number,
+          min: 0,
+          max: 100,
+          default: 0,
+        },
+      },
+      yearly: {
+        price: {
+          type: Number,
+          min: [0, "Price cannot be negative"],
+          required: true,
+        },
+        discount: {
+          type: Number,
+          min: 0,
+          max: 100,
+          default: 0,
+        },
+      },
+    },
+
+    features: {
+      emailCredits: { max: { type: Number, default: 0 } },
+      phoneCredits: { max: { type: Number, default: 0 } },
+      verificationCredits: { max: { type: Number, default: 0 } },
+      exportCredits: { max: { type: Number, default: 0 } },
+
+      apiAccess: { type: Boolean, default: false },
+      prioritySupport: { type: Boolean, default: false },
+
+      customFeatures: [
+        {
+          type: String,
+          trim: true,
+        },
+      ],
+    },
+
+    status: {
+      type: String,
+      enum: ["active", "inactive"],
+      default: "active",
+    },
+
+    recommended: { type: Boolean, default: false },
+
+    type: {
+      type: String,
+      enum: ["custom"],
+      default: "custom",
+    },
+
+    duration: {
+      type: String,
+      enum: ["monthly", "yearly", "lifetime"],
+      default: "yearly",
+    },
+
+    assigned: {
+      type: [String],
+      default: [],
+    },
+  },
+  { timestamps: true },
+);
+
+const CustomPlan = mongoose.model("CustomPlan", customPlanSchema);
+
+module.exports = CustomPlan;

@@ -1,17 +1,19 @@
-import { useState } from "react";
+import { useState, useEffect } from "react";
 import { toast } from "react-toastify";
 import { RxCross2 } from "react-icons/rx";
 import axios from "axios";
 import Cookies from "js-cookie";
 import API_CONFIG from "../../utils/apiConstant";
+import useStore from "../../store/store";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function CustomPlanModal({ isOpen, onClose }) {
+  const user = useStore((state) => state.user);
   const [loading, setLoading] = useState(false);
   const [formData, setFormData] = useState({
     name: "",
-    email: "",
+    email: user?.email || "",
     description: "",
     features: {
       emailCredits: "",
@@ -27,6 +29,16 @@ export default function CustomPlanModal({ isOpen, onClose }) {
     },
     notes: "",
   });
+
+  useEffect(() => {
+    if (user?.email) {
+      setFormData((prev) => ({ ...prev, email: user.email }));
+    }
+    if (user?.firstName || user?.lastName) {
+      const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
+      setFormData((prev) => ({ ...prev, name: fullName }));
+    }
+  }, [user?.email, user?.firstName, user?.lastName]);
 
   const handleChange = (e) => {
     const { name, value } = e.target;
@@ -130,9 +142,10 @@ export default function CustomPlanModal({ isOpen, onClose }) {
                   type="text"
                   name="name"
                   required
+                  readOnly
                   value={formData.name}
                   onChange={handleChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 cursor-not-allowed"
                   placeholder="Your name"
                 />
               </div>
@@ -144,9 +157,10 @@ export default function CustomPlanModal({ isOpen, onClose }) {
                   type="email"
                   name="email"
                   required
+                  readOnly
                   value={formData.email}
                   onChange={handleChange}
-                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent"
+                  className="w-full px-3 py-2 border border-gray-300 rounded-lg focus:ring-2 focus:ring-blue-500 focus:border-transparent bg-gray-50 cursor-not-allowed"
                   placeholder="your@email.com"
                 />
               </div>
@@ -185,7 +199,8 @@ export default function CustomPlanModal({ isOpen, onClose }) {
                   Email Credits
                 </label>
                 <input
-                  type="text"
+                  type="number"
+                  min="0"
                   name="features.emailCredits"
                   value={formData.features.emailCredits}
                   onChange={handleChange}
@@ -198,7 +213,8 @@ export default function CustomPlanModal({ isOpen, onClose }) {
                   Phone Credits
                 </label>
                 <input
-                  type="text"
+                  type="number"
+                  min="0"
                   name="features.phoneCredits"
                   value={formData.features.phoneCredits}
                   onChange={handleChange}
@@ -211,7 +227,8 @@ export default function CustomPlanModal({ isOpen, onClose }) {
                   Verification Credits
                 </label>
                 <input
-                  type="text"
+                  type="number"
+                  min="0"
                   name="features.verificationCredits"
                   value={formData.features.verificationCredits}
                   onChange={handleChange}
@@ -224,7 +241,8 @@ export default function CustomPlanModal({ isOpen, onClose }) {
                   Export Credits
                 </label>
                 <input
-                  type="text"
+                  type="number"
+                  min="0"
                   name="features.exportCredits"
                   value={formData.features.exportCredits}
                   onChange={handleChange}
@@ -260,6 +278,7 @@ export default function CustomPlanModal({ isOpen, onClose }) {
                 </label>
                 <input
                   type="number"
+                  min="0"
                   name="pricing.monthlyBudget"
                   value={formData.pricing.monthlyBudget}
                   onChange={handleChange}
@@ -273,6 +292,7 @@ export default function CustomPlanModal({ isOpen, onClose }) {
                 </label>
                 <input
                   type="number"
+                  min="0"
                   name="pricing.yearlyBudget"
                   value={formData.pricing.yearlyBudget}
                   onChange={handleChange}
