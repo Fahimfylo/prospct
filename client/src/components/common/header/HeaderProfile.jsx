@@ -9,7 +9,6 @@ import {
 } from "lucide-react";
 
 import useStore from "../../../store/store";
-import CreditBar from "./CreditBar";
 import { logout } from "../../../utils/authServices";
 import { Link, useNavigate } from "react-router-dom";
 import API_CONFIG from "../../../utils/apiConstant";
@@ -126,29 +125,41 @@ function HeaderProfile({ setProfileVisible }) {
           <div>{plan}</div>
         </div>
 
-        <CreditBar
-          label="Email credits"
-          currentCredits={emailCredits?.current || 0}
-          maxCredits={emailCredits?.max || 0}
-        />
+        <div className="mb-3">
+          <div className="flex justify-between mb-1 text-xs">
+            <p>Email credits</p>
+            <p className="font-semibold text-blue-500">
+              {emailCredits?.current || 0} / {emailCredits?.max || 0}
+            </p>
+          </div>
+        </div>
 
-        <CreditBar
-          label="Phone Credits"
-          currentCredits={phoneCredits?.current || 0}
-          maxCredits={phoneCredits?.max || 0}
-        />
+        <div className="mb-3">
+          <div className="flex justify-between mb-1 text-xs">
+            <p>Phone Credits</p>
+            <p className="font-semibold text-blue-500">
+              {phoneCredits?.current || 0} / {phoneCredits?.max || 0}
+            </p>
+          </div>
+        </div>
 
-        <CreditBar
-          label="Export credits"
-          currentCredits={exportCredits?.current || 0}
-          maxCredits={exportCredits?.max || 0}
-        />
+        <div className="mb-3">
+          <div className="flex justify-between mb-1 text-xs">
+            <p>Export credits</p>
+            <p className="font-semibold text-blue-500">
+              {exportCredits?.current || 0} / {exportCredits?.max || 0}
+            </p>
+          </div>
+        </div>
 
-        <CreditBar
-          label="Email Verification Credits"
-          currentCredits={verificationCredits?.current || 0}
-          maxCredits={verificationCredits?.max || 0}
-        />
+        <div className="mb-3">
+          <div className="flex justify-between mb-1 text-xs">
+            <p>Email Verification Credits</p>
+            <p className="font-semibold text-blue-500">
+              {verificationCredits?.current || 0} / {verificationCredits?.max || 0}
+            </p>
+          </div>
+        </div>
 
         <div className="mb-4 text-xs">Monthly credits reset in a month.</div>
 

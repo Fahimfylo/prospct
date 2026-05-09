@@ -671,7 +671,7 @@ class CompanyDeduplicationService {
   async getUniqueCompanyCounts(options = {}) {
     const { filters = {}, maxResults = 50000 } = options;
     
-    console.log("[CompanyDeduplication] Starting getUniqueCompanyCounts with filters:", filters);
+    // console.log("[CompanyDeduplication] Starting getUniqueCompanyCounts with filters:", filters);
     logger.info("[CompanyDeduplication] Getting unique company counts", { filters });
 
     const startTime = Date.now();
@@ -686,7 +686,7 @@ class CompanyDeduplicationService {
         // Build Elasticsearch query with search_after for deep pagination
         const esQuery = this._buildScrollQuery(filters, 2000, searchAfter);
         
-        console.log("[CompanyDeduplication] ES Query:", JSON.stringify(esQuery, null, 2));
+        // console.log("[CompanyDeduplication] ES Query:", JSON.stringify(esQuery, null, 2));
         
         let response;
         try {
@@ -756,11 +756,11 @@ class CompanyDeduplicationService {
       const duration = Date.now() - startTime;
       const uniqueCount = uniqueCompanyIds.size;
       
-      console.log("[CompanyDeduplication] Company counts complete:", {
-        totalContactsProcessed: processedCount,
-        uniqueCompanies: uniqueCount,
-        durationMs: duration
-      });
+      // console.log("[CompanyDeduplication] Company counts complete:", {
+      //   totalContactsProcessed: processedCount,
+      //   uniqueCompanies: uniqueCount,
+      //   durationMs: duration
+      // });
       
       logger.info("[CompanyDeduplication] Company counts complete", {
         totalContactsProcessed: processedCount,
