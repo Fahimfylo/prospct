@@ -98,6 +98,14 @@ function CompanySidebar() {
     setFilterValue("");
   };
 
+  // Debug: Log companyCounts
+  useEffect(() => {
+    console.log("[Sidebar] companyCounts:", companyCounts);
+    console.log("[Sidebar] companyCounts keys:", Object.keys(companyCounts || {}));
+    console.log("[Sidebar] companyCounts values:", Object.values(companyCounts || {}));
+    console.log("[Sidebar] Filter values:", COMPANY_FILTERS.map(f => f.value));
+  }, [companyCounts]);
+
   const applySearchFilter = (field, value) => {
     const trimmedValue = value?.trim();
     if (!trimmedValue) {
@@ -357,7 +365,7 @@ function CompanySidebar() {
                       }`}
                     onClick={() => selectFilter(value)}
                   >
-                    {label} ({companyCounts[value] || 0})
+                    {label} ({companyCounts?.[value] !== undefined ? companyCounts[value].toLocaleString() : '0'})
                   </div>
                 );
               })}

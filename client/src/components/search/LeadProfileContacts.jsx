@@ -152,12 +152,10 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
       }
 
       // Only deduct credits if email is not already visible and has email
-      if (!visibleEmails[contactId] && hasEmail) {
-        // Deduct both email credit and export credit in parallel
-        await Promise.all([
-          deductCredit({ type: "email", quantity: 1 }),
-          deductCredit({ type: "export", quantity: 1 }),
-        ]);
+      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+      if (!visibleEmails[contactId] && hasEmail && !isCreditRevealed(contactId, "email")) {
+        await deductCredit({ type: "email", quantity: 1 });
+        markCreditRevealed(contactId, "email");
       }
       setVisibleEmails((prev) => ({
         ...prev,

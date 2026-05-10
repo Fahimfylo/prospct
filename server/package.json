@@ -5,7 +5,10 @@
   "scripts": {
     "start": "nodemon server.js",
     "dev": "nodemon server.js",
-    "test": "echo \"Error: no test specified\" && exit 1"
+    "test": "echo \"Error: no test specified\" && exit 1",
+    "test:companies": "node scripts/testCompaniesCount.js",
+    "diagnose": "node scripts/diagnoseCompanyFields.js",
+    "reindex": "node scripts/reindexWithKeywords.js"
   },
   "keywords": [],
   "author": "",

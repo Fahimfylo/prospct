@@ -51,7 +51,7 @@ const Exports = () => {
 
   const containerRef = useRef(null);
   const abortRef = useRef(null);
-  const { isExportLeadsVisible, setExportLeadsVisible, checkedItems } =
+  const { isExportLeadsVisible, setExportLeadsVisible, checkedItems, getRevealedCounts } =
     useStore();
 
   const deductCreditMutation = useMutation({
@@ -94,23 +94,41 @@ const Exports = () => {
         typeof item === "object" ? item._id : item,
       );
 
-      // Step 1: Deduct credits for all three types (same quantity)
+      // Step 1: Calculate credits needed based on revealed state
+      // Get counts of already revealed credits to avoid double deduction
+      const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(ids);
+
+      const emailCreditsNeeded = quantity - alreadyRevealedEmail;
+      const phoneCreditsNeeded = quantity - alreadyRevealedPhone;
+
+      // Always deduct export credit for all items
       await deductCreditMutation.mutateAsync({
         type: "export",
         quantity: quantity,
       });
 
-      await deductCreditMutation.mutateAsync({
-        type: "email",
-        quantity: quantity,
-      });
+      // Only deduct email credits for items that haven't been revealed yet
+      if (emailCreditsNeeded > 0) {
+        await deductCreditMutation.mutateAsync({
+          type: "email",
+          quantity: emailCreditsNeeded,
+        });
+      }
 
-      await deductCreditMutation.mutateAsync({
-        type: "phone",
-        quantity: quantity,
-      });
+      // Only deduct phone credits for items that haven't been revealed yet
+      if (phoneCreditsNeeded > 0) {
+        await deductCreditMutation.mutateAsync({
+          type: "phone",
+          quantity: phoneCreditsNeeded,
+        });
+      }
 
-      console.log("[Exports] Deducted credits:", { export: quantity, email: quantity, phone: quantity });
+      console.log("[Exports] Deducted credits:", {
+        export: quantity,
+        email: emailCreditsNeeded,
+        phone: phoneCreditsNeeded,
+        alreadyRevealed: { email: alreadyRevealedEmail, phone: alreadyRevealedPhone }
+      });
 
       // Step 2: Proceed with export
       const response = await fetch(`${BASE_URL}/api/search/export`, {

@@ -409,19 +409,24 @@ const LeadRightSec = ({
     // Avoid double-counting saved items
     const existingItem = data?.results?.find((item) => item._id === id);
     const wasAlreadySaved = existingItem?.is_saved;
+    const hasEmail = existingItem?._source?.person_email || existingItem?.person_email;
 
     try {
       await saveMutation.mutateAsync({ savedItems: id });
       if (!wasAlreadySaved) {
         incrementSavedCount(1);
       }
-      // Deduct both email credit and export credit
-      await deductCredit({ type: "email", quantity: 1 });
-      await deductCredit({ type: "export", quantity: 1 });
+
+      // Only deduct email credit if not already revealed
+      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+      if (!isCreditRevealed(id, "email") && hasEmail) {
+        await deductCredit({ type: "email", quantity: 1 });
+        markCreditRevealed(id, "email");
+      }
 
       setVisibleEmails((prev) => ({
         ...prev,
-        [id]: !prev[id],
+        [id]: true,
       }));
     } catch (error) {
       toast.error(error?.response?.data?.message);
@@ -431,22 +436,29 @@ const LeadRightSec = ({
   };
 
   const handlePhoneClick = async (id) => {
+    setLoadingItemId(id);
+
     // Avoid double-counting saved items
     const existingItem = data?.results?.find((item) => item._id === id);
     const wasAlreadySaved = existingItem?.is_saved;
+    const hasPhone = existingItem?._source?.person_phone || existingItem?.person_phone;
 
     try {
       await saveMutation.mutateAsync({ savedItems: id });
       if (!wasAlreadySaved) {
         incrementSavedCount(1);
       }
-      // Deduct both phone credit and export credit
-      await deductCredit({ type: "phone", quantity: 1 });
-      await deductCredit({ type: "export", quantity: 1 });
+
+      // Only deduct phone credit if not already revealed
+      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+      if (!isCreditRevealed(id, "phone") && hasPhone) {
+        await deductCredit({ type: "phone", quantity: 1 });
+        markCreditRevealed(id, "phone");
+      }
 
       setVisiblePhoneNumber((prev) => ({
         ...prev,
-        [id]: !prev[id],
+        [id]: true,
       }));
     } catch (error) {
       toast.error(error?.response?.data?.message);

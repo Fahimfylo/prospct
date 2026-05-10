@@ -15,7 +15,8 @@ import {
 } from "lucide-react";
 import useStore from "../../store/store";
 import { useMutation } from "@tanstack/react-query";
-import { saveList, saveItemToDatabase } from "../../api/mutation";
+import { saveList, saveItemToDatabase, deductCredits } from "../../api/mutation";
+import useCreditDeduction from "../../hooks/useCreditDeduction";
 import { toast } from "react-toastify";
 import DropdownList from "./DropdownList";
 import CreateListModal from "../lists/CreateListModal";
@@ -33,7 +34,10 @@ export default function SaveLeads() {
     clearCheckedItems,
     incrementSavedCount,
     toggleAllCheckedItems,
+    getRevealedCounts,
   } = useStore();
+
+  const { deductCredit } = useCreditDeduction();
 
   // Clean up invalid items from checkedItems when modal opens
   useEffect(() => {
@@ -237,6 +241,32 @@ export default function SaveLeads() {
           if (checkedTabs.export) {
             console.log("[Export] Starting export with validItems:", validItems.length);
             console.log("[Export] Sample item:", validItems[0]);
+
+            // Calculate and deduct credits for export (Total tab behavior)
+            const itemIds = validItems.map((item) => item._id);
+            const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
+
+            const quantity = validItems.length;
+            const emailCreditsNeeded = quantity - alreadyRevealedEmail;
+            const phoneCreditsNeeded = quantity - alreadyRevealedPhone;
+
+            // Deduct export credit for all items
+            await deductCredit({ type: "export", quantity: quantity });
+
+            // Only deduct email/phone credits for items that haven't been revealed yet
+            if (emailCreditsNeeded > 0) {
+              await deductCredit({ type: "email", quantity: emailCreditsNeeded });
+            }
+            if (phoneCreditsNeeded > 0) {
+              await deductCredit({ type: "phone", quantity: phoneCreditsNeeded });
+            }
+
+            console.log("[Export] Credits deducted:", {
+              export: quantity,
+              email: emailCreditsNeeded,
+              phone: phoneCreditsNeeded,
+              alreadyRevealed: { email: alreadyRevealedEmail, phone: alreadyRevealedPhone }
+            });
 
             const mappedExportData = validItems.map((item) => {
               const src = item._source || item || {};

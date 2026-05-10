@@ -54,7 +54,11 @@ router.get("/company-domain-suggestions", searchLimiter, authMiddleware, workspa
 
 router.get("/keywords-suggestions", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getKeywordsSuggestions);
 
+router.get("/industry-suggestions", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getIndustrySuggestions);
 
+router.post("/companies-count", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getUniqueCompaniesCount);
+
+router.post("/companies-count-exact", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getExactUniqueCompaniesCount);
 
 module.exports = router;
 

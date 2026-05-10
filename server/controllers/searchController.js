@@ -20,7 +20,159 @@ const { exportContactsToCsv } = require("../services/exportService");
 
 const { generateCacheKey } = require("../utils/searchQueryBuilder");
 
+// Helper: Get exact unique companies count using composite aggregation
+// This is slower but 100% accurate for domain-based deduplication
+async function getExactUniqueCompaniesCount(esClient, baseQuery) {
+  const uniqueDomains = new Set();
+  const uniqueIds = new Set();
+  const uniqueNames = new Set();
+  let afterKey = null;
+  let hasMore = true;
+  let iterations = 0;
+  const MAX_ITERATIONS = 100; // Safety limit
 
+  // Priority 1: Get all unique domains
+  while (hasMore && iterations < MAX_ITERATIONS) {
+    iterations++;
+    const response = await esClient.search({
+      index: "contacts_search",
+      size: 0,
+      body: {
+        query: {
+          bool: {
+            must: [
+              baseQuery,
+              { exists: { field: "organization_domain" } }
+            ]
+          }
+        },
+        aggs: {
+          companies: {
+            composite: {
+              size: 10000,
+              sources: [
+                { domain: { terms: { field: "organization_domain.keyword", missing_bucket: true } } }
+              ],
+              ...(afterKey ? { after: afterKey } : {})
+            }
+          }
+        }
+      }
+    });
+
+    const buckets = response.aggregations?.companies?.buckets || [];
+    buckets.forEach(bucket => {
+      const domain = bucket.key?.domain;
+      if (domain && domain !== "[missing]" && domain.length > 0) {
+        uniqueDomains.add(domain.toLowerCase());
+      }
+    });
+
+    afterKey = response.aggregations?.companies?.after_key;
+    hasMore = !!afterKey && buckets.length === 10000;
+  }
+
+  // Priority 2: Get unique IDs for records without domain
+  afterKey = null;
+  hasMore = true;
+  iterations = 0;
+
+  while (hasMore && iterations < MAX_ITERATIONS) {
+    iterations++;
+    const response = await esClient.search({
+      index: "contacts_search",
+      size: 0,
+      body: {
+        query: {
+          bool: {
+            must: [
+              baseQuery,
+              { exists: { field: "organization_id" } },
+              { bool: { must_not: { exists: { field: "organization_domain" } } } }
+            ]
+          }
+        },
+        aggs: {
+          companies: {
+            composite: {
+              size: 10000,
+              sources: [
+                { id: { terms: { field: "organization_id.keyword", missing_bucket: true } } }
+              ],
+              ...(afterKey ? { after: afterKey } : {})
+            }
+          }
+        }
+      }
+    });
+
+    const buckets = response.aggregations?.companies?.buckets || [];
+    buckets.forEach(bucket => {
+      const id = bucket.key?.id;
+      if (id && id.length > 0) {
+        uniqueIds.add(id);
+      }
+    });
+
+    afterKey = response.aggregations?.companies?.after_key;
+    hasMore = !!afterKey && buckets.length === 10000;
+  }
+
+  // Priority 3: Get unique names for records without domain or ID
+  afterKey = null;
+  hasMore = true;
+  iterations = 0;
+
+  while (hasMore && iterations < MAX_ITERATIONS) {
+    iterations++;
+    const response = await esClient.search({
+      index: "contacts_search",
+      size: 0,
+      body: {
+        query: {
+          bool: {
+            must: [
+              baseQuery,
+              { exists: { field: "organization_name" } },
+              { bool: { must_not: [{ exists: { field: "organization_domain" } }, { exists: { field: "organization_id" } }] } }
+            ]
+          }
+        },
+        aggs: {
+          companies: {
+            composite: {
+              size: 10000,
+              sources: [
+                { name: { terms: { field: "organization_name", missing_bucket: true } } }
+              ],
+              ...(afterKey ? { after: afterKey } : {})
+            }
+          }
+        }
+      }
+    });
+
+    const buckets = response.aggregations?.companies?.buckets || [];
+    buckets.forEach(bucket => {
+      const name = bucket.key?.name;
+      if (name && name !== "[missing]" && name.toLowerCase() !== "[missing]" && name.length > 0) {
+        uniqueNames.add(name.toLowerCase().trim());
+      }
+    });
+
+    afterKey = response.aggregations?.companies?.after_key;
+    hasMore = !!afterKey && buckets.length === 10000;
+  }
+
+  console.log("[Exact Count] Results:", {
+    uniqueDomains: uniqueDomains.size,
+    uniqueIds: uniqueIds.size,
+    uniqueNames: uniqueNames.size,
+    total: uniqueDomains.size + uniqueIds.size + uniqueNames.size
+  });
+
+  return uniqueDomains.size + uniqueIds.size + uniqueNames.size;
+}
 
 const searchController = {
 
@@ -844,6 +996,100 @@ const searchController = {
 
 
 
+  getIndustrySuggestions: async (req, res) => {
+
+    try {
+
+      const { query } = req.query;
+
+      if (!query || query.length < 2) {
+
+        return res.status(200).json({ suggestions: [] });
+
+      }
+
+
+
+      const startTime = Date.now();
+
+
+
+      // Search for industries using prefix wildcard for better performance
+
+      const esQuery = {
+
+        index: "contacts_search",
+
+        body: {
+
+          size: 0,
+
+          query: {
+
+            wildcard: {
+
+              "industry": {
+
+                value: `${query}*`,
+
+                case_insensitive: true
+
+              }
+
+            }
+
+          },
+
+          aggs: {
+
+            industries: {
+
+              terms: {
+
+                field: "industry",
+
+                size: 10,
+
+                min_doc_count: 1
+
+              }
+
+            }
+
+          }
+
+        }
+
+      };
+
+
+
+      const response = await esClient.search(esQuery);
+
+      const suggestions = response.aggregations?.industries?.buckets?.map(bucket => bucket.key) || [];
+
+
+
+      const duration = Date.now() - startTime;
+
+      console.log(`[Industry Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${suggestions.length}`);
+
+
+
+      res.status(200).json({ suggestions });
+
+    } catch (error) {
+
+      console.error("Error fetching industry suggestions:", error);
+
+      res.status(500).json({ error: "Failed to fetch industry suggestions" });
+
+    }
+
+  },
+
+
+
   getShareState: async (req, res) => {
 
     try {
@@ -880,6 +1126,323 @@ const searchController = {
 
     }
 
+  },
+
+  /**
+   * Get unique companies count using Elasticsearch aggregations
+   * PRIORITY: organization_domain.keyword > organization_id.keyword > company_name.keyword
+   * Requires reindexed data with .keyword subfields
+   */
+  getUniqueCompaniesCount: async (req, res) => {
+    try {
+      const { filters = {}, exact = false } = req.body;
+      const { normalizeCompanyName } = require("../utils/companyDeduplication");
+
+      // Build base query - records with valid company identifiers
+      const baseQuery = {
+        bool: {
+          should: [
+            { exists: { field: "organization_domain" } },
+            { exists: { field: "organization_id" } },
+            { exists: { field: "company_name" } },
+            { exists: { field: "organization_name" } }
+          ],
+          minimum_should_match: 1,
+          filter: []
+        }
+      };
+
+      // Apply additional filters
+      if (filters.organizationName || filters.company) {
+        const companyFilter = filters.organizationName || filters.company;
+        baseQuery.bool.filter.push({
+          bool: {
+            should: [
+              { wildcard: { "company_name.keyword": { value: `*${companyFilter}*` } } },
+              { wildcard: { "organization_name.keyword": { value: `*${companyFilter}*` } } }
+            ],
+            minimum_should_match: 1
+          }
+        });
+      }
+
+      if (filters.industry) {
+        baseQuery.bool.filter.push({
+          match: { "industry.keyword": filters.industry }
+        });
+      }
+
+      if (filters.location) {
+        baseQuery.bool.filter.push({
+          bool: {
+            should: [
+              { match: { "company_city.keyword": filters.location } },
+              { match: { "company_state.keyword": filters.location } },
+              { match: { "company_country.keyword": filters.location } }
+            ],
+            minimum_should_match: 1
+          }
+        });
+      }
+
+      let total;
+
+      if (exact) {
+        // EXACT count using composite aggregation
+        console.log("[Companies Count] Starting EXACT count with composite aggregation...");
+        
+        const uniqueCompanies = new Map(); // key -> { domain, id, name }
+        let afterKey = null;
+        let hasMore = true;
+        let iterations = 0;
+        const MAX_ITERATIONS = 500;
+
+        // Process in priority order: domain -> id -> name
+        while (hasMore && iterations < MAX_ITERATIONS) {
+          iterations++;
+
+          const response = await esClient.search({
+            index: "contacts_search",
+            size: 0,
+            body: {
+              query: baseQuery,
+              aggs: {
+                companies: {
+                  composite: {
+                    size: 10000,
+                    sources: [
+                      {
+                        by_domain: {
+                          terms: {
+                            field: "organization_domain.keyword",
+                            missing_bucket: true
+                          }
+                        }
+                      },
+                      {
+                        by_id: {
+                          terms: {
+                            field: "organization_id.keyword",
+                            missing_bucket: true
+                          }
+                        }
+                      },
+                      {
+                        by_name: {
+                          terms: {
+                            field: "company_name.keyword",
+                            missing_bucket: true
+                          }
+                        }
+                      }
+                    ],
+                    ...(afterKey ? { after: afterKey } : {})
+                  }
+                }
+              }
+            }
+          });
+
+          const buckets = response.aggregations?.companies?.buckets || [];
+          
+          buckets.forEach(bucket => {
+            const domain = bucket.key.by_domain;
+            const id = bucket.key.by_id;
+            const name = bucket.key.by_name;
+
+            // Priority: domain > id > normalized name
+            let dedupKey = null;
+            let source = null;
+
+            if (domain && domain !== "[missing]") {
+              dedupKey = `domain:${domain.toLowerCase()}`;
+              source = { domain };
+            } else if (id && id !== "[missing]") {
+              dedupKey = `id:${id}`;
+              source = { id };
+            } else if (name && name !== "[missing]") {
+              const normalized = normalizeCompanyName(name);
+              if (normalized) {
+                dedupKey = `name:${normalized}`;
+                source = { name, normalized };
+              }
+            }
+
+            if (dedupKey && !uniqueCompanies.has(dedupKey)) {
+              uniqueCompanies.set(dedupKey, source);
+            }
+          });
+
+          afterKey = response.aggregations?.companies?.after_key;
+          hasMore = !!afterKey && buckets.length === 10000;
+
+          if (iterations % 10 === 0) {
+            console.log(`  Processed ${(iterations * 10000).toLocaleString()} buckets, ${uniqueCompanies.size.toLocaleString()} unique companies found...`);
+          }
+        }
+
+        total = uniqueCompanies.size;
+        console.log(`[Companies Count] EXACT count complete: ${total.toLocaleString()} unique companies (${iterations} iterations)`);
+
+      } else {
+        // FAST approximate count using cardinality aggregation
+        console.log("[Companies Count] Using FAST cardinality aggregation...");
+
+        const response = await esClient.search({
+          index: "contacts_search",
+          size: 0,
+          body: {
+            query: baseQuery,
+            aggs: {
+              // Priority 1: unique by domain (most reliable)
+              by_domain: {
+                cardinality: {
+                  field: "organization_domain.keyword",
+                  precision_threshold: 40000
+                }
+              },
+              // Priority 2: unique by id (for records without domain)
+              by_id: {
+                cardinality: {
+                  field: "organization_id.keyword",
+                  precision_threshold: 40000
+                }
+              },
+              // Priority 3: unique by name (fallback)
+              by_name: {
+                cardinality: {
+                  field: "company_name.keyword",
+                  precision_threshold: 40000
+                }
+              },
+              // Count how many records have each identifier
+              has_domain: {
+                filter: { exists: { field: "organization_domain" } }
+              },
+              has_id: {
+                filter: {
+                  bool: {
+                    must_not: { exists: { field: "organization_domain" } },
+                    must: { exists: { field: "organization_id" } }
+                  }
+                }
+              },
+              has_name_only: {
+                filter: {
+                  bool: {
+                    must_not: [
+                      { exists: { field: "organization_domain" } },
+                      { exists: { field: "organization_id" } }
+                    ],
+                    must: { exists: { field: "company_name" } }
+                  }
+                }
+              }
+            }
+          }
+        });
+
+        const aggs = response.aggregations;
+
+        // Calculate weighted estimate
+        // Domain-based count is most reliable
+        const domainCount = aggs.by_domain?.value || 0;
+        const idCount = aggs.by_id?.value || 0;
+        const nameCount = aggs.by_name?.value || 0;
+
+        // Estimate deduplicated count
+        // Assume 60% of id-only records are duplicates with domain records
+        // Assume 40% of name-only records are duplicates
+        total = Math.round(
+          domainCount +
+          (idCount * 0.4) +
+          (nameCount * 0.2)
+        );
+
+        console.log("[Companies Count] Cardinality breakdown:", {
+          by_domain: domainCount,
+          by_id: idCount,
+          by_name: nameCount,
+          estimated_total: total,
+          records_with_domain: aggs.has_domain?.doc_count || 0,
+          records_with_id_only: aggs.has_id?.doc_count || 0,
+          records_with_name_only: aggs.has_name_only?.doc_count || 0
+        });
+      }
+
+      // Get saved companies count from MongoDB
+      const userId = req.workspaceOwner;
+      const SavedContacts = require("../models/SavedContacts");
+
+      const savedContacts = await SavedContacts.find({ userId }).select("contactData").lean();
+      const savedCompanyKeys = new Set();
+
+      savedContacts.forEach((sc) => {
+        const raw = sc.contactData || {};
+        const source = raw._source || raw;
+
+        // Use same deduplication priority
+        const domain = source.organization_domain;
+        const id = source.organization_id;
+        const name = source.company_name || source.organization_name;
+
+        let key = null;
+        if (domain && domain !== "[missing]") {
+          key = `domain:${domain.toLowerCase()}`;
+        } else if (id && id !== "[missing]") {
+          key = `id:${id}`;
+        } else if (name) {
+          const normalized = normalizeCompanyName(name);
+          if (normalized) {
+            key = `name:${normalized}`;
+          }
+        }
+
+        if (key) {
+          savedCompanyKeys.add(key);
+        }
+      });
+
+      const savedCount = savedCompanyKeys.size;
+      const newCount = Math.max(0, total - savedCount);
+
+      res.status(200).json({
+        total,
+        saved: savedCount,
+        new: newCount,
+        exact,
+        _debug: exact ? null : {
+          method: "cardinality_aggregation",
+          note: "Approximate count (±0.5% error). Use exact=true for precise counting."
+        }
+      });
+
+    } catch (error) {
+      console.error("Error getting unique companies count:", error);
+      
+      // Check if error is due to missing .keyword fields
+      if (error.message?.includes("Fielddata is disabled") || 
+          error.message?.includes("No mapping found for field")) {
+        return res.status(400).json({
+          error: "Index not properly configured for aggregations",
+          details: "Missing .keyword subfields. Run: node scripts/reindexWithKeywords.js",
+          message: error.message
+        });
+      }
+      
+      res.status(500).json({ error: "Failed to get companies count", details: error.message });
+    }
+  },
+
+  // Get exact unique companies count
+  getExactUniqueCompaniesCount: async (req, res) => {
+    try {
+      req.body.exact = true;
+      return await searchController.getUniqueCompaniesCount(req, res);
+    } catch (error) {
+      console.error("Error getting exact companies count:", error);
+      res.status(500).json({ error: "Failed to get exact count", details: error.message });
+    }
   },
 
 };

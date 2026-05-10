@@ -87,6 +87,9 @@ const fieldConfig = {
     divider: 1000,
   },
   revenueThousands: { type: "range", esField: "revenue" },
+
+  // Company-only filter - checks if record has company data
+  hasCompany: { type: "exists", esFields: ["company_name", "organization_name"] },
 };
 
 const buildBaseQuery = (filters = {}) => {
@@ -279,6 +282,19 @@ const buildBaseQuery = (filters = {}) => {
         filter.push({
           bool: { should: wildcardQueries, minimum_should_match: 1 },
         });
+        break;
+      }
+      case "exists": {
+        // Check if any of the specified fields exist (OR logic)
+        const targetFields = config.esFields || [config.esField];
+        if (values === true || values === "true") {
+          const existsQueries = targetFields.map((field) => ({
+            exists: { field },
+          }));
+          filter.push({
+            bool: { should: existsQueries, minimum_should_match: 1 },
+          });
+        }
         break;
       }
     }

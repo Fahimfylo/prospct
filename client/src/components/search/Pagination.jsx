@@ -104,79 +104,79 @@ export default function Pagination({ data }) {
         <span>per page</span>
         {totalData !== undefined && (
           <span className="ml-2 text-xs text-gray-400">
-            {((currentPage - 1) * itemPerPage + 1).toLocaleString()}–
-            {Math.min(currentPage * itemPerPage, totalData).toLocaleString()} of{" "}
             {totalData.toLocaleString()} results
           </span>
         )}
       </div>
 
       {/* Page navigation */}
-      <div className="flex items-center gap-1">
-        {/* First */}
-        <button
-          onClick={() => goToPage(1)}
-          disabled={currentPage === 1}
-          title="First page"
-          className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-        >
-          <ChevronsLeft size={16} />
-        </button>
+      {totalData > itemPerPage && (
+        <div className="flex items-center gap-1 flex-wrap">
+          {/* First */}
+          <button
+            onClick={() => goToPage(1)}
+            disabled={currentPage === 1}
+            title="First page"
+            className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            <ChevronsLeft size={16} />
+          </button>
 
-        {/* Prev */}
-        <button
-          onClick={() => goToPage(currentPage - 1)}
-          disabled={currentPage === 1}
-          title="Previous page"
-          className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-        >
-          <GoTriangleLeft className="text-base" />
-        </button>
+          {/* Prev */}
+          <button
+            onClick={() => goToPage(currentPage - 1)}
+            disabled={currentPage === 1}
+            title="Previous page"
+            className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            <GoTriangleLeft className="text-base" />
+          </button>
 
-        {/* Windowed page numbers */}
-        {pageNumbers.map((page, idx) =>
-          page === "..." ? (
-            <span
-              key={`dots-${idx}`}
-              className="px-1 text-gray-400 text-sm select-none"
-            >
-              …
-            </span>
-          ) : (
-            <button
-              key={page}
-              onClick={() => goToPage(page)}
-              className={`min-w-[32px] h-[30px] px-2 text-sm rounded-sm border transition-colors ${
-                page === currentPage
-                  ? "bg-blue-500 text-white border-blue-500 font-semibold"
-                  : "border-gray-300 text-gray-600 hover:border-blue-500 hover:text-blue-500"
-              }`}
-            >
-              {page}
-            </button>
-          )
-        )}
+          {/* Windowed page numbers */}
+          {pageNumbers.map((page, idx) =>
+            page === "..." ? (
+              <span
+                key={`dots-${idx}`}
+                className="px-1 text-gray-400 text-sm select-none"
+              >
+                …
+              </span>
+            ) : (
+              <button
+                key={page}
+                onClick={() => goToPage(page)}
+                className={`min-w-[32px] h-[30px] px-2 text-sm rounded-sm border transition-colors ${
+                  page === currentPage
+                    ? "bg-blue-500 text-white border-blue-500 font-semibold"
+                    : "border-gray-300 text-gray-600 hover:border-blue-500 hover:text-blue-500"
+                }`}
+              >
+                {page}
+              </button>
+            )
+          )}
 
-        {/* Next */}
-        <button
-          onClick={() => goToPage(currentPage + 1)}
-          disabled={currentPage >= totalPages}
-          title="Next page"
-          className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-        >
-          <GoTriangleRight className="text-base" />
-        </button>
+          {/* Next */}
+          <button
+            onClick={() => goToPage(currentPage + 1)}
+            disabled={currentPage >= totalPages}
+            title="Next page"
+            className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            <GoTriangleRight className="text-base" />
+          </button>
 
-        {/* Last */}
-        <button
-          onClick={() => goToPage(totalPages)}
-          disabled={currentPage >= totalPages}
-          title="Last page"
-          className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-        >
-          <ChevronsRight size={16} />
-        </button>
-      </div>
+          {/* Last */}
+          <button
+            onClick={() => goToPage(totalPages)}
+            disabled={currentPage >= totalPages}
+            title="Last page"
+            className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+          >
+            <ChevronsRight size={16} />
+          </button>
+        </div>
+      )}
     </div>
   );
 }

@@ -18,6 +18,43 @@ import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
 import { formatContact } from "../../utils/contactFormatter";
 
+// Legal suffixes to strip for better matching
+const LEGAL_SUFFIXES = [
+  /\s*,?\s*inc\.?$/i,
+  /\s*,?\s*llc\.?$/i,
+  /\s*,?\s*ltd\.?$/i,
+  /\s*,?\s*limited$/i,
+  /\s*,?\s*corp\.?$/i,
+  /\s*,?\s*corporation$/i,
+  /\s*,?\s*co\.?$/i,
+  /\s*,?\s*company$/i,
+  /\s*,?\s*plc\.?$/i,
+];
+
+// Normalize company name for deduplication (matches backend)
+function normalizeCompanyName(name) {
+  if (!name || typeof name !== "string") return null;
+  
+  let normalized = name.trim();
+  if (normalized === "" || normalized.toLowerCase() === "[missing]") return null;
+  
+  normalized = normalized.toLowerCase();
+  
+  // Remove legal suffixes
+  LEGAL_SUFFIXES.forEach(regex => {
+    normalized = normalized.replace(regex, "");
+  });
+  
+  // Remove punctuation and standardize
+  normalized = normalized
+    .replace(/[.,;:'"()]/g, "")
+    .replace(/\s+/g, " ")
+    .replace(/&/g, "and")
+    .trim();
+  
+  return normalized.length > 0 ? normalized : null;
+}
+
 function CompanyContainer() {
   const {
     companyFilter,
@@ -35,7 +72,11 @@ function CompanyContainer() {
   } = useStore();
 
   const page = filters?.currentPage || 1;
-  const perPage = filters?.limit || 25;
+  const perPage = filters?.limit || 10000;
+
+  const setPage = (newPage) => {
+    setFilters("currentPage", newPage);
+  };
 
   const BASE_URL = API_CONFIG.API_ENDPOINT;
   const prevCountsRef = useRef({ total: 0, saved: 0, new: 0 });
@@ -167,8 +208,10 @@ function CompanyContainer() {
       if (effectiveFilter === "all" || effectiveFilter === "new") {
         const postData = {
           filters: {
-            currentPage: page,
-            limit: perPage,
+            // Only fetch records that have company/organization data
+            hasCompany: true,
+            // Fetch all companies without pagination limit
+            limit: 10000,
           },
         };
 
@@ -247,14 +290,51 @@ function CompanyContainer() {
     refetchOnMount: false,
   });
 
+  // Query to get accurate unique companies count from database
+  const { data: companiesCount, error: companiesCountError } = useQuery({
+    queryKey: ["companiesCount", JSON.stringify(companyActiveFilters)],
+    queryFn: async () => {
+      const token =
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+
+      const filters = {};
+      if (companyActiveFilters.company) filters.organizationName = companyActiveFilters.company;
+      if (companyActiveFilters.industry) filters.industry = companyActiveFilters.industry;
+      if (companyActiveFilters.location) filters.location = companyActiveFilters.location;
+
+      try {
+        const res = await axios.post(
+          `${BASE_URL}/api/search/companies-count`,
+          { filters },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        console.log("[Companies Count] API response:", res.data);
+        return res.data;
+      } catch (err) {
+        console.error("[Companies Count] API error:", err?.response?.data || err.message);
+        throw err;
+      }
+    },
+    staleTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
+  });
+
+  // Debug: Log query state
+  useEffect(() => {
+    console.log("[Companies Count] Query state:", { companiesCount, companiesCountError, companyFilter });
+  }, [companiesCount, companiesCountError, companyFilter]);
+
   const savedItems = response?.results || [];
+  console.log("[CompanyContainer] API Response:", response);
+  console.log("[CompanyContainer] Response results:", response?.results);
+  console.log("[CompanyContainer] Response length:", response?.results?.length);
 
   // Combine formatting and filtering into one useMemo for better performance
   const filteredCompanies = useMemo(() => {
     const afterFormat = savedItems
       .map((saved) => {
         // Use contactData from SavedContacts instead of contactId
-        const raw = saved?.contactData || saved?.contactId || saved?.itemId || saved;
+        const raw = saved?.contactData || saved?.contactId || saved?.itemId || saved?._source || saved;
 
         const formatted = raw ? formatContact(raw) : null;
         if (!formatted) return null;
@@ -381,15 +461,56 @@ function CompanyContainer() {
       return true;
     });
 
-    return afterFilter;
+    // Deduplicate companies using normalized company name
+    // This matches the backend normalization for consistent deduplication
+    const seenCompanies = new Set();
+    const deduplicated = afterFilter.filter((company, index) => {
+      // Use company_name for deduplication - check multiple possible fields
+      const orgName = company.company || company.company_name || company.organization_name || company.organization;
+      console.log(`[Deduplication] Company ${index}:`, orgName);
+      
+      if (!orgName || typeof orgName !== "string") {
+        console.log(`[Deduplication] Company ${index} filtered - no valid name:`, orgName);
+        return false;
+      }
+      
+      // Apply full normalization (strips legal suffixes, punctuation, etc.)
+      const normalized = normalizeCompanyName(orgName);
+      console.log(`[Deduplication] Company ${index} normalized:`, normalized);
+      
+      if (!normalized) {
+        console.log(`[Deduplication] Company ${index} filtered - no normalized name`);
+        return false;
+      }
+      
+      if (seenCompanies.has(normalized)) {
+        console.log(`[Deduplication] Company ${index} filtered - duplicate:`, normalized);
+        return false;
+      }
+      
+      seenCompanies.add(normalized);
+      console.log(`[Deduplication] Company ${index} kept:`, normalized);
+      return true;
+    });
+
+    console.log("[Deduplication] Unique companies after normalization:", deduplicated.length);
+    console.log("[Deduplication] After filter length:", afterFilter.length);
+    console.log("[Deduplication] Sample company:", afterFilter[0]);
+    console.log("[Deduplication] Sample company fields:", Object.keys(afterFilter[0] || {}));
+    return deduplicated;
   }, [savedItems, companyFilter, companySearchQuery, companyListId, companyActiveFilters]);
 
   // Remove completeness sorting for better performance
   const optimizedCompanies = filteredCompanies;
 
+<<<<<<< HEAD
   // Use unique company counts from the new API endpoint (not contact counts)
   const totalUniqueCompanies = companyCountsData?.total ?? optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalUniqueCompanies / perPage));
+=======
+  const totalItems = optimizedCompanies.length;
+  const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+>>>>>>> 0e17bf0 (companies fixed)
 
   const paginatedCompanies =
     companyFilter === "all" || companyFilter === "total"
@@ -434,6 +555,7 @@ function CompanyContainer() {
     }
   }, [isLoading, response, savedItems, setHasCompanyData]);
 
+<<<<<<< HEAD
   const paginationData = useMemo(() => {
     // Use unique company counts from the new API endpoint
     const totalCount = companyCountsData?.total ?? optimizedCompanies.length;
@@ -450,6 +572,23 @@ function CompanyContainer() {
   // Company counts now come from the dedicated /api/companies/counts endpoint
   // which returns unique company counts (not contact counts)
   // See the useQuery hook above for "companyCounts"
+=======
+  // Update store with counts from accurate companies count API
+  useEffect(() => {
+    // Use the accurate count from the database query
+    if (companiesCount) {
+      const newCounts = {
+        total: companiesCount.total || 0,
+        saved: companiesCount.saved || 0,
+        new: companiesCount.new || 0,
+      };
+
+      console.log("[Counts Effect] Setting company counts:", newCounts);
+      prevCountsRef.current = newCounts;
+      setCompanyCounts(newCounts);
+    }
+  }, [companiesCount, setCompanyCounts]);
+>>>>>>> 0e17bf0 (companies fixed)
 
   if (isCompanyEmpty) {
     return (
@@ -503,7 +642,11 @@ function CompanyContainer() {
         </div>
       </div>
 
+<<<<<<< HEAD
       <div className="overflow-x-auto border border-gray-300 relative flex-1 overflow-y-auto bg-white shadow-sm">
+=======
+      <div className="overflow-x-auto border border-gray-300 relative h-[calc(100vh-220px)] overflow-y-auto bg-white shadow-sm">
+>>>>>>> 0e17bf0 (companies fixed)
         <table className="min-w-full text-left text-gray-800 table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
             className="text-xs bg-white border-b sticky top-0 z-30"
@@ -694,7 +837,15 @@ function CompanyContainer() {
         </table>
       </div>
 
-      {paginationData.total > 0 && <Pagination data={paginationData} />}
+      {totalItems > 0 && (
+        <Pagination
+          data={{
+            total: totalItems,
+            saved: optimizedCompanies.filter((c) => c.is_saved).length,
+            new: Math.max(0, totalItems - optimizedCompanies.filter((c) => c.is_saved).length),
+          }}
+        />
+      )}
 
       <EditCompanyColumns />
       <CreateNewProperty />

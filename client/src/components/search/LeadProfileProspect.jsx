@@ -19,7 +19,10 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function LeadProfileProspect({ item, queryClient, viewType }) {
   const { deductCredit } = useCreditDeduction();
-  const { incrementSavedCount } = useStore();
+  const { incrementSavedCount, isCreditRevealed } = useStore();
+
+  // Get contact ID for credit tracking
+  const contactId = item?._id || item?._source?._id || item?._source?.person_email;
 
   // State for loading a new item
   const [loadingItem, setLoadingItem] = useState(true);
@@ -220,12 +223,11 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
       }
 
       // Only deduct credits if email is not already visible
-      if (!showEmail && hasEmail) {
-        // Deduct both email credit and export credit in parallel
-        await Promise.all([
-          deductCredit({ type: "email", quantity: 1 }),
-          deductCredit({ type: "export", quantity: 1 }),
-        ]);
+      const contactId = item._id || item._source?._id || item._source?.person_email;
+      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+      if (!showEmail && hasEmail && !isCreditRevealed(contactId, "email")) {
+        await deductCredit({ type: "email", quantity: 1 });
+        markCreditRevealed(contactId, "email");
       }
       setShowEmail(true);
     } catch (error) {
@@ -276,12 +278,11 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
       }
 
       // Only deduct credits if phone is not already visible
-      if (!showPhone && hasPhone) {
-        // Deduct both phone credit and export credit in parallel
-        await Promise.all([
-          deductCredit({ type: "phone", quantity: 1 }),
-          deductCredit({ type: "export", quantity: 1 }),
-        ]);
+      const contactId = item._id || item._source?._id || item._source?.person_email;
+      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+      if (!showPhone && hasPhone && !isCreditRevealed(contactId, "phone")) {
+        await deductCredit({ type: "phone", quantity: 1 });
+        markCreditRevealed(contactId, "phone");
       }
       setShowPhone(true);
     } catch (error) {
@@ -322,10 +323,21 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
-      // Deduct email credit
-      await deductCredit({ type: "email", quantity: 1 });
+      // Deduct email and phone credits (no export credit per rules)
+      const hasPhone = item._source?.person_phone || item.person_phone;
+      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+
+      if (!isCreditRevealed(contactId, "email")) {
+        await deductCredit({ type: "email", quantity: 1 });
+        markCreditRevealed(contactId, "email");
+      }
+      if (hasPhone && !isCreditRevealed(contactId, "phone")) {
+        await deductCredit({ type: "phone", quantity: 1 });
+        markCreditRevealed(contactId, "phone");
+      }
 
       setShowEmail(true);
+      setShowPhone(true);
       showToastIfPopupDisabled("Contact saved and email revealed!");
     } catch (err) {
       console.error(err);
@@ -421,9 +433,18 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
             <div>
               {viewType === "saved" ? (
-                <span className="text-sm text-gray-500">
-                  {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || "Not Found"}
-                </span>
+                isCreditRevealed(contactId, "email") ? (
+                  <span className="text-sm text-gray-500">
+                    {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || "Not Found"}
+                  </span>
+                ) : (
+                  <span
+                    className="text-sm text-blue-500 cursor-pointer"
+                    onClick={handleShowEmail}
+                  >
+                    Show Email
+                  </span>
+                )
               ) : !showEmail && !loadingEmail ? (
                 <span
                   className="text-sm text-blue-500 cursor-pointer"
@@ -449,9 +470,18 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
             <div>
               {viewType === "saved" ? (
-                <span className="text-sm text-gray-500">
-                  {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || "Not Found"}
-                </span>
+                isCreditRevealed(contactId, "phone") ? (
+                  <span className="text-sm text-gray-500">
+                    {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || "Not Found"}
+                  </span>
+                ) : (
+                  <span
+                    className="text-sm text-blue-500 cursor-pointer"
+                    onClick={handleShowPhone}
+                  >
+                    Show Phone
+                  </span>
+                )
               ) : !showPhone && !loadingPhone ? (
                 <span
                   className="text-sm text-blue-500 cursor-pointer"

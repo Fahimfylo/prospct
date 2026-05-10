@@ -10,7 +10,8 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import useStore from "../../store/store";
-import { saveList } from "../../api/mutation";
+import { saveList, deductCredits } from "../../api/mutation";
+import useCreditDeduction from "../../hooks/useCreditDeduction";
 import { notifyListCreated, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
 const exportFields = [
@@ -50,6 +51,9 @@ export default function ExportLeads() {
     user,
     checkedItems,
   } = useStore();
+
+  const { deductCredit } = useCreditDeduction();
+  const checkedItemsCount = checkedItems?.length || 0;
 
   const phoneCreditCostPerPhoneNumber = 1;
 
@@ -129,7 +133,17 @@ export default function ExportLeads() {
         showToastIfPopupDisabled(`List "${createList}" created`);
         notifyListCreated(createList.trim());
       }
-      // Add logic for other selections (assign, export, etc.) here
+
+      // Export from Saved tab: only deduct export credit (email/phone already revealed)
+      if (selections.export && checkedItemsCount > 0) {
+        await deductCredit({ type: "export", quantity: checkedItemsCount });
+      }
+
+      // Phone lookup from Saved tab: deduct phone credits if selected
+      if (selections.phone && phoneNumbersCount > 0) {
+        await deductCredit({ type: "phone", quantity: phoneNumbersCount });
+      }
+
       setExportLeadsVisible(false);
     } catch (error) {
       toast.error(error.message || "Failed to process request");

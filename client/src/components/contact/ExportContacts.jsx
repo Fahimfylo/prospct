@@ -5,6 +5,7 @@ import { toast } from "react-toastify";
 import useStore from "../../store/store";
 import { exportToCSV } from "../../utils/export";
 import { notifyExport } from "../../utils/notificationHelper";
+import useCreditDeduction from "../../hooks/useCreditDeduction";
 
 const ExportContacts = () => {
   const location = useLocation();
@@ -15,6 +16,8 @@ const ExportContacts = () => {
 
   const sectionRef = useRef(null);
   const contentRef = useRef(null);
+
+  const { deductCredit } = useCreditDeduction();
 
   // Strict column order matching backend EXPORT_ORDER
   const exportFields = isCompanyPage
@@ -95,7 +98,7 @@ const ExportContacts = () => {
     setIsDropdownVisible((prev) => !prev);
   };
 
-  const handleExport = () => {
+  const handleExport = async () => {
     if (!checkedItems || checkedItems.length === 0) {
       toast.info("Select at least one contact before exporting.");
       return;
@@ -172,6 +175,10 @@ const ExportContacts = () => {
       : `contacts_export_${new Date()
           .toISOString()
           .slice(0, 10)}.${fileFormat.toLowerCase()}`;
+
+    // Deduct export credit only (email/phone already revealed for saved contacts)
+    const quantity = checkedItems.length;
+    await deductCredit({ type: "export", quantity: quantity });
 
     exportToCSV(checkedItems, filename, fieldsToUse);
     notifyExport(checkedItems.length, fileFormat);

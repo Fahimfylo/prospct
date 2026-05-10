@@ -78,13 +78,23 @@ const OptionFilter = ({
 
   const [keywordSuggestions, setKeywordSuggestions] = useState([]);
 
+  const [industrySuggestions, setIndustrySuggestions] = useState([]);
+
   const [showSuggestions, setShowSuggestions] = useState(false);
 
+<<<<<<< HEAD
   const [showSubFilterSuggestions, setShowSubFilterSuggestions] = useState(false);
 
   const [loadingSubFilter, setLoadingSubFilter] = useState(false);
 
   const [subFilterSuggestions, setSubFilterSuggestions] = useState([]);
+=======
+  // Keyword search within Industry filter
+  const [industryKeywordInput, setIndustryKeywordInput] = useState("");
+  const [industryKeywordSuggestions, setIndustryKeywordSuggestions] = useState([]);
+  const [showIndustryKeywordSuggestions, setShowIndustryKeywordSuggestions] = useState(false);
+  const [loadingIndustryKeywordSuggestions, setLoadingIndustryKeywordSuggestions] = useState(false);
+>>>>>>> 0e17bf0 (companies fixed)
 
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
@@ -206,7 +216,11 @@ const OptionFilter = ({
 
 
 
-  // Fetch city, company domain or keyword suggestions with debounce
+  // Separate state for industry suggestions
+  const [showIndustrySuggestions, setShowIndustrySuggestions] = useState(false);
+  const [loadingIndustrySuggestions, setLoadingIndustrySuggestions] = useState(false);
+
+  // Fetch city, company domain or keyword suggestions with debounce (NOT industry)
 
   useEffect(() => {
 
@@ -294,6 +308,34 @@ const OptionFilter = ({
 
   }, [searchInput, optionType, visibleSection]);
 
+  // Fetch industry suggestions separately
+  useEffect(() => {
+    if (optionType === "industry" && searchInput.length >= 2) {
+      const timer = setTimeout(async () => {
+        setLoadingIndustrySuggestions(true);
+        try {
+          const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+          const res = await axios.get(`${BASE_URL}/api/search/industry-suggestions?query=${searchInput}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          setIndustrySuggestions(res.data.suggestions || []);
+          setShowIndustrySuggestions(true);
+          // Hide keyword suggestions when industry is being typed
+          setShowIndustryKeywordSuggestions(false);
+        } catch (error) {
+          console.error("Failed to fetch industry suggestions:", error);
+          setIndustrySuggestions([]);
+        } finally {
+          setLoadingIndustrySuggestions(false);
+        }
+      }, 300);
+      return () => clearTimeout(timer);
+    } else {
+      setIndustrySuggestions([]);
+      setShowIndustrySuggestions(false);
+    }
+  }, [searchInput, optionType]);
+
 
 
   const handleSuggestionClick = (value) => {
@@ -305,6 +347,11 @@ const OptionFilter = ({
     onHandleCheckboxChange(optionType, actualValue);
 
     setShowSuggestions(false);
+
+    // Also close industry suggestions if industry type
+    if (optionType === "industry") {
+      setShowIndustrySuggestions(false);
+    }
 
     if (optionType === "city") {
 
@@ -318,6 +365,10 @@ const OptionFilter = ({
 
       setKeywordSuggestions([]);
 
+    } else if (optionType === "industry") {
+
+      setIndustrySuggestions([]);
+
     }
 
     // Clear the search input
@@ -325,6 +376,42 @@ const OptionFilter = ({
     onSearchInputChange({ target: { value: '' } });
 
   };
+
+  // Handle keyword suggestion click for Industry filter
+  const handleIndustryKeywordSuggestionClick = (value) => {
+    onHandleCheckboxChange("keywords", value);
+    setIndustryKeywordInput("");
+    setIndustryKeywordSuggestions([]);
+    setShowIndustryKeywordSuggestions(false);
+  };
+
+  // Fetch keyword suggestions for Industry filter - completely separate
+  useEffect(() => {
+    if (optionType === "industry" && industryKeywordInput.length >= 2) {
+      const timer = setTimeout(async () => {
+        setLoadingIndustryKeywordSuggestions(true);
+        try {
+          const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+          const res = await axios.get(`${BASE_URL}/api/search/keywords-suggestions?query=${industryKeywordInput}`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          setIndustryKeywordSuggestions(res.data.suggestions || []);
+          setShowIndustryKeywordSuggestions(true);
+          // Hide industry suggestions when keyword is being typed
+          setShowIndustrySuggestions(false);
+        } catch (error) {
+          console.error("Failed to fetch keyword suggestions:", error);
+          setIndustryKeywordSuggestions([]);
+        } finally {
+          setLoadingIndustryKeywordSuggestions(false);
+        }
+      }, 300);
+      return () => clearTimeout(timer);
+    } else {
+      setIndustryKeywordSuggestions([]);
+      setShowIndustryKeywordSuggestions(false);
+    }
+  }, [industryKeywordInput, optionType]);
 
 
 
@@ -831,7 +918,7 @@ const OptionFilter = ({
 
 
 
-                          // For city/keywords, show simple text
+                          // For city/keywords/industry, show simple text
 
                           return (
 
@@ -865,11 +952,80 @@ const OptionFilter = ({
 
                 )}
 
+                {/* Industry suggestions - inline with smaller height, SEPARATE from keyword */}
+                {optionType === "industry" && showIndustrySuggestions && (
+                  <div className="mt-1 mb-2 bg-white border border-gray-300 rounded shadow-sm max-h-32 overflow-y-auto">
+                    {loadingIndustrySuggestions ? (
+                      <div className="p-2 text-sm text-gray-500">Loading...</div>
+                    ) : industrySuggestions.length > 0 ? (
+                      industrySuggestions.map((item, index) => (
+                        <div
+                          key={index}
+                          className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
+                          onClick={() => handleSuggestionClick(item)}
+                        >
+                          <div className="font-medium">{item}</div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="p-2 text-sm text-gray-500">No suggestions found</div>
+                    )}
+                  </div>
+                )}
+
+                {/* Gap separator */}
+                {optionType === "industry" && <div className="my-3 border-t border-gray-200" />}
+
+                {/* Keyword search for Industry filter - placed AFTER industry suggestions */}
+                {optionType === "industry" && (
+                  <div className="mb-3 search-bar relative">
+                    <div className="relative">
+                      <input
+                        value={industryKeywordInput}
+                        onChange={(e) => setIndustryKeywordInput(e.target.value)}
+                        onKeyDown={(e) => {
+                          if (e.key === "Enter") {
+                            e.preventDefault();
+                            if (industryKeywordInput.trim()) {
+                              onHandleCheckboxChange("keywords", industryKeywordInput.trim());
+                              setIndustryKeywordInput("");
+                              setShowIndustryKeywordSuggestions(false);
+                            }
+                          }
+                        }}
+                        placeholder="Search keywords..."
+                        className="w-full p-1 text-sm font-normal border border-gray-300 rounded shadow-sm search-bar-input focus:outline-1 focus:outline-blue-300"
+                      />
+
+                      {showIndustryKeywordSuggestions && (
+                        <>
+                          <div className="fixed inset-0 z-40" onClick={() => setShowIndustryKeywordSuggestions(false)} />
+                          <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-300 rounded-md shadow-xl z-50 py-1 max-h-60 overflow-y-auto">
+                            {loadingIndustryKeywordSuggestions ? (
+                              <div className="px-3 py-2 text-sm text-gray-500">Loading...</div>
+                            ) : industryKeywordSuggestions.length > 0 ? (
+                              industryKeywordSuggestions.map((item, index) => (
+                                <div
+                                  key={index}
+                                  className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
+                                  onClick={() => handleIndustryKeywordSuggestionClick(item)}
+                                >
+                                  <div className="font-medium">{item}</div>
+                                </div>
+                              ))
+                            ) : (
+                              <div className="px-3 py-2 text-sm text-gray-500">No suggestions found</div>
+                            )}
+                          </div>
+                        </>
+                      )}
+                    </div>
+                  </div>
+                )}
+
               </div>
 
             )}
-
-
 
             {hasYearFilter && (
 
