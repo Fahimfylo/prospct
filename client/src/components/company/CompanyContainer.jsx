@@ -503,14 +503,8 @@ function CompanyContainer() {
   // Remove completeness sorting for better performance
   const optimizedCompanies = filteredCompanies;
 
-<<<<<<< HEAD
-  // Use unique company counts from the new API endpoint (not contact counts)
-  const totalUniqueCompanies = companyCountsData?.total ?? optimizedCompanies.length;
-  const totalPages = Math.max(1, Math.ceil(totalUniqueCompanies / perPage));
-=======
   const totalItems = optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
->>>>>>> 0e17bf0 (companies fixed)
 
   const paginatedCompanies =
     companyFilter === "all" || companyFilter === "total"
@@ -555,24 +549,6 @@ function CompanyContainer() {
     }
   }, [isLoading, response, savedItems, setHasCompanyData]);
 
-<<<<<<< HEAD
-  const paginationData = useMemo(() => {
-    // Use unique company counts from the new API endpoint
-    const totalCount = companyCountsData?.total ?? optimizedCompanies.length;
-    const savedCount = optimizedCompanies.filter((c) => c.is_saved).length;
-    const newCount = Math.max(0, totalCount - savedCount);
-
-    return {
-      total: totalCount,
-      saved: savedCount,
-      new: newCount,
-    };
-  }, [optimizedCompanies, companyCountsData]);
-
-  // Company counts now come from the dedicated /api/companies/counts endpoint
-  // which returns unique company counts (not contact counts)
-  // See the useQuery hook above for "companyCounts"
-=======
   // Update store with counts from accurate companies count API
   useEffect(() => {
     // Use the accurate count from the database query
@@ -588,7 +564,6 @@ function CompanyContainer() {
       setCompanyCounts(newCounts);
     }
   }, [companiesCount, setCompanyCounts]);
->>>>>>> 0e17bf0 (companies fixed)
 
   if (isCompanyEmpty) {
     return (
@@ -642,11 +617,7 @@ function CompanyContainer() {
         </div>
       </div>
 
-<<<<<<< HEAD
-      <div className="overflow-x-auto border border-gray-300 relative flex-1 overflow-y-auto bg-white shadow-sm">
-=======
       <div className="overflow-x-auto border border-gray-300 relative h-[calc(100vh-220px)] overflow-y-auto bg-white shadow-sm">
->>>>>>> 0e17bf0 (companies fixed)
         <table className="min-w-full text-left text-gray-800 table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
             className="text-xs bg-white border-b sticky top-0 z-30"
