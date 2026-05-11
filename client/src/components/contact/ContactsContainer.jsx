@@ -280,7 +280,7 @@ function ContactsContainer() {
 
   if (isContactEmpty) {
     return (
-      <div className="mx-4 w-full py-4 flex flex-col h-full">
+      <div className="w-[94vw] mx-3 md:mx-4 mt-3 py-4 flex flex-col h-full">
         <EmptyPage
           title="No contacts to display."
           description="No saved contacts match your criteria. Try changing filters or add new contacts."
@@ -290,9 +290,9 @@ function ContactsContainer() {
   }
 
   return (
-    <div className="mx-4 w-full py-4 flex flex-col h-full">
+    <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden flex flex-col h-full">
       <div className="flex-1 overflow-x-auto overflow-y-auto border border-gray-300 rounded-lg relative bg-white shadow-sm min-h-0">
-        <table className="min-w-full text-left text-gray-800 table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
+        <table className="w-full text-left text-gray-800" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
             className="text-xs bg-white border-b sticky top-0 z-30"
           >
@@ -307,7 +307,7 @@ function ContactsContainer() {
               {columns.map((column, index) => (
                 <th
                   key={column}
-                  className={`py-3 px-5 text-start font-semibold text-gray-600 w-[220px] ${index === 0 ? 'sticky left-0 bg-gray-50 z-40 border-b border-gray-200' : 'border-b border-gray-200'}`}
+                  className={`py-3 px-5 text-start font-semibold text-gray-600 min-w-[120px] ${index === 0 ? 'sticky left-0 bg-gray-50 z-40 border-b border-gray-200' : 'border-b border-gray-200'}`}
                 >
                   {column}
                 </th>
@@ -352,7 +352,7 @@ function ContactsContainer() {
                     />
                   </td>
                   {columns.map((column, colIndex) => {
-                    const cellClass = `py-2 px-5 border-b border-gray-200 h-14 truncate max-w-[200px] ${colIndex === 0 ? 'sticky left-0 bg-white z-20 border-b border-gray-200' : ''}`;
+                    const cellClass = `py-2 px-5 border-b border-gray-200 h-14 truncate ${colIndex === 0 ? 'sticky left-0 bg-white z-20 border-b border-gray-200' : ''}`;
                     switch (column) {
                       case "Name":
                         return (
