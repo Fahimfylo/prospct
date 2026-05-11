@@ -82,19 +82,11 @@ const OptionFilter = ({
 
   const [showSuggestions, setShowSuggestions] = useState(false);
 
-<<<<<<< HEAD
-  const [showSubFilterSuggestions, setShowSubFilterSuggestions] = useState(false);
-
-  const [loadingSubFilter, setLoadingSubFilter] = useState(false);
-
-  const [subFilterSuggestions, setSubFilterSuggestions] = useState([]);
-=======
   // Keyword search within Industry filter
   const [industryKeywordInput, setIndustryKeywordInput] = useState("");
   const [industryKeywordSuggestions, setIndustryKeywordSuggestions] = useState([]);
   const [showIndustryKeywordSuggestions, setShowIndustryKeywordSuggestions] = useState(false);
   const [loadingIndustryKeywordSuggestions, setLoadingIndustryKeywordSuggestions] = useState(false);
->>>>>>> 0e17bf0 (companies fixed)
 
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 

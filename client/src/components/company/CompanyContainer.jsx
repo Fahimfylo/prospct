@@ -69,14 +69,11 @@ function CompanyContainer() {
     setHasCompanyData,
     visibleCompanyColumns,
     setCompanyCounts,
+    setIsDataLoading,
   } = useStore();
 
   const page = filters?.currentPage || 1;
   const perPage = filters?.limit || 10000;
-
-  const setPage = (newPage) => {
-    setFilters("currentPage", newPage);
-  };
 
   const BASE_URL = API_CONFIG.API_ENDPOINT;
   const prevCountsRef = useRef({ total: 0, saved: 0, new: 0 });
@@ -179,8 +176,6 @@ function CompanyContainer() {
       companySearchQuery,
       companyListId,
       JSON.stringify(companyActiveFilters),
-      page,
-      perPage,
     ],
 
     queryFn: async () => {
@@ -506,10 +501,10 @@ function CompanyContainer() {
   const totalItems = optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
-  const paginatedCompanies =
-    companyFilter === "all" || companyFilter === "total"
-      ? optimizedCompanies
-      : optimizedCompanies.slice((page - 1) * perPage, page * perPage);
+  const paginatedCompanies = optimizedCompanies.slice(
+    (page - 1) * perPage,
+    page * perPage
+  );
 
   const isCompanyEmpty = !isLoading && !error && paginatedCompanies.length === 0;
 
@@ -537,6 +532,11 @@ function CompanyContainer() {
   const handleToggleRow = (company) => {
     toggleCheckedItems(company);
   };
+
+  // Sync loading state to global store (same pattern as LeadRightSec)
+  useEffect(() => {
+    setIsDataLoading(isLoading);
+  }, [isLoading, setIsDataLoading]);
 
   useEffect(() => {
     setFilters("currentPage", 1);
@@ -592,9 +592,9 @@ function CompanyContainer() {
   };
 
   return (
-    <div className="mx-4 w-full py-4 h-full flex flex-col overflow-hidden">
+    <div className="mx-4 -translate-x-[5px] w-full pt-3 h-full flex flex-col overflow-hidden">
       {/* Topbar with Select Page button */}
-      <div className="flex items-center justify-between mb-3 px-1">
+      <div className="flex items-center justify-between mb-1">
         <div className="flex items-center gap-3">
           {/* Select Page Toggle Button */}
           <button
@@ -815,6 +815,13 @@ function CompanyContainer() {
             saved: optimizedCompanies.filter((c) => c.is_saved).length,
             new: Math.max(0, totalItems - optimizedCompanies.filter((c) => c.is_saved).length),
           }}
+          viewType={
+            companyFilter === "new"
+              ? "new"
+              : companyFilter === "saved" || companyFilter === "my"
+                ? "saved"
+                : "total"
+          }
         />
       )}
 

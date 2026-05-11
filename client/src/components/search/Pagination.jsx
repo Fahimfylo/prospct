@@ -4,16 +4,17 @@ import useStore from "../../store/store";
 import { useEffect } from "react";
 import { toast } from "react-toastify";
 
-export default function Pagination({ data }) {
+export default function Pagination({ data, viewType: viewTypeProp }) {
   const { filters, setFilters } = useStore();
   const currentPage = filters.currentPage || 1;
   const itemPerPage = filters.limit || 25;
+  const activeViewType = viewTypeProp || filters.viewType;
 
   // Pick totalData based on viewType
   let totalData;
-  if (filters.viewType === "total") {
+  if (activeViewType === "total") {
     totalData = data?.total;
-  } else if (filters.viewType === "saved") {
+  } else if (activeViewType === "saved") {
     totalData = data?.saved;
   } else {
     totalData = data?.new ?? data?.total;
@@ -29,7 +30,7 @@ export default function Pagination({ data }) {
   // ─── DEBUG ─────────────────────────────────────────────────────────────────
   useEffect(() => {
     //console.log("📊 [Pagination] counts =", data);
-  }, [currentPage, totalData, totalPages, itemPerPage, data, filters.viewType]);
+  }, [currentPage, totalData, totalPages, itemPerPage, data, activeViewType]);
 
   // Force all users to 25 items per page
   useEffect(() => {
