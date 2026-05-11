@@ -154,6 +154,18 @@ export default function UpdatePlan() {
           type === "checkbox" ? checked : type === "number" ? +value : value;
         if (keys.includes("discount")) val = Math.min(Math.max(val, 0), 100);
         current[keys[keys.length - 1]] = val;
+
+        // Auto-calculate yearly price when monthly price changes
+        if (name === "pricing.monthly.price" && type === "number") {
+          const monthlyPrice = +value || 0;
+          newData.pricing.yearly.price = monthlyPrice * 12;
+        }
+
+        // Auto-calculate yearly discount when monthly discount changes
+        if (name === "pricing.monthly.discount" && type === "number") {
+          newData.pricing.yearly.discount = +value || 0;
+        }
+
         return newData;
       });
     } else {
@@ -195,6 +207,12 @@ export default function UpdatePlan() {
         features: { ...prevData.features, customFeatures: updated },
       };
     });
+  };
+
+  const calculateDiscountedPrice = (basePrice, discount) => {
+    const price = parseFloat(basePrice) || 0;
+    const discountPercent = parseFloat(discount) || 0;
+    return Math.round((price - (price * discountPercent / 100)) * 100) / 100;
   };
 
   const handleUserSearch = async (query) => {
@@ -451,6 +469,32 @@ export default function UpdatePlan() {
                     className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                   />
                 </InputWrapper>
+              </div>
+            </div>
+
+            {/* Discounted Prices Display */}
+            <div className="mt-6 pt-6 border-t border-gray-100 dark:border-gray-700">
+              <div className="grid grid-cols-1 md:grid-cols-2 gap-x-8 gap-y-4">
+                <div className="bg-sky-50 dark:bg-sky-900/20 rounded-lg p-4">
+                  <div className="flex flex-col">
+                    <span className="text-sm font-semibold text-sky-700 dark:text-sky-300">
+                      Monthly Final Price on ({formData.pricing.monthly.discount}%)
+                    </span>
+                    <span className="text-lg font-bold text-sky-800 dark:text-sky-200 mt-1">
+                      ${calculateDiscountedPrice(formData.pricing.monthly.price, formData.pricing.monthly.discount).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
+                <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-4">
+                  <div className="flex flex-col">
+                    <span className="text-sm font-semibold text-green-700 dark:text-green-300">
+                      Yearly Final Price on ({formData.pricing.yearly.discount}%)
+                    </span>
+                    <span className="text-lg font-bold text-green-800 dark:text-green-200 mt-1">
+                      ${calculateDiscountedPrice(formData.pricing.yearly.price, formData.pricing.yearly.discount).toFixed(2)}
+                    </span>
+                  </div>
+                </div>
               </div>
             </div>
           </div>

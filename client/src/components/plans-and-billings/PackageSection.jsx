@@ -66,45 +66,35 @@ export default function PackageSection({
   return (
     <div
       onClick={onClick}
-      className={`flex flex-col h-full mx-auto p-8 cursor-pointer transition-all duration-200 border rounded-md shadow-sm hover:shadow-md ${
-        isSelected
+      className={`flex flex-col h-full mx-auto p-8 cursor-pointer transition-all duration-200 border rounded-md shadow-sm hover:shadow-md ${isSelected
           ? "border-blue-400 ring-1 ring-blue-600 bg-blue-50/30"
           : "border-gray-200 bg-white"
-      }`}
+        }`}
     >
-      {/* Name & Pricing */}
-      <h2 className="text-blue-600 font-semibold text-xl mb-2 text-left uppercase tracking-tight">
-        {name}
-      </h2>
+      {/* 1. HEADER & PRICE: Stays at the top */}
+      <div className="flex flex-col text-left">
+        <h2 className="text-blue-600 font-semibold text-xl mb-2 uppercase tracking-tight">
+          {name}
+        </h2>
 
-      <p className="text-sm font-medium mb-3 text-gray-500">
-        Price range: ${minPrice.toFixed(2)} - ${maxPrice.toFixed(2)}
-      </p>
+        <p className="text-sm font-medium mb-3 text-gray-500">
+          Price range: ${minPrice.toFixed(2)} - ${maxPrice.toFixed(2)}
+        </p>
 
-      <div className="flex items-baseline gap-1 mb-4 text-left">
-        <span className="text-4xl font-bold text-gray-900">
-          ${displayPrice}
-        </span>
-        <span className="text-gray-500 font-medium text-sm">
-          {billingCycle}
-        </span>
+        <div className="flex items-baseline gap-1 mb-6">
+          <span className="text-4xl font-bold text-gray-900">
+            ${displayPrice}
+          </span>
+          <span className="text-gray-500 font-medium text-sm">
+            {billingCycle}
+          </span>
+        </div>
       </div>
 
-      {/* Action Button */}
-      <div className="flex justify-center mb-8">
-        <button
-          className={`w-full py-3 px-6 rounded-lg font-semibold transition-colors text-sm ${
-            isSelected
-              ? "bg-blue-600 text-white hover:bg-blue-700"
-              : "bg-gray-100 text-gray-800 hover:bg-gray-200"
-          }`}
-        >
-          {isSelected ? "Current Selection" : "Subscribe"}
-        </button>
-      </div>
-
-      {/* Dynamic Feature List */}
-      <div className="space-y-4 text-left mt-auto">
+      {/* 2. FEATURE LIST: 
+          Added 'flex-grow' here. This container will expand to fill 
+          all available space, pushing the button to the bottom. */}
+      <div className="flex-grow space-y-4 text-left mb-8">
         <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
           What's included:
         </p>
@@ -119,6 +109,18 @@ export default function PackageSection({
             </li>
           ))}
         </ul>
+      </div>
+
+      {/* 3. BUTTON: Now anchored to the bottom because of the flex-grow above */}
+      <div className="mt-auto">
+        <button
+          className={`w-full py-3 px-6 rounded-lg font-semibold transition-colors text-sm ${isSelected
+              ? "bg-blue-600 text-white hover:bg-blue-700"
+              : "bg-gray-100 text-gray-800 hover:bg-gray-200"
+            }`}
+        >
+          {isSelected ? "Current Selection" : "Subscribe"}
+        </button>
       </div>
     </div>
   );
