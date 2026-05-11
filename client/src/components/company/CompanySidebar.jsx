@@ -419,7 +419,7 @@ function CompanySidebar() {
                     </div>
 
                     {/* Active filter chips (Included) */}
-                    {hasActiveValue && !isActive && (
+                    {hasActiveValue && (
                       <div className="pb-4 pl-4 text-xs font-normal bg-white included">
                         <div className="mb-2">Included:</div>
                         <div className="flex flex-wrap">
@@ -490,6 +490,7 @@ function CompanySidebar() {
                                             setCompanyListId(list._id);
                                             setCompanySearchQuery("");
                                             setIsListsDropdownOpen(false);
+                                            setActiveFilter(null);
                                           }}
                                           className={`text-sm px-3 py-2 cursor-pointer hover:bg-gray-100 transition-colors ${companyListId === list._id
                                               ? "text-blue-600 bg-blue-50 font-medium"
@@ -517,6 +518,7 @@ function CompanySidebar() {
                                     e.preventDefault();
                                     applySearchFilter(filter.value, filterValue);
                                     setShowCompanySuggestions(false);
+                                    setActiveFilter(null);
                                   }
                                 }}
                                 placeholder="Search company name..."
@@ -543,6 +545,7 @@ function CompanySidebar() {
                                               setFilterValue(name);
                                               applySearchFilter("company", name);
                                               setShowCompanySuggestions(false);
+                                              setActiveFilter(null);
                                             }}
                                           >
                                             {/* Company Logo */}
@@ -595,6 +598,7 @@ function CompanySidebar() {
                                     e.preventDefault();
                                     applySearchFilter(filter.value, filterValue);
                                     setShowLocationSuggestions(false);
+                                    setActiveFilter(null);
                                   }
                                 }}
                                 placeholder="Search location..."
@@ -619,6 +623,7 @@ function CompanySidebar() {
                                               setFilterValue(capitalizedItemName);
                                               applySearchFilter("location", capitalizedItemName);
                                               setShowLocationSuggestions(false);
+                                              setActiveFilter(null);
                                             }}
                                           >
                                             <div className="font-medium">{capitalizedItemName}</div>
@@ -668,8 +673,10 @@ function CompanySidebar() {
                                           onChange={() => {
                                             if (isSelected) {
                                               removeCompanyActiveFilter(filter.value);
+                                              setActiveFilter(null);
                                             } else {
                                               addCompanyActiveFilter(filter.value, option);
+                                              setActiveFilter(null);
                                             }
                                           }}
                                         />
@@ -694,6 +701,7 @@ function CompanySidebar() {
                                     e.preventDefault();
                                     applySearchFilter(filter.value, filterValue);
                                     setShowKeywordsSuggestions(false);
+                                    setActiveFilter(null);
                                   }
                                 }}
                                 placeholder="Search keywords..."
@@ -715,6 +723,7 @@ function CompanySidebar() {
                                             setFilterValue(item);
                                             applySearchFilter("keywords", item);
                                             setShowKeywordsSuggestions(false);
+                                            setActiveFilter(null);
                                           }}
                                         >
                                           <div className="font-medium">{item}</div>
@@ -738,6 +747,7 @@ function CompanySidebar() {
                                 if (e.key === "Enter") {
                                   e.preventDefault();
                                   applySearchFilter(filter.value, filterValue);
+                                  setActiveFilter(null);
                                 }
                               }}
                               placeholder={`Enter ${filter.label.toLowerCase()}...`}

@@ -104,18 +104,24 @@ export default function UpdatePlan() {
     setSubmitting(true);
     const token = Cookies.get("adminAccessToken");
 
+    // Calculate final discounted prices to send to backend
+    const calculateFinalPrice = (price, discount) => {
+      const finalPrice = price - (price * discount / 100);
+      return Math.round(finalPrice * 100) / 100;
+    };
+
     const validatedData = {
       ...formData,
       pricing: {
         monthly: {
-          price: +formData.pricing.monthly.price || 0,
+          price: calculateFinalPrice(+formData.pricing.monthly.price || 0, +formData.pricing.monthly.discount || 0),
           discount: Math.min(
             Math.max(+formData.pricing.monthly.discount || 0, 0),
             100,
           ),
         },
         yearly: {
-          price: +formData.pricing.yearly.price || 0,
+          price: calculateFinalPrice(+formData.pricing.yearly.price || 0, +formData.pricing.yearly.discount || 0),
           discount: Math.min(
             Math.max(+formData.pricing.yearly.discount || 0, 0),
             100,
@@ -161,11 +167,7 @@ export default function UpdatePlan() {
           newData.pricing.yearly.price = monthlyPrice * 12;
         }
 
-        // Auto-calculate yearly discount when monthly discount changes
-        if (name === "pricing.monthly.discount" && type === "number") {
-          newData.pricing.yearly.discount = +value || 0;
-        }
-
+        
         return newData;
       });
     } else {

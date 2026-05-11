@@ -10,8 +10,9 @@ const customPlanSchema = new mongoose.Schema(
 
     description: {
       type: String,
-      required: true,
+      required: false,
       trim: true,
+      default: "",
     },
 
     pricing: {
@@ -27,6 +28,11 @@ const customPlanSchema = new mongoose.Schema(
           max: 100,
           default: 0,
         },
+        finalPrice: {
+          type: Number,
+          min: [0, "Final price cannot be negative"],
+          default: 0,
+        },
       },
       yearly: {
         price: {
@@ -38,6 +44,11 @@ const customPlanSchema = new mongoose.Schema(
           type: Number,
           min: 0,
           max: 100,
+          default: 0,
+        },
+        finalPrice: {
+          type: Number,
+          min: [0, "Final price cannot be negative"],
           default: 0,
         },
       },

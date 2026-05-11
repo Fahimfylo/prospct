@@ -1,56 +1,53 @@
+const companyDeduplicationService = require("../services/companyDeduplicationService");
+
 const companiesController = {
   getCompanies: async (req, res) => {
     try {
-      const { 
-        currentPage = 1, 
-        limit = 25, 
+      const {
+        currentPage = 1,
+        limit = 25,
         hasCompany = true,
-        // Add other filters as needed
-        ...req.query 
+        // Extract filter parameters
+        organizationName,
+        location,
+        industry,
+        employeeRange,
+        keywords,
+        organization_domain,
+        ...otherFilters
       } = req.query;
 
-      console.log("[Companies] Request params:", filters);
+      // Build filters object - filters are applied cumulatively (AND logic)
+      const filters = {
+        ...otherFilters
+      };
 
-      // For now, return mock data to test the UI
-      const mockCompanies = [
-        {
-          _id: "1",
-          company: "Test Company 1",
-          organization_name: "Test Company 1",
-          organizationWebsite: "https://test1.com",
-          industry: "Technology",
-          keywords: ["software", "tech"],
-          employees: "100-500",
-          location: "San Francisco, CA",
-          is_saved: false
-        },
-        {
-          _id: "2", 
-          company: "Test Company 2",
-          organization_name: "Test Company 2",
-          organizationWebsite: "https://test2.com",
-          industry: "Healthcare",
-          keywords: ["medical", "health"],
-          employees: "1000-5000",
-          location: "New York, NY",
-          is_saved: true
-        },
-        {
-          _id: "3",
-          company: "Test Company 3",
-          organization_name: "Test Company 3",
-          organizationWebsite: "https://test3.com",
-          industry: "Finance",
-          keywords: ["banking", "finance"],
-          employees: "50-100",
-          location: "London, UK",
-          is_saved: false
-        }
-      ];
+      // Only add filters if they have values (removes empty/undefined filters)
+      if (organizationName) filters.organizationName = organizationName;
+      if (location) filters.location = location;
+      if (industry) filters.industry = industry;
+      if (employeeRange) filters.employeeRange = employeeRange;
+      if (keywords) filters.keywords = keywords;
+      if (organization_domain) filters.organization_domain = organization_domain;
+
+      // Always include hasCompany filter for default state (shows all companies)
+      // When other filters are applied, they combine with this (AND logic)
+      filters.hasCompany = hasCompany;
+
+      console.log("[Companies] Request params:", { currentPage, limit, filters });
+
+      // Get filtered companies using the deduplication service
+      const result = await companyDeduplicationService.getFilteredCompanies({
+        filters,
+        page: parseInt(currentPage, 10),
+        limit: parseInt(limit, 10)
+      });
 
       res.status(200).json({
-        results: mockCompanies,
-        totalHits: mockCompanies.length
+        results: result.companies,
+        totalHits: result.total,
+        page: result.page,
+        totalPages: result.totalPages
       });
 
     } catch (error) {
@@ -59,10 +56,68 @@ const companiesController = {
     }
   },
 
+  getCompanyCounts: async (req, res) => {
+    try {
+      const {
+        hasCompany = true,
+        // Extract filter parameters
+        organizationName,
+        location,
+        industry,
+        employeeRange,
+        keywords,
+        organization_domain,
+        ...otherFilters
+      } = req.query;
+
+      // Build filters object - same logic as getCompanies
+      const filters = {
+        ...otherFilters
+      };
+
+      // Only add filters if they have values
+      if (organizationName) filters.organizationName = organizationName;
+      if (location) filters.location = location;
+      if (industry) filters.industry = industry;
+      if (employeeRange) filters.employeeRange = employeeRange;
+      if (keywords) filters.keywords = keywords;
+      if (organization_domain) filters.organization_domain = organization_domain;
+
+      // Always include hasCompany filter for default state
+      filters.hasCompany = hasCompany;
+
+      console.log("[Companies] Get counts request:", { filters });
+
+      // Get unique company counts using the deduplication service
+      const result = await companyDeduplicationService.getUniqueCompanyCounts({
+        filters,
+        maxResults: 50000
+      });
+
+      res.status(200).json({
+        success: true,
+        data: {
+          total: result.total,
+          saved: result.saved,
+          new: result.new
+        },
+        meta: result.meta
+      });
+
+    } catch (error) {
+      console.error("Error getting company counts:", error);
+      res.status(500).json({
+        success: false,
+        error: "Failed to get company counts",
+        message: error.message
+      });
+    }
+  },
+
   getCompanyById: async (req, res) => {
     try {
       const { id } = req.params;
-      
+
       const mockCompany = {
         _id: id,
         company: "Test Company " + id,

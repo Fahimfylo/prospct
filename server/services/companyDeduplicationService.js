@@ -669,17 +669,39 @@ class CompanyDeduplicationService {
    * @returns {Promise<Object>} - Counts object { total, saved, new }
    */
   async getUniqueCompanyCounts(options = {}) {
-    const { filters = {}, maxResults = 50000 } = options;
-    
+    const { filters = {}, maxResults = 50000, userId } = options;
+
     // console.log("[CompanyDeduplication] Starting getUniqueCompanyCounts with filters:", filters);
-    logger.info("[CompanyDeduplication] Getting unique company counts", { filters });
+    logger.info("[CompanyDeduplication] Getting unique company counts", { filters, userId });
 
     const startTime = Date.now();
     const uniqueCompanyIds = new Set(); // Set of dedup keys
+    const savedCompanyIds = new Set(); // Set of saved company dedup keys
     let domainMap = new Map(); // Set of normalized domains to dedup keys
     let processedCount = 0;
     let hasMore = true;
     let searchAfter = null;
+
+    // ── Phase 1: Get saved contact IDs for the user ──────────────────────────
+    let savedContactIds = new Set();
+    if (userId) {
+      const SavedItem = require("../models/SavedItem");
+      const SavedContacts = require("../models/SavedContacts");
+
+      try {
+        const [savedItemDocs, savedContactsDocs] = await Promise.all([
+          SavedItem.find({ userId }).select("contactId").lean(),
+          SavedContacts.find({ userId }).select("contactId").lean(),
+        ]);
+        savedContactIds = new Set([
+          ...savedItemDocs.map((item) => String(item.contactId)),
+          ...savedContactsDocs.map((item) => String(item.contactId)),
+        ]);
+        logger.info("[CompanyDeduplication] Found saved contacts", { count: savedContactIds.size });
+      } catch (error) {
+        logger.error("[CompanyDeduplication] Error fetching saved contacts", error);
+      }
+    }
 
     try {
       while (hasMore && processedCount < maxResults) {
@@ -737,6 +759,12 @@ class CompanyDeduplicationService {
               continue;
             }
 
+            // Track if this company is saved (contact has is_saved flag)
+            const isSaved = Boolean(contact.is_saved);
+            if (isSaved) {
+              savedCompanyIds.add(dedupKey);
+            }
+
             uniqueCompanyIds.add(dedupKey);
             if (normalizedDomain) domainMap.set(normalizedDomain, dedupKey);
           }
@@ -755,28 +783,35 @@ class CompanyDeduplicationService {
 
       const duration = Date.now() - startTime;
       const uniqueCount = uniqueCompanyIds.size;
+      const savedCount = savedCompanyIds.size;
+      const newCount = uniqueCount - savedCount;
       
       // console.log("[CompanyDeduplication] Company counts complete:", {
       //   totalContactsProcessed: processedCount,
       //   uniqueCompanies: uniqueCount,
+      //   savedCompanies: savedCount,
+      //   newCompanies: newCount,
       //   durationMs: duration
       // });
       
       logger.info("[CompanyDeduplication] Company counts complete", {
         totalContactsProcessed: processedCount,
         uniqueCompanies: uniqueCount,
+        savedCompanies: savedCount,
+        newCompanies: newCount,
         durationMs: duration
       });
 
       // Return counts in the format expected by the frontend
-      // For now, we treat all as "total" and "new" since we don't track saved status per company
       return {
         total: uniqueCount,
-        saved: 0,  // TODO: Implement saved company tracking if needed
-        new: uniqueCount,
+        saved: savedCount,
+        new: newCount,
         meta: {
           totalContactsProcessed: processedCount,
           uniqueCompaniesCount: uniqueCount,
+          savedCompaniesCount: savedCount,
+          newCompaniesCount: newCount,
           durationMs: duration
         }
       };
@@ -789,46 +824,93 @@ class CompanyDeduplicationService {
       throw error;
     }
   }
-
-  /**
+/**
    * Build filter clauses from user filters
    * 
    * @param {Object} filters - User filters
-   * @returns {Array} - ES filter clauses
+   * @returns {Array} - Array of Elasticsearch filter clauses
    * @private
    */
   _buildFilterClauses(filters) {
-    const clauses = [];
-
-    // Handle null/undefined filters
-    if (!filters || typeof filters !== "object") {
-      return clauses;
-    }
-
-    for (const [key, value] of Object.entries(filters)) {
-      // Skip null, undefined, or empty string values
-      if (value === null || value === undefined || value === "") continue;
-
-      // Handle different filter types
+    const filterClauses = [];
+    
+    for (const [field, value] of Object.entries(filters)) {
+      if (!value && value !== false) continue;
+      
+      // Handle special hasCompany filter
+      if (field === 'hasCompany') {
+        if (value === true || value === 'true') {
+          filterClauses.push({
+            bool: {
+              should: [
+                { exists: { field: "organization_id" } },
+                { exists: { field: "organization_domain" } },
+                { exists: { field: "organization_name" } }
+              ],
+              minimum_should_match: 1
+            }
+          });
+        }
+        continue;
+      }
+      
+      // Handle array values (from search API)
       if (Array.isArray(value) && value.length > 0) {
-        clauses.push({
-          terms: { [key]: value }
-        });
-      } else if (typeof value === "string" && value.trim() !== "") {
-        clauses.push({
-          match: { [key]: value }
-        });
-      } else if (typeof value === "object" && !Array.isArray(value)) {
-        // Range filters, etc.
-        clauses.push({
-          range: { [key]: value }
-        });
+        const esField = this._mapFilterField(field);
+        if (esField) {
+          filterClauses.push({
+            terms: { [esField]: value }
+          });
+        }
+      } 
+      // Handle string values
+      else if (typeof value === 'string' && value.trim()) {
+        // Map field names to Elasticsearch field names
+        const esField = this._mapFilterField(field);
+        if (esField) {
+          filterClauses.push({
+            term: { [esField]: value.trim() }
+          });
+        }
+      }
+      // Handle boolean values
+      else if (typeof value === 'boolean') {
+        const esField = this._mapFilterField(field);
+        if (esField) {
+          filterClauses.push({
+            term: { [esField]: value }
+          });
+        }
       }
     }
-
-    return clauses;
+    
+    return filterClauses;
   }
-}
+
+  /**
+   * Map filter field names to Elasticsearch field names
+   * 
+   * @param {string} field - Filter field name
+   * @returns {string|null} - Elasticsearch field name or null
+   * @private
+   */
+  _mapFilterField(field) {
+    const fieldMapping = {
+      'organizationName': 'organization_name.keyword',
+      'organization_domain': 'organization_domain.keyword',
+      'organization_name': 'organization_name.keyword',
+      'location': 'location.keyword',
+      'industry': 'industry.keyword',
+      'employeeRange': 'employee_range.keyword',
+      'employees': 'employee_range.keyword',
+      'keywords': 'keywords.keyword',
+      'hasCompany': '_exists', // Special handling
+    };
+    
+    return fieldMapping[field] || field;
+  }
+
+} // Added missing closing brace for CompanyDeduplicationService class
 
 // ============================================================================
 // EXPORT SINGLETON INSTANCE

@@ -80,7 +80,7 @@ function CompanyContainer() {
 
   // Fetch unique COMPANY counts (not contact counts) from the new endpoint
   const { data: companyCountsData } = useQuery({
-    queryKey: ["companyCounts", JSON.stringify(companyActiveFilters)],
+    queryKey: ["companyCounts", JSON.stringify(companyActiveFilters), companyListId],
     queryFn: async () => {
       const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       
@@ -89,6 +89,11 @@ function CompanyContainer() {
       Object.entries(companyActiveFilters).forEach(([key, value]) => {
         if (value && typeof value === "string") params.append(key, value);
       });
+
+      // Include list filter if a list is selected
+      if (companyListId && companyFilter === "list") {
+        params.append("list", companyListId);
+      }
 
       const url = `${BASE_URL}/api/companies/counts?${params.toString()}`;
       console.log("[CompanyContainer] Fetching company counts with filters:", companyActiveFilters);
@@ -103,8 +108,8 @@ function CompanyContainer() {
       
       return res.data?.data || { total: 0, saved: 0, new: 0 };
     },
-    staleTime: 5 * 60 * 1000, // Cache for 5 minutes
-    gcTime: 10 * 60 * 1000,
+    staleTime: 0, // No cache to ensure immediate updates
+    gcTime: 5 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
 

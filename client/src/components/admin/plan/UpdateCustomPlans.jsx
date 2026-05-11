@@ -35,7 +35,6 @@ export default function UpdateCustomPlans() {
 
   const [formData, setFormData] = useState({
     name: "",
-    description: "",
     pricing: {
       monthly: { price: 0, discount: 0 },
       yearly: { price: 0, discount: 0 },
@@ -105,18 +104,24 @@ export default function UpdateCustomPlans() {
     setSubmitting(true);
     const token = Cookies.get("adminAccessToken");
 
+    // Calculate final discounted prices to send to backend
+    const calculateFinalPrice = (price, discount) => {
+      const finalPrice = price - (price * discount / 100);
+      return Math.round(finalPrice * 100) / 100;
+    };
+
     const validatedData = {
       ...formData,
       pricing: {
         monthly: {
-          price: +formData.pricing.monthly.price || 0,
+          price: calculateFinalPrice(+formData.pricing.monthly.price || 0, +formData.pricing.monthly.discount || 0),
           discount: Math.min(
             Math.max(+formData.pricing.monthly.discount || 0, 0),
             100,
           ),
         },
         yearly: {
-          price: +formData.pricing.yearly.price || 0,
+          price: calculateFinalPrice(+formData.pricing.yearly.price || 0, +formData.pricing.yearly.discount || 0),
           discount: Math.min(
             Math.max(+formData.pricing.yearly.discount || 0, 0),
             100,
@@ -162,11 +167,7 @@ export default function UpdateCustomPlans() {
           newData.pricing.yearly.price = monthlyPrice * 12;
         }
 
-        // Auto-calculate yearly discount when monthly discount changes
-        if (name === "pricing.monthly.discount" && type === "number") {
-          newData.pricing.yearly.discount = +value || 0;
-        }
-
+        
         return newData;
       });
     } else {
@@ -399,18 +400,6 @@ export default function UpdateCustomPlans() {
                   />
                 </InputWrapper>
               </div>
-              <div className="md:col-span-2">
-                <InputWrapper label="Description">
-                  <textarea
-                    name="description"
-                    required
-                    rows="2"
-                    value={formData.description}
-                    onChange={handleChange}
-                    className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
-                  />
-                </InputWrapper>
-              </div>
             </div>
           </div>
 
@@ -480,7 +469,7 @@ export default function UpdateCustomPlans() {
                 <div className="bg-green-50 dark:bg-green-900/20 rounded-lg p-4">
                   <div className="flex flex-col">
                     <span className="text-sm font-semibold text-green-700 dark:text-green-300">
-                      Yearly Final Price on ({formData.pricing.yearly.discount}%):
+                      Yearly Final Price on ({formData.pricing.yearly.discount}%)
                     </span>
                     <span className="text-lg font-bold text-green-800 dark:text-green-200 mt-1">
                       ${calculateDiscountedPrice(formData.pricing.yearly.price, formData.pricing.yearly.discount).toFixed(2)}

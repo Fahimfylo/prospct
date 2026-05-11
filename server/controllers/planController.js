@@ -343,10 +343,24 @@ const planControllers = {
         }
       }
 
+      // Frontend now sends final discounted prices directly
+      const pricingWithFinal = {
+        monthly: {
+          price: pricing.monthly.price,
+          discount: pricing.monthly.discount,
+          finalPrice: pricing.monthly.price, // Frontend sends final price as price field
+        },
+        yearly: {
+          price: pricing.yearly.price,
+          discount: pricing.yearly.discount,
+          finalPrice: pricing.yearly.price, // Frontend sends final price as price field
+        },
+      };
+
       const newPlan = await Plans.create({
         name,
         description,
-        pricing,
+        pricing: pricingWithFinal,
         features: {
           ...features,
           customFeatures: features.customFeatures || [],
@@ -388,7 +402,24 @@ const planControllers = {
     try {
       const { id } = req.params;
 
-      const updatedPlan = await Plans.findByIdAndUpdate(id, req.body, {
+      // Frontend now sends final discounted prices directly
+      let updateData = { ...req.body };
+      if (req.body.pricing) {
+        updateData.pricing = {
+          monthly: {
+            price: req.body.pricing.monthly?.price || 0,
+            discount: req.body.pricing.monthly?.discount || 0,
+            finalPrice: req.body.pricing.monthly?.price || 0, // Frontend sends final price as price field
+          },
+          yearly: {
+            price: req.body.pricing.yearly?.price || 0,
+            discount: req.body.pricing.yearly?.discount || 0,
+            finalPrice: req.body.pricing.yearly?.price || 0, // Frontend sends final price as price field
+          },
+        };
+      }
+
+      const updatedPlan = await Plans.findByIdAndUpdate(id, updateData, {
         new: true,
       });
 
