@@ -1188,9 +1188,7 @@ const searchController = {
       let total;
 
       if (exact) {
-        // EXACT count using composite aggregation
-        console.log("[Companies Count] Starting EXACT count with composite aggregation...");
-        
+        // EXACT count using composite aggregation        
         const uniqueCompanies = new Map(); // key -> { domain, id, name }
         let afterKey = null;
         let hasMore = true;
@@ -1277,17 +1275,13 @@ const searchController = {
           hasMore = !!afterKey && buckets.length === 10000;
 
           if (iterations % 10 === 0) {
-            console.log(`  Processed ${(iterations * 10000).toLocaleString()} buckets, ${uniqueCompanies.size.toLocaleString()} unique companies found...`);
           }
         }
 
         total = uniqueCompanies.size;
-        console.log(`[Companies Count] EXACT count complete: ${total.toLocaleString()} unique companies (${iterations} iterations)`);
 
       } else {
         // FAST approximate count using cardinality aggregation
-        console.log("[Companies Count] Using FAST cardinality aggregation...");
-
         const response = await esClient.search({
           index: "contacts_search",
           size: 0,

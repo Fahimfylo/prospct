@@ -283,9 +283,9 @@ function testFullDeduplication() {
   const results = Array.from(uniqueCompanies.values());
   results.forEach((company, index) => {
     console.log(`\n${index + 1}. ${company.name}`);
-    console.log(`   Domain: ${company.domain || "N/A"}`);
-    console.log(`   ID: ${company.id || "N/A"}`);
-    console.log(`   Website: ${company.website || "N/A"}`);
+    console.log(`   Domain: ${company.domain || "Not Available"}`);
+    console.log(`   ID: ${company.id || "Not Available"}`);
+    console.log(`   Website: ${company.website || "Not Available"}`);
   });
 
   // Assertions

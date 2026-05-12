@@ -75,9 +75,6 @@ async function getESCompaniesCount() {
 }
 
 async function testCompaniesCount() {
-  console.log("� Companies Count Debugger (Elasticsearch)");
-  console.log("============================\n");
-
   try {
     // Test 1: Elasticsearch count (fast)
     console.log("TEST 1: Total documents (ES)");
@@ -99,21 +96,15 @@ async function testCompaniesCount() {
     
     // Show sample companies
     if (esResult.sampleCompanies.length > 0) {
-      console.log("  📋 Sample companies:");
       esResult.sampleCompanies.slice(0, 10).forEach((c, i) => {
         const name = c.key || 'Unknown';
-        console.log(`     ${i + 1}. ${name} (${c.doc_count.toLocaleString()} contacts)`);
       });
-      console.log("");
     }
 
     // Connect to MongoDB only for saved companies
-    console.log("📡 Connecting to MongoDB for saved data...");
     await mongoose.connect(MONGODB_URI);
-    console.log("✅ Connected to MongoDB\n");
 
     // Test 3: Saved companies count
-    console.log("TEST 3: Saved Companies Count");
     const savedContacts = await SavedContacts.find().select("contactData").lean();
     const savedCompanyNames = new Set();
 

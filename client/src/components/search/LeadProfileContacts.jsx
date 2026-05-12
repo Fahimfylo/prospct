@@ -21,7 +21,7 @@ const formatLocation = (source) => {
   if (city && country) {
     return `${city}, ${country}`;
   }
-  return city || country || 'N/A';
+  return city || country || 'Not Available';
 };
 
 export default function LeadProfileContacts({ dataItem, queryClient }) {
@@ -350,7 +350,7 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
                 <div className="flex items-center gap-2 mb-2">
                   <div className="relative w-6 h-6 flex-shrink-0">
                     <img
-                      src={`https://ui-avatars.com/api/?name=${encodeURIComponent(contact.name || "N/A")}&background=random`}
+                      src={`https://ui-avatars.com/api/?name=${encodeURIComponent(contact.name || "Not Available")}&background=random`}
                       alt="Avatar"
                       className="w-full h-full rounded-full object-cover"
                       onError={(e) => {
@@ -359,7 +359,7 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
                       }}
                     />
                     <div className="hidden items-center justify-center w-full h-full bg-blue-50 text-blue-600 rounded-full font-bold text-[10px]">
-                      {(contact.name || "N").charAt(0).toUpperCase()}
+                      {(contact.name || "Not Available").charAt(0).toUpperCase()}
                     </div>
                   </div>
                   <div className="font-semibold text-sm">

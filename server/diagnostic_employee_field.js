@@ -115,7 +115,7 @@ async function diagnoseEmployeeField() {
     });
 
     samples.hits.hits.forEach((hit, idx) => {
-      console.log(`   Doc ${idx + 1}: ${hit._source.organization_name || "N/A"} → ${hit._source.organization_num_current_employees}`);
+      console.log(`   Doc ${idx + 1}: ${hit._source.organization_name || "Not Available"} → ${hit._source.organization_num_current_employees}`);
     });
 
   } catch (error) {

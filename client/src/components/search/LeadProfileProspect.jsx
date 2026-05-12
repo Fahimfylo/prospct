@@ -376,7 +376,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           <div className="flex items-center gap-3 mb-2">
             <div className="relative w-10 h-10 flex-shrink-0">
               <img
-                src={`https://ui-avatars.com/api/?name=${encodeURIComponent(item?._source?.person_name || "N/A")}&background=random`}
+                src={`https://ui-avatars.com/api/?name=${encodeURIComponent(item?._source?.person_name || "Not Available")}&background=random`}
                 alt="Avatar"
                 className="w-full h-full rounded-full object-cover"
                 onError={(e) => {
@@ -385,17 +385,17 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
                 }}
               />
               <div className="hidden items-center justify-center w-full h-full bg-blue-100 text-blue-600 rounded-full font-bold text-sm">
-                {(item?._source?.person_name || "N").charAt(0).toUpperCase()}
+                {(item?._source?.person_name || "Not Available").charAt(0).toUpperCase()}
               </div>
             </div>
             <div className="user-name text-xl font-semibold">
-              {item?._source?.person_name || "N/A"}
+              {item?._source?.person_name || "Not Available"}
             </div>
           </div>
 
           {/* User Title */}
           <div className="user-title text-sm text-gray-700 mb-2">
-            {item?._source?.person_title || "N/A"}
+            {item?._source?.person_title || "Not Available"}
           </div>
 
           {/* Location */}
@@ -590,13 +590,13 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
             </div>
             <div className="ml-3">
               <div className="font-semibold hover:text-blue-500 cursor-pointer">
-                {item?._source?.organization_name || "N/A"}
+                {item?._source?.organization_name || "Not Available"}
               </div>
               <Link
                 to={item?._source?.organization_website_url || "#"}
                 className="text-blue-500 hover:underline"
               >
-                {item?._source?.organization_website_url || "N/A"}
+                {item?._source?.organization_website_url || "Not Available"}
               </Link>
             </div>
           </div>
@@ -605,13 +605,13 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           <div className="flex items-center ml-3 mb-2">
             <div className="w-4"><FaBriefcase className="text-gray-400" /></div>
             <div className="ml-3 text-sm">
-              {item?._source?.person_title || "N/A"}
+              {item?._source?.person_title || "Not Available"}
             </div>
           </div>
           <div className="flex items-center ml-3 mb-2">
             <div className="w-4"><FaCalendar className="text-gray-400" /></div>
             <div className="ml-3 text-sm">
-              {item?._source?.organization_founded_year || "N/A"}
+              {item?._source?.organization_founded_year || "Not Available"}
             </div>
           </div>
 
@@ -632,7 +632,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
                     )}
                 </>
               ) : (
-                "N/A"
+                "Not Available"
               )}
             </div>
           </div>

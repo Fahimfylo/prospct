@@ -116,20 +116,33 @@ const listController = {
           .lean()
       ]);
 
-      // Count contacts per list
+      // Count both contacts and companies per list
       const listIds = allLists.map(list => list._id);
+      
+      // Count contacts per list
       const contactCounts = await SavedContacts.aggregate([
         { $match: { userId, listIds: { $in: listIds } } },
         { $unwind: "$listIds" },
         { $group: { _id: "$listIds", count: { $sum: 1 } } }
       ]);
 
-      const countMap = new Map(contactCounts.map(c => [String(c._id), c.count]));
+      // Count companies per list
+      const SavedCompanies = require("../models/SavedCompanies");
+      const companyCounts = await SavedCompanies.aggregate([
+        { $match: { userId, listIds: { $in: listIds } } },
+        { $unwind: "$listIds" },
+        { $group: { _id: "$listIds", count: { $sum: 1 } } }
+      ]);
 
-      // Add contact count to each list
+      const contactCountMap = new Map(contactCounts.map(c => [String(c._id), c.count]));
+      const companyCountMap = new Map(companyCounts.map(c => [String(c._id), c.count]));
+
+      // Add both contact and company counts to each list
       const listsWithCount = lists.map(list => ({
         ...list,
-        contactCount: countMap.get(String(list._id)) || 0
+        contactCount: contactCountMap.get(String(list._id)) || 0,
+        companyCount: companyCountMap.get(String(list._id)) || 0,
+        totalCount: (contactCountMap.get(String(list._id)) || 0) + (companyCountMap.get(String(list._id)) || 0)
       }));
 
       res.status(200).json({
@@ -184,10 +197,17 @@ const listController = {
 
       // Find contacts that belong to this list
       const SavedContacts = require("../models/SavedContacts");
+      const SavedCompanies = require("../models/SavedCompanies");
       const SavedItem = require("../models/SavedItem");
 
       // Find contacts where this list is in their listIds
       const contactsInList = await SavedContacts.find({
+        userId,
+        listIds: id,
+      });
+
+      // Find companies where this list is in their listIds
+      const companiesInList = await SavedCompanies.find({
         userId,
         listIds: id,
       });
@@ -208,6 +228,22 @@ const listController = {
         }
       }
 
+      // For each company:
+      // - If it ONLY belongs to this list, delete the company entirely
+      // - If it belongs to multiple lists, just remove this list from listIds
+      const companiesToDelete = [];
+      const companiesToUpdate = [];
+
+      for (const company of companiesInList) {
+        if (company.listIds.length <= 1) {
+          // Only this list - delete company
+          companiesToDelete.push(company.companyId);
+        } else {
+          // Multiple lists - just remove this list from listIds
+          companiesToUpdate.push(company._id);
+        }
+      }
+
       // Delete contacts that only belong to this list
       if (contactsToDelete.length > 0) {
         await SavedContacts.deleteMany({
@@ -217,6 +253,14 @@ const listController = {
         await SavedItem.deleteMany({
           userId,
           contactId: { $in: contactsToDelete },
+        });
+      }
+
+      // Delete companies that only belong to this list
+      if (companiesToDelete.length > 0) {
+        await SavedCompanies.deleteMany({
+          userId,
+          companyId: { $in: companiesToDelete },
         });
       }
 
@@ -232,6 +276,14 @@ const listController = {
         );
       }
 
+      // Remove list from listIds for companies in multiple lists
+      if (companiesToUpdate.length > 0) {
+        await SavedCompanies.updateMany(
+          { _id: { $in: companiesToUpdate } },
+          { $pull: { listIds: id } }
+        );
+      }
+
       // Delete the list
       await list.deleteOne();
 
@@ -239,10 +291,53 @@ const listController = {
         message: "List deleted",
         contactsDeleted: contactsToDelete.length,
         contactsUpdated: contactsToUpdate.length,
+        companiesDeleted: companiesToDelete.length,
+        companiesUpdated: companiesToUpdate.length,
       });
     } catch (error) {
       console.error("Error deleting list:", error);
       return res.status(500).json({ message: "Internal server error" });
+    }
+  },
+
+  // Get list data with both contacts and companies for a specific list
+  getListData: async (req, res) => {
+    const userId = req.workspaceOwner;
+    const { listId } = req.params;
+
+    try {
+      const SavedContacts = require("../models/SavedContacts");
+      const SavedCompanies = require("../models/SavedCompanies");
+
+      // Get list details
+      const list = await List.findOne({ _id: listId, userId });
+      if (!list) {
+        return res.status(404).json({ message: "List not found" });
+      }
+
+      // Get contacts in this list
+      const contacts = await SavedContacts.find({
+        userId,
+        listIds: listId,
+      }).lean();
+
+      // Get companies in this list
+      const companies = await SavedCompanies.find({
+        userId,
+        listIds: listId,
+      }).lean();
+
+      res.status(200).json({
+        list,
+        contacts,
+        companies,
+        contactCount: contacts.length,
+        companyCount: companies.length,
+        totalCount: contacts.length + companies.length,
+      });
+    } catch (err) {
+      console.error("Error fetching list data:", err);
+      res.status(500).json({ error: "Failed to fetch list data" });
     }
   },
 };

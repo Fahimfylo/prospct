@@ -3,9 +3,11 @@ import axios from "axios";
 import Cookies from "js-cookie";
 import { useQuery } from "@tanstack/react-query";
 import { PulseLoader } from "react-spinners";
+import { toast } from "react-toastify";
 import { getCompanyLogo } from "../../utils/logoHelper";
 import { FaLinkedinIn, FaLink, FaFacebookF } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
+import { Save, Download } from "lucide-react";
 
 import Pagination from "../search/Pagination";
 import EditCompanyColumns from "./EditCompanyColumns";
@@ -13,10 +15,12 @@ import CreateNewProperty from "../contact/CreateNewProperty";
 import ExportContacts from "../contact/ExportContacts";
 import CreateNewContact from "../contact/CreateNewContact";
 import EmptyPage from "../common/EmptyPage";
+import SaveCompanies from "./SaveCompanies";
+import ExportCompanies from "./ExportCompanies";
 
 import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
-import { formatContact } from "../../utils/contactFormatter";
+import { formatContact, formatCompany } from "../../utils/contactFormatter";
 
 // Legal suffixes to strip for better matching
 const LEGAL_SUFFIXES = [
@@ -70,6 +74,8 @@ function CompanyContainer() {
     visibleCompanyColumns,
     setCompanyCounts,
     setIsDataLoading,
+    setSaveCompaniesVisible,
+    setExportCompaniesVisible,
   } = useStore();
 
   const page = filters?.currentPage || 1;
@@ -192,14 +198,14 @@ function CompanyContainer() {
         : companyFilter === "saved" ? "my"
           : companyFilter;
 
-      // When list filter is active, use saved contacts API like /lists does
+      // When list filter is active, use saved companies API
       if (effectiveFilter === "list" && companyListId) {
-        const res = await axios.get(`${BASE_URL}/api/saved/list`, {
+        const res = await axios.get(`${BASE_URL}/api/saved-companies/list`, {
           headers: { Authorization: `Bearer ${token}` },
         });
 
         if (res.status !== 200) {
-          throw new Error("Failed to fetch saved contacts");
+          throw new Error("Failed to fetch saved companies");
         }
 
         return res.data;
@@ -259,12 +265,12 @@ function CompanyContainer() {
         return res.data;
       }
 
-      const res = await axios.get(`${BASE_URL}/api/saved/list`, {
+      const res = await axios.get(`${BASE_URL}/api/saved-companies/list`, {
         headers: { Authorization: `Bearer ${token}` },
       });
 
       if (res.status !== 200) {
-        throw new Error("Failed to fetch saved contacts");
+        throw new Error("Failed to fetch saved companies");
       }
 
       return res.data;
@@ -290,41 +296,8 @@ function CompanyContainer() {
     refetchOnMount: false,
   });
 
-  // Query to get accurate unique companies count from database
-  const { data: companiesCount, error: companiesCountError } = useQuery({
-    queryKey: ["companiesCount", JSON.stringify(companyActiveFilters)],
-    queryFn: async () => {
-      const token =
-        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-
-      const filters = {};
-      if (companyActiveFilters.company) filters.organizationName = companyActiveFilters.company;
-      if (companyActiveFilters.industry) filters.industry = companyActiveFilters.industry;
-      if (companyActiveFilters.location) filters.location = companyActiveFilters.location;
-
-      try {
-        const res = await axios.post(
-          `${BASE_URL}/api/search/companies-count`,
-          { filters },
-          { headers: { Authorization: `Bearer ${token}` } }
-        );
-        console.log("[Companies Count] API response:", res.data);
-        return res.data;
-      } catch (err) {
-        console.error("[Companies Count] API error:", err?.response?.data || err.message);
-        throw err;
-      }
-    },
-    staleTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
-  });
-
-  // Debug: Log query state
-  useEffect(() => {
-    console.log("[Companies Count] Query state:", { companiesCount, companiesCountError, companyFilter });
-  }, [companiesCount, companiesCountError, companyFilter]);
-
-  const savedItems = response?.results || [];
+  
+  const savedItems = response?.results || response?.data || [];
   console.log("[CompanyContainer] API Response:", response);
   console.log("[CompanyContainer] Response results:", response?.results);
   console.log("[CompanyContainer] Response length:", response?.results?.length);
@@ -333,10 +306,11 @@ function CompanyContainer() {
   const filteredCompanies = useMemo(() => {
     const afterFormat = savedItems
       .map((saved) => {
-        // Use contactData from SavedContacts instead of contactId
-        const raw = saved?.contactData || saved?.contactId || saved?.itemId || saved?._source || saved;
+        // Use companyData from SavedCompanies, fallback to contactData for compatibility
+        const raw = saved?.companyData || saved?.contactData || saved?.contactId || saved?.itemId || saved?._source || saved;
 
-        const formatted = raw ? formatContact(raw) : null;
+        // Use formatCompany for company data, formatContact for contact data
+        const formatted = raw ? (saved?.companyData ? formatCompany(raw) : formatContact(raw)) : null;
         if (!formatted) return null;
 
         // For "my" filter, only show companies (records with organization_name)
@@ -554,22 +528,7 @@ function CompanyContainer() {
     }
   }, [isLoading, response, savedItems, setHasCompanyData]);
 
-  // Update store with counts from accurate companies count API
-  useEffect(() => {
-    // Use the accurate count from the database query
-    if (companiesCount) {
-      const newCounts = {
-        total: companiesCount.total || 0,
-        saved: companiesCount.saved || 0,
-        new: companiesCount.new || 0,
-      };
-
-      console.log("[Counts Effect] Setting company counts:", newCounts);
-      prevCountsRef.current = newCounts;
-      setCompanyCounts(newCounts);
-    }
-  }, [companiesCount, setCompanyCounts]);
-
+  
   if (isCompanyEmpty) {
     return (
       <div className="mx-4 w-full py-10 h-full overflow-y-hidden">
@@ -611,6 +570,44 @@ function CompanyContainer() {
               }`}
           >
             {allChecked ? "Deselect Page" : "Select Page"}
+          </button>
+
+          {/* Save Companies Button */}
+          <button
+            className="flex items-center ml-5 text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+            onClick={() => {
+              if (checkedItems.length === 0) {
+                toast.warn("Please select at least one item to save.");
+              } else {
+                setSaveCompaniesVisible(true);
+              }
+            }}
+          >
+            <span>
+              <Save size={17} className="mr-2" />
+            </span>
+            <span>
+              Save Companies{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+            </span>
+          </button>
+
+          {/* Export Companies Button */}
+          <button
+            className="flex items-center ml-5 text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+            onClick={() => {
+              if (checkedItems.length === 0) {
+                toast.warn("Please select at least one item to export.");
+              } else {
+                setExportCompaniesVisible(true);
+              }
+            }}
+          >
+            <span>
+              <Download size={17} className="mr-2" />
+            </span>
+            <span>
+              Export Companies{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+            </span>
           </button>
 
           {/* Selected count display */}
@@ -834,6 +831,8 @@ function CompanyContainer() {
       <CreateNewProperty />
       <ExportContacts />
       <CreateNewContact />
+      <SaveCompanies />
+      <ExportCompanies />
     </div>
   );
 }

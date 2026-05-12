@@ -162,7 +162,7 @@ function ListsContainer({
                   <input type="checkbox" />
                 </th>
                 <th className="border w-[230px] py-3 px-4 text-start">Name</th>
-                <th className="border w-[70px] py-3 px-4 text-start">Size</th>
+                <th className="border w-[120px] py-3 px-4 text-start">Items (Contact/Company)</th>
                 <th className="border w-[150px] py-3 px-4 text-start">
                   Last updated
                 </th>
@@ -197,7 +197,14 @@ function ListsContainer({
                       </button>
                     </td>
 
-                    <td className="px-4 py-3 text-center border">{list.contactCount || 0}</td>
+                    <td className="px-4 py-3 text-center border">
+                      {list.totalCount || 0}
+                      {list.contactCount > 0 && list.companyCount > 0 && (
+                        <span className="text-xs text-gray-500 block">
+                          {list.contactCount || 0}C / {list.companyCount || 0}Co
+                        </span>
+                      )}
+                    </td>
 
                     <td className="px-4 py-3 border">
                       {formatDate(list.updatedAt)}

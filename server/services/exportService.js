@@ -179,24 +179,27 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
           return val || "";
         };
 
+        // Check if this is a company record (has organization_name but no person_name)
+        const isCompany = (src.organization_name || src.company_name) && !src.person_name;
+        
         const fullRowData = {
           // NEW STANDARDIZED FIELDS (no legacy Name/Location duplicates)
-          "First Name": extractFirstName(fullName) || "",
-          "Last Name": extractLastName(fullName) || "",
-          "Title": src.title || src.person_title || src.job_title || "",
-          "Company Name": src.company_name || src.organization_name || "",
-          "Email": src.email || src.person_email || "",
-          "Email Status": src.email_status || src.person_email_status || "",
-          "Mobile Phone": src.sanitized_phone || src.person_phone || src.mobile_phone || "",
-          "City": src.city || src.person_location_city || "",
-          "State": src.state || src.person_location_state || "",
-          "Country": src.country || src.person_location_country || "",
-          "Person Linkedin Url": extractValue(src.linkedin_url || src.person_linkedin_url || src.person_linkedin) || "",
+          "First Name": isCompany ? "" : (extractFirstName(fullName) || ""),
+          "Last Name": isCompany ? "" : (extractLastName(fullName) || ""),
+          "Title": isCompany ? "" : (src.title || src.person_title || src.job_title || ""),
+          "Company Name": src.company_name || src.organization_name || src.company || "",
+          "Email": isCompany ? "" : (src.email || src.person_email || ""),
+          "Email Status": isCompany ? "" : (src.email_status || src.person_email_status || ""),
+          "Mobile Phone": isCompany ? "" : (src.sanitized_phone || src.person_phone || src.mobile_phone || ""),
+          "City": isCompany ? (src.organization_hq_location_city || "") : (src.city || src.person_location_city || ""),
+          "State": isCompany ? (src.organization_hq_location_state || "") : (src.state || src.person_location_state || ""),
+          "Country": isCompany ? (src.organization_hq_location_country || "") : (src.country || src.person_location_country || ""),
+          "Person Linkedin Url": isCompany ? "" : (extractValue(src.linkedin_url || src.person_linkedin_url || src.person_linkedin) || ""),
           "Website": src.website || src.organization_website_url || src.domain || "",
           "Company Linkedin Url": extractValue(src.organization_linkedin_numerical_urls || src.company_linkedin || src.organization_linkedin_url) || "",
           "Facebook Url": extractValue(src.organization_facebook_url || src.facebook || src.person_facebook) || "",
           "Twitter Url": extractValue(src.organization_twitter_url || src.twitter || src.person_twitter) || "",
-          "Company Address": [src.organization_hq_location_city, src.organization_hq_location_state, src.organization_hq_location_country, src.organization_hq_location_postal_code].filter(Boolean).join(", ") || src.company_address || src.organization_address || "",
+          "Company Address": [src.organization_hq_location_address, src.organization_hq_location_city, src.organization_hq_location_state, src.organization_hq_location_country, src.organization_hq_location_postal_code].filter(Boolean).join(", ") || src.company_address || src.organization_address || "",
           "Company City": src.organization_hq_location_city || src.company_city || src.organization_city || "",
           "Company State": src.organization_hq_location_state || src.company_state || src.organization_state || "",
           "Company Country": src.organization_hq_location_country || src.company_country || src.organization_country || "",
@@ -205,8 +208,8 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
           "Industry": Array.isArray(src.industries || src.organization_industries)
             ? (src.industries || src.organization_industries).join(", ")
             : src.industry || src.organization_industries || "",
-          "Keywords": src.keywords_str || src.organization_relevant_keywords_str || "",
-          "Annual Revenue": src.revenue || src.annual_revenue || src.organization_revenue || "",
+          "Keywords": src.keywords_str || src.organization_relevant_keywords_str || src.keywords || "",
+          "Annual Revenue": src.revenue || src.annual_revenue || src.organization_revenue || src.organization_annual_revenue || "",
         };
 
         // Apply strict column order

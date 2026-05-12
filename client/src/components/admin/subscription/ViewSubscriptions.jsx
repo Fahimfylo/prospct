@@ -214,19 +214,19 @@ export default function Subscription() {
                     <tr key={subscription._id} onClick={() => setSelectedSubscription(subscription)} className="hover:bg-sky-50/30 dark:hover:bg-sky-900/20 transition-colors cursor-pointer">
                       <td className="px-6 py-4">
                         <div className="font-medium text-gray-900 dark:text-gray-100">{subscription.user?.firstName || ''} {subscription.user?.lastName || ''}</div>
-                        <div className="text-xs text-gray-500 dark:text-gray-400">{subscription.user?.email || 'N/A'}</div>
+                        <div className="text-xs text-gray-500 dark:text-gray-400">{subscription.user?.email || 'Not Available'}</div>
                       </td>
                       <td className="px-6 py-4 text-sm font-medium text-gray-700 dark:text-gray-300">
-                        {subscription.plan?.name || 'N/A'}
+                        {subscription.plan?.name || 'Not Available'}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                        {subscription.startDate ? new Date(subscription.startDate).toLocaleDateString() : 'N/A'}
+                        {subscription.startDate ? new Date(subscription.startDate).toLocaleDateString() : 'Not Available'}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                        {subscription.endDate ? new Date(subscription.endDate).toLocaleDateString() : 'N/A'}
+                        {subscription.endDate ? new Date(subscription.endDate).toLocaleDateString() : 'Not Available'}
                       </td>
                       <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400 capitalize">
-                        {subscription.billingCycle || 'N/A'}
+                        {subscription.billingCycle || 'Not Available'}
                       </td>
                       <td className="px-6 py-4">
                         <StatusBadge status={subscription.status} />
@@ -294,11 +294,11 @@ export default function Subscription() {
                 <div className="grid grid-cols-2 md:grid-cols-3 gap-6">
                   <div>
                     <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest flex items-center gap-1 mb-1"><RiCalendarLine size={12} /> Start Date</label>
-                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedSubscription.startDate ? new Date(selectedSubscription.startDate).toLocaleDateString() : 'N/A'}</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedSubscription.startDate ? new Date(selectedSubscription.startDate).toLocaleDateString() : 'Not Available'}</p>
                   </div>
                   <div>
                     <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest flex items-center gap-1 mb-1"><RiTimeLine size={12} /> End Date</label>
-                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedSubscription.endDate ? new Date(selectedSubscription.endDate).toLocaleDateString() : 'N/A'}</p>
+                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedSubscription.endDate ? new Date(selectedSubscription.endDate).toLocaleDateString() : 'Not Available'}</p>
                   </div>
                   <div>
                     <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Billing Cycle</label>
@@ -311,7 +311,7 @@ export default function Subscription() {
                   <div className="grid grid-cols-1 gap-4">
                     <div className="flex justify-between items-center text-sm pb-3 border-b border-gray-200 dark:border-gray-700">
                       <span className="text-gray-500 dark:text-gray-400">Plan Name</span>
-                      <span className="font-semibold text-gray-900 dark:text-gray-100">{selectedSubscription.plan?.name || 'N/A'}</span>
+                      <span className="font-semibold text-gray-900 dark:text-gray-100">{selectedSubscription.plan?.name || 'Not Available'}</span>
                     </div>
                     <div className="flex justify-between items-center text-sm pb-3 border-b border-gray-200 dark:border-gray-700">
                       <span className="text-gray-500 dark:text-gray-400">Status</span>
@@ -319,7 +319,7 @@ export default function Subscription() {
                     </div>
                     <div className="flex justify-between items-center text-sm">
                       <span className="text-gray-500 dark:text-gray-400">Created At</span>
-                      <span className="font-semibold text-gray-900 dark:text-gray-100">{selectedSubscription.createdAt ? new Date(selectedSubscription.createdAt).toLocaleDateString() : 'N/A'}</span>
+                      <span className="font-semibold text-gray-900 dark:text-gray-100">{selectedSubscription.createdAt ? new Date(selectedSubscription.createdAt).toLocaleDateString() : 'Not Available'}</span>
                     </div>
                   </div>
                 </div>

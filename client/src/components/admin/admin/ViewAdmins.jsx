@@ -276,7 +276,7 @@ export default function ViewAdmins() {
                 </div>
                 <div>
                   <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Mobile</label>
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedUser.mobile || "N/A"}</p>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedUser.mobile || "Not Available"}</p>
                 </div>
               </div>
               <div className="space-y-6">

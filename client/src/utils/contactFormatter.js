@@ -29,9 +29,9 @@ export const formatContact = (contact) => {
       .map(n => n[0])
       .join('')
       .toUpperCase() || '??',
-    name: source.person_name || 'N/A',
-    title: source.person_title || 'N/A',
-    company: source.organization_name || 'N/A',
+    name: source.person_name || 'Not Available',
+    title: source.person_title || 'Not Available',
+    company: source.organization_name || 'Not Available',
     companyInitials: source.organization_name
       ?.split(' ')
       .map(n => n[0])
@@ -47,8 +47,8 @@ export const formatContact = (contact) => {
     _locationCityWithStateOrCountry: source.organization_hq_location_city_with_state_or_country || '',
     _locationStateWithCountry: source.organization_hq_location_state_with_country || '',
     employees: source.organization_num_current_employees || 0,
-    industry: source.organization_industries?.[0] || 'N/A',
-    keywords: source.organization_relevant_keywords_str || 'N/A',
+    industry: source.organization_industries?.[0] || 'Not Available',
+    keywords: source.organization_relevant_keywords_str || 'Not Available',
     emailStatus:
       source.person_email_status ||
       source.person_email_status_cd ||
@@ -61,6 +61,72 @@ export const formatContact = (contact) => {
     
     // Social links
     linkedinUrl: source.person_linkedin_url || '#',
+    organizationWebsite: source.organization_website_url || '#',
+    organizationDomain: source.organization_domain || source.organization_website_url || null,
+    organizationLinkedin: source.organization_linkedin_numerical_urls?.[0] || '#',
+    organizationFacebook: source.organization_facebook_url || '#',
+    organizationTwitter: source.organization_twitter_url || '#',
+  };
+};
+
+/**
+ * Format company data from backend structure to frontend-friendly format
+ * @param {Object} company - Raw company object from API
+ * @returns {Object} Formatted company object
+ */
+export const formatCompany = (company) => {
+  // Support both ElasticSearch hits (with _source) and Mongo documents (flat fields)
+  const source = company._source || company || {};
+  
+  // Extract profile image URL (check multiple possible fields)
+  const avatarUrl = source.organization_image_url || 
+                    source.organization_logo_url || 
+                    source.company_logo || 
+                    null;
+
+  return {
+    // Original fields (for backward compatibility)
+    _id: company._id,
+    _source: company._source,
+    is_saved: company.is_saved,
+    
+    // Profile image (if available)
+    avatarUrl,
+    
+    // Formatted fields for companies
+    initials: source.organization_name
+      ?.split(' ')
+      .map(n => n[0])
+      .join('')
+      .toUpperCase() || '??',
+    name: source.organization_name || 'Not Available',
+    title: '', // Companies don't have individual titles
+    company: source.organization_name || 'Not Available',
+    companyInitials: source.organization_name
+      ?.split(' ')
+      .map(n => n[0])
+      .join('')
+      .toUpperCase()
+      .slice(0, 2) || '??',
+    location: formatCompanyLocation(source),
+    // Raw location fields for client-side filtering
+    _locationCity: source.organization_hq_location_city || '',
+    _locationState: source.organization_hq_location_state || '',
+    _locationCountry: source.organization_hq_location_country || '',
+    _locationPostalCode: source.organization_hq_location_postal_code || '',
+    _locationCityWithStateOrCountry: source.organization_hq_location_city_with_state_or_country || '',
+    _locationStateWithCountry: source.organization_hq_location_state_with_country || '',
+    employees: source.organization_num_current_employees || 0,
+    industry: source.organization_industries?.[0] || 'Not Available',
+    keywords: source.organization_relevant_keywords_str || 'Not Available',
+    emailStatus: 'unknown', // Companies don't have individual email status
+    
+    // Company-specific fields
+    email: null, // Companies don't have individual emails
+    phone: null, // Companies don't have individual phones
+    
+    // Social links
+    linkedinUrl: source.organization_linkedin_url || '#',
     organizationWebsite: source.organization_website_url || '#',
     organizationDomain: source.organization_domain || source.organization_website_url || null,
     organizationLinkedin: source.organization_linkedin_numerical_urls?.[0] || '#',
@@ -90,7 +156,7 @@ const formatLocation = (source) => {
   const parts = [city, state, country].filter(Boolean);
   if (parts.length > 0) return parts.join(', ');
   
-  return postalCode || 'N/A';
+  return postalCode || 'Not Available';
 };
 
 /**

@@ -119,6 +119,19 @@ const useStore = create((set) => ({
       isExportLeadsVisible: value,
     }),
 
+  //Companies Page state
+  isSaveCompaniesVisible: false,
+  setSaveCompaniesVisible: (value) =>
+    set({
+      isSaveCompaniesVisible: value,
+    }),
+
+  isExportCompaniesVisible: false,
+  setExportCompaniesVisible: (value) =>
+    set({
+      isExportCompaniesVisible: value,
+    }),
+
   isLeadProfileVisible: false,
   setLeadProfileVisible: (value) =>
     set({

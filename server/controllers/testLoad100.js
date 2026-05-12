@@ -17,9 +17,9 @@ const loadTestData = async () => {
 
     const tableData = results.map((item) => ({
       ID: item._id,
-      Name: item._source?.person_name || "N/A",
-      Title: item._source?.person_title || "N/A",
-      Organization: item._source?.organization_name || "N/A",
+      Name: item._source?.person_name || "Not Available",
+      Title: item._source?.person_title || "Not Available",
+      Organization: item._source?.organization_name || "Not Available",
     }));
     console.table(tableData);
 

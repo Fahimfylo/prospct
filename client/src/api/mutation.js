@@ -45,6 +45,42 @@ export const saveItemToDatabase = async ({ savedItems, listNames = [] }) => {
   return response.data;
 };
 
+// Save Companies to the Database
+export const saveCompaniesToDatabase = async ({ savedItems, listNames = [] }) => {
+  console.log("[saveCompaniesToDatabase] === API CALL START ===");
+  console.log("[saveCompaniesToDatabase] Payload:", { savedItems, listNames });
+  console.log("[saveCompaniesToDatabase] Token exists:", !!localStorage.getItem("userAccessToken"));
+  
+  const token = localStorage.getItem("userAccessToken");
+  
+  try {
+    const response = await axios.post(
+      `${BASE_URL}/api/saved-companies/add`,
+      { savedItems, listNames },
+      {
+        headers: {
+          "Content-Type": "application/json",
+          Authorization: `Bearer ${token}`,
+        },
+      }
+    );
+
+    console.log("[saveCompaniesToDatabase] Response status:", response.status);
+    console.log("[saveCompaniesToDatabase] Response data:", response.data);
+
+    if (response.status !== 200) {
+      console.error("[saveCompaniesToDatabase] Non-200 response:", response.status, response.data);
+      throw new Error("Failed to save companies");
+    }
+
+    return response.data;
+  } catch (error) {
+    console.error("[saveCompaniesToDatabase] API call failed:", error);
+    console.error("[saveCompaniesToDatabase] Error response:", error?.response);
+    throw error;
+  }
+};
+
 // Credit deduction on various types
 export const deductCredits = async ({ type, quantity }) => {
   try {

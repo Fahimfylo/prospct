@@ -259,7 +259,7 @@ export default function ViewUsers() {
                           </span>
                         </td>
                         <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
-                          {user.subscription?.billingCycle || "N/A"}
+                          {user.subscription?.billingCycle || "Not Available"}
                         </td>
                         <td className="px-6 py-4">
                           <StatusBadge isBlocked={user.isBlocked} />
@@ -352,7 +352,7 @@ export default function ViewUsers() {
               {/* Data Grid */}
               <div className="md:col-span-2 space-y-8">
                 <div className="grid grid-cols-2 gap-6">
-                  <div><label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Country Code</label><p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedUser.countryCode || "N/A"}</p></div>
+                  <div><label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Country Code</label><p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedUser.countryCode || "Not Available"}</p></div>
                   <div><label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Account ID</label><p className="text-[10px] font-mono bg-gray-50 dark:bg-gray-700 px-2 py-1 rounded inline-block text-gray-900 dark:text-gray-100">{selectedUser._id}</p></div>
                   <div><label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Joined</label><p className="text-sm font-medium text-gray-900 dark:text-gray-100">{new Date(selectedUser.createdAt).toLocaleDateString()}</p></div>
                 </div>
