@@ -180,7 +180,7 @@ const ExportContacts = () => {
     const quantity = checkedItems.length;
     await deductCredit({ type: "export", quantity: quantity });
 
-    exportToCSV(checkedItems, filename, fieldsToUse);
+    exportToCSV(checkedItems, filename, fieldsToUse, isCompanyPage);
     notifyExport(checkedItems.length, fileFormat);
 
     // Update company counts saved count after export on company page

@@ -5,7 +5,8 @@ import * as XLSX from "xlsx";
 export const exportToCSV = (
   data,
   filename = "export_data.csv",
-  fields = []
+  fields = [],
+  isCompanyExport = false
 ) => {
   if (!Array.isArray(data) || data.length === 0) {
     console.warn("No data to export");
@@ -14,6 +15,39 @@ export const exportToCSV = (
 
   const getSource = (item) => (item && item._source ? item._source : item || {});
   const sample = getSource(data[0]);
+
+  // Fields to exclude from companies export
+  const excludedCompanyFields = [
+    "person_first_name_unanalyzed",
+    "person_last_name_unanalyzed",
+    "person_name_unanalyzed_downcase",
+    "person_email_analyzed",
+    "sanitized_organization_name_unanalyzed",
+    "organization_retail_location_count",
+    "organization_num_languages",
+    "organization_domain_status_cd",
+    "organization_domain_analyzed",
+    "organization_hq_location_city_with_state_or_country",
+    "modality",
+    "contact_unlocked",
+    "contact_email_replied",
+    "contact_email_clicked",
+    "contact_email_open",
+    "contact_email_unsubscribed",
+    "contact_email_spamblocked",
+    "contact_email_autosponder",
+    "contact_domed",
+    "contact_email_bounced",
+    "contact_email_num_clicks",
+    "contact_email_num_opens",
+    "contacts_engagment_score",
+    "relavence_boost",
+    "contact_has_pending_email_arcgate_request",
+    "indexed_at",
+    "_source",
+    "is_saved",
+    "initials"
+  ];
 
   console.log("[exportToCSV] DEBUG - Raw data sample:", sample);
   console.log("[exportToCSV] DEBUG - Fields requested:", fields);
@@ -63,12 +97,17 @@ export const exportToCSV = (
 
   // Choose which fields to export.
   // If no fields are passed in, fall back to the shape of the first item.
-  const fieldsToUse =
+  let fieldsToUse =
     fields.length > 0
       ? fields
       : Object.keys(sample).filter(
           (key) => key !== "_id" && typeof sample[key] !== "object",
         );
+
+  // Filter out excluded fields for companies export
+  if (isCompanyExport) {
+    fieldsToUse = fieldsToUse.filter(field => !excludedCompanyFields.includes(field));
+  }
 
   console.log("[exportToCSV] DEBUG - Fields to use:", fieldsToUse);
 
