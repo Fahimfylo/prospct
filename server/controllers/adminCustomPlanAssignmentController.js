@@ -1,5 +1,6 @@
 const CustomPlan = require('../models/CustomPlan');
 const User = require('../models/User');
+const Team = require('../models/Team');
 const { applyPlanToUser, removePlanFromUser } = require('../services/planService');
 
 /**
@@ -60,6 +61,14 @@ const assignCustomPlan = async (req, res) => {
       });
     }
 
+    // Check seat availability
+    if (customPlan.assigned.length >= customPlan.maxUsers) {
+      return res.status(400).json({
+        success: false,
+        message: `No seats available. Plan limit is ${customPlan.maxUsers} user(s).`
+      });
+    }
+
     // Add email to custom plan's assigned array using $addToSet to prevent duplicates
     await CustomPlan.findByIdAndUpdate(
       planId,
@@ -72,6 +81,13 @@ const assignCustomPlan = async (req, res) => {
 
     // Apply plan to user
     const updatedUser = await applyPlanToUser(userId, customPlan, 'custom');
+
+    // Update team's purchased plan if user has a team
+    const team = await Team.findOne({ owner: userId });
+    if (team) {
+      team.purchasedPlan = planId;
+      await team.save();
+    }
 
     res.status(200).json({
       success: true,
@@ -134,6 +150,13 @@ const removeCustomPlanAssignment = async (req, res) => {
 
     // Remove plan from user
     const updatedUser = await removePlanFromUser(userId);
+
+    // Clear team's purchased plan
+    const team = await Team.findOne({ owner: userId });
+    if (team) {
+      team.purchasedPlan = null;
+      await team.save();
+    }
 
     res.status(200).json({
       success: true,

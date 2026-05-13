@@ -3,6 +3,9 @@ const mongoose = require("mongoose");
 
 const planSchema = new mongoose.Schema(
   {
+    // ===============================
+    // BASIC INFO
+    // ===============================
     name: {
       type: String,
       required: true,
@@ -12,11 +15,23 @@ const planSchema = new mongoose.Schema(
 
     description: {
       type: String,
-      required: false,
       trim: true,
       default: "",
     },
 
+    // ===============================
+    // USER / TEAM LIMITS
+    // ===============================
+    maxUsers: {
+      type: Number,
+      required: true,
+      default: 1,
+      min: [1, "Minimum users must be 1"],
+    },
+
+    // ===============================
+    // PRICING
+    // ===============================
     pricing: {
       monthly: {
         price: {
@@ -24,30 +39,35 @@ const planSchema = new mongoose.Schema(
           min: [0, "Price cannot be negative"],
           required: true,
         },
+
         discount: {
           type: Number,
           min: 0,
           max: 100,
           default: 0,
         },
+
         finalPrice: {
           type: Number,
           min: [0, "Final price cannot be negative"],
           default: 0,
         },
       },
+
       yearly: {
         price: {
           type: Number,
           min: [0, "Price cannot be negative"],
           required: true,
         },
+
         discount: {
           type: Number,
           min: 0,
           max: 100,
           default: 0,
         },
+
         finalPrice: {
           type: Number,
           min: [0, "Final price cannot be negative"],
@@ -56,19 +76,51 @@ const planSchema = new mongoose.Schema(
       },
     },
 
-    // 🔥 FEATURE SECTION UPDATED
+    // ===============================
+    // FEATURES
+    // ===============================
     features: {
-      // numeric limits
-      emailCredits: { max: { type: Number, default: 0 } },
-      phoneCredits: { max: { type: Number, default: 0 } },
-      verificationCredits: { max: { type: Number, default: 0 } },
-      exportCredits: { max: { type: Number, default: 0 } },
+      // Numeric Limits
+      emailCredits: {
+        max: {
+          type: Number,
+          default: 0,
+        },
+      },
 
-      // toggles
-      apiAccess: { type: Boolean, default: false },
-      prioritySupport: { type: Boolean, default: false },
+      phoneCredits: {
+        max: {
+          type: Number,
+          default: 0,
+        },
+      },
 
-      // NEW: dynamic custom features
+      verificationCredits: {
+        max: {
+          type: Number,
+          default: 0,
+        },
+      },
+
+      exportCredits: {
+        max: {
+          type: Number,
+          default: 0,
+        },
+      },
+
+      // Feature Toggles
+      apiAccess: {
+        type: Boolean,
+        default: false,
+      },
+
+      prioritySupport: {
+        type: Boolean,
+        default: false,
+      },
+
+      // Dynamic Features
       customFeatures: [
         {
           type: String,
@@ -77,13 +129,19 @@ const planSchema = new mongoose.Schema(
       ],
     },
 
+    // ===============================
+    // PLAN SETTINGS
+    // ===============================
     status: {
       type: String,
       enum: ["active", "inactive"],
       default: "active",
     },
 
-    recommended: { type: Boolean, default: false },
+    recommended: {
+      type: Boolean,
+      default: false,
+    },
 
     type: {
       type: String,
@@ -97,14 +155,81 @@ const planSchema = new mongoose.Schema(
       default: "yearly",
     },
 
+    // ===============================
+    // ASSIGNED USERS (emails)
+    // Only buyers/team owners
+    // NOT invited team members
+    // ===============================
     assigned: {
       type: [String],
       default: [],
     },
   },
-  { timestamps: true },
+  {
+    timestamps: true,
+  },
 );
 
+// ===============================
+// INDEXES
+// ===============================
+
+// Fast plan lookup by status
+planSchema.index({ status: 1 });
+
+// Fast lookup by type
+planSchema.index({ type: 1 });
+
+// Fast lookup by assigned user
+planSchema.index({ assigned: 1 });
+
+// ===============================
+// METHODS
+// ===============================
+
+// Calculate discounted price
+planSchema.methods.calculateFinalPrice = function (price, discount) {
+  return Math.round((price - (price * discount) / 100) * 100) / 100;
+};
+
+// Update all final prices
+planSchema.methods.updateFinalPrices = function () {
+  this.pricing.monthly.finalPrice = this.calculateFinalPrice(
+    this.pricing.monthly.price,
+    this.pricing.monthly.discount,
+  );
+
+  this.pricing.yearly.finalPrice = this.calculateFinalPrice(
+    this.pricing.yearly.price,
+    this.pricing.yearly.discount,
+  );
+};
+
+// Assign buyer/team owner by email
+planSchema.methods.assignUser = function (email) {
+  if (this.assigned.includes(email)) {
+    throw new Error("User already assigned to this plan");
+  }
+
+  this.assigned.push(email);
+};
+
+// Remove assigned buyer/team owner by email
+planSchema.methods.removeAssignedUser = function (email) {
+  this.assigned = this.assigned.filter((e) => e !== email);
+};
+
+// ===============================
+// PRE SAVE HOOK
+// ===============================
+planSchema.pre("save", function (next) {
+  this.updateFinalPrices();
+  next();
+});
+
+// ===============================
+// EXPORT
+// ===============================
 const Plan = mongoose.model("Plan", planSchema);
 
 module.exports = Plan;

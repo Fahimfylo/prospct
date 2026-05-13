@@ -321,6 +321,7 @@ const planControllers = {
         type,
         recommended,
         duration,
+        maxUsers,
       } = req.body;
 
       if (!name || !pricing || !features) {
@@ -369,6 +370,7 @@ const planControllers = {
         type: type || "official",
         recommended: recommended || false,
         duration,
+        maxUsers: maxUsers || 1,
       });
 
       res.status(201).json({

@@ -156,9 +156,7 @@ export default function ViewPlans() {
               toast.dismiss();
               const token = Cookies.get("adminAccessToken");
               try {
-                const response = await axios.delete(`${BASE_URL}/api/plans/remove-plan-assignment`, {
-                  data: { userId: user._id }
-                }, {
+                const response = await axios.delete(`${BASE_URL}/api/plans/remove-plan-assignment/${user._id}`, {
                   headers: { Authorization: `Bearer ${token}` },
                 });
 
@@ -376,6 +374,7 @@ export default function ViewPlans() {
                       <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Monthly</th>
                       <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Yearly</th>
                       <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Duration</th>
+                      <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Seats</th>
                       <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Status</th>
                       <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase text-right">Actions</th>
                     </tr>
@@ -395,6 +394,9 @@ export default function ViewPlans() {
                         </td>
                         <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400 capitalize">
                           {plan.duration}
+                        </td>
+                        <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">
+                          {plan.maxUsers || 1}
                         </td>
                         <td className="px-6 py-4">
                           <StatusBadge status={plan.status} />
@@ -454,6 +456,7 @@ export default function ViewPlans() {
                   <div><label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Monthly Base</label><p className="text-lg font-bold text-gray-900 dark:text-gray-100">${selectedPlan.pricing?.monthly?.price || 0}</p></div>
                   <div><label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Yearly Base</label><p className="text-lg font-bold text-gray-900 dark:text-gray-100">${selectedPlan.pricing?.yearly?.price || 0}</p></div>
                   <div><label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Duration</label><p className="text-sm font-medium capitalize mt-1 text-gray-900 dark:text-gray-100">{selectedPlan.duration}</p></div>
+                  <div><label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Seats</label><p className="text-lg font-bold text-gray-900 dark:text-gray-100">{selectedPlan.maxUsers || 1}</p></div>
                 </div>
 
                 <div className="bg-gray-50 dark:bg-gray-900/50 p-6 rounded-xl border border-gray-100 dark:border-gray-700">

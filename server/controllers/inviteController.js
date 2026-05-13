@@ -28,7 +28,7 @@ const inviteController = {
       }
 
       const inviter = await User.findById(inviterId).select(
-        "email firstName lastName company",
+        "email firstName lastName company plan",
       );
       if (!inviter) {
         return res.status(404).json({ error: "Inviter not found" });
@@ -52,6 +52,7 @@ const inviteController = {
           owner: inviterId,
           name: `${inviter.company || inviter.firstName + "'s"} Workspace`,
           members: [],
+          purchasedPlan: inviter.plan || null,
         });
       }
 
@@ -89,7 +90,7 @@ const inviteController = {
       }
 
       // Add pending member
-      team.addMember({
+      await team.addMember({
         email: email.toLowerCase(),
         firstName: "",
         lastName: "",

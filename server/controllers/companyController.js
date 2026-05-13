@@ -9,6 +9,7 @@
  */
 
 const companyDeduplicationService = require("../services/companyDeduplicationService");
+const esClient = require("../config/elasticsearch");
 const logger = require("../utils/logger");
 
 /**
@@ -245,33 +246,93 @@ const companyController = {
    */
   getCompanyCounts: async (req, res) => {
     try {
-      const { ...filters } = req.query;
+      const { company, location, industry, employees, keywords } = req.query;
 
-      console.log("[CompanyController] Get company counts request - query:", req.query);
-      console.log("[CompanyController] Extracted filters:", filters);
-      
-      logger.info("[CompanyController] Get company counts request", { filters });
+      console.log("[CompanyController] getCompanyCounts — filters:", { company, location, industry, employees, keywords });
 
-      // Use the deduplication service to get unique company counts
-      const result = await companyDeduplicationService.getUniqueCompanyCounts({
-        filters,
-        maxResults: 50000
+      const ES_COMPANIES_INDEX = "companies";
+
+      // Build filter clauses from query params to match the same filters
+      // applied to the company list data fetch in CompanyContainer
+      const filterClauses = [];
+
+      if (company && typeof company === "string" && company.trim()) {
+        filterClauses.push({
+          bool: {
+            should: [
+              { wildcard: { "organization_name.keyword": { value: `*${company.trim().toLowerCase()}*`, case_insensitive: true } } },
+              { wildcard: { "company_name.keyword": { value: `*${company.trim().toLowerCase()}*`, case_insensitive: true } } }
+            ],
+            minimum_should_match: 1
+          }
+        });
+      }
+
+      if (location && typeof location === "string" && location.trim()) {
+        filterClauses.push({
+          wildcard: { "location.keyword": { value: `*${location.trim().toLowerCase()}*`, case_insensitive: true } }
+        });
+      }
+
+      if (industry && typeof industry === "string" && industry.trim()) {
+        filterClauses.push({
+          term: { "industry.keyword": industry.trim() }
+        });
+      }
+
+      if (employees && typeof employees === "string" && employees.trim()) {
+        filterClauses.push({
+          term: { "employee_range.keyword": employees.trim() }
+        });
+      }
+
+      if (keywords && typeof keywords === "string" && keywords.trim()) {
+        filterClauses.push({
+          wildcard: { "keywords.keyword": { value: `*${keywords.trim().toLowerCase()}*`, case_insensitive: true } }
+        });
+      }
+
+      const hasFilters = filterClauses.length > 0;
+      const baseQuery = hasFilters
+        ? { bool: { filter: filterClauses } }
+        : undefined;
+
+      // Debug: log raw count from both indices for comparison
+      const contactsCount = await esClient.count({ index: "contacts_search" });
+
+      // Total unique companies — with or without filters
+      const totalResult = await esClient.count({
+        index: ES_COMPANIES_INDEX,
+        ...(baseQuery ? { query: baseQuery } : {})
       });
+      const total = totalResult.count || 0;
+
+      // Saved companies count — with or without filters
+      const savedQuery = hasFilters
+        ? { bool: { filter: [...filterClauses, { term: { is_saved: true } }] } }
+        : { term: { is_saved: true } };
+
+      const savedResult = await esClient.count({
+        index: ES_COMPANIES_INDEX,
+        query: savedQuery
+      });
+      const saved = savedResult.count || 0;
+
+      console.log("[CompanyController] FINAL counts — total:", total, "saved:", saved, "new:", total - saved);
 
       res.status(200).json({
         success: true,
-        data: {
-          total: result.total,
-          saved: result.saved,
-          new: result.new
-        },
-        meta: result.meta
+        data: { total, saved, new: total - saved },
+        meta: {
+          contactsSearchDocCount: contactsCount.count,
+          companiesIndexDocCount: total,
+          savedCompaniesCount: saved
+        }
       });
 
     } catch (error) {
       console.error("[CompanyController] Error getting company counts:", error);
       console.error("[CompanyController] Error stack:", error.stack);
-      
       logger.error("[CompanyController] Error getting company counts", {
         error: error.message,
         stack: error.stack

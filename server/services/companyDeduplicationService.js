@@ -16,7 +16,7 @@ const logger = require("../utils/logger");
  */
 class CompanyDeduplicationService {
   constructor() {
-    this.ES_INDEX = "contacts_search";
+    this.ES_INDEX = "companies";
     this.DEFAULT_BATCH_SIZE = 1000;
     this.MAX_RESULTS = 10000; // Safety limit for pagination
   }
@@ -332,10 +332,10 @@ class CompanyDeduplicationService {
       return null;
     }
 
-    // Extract fields with safe defaults
+    // Extract fields with safe defaults (prefer organization_* over company_*)
     const company = {
-      name: this._sanitizeString(contact.organization_name),
-      domain: this._sanitizeString(contact.organization_domain),
+      name: this._sanitizeString(contact.organization_name) || this._sanitizeString(contact.company_name),
+      domain: this._sanitizeString(contact.organization_domain) || this._sanitizeString(contact.company_domain),
       id: this._sanitizeString(contact.organization_id),
       website: this._sanitizeString(contact.organization_website_url),
       sanitizedName: this._sanitizeString(contact.sanitized_organization_name_unanalyzed),
@@ -469,34 +469,34 @@ class CompanyDeduplicationService {
   _buildScrollQuery(filters, batchSize, searchAfter) {
     const query = {
       index: this.ES_INDEX,
-      body: {
-        size: batchSize,
-        _source: [
-          "organization_name",
-          "organization_domain",
-          "organization_id",
-          "organization_website_url",
-          "sanitized_organization_name_unanalyzed"
-        ],
-        sort: [
-          { "_doc": "asc" }  // Sort by _doc for stable pagination (ES 8.x compatible)
-        ],
-        query: {
-          bool: {
-            must: [
-              // Must have at least one company identifier (name or domain)
-              {
-                bool: {
-                  should: [
-                    { exists: { field: "organization_domain" } },
-                    { exists: { field: "organization_name" } }
-                  ],
-                  minimum_should_match: 1
-                }
+      size: batchSize,
+      _source: [
+        "organization_name",
+        "organization_domain",
+        "company_name",
+        "company_domain",
+        "organization_id",
+        "organization_website_url",
+        "sanitized_organization_name_unanalyzed"
+      ],
+      sort: [
+        { "_doc": "asc" }
+      ],
+      query: {
+        bool: {
+          must: [
+            {
+              bool: {
+                should: [
+                  { exists: { field: "organization_domain" } },
+                  { exists: { field: "organization_name" } },
+                  { exists: { field: "company_name" } },
+                  { exists: { field: "company_domain" } }
+                ],
+                minimum_should_match: 1
               }
-            ]
-            // No must_not clause needed – we accept records with either name or domain
-          }
+            }
+          ]
         }
       }
     };
@@ -505,13 +505,13 @@ class CompanyDeduplicationService {
     if (Object.keys(filters).length > 0) {
       const filterClauses = this._buildFilterClauses(filters);
       if (filterClauses.length > 0) {
-        query.body.query.bool.filter = filterClauses;
+        query.query.bool.filter = filterClauses;
       }
     }
 
     // Add search_after for pagination
     if (searchAfter) {
-      query.body.search_after = searchAfter;
+      query.search_after = searchAfter;
     }
 
     return query;
@@ -528,85 +528,82 @@ class CompanyDeduplicationService {
   _buildCompositeAggregationQuery(filters, afterKey) {
     const query = {
       index: this.ES_INDEX,
-      body: {
-        size: 0, // No hits, only aggregations
-        query: {
-          bool: {
-            must: [
-              {
-                bool: {
-                  should: [
-                    { exists: { field: "organization_id" } },
-                    { exists: { field: "organization_domain" } },
-                    { exists: { field: "organization_name" } }
-                  ],
-                  minimum_should_match: 1
-                }
+      size: 0,
+      query: {
+        bool: {
+          must: [
+            {
+              bool: {
+                should: [
+                  { exists: { field: "organization_id" } },
+                  { exists: { field: "organization_domain" } },
+                  { exists: { field: "organization_name" } },
+                  { exists: { field: "company_name" } },
+                  { exists: { field: "company_domain" } }
+                ],
+                minimum_should_match: 1
               }
-            ],
-            must_not: [
+            }
+          ],
+          must_not: [
+            {
+              bool: {
+                must_not: [
+                  { exists: { field: "organization_name" } }
+                ]
+              }
+            }
+          ]
+        }
+      },
+      aggs: {
+        unique_companies: {
+          composite: {
+            size: 100,
+            sources: [
               {
-                bool: {
-                  must_not: [
-                    { exists: { field: "organization_name" } }
-                  ]
+                by_id: {
+                  terms: {
+                    field: "organization_id",
+                    missing_bucket: true
+                  }
+                }
+              },
+              {
+                by_domain: {
+                  terms: {
+                    field: "organization_domain.keyword",
+                    missing_bucket: true
+                  }
+                }
+              },
+              {
+                by_name: {
+                  terms: {
+                    field: "organization_name.keyword",
+                    missing_bucket: true
+                  }
                 }
               }
             ]
-          }
-        },
-        aggs: {
-          unique_companies: {
-            composite: {
-              size: 100,
-              sources: [
-                // Group by organization_id first (most reliable)
-                {
-                  by_id: {
-                    terms: {
-                      field: "organization_id",
-                      missing_bucket: true
-                    }
-                  }
-                },
-                // Then by domain as secondary
-                {
-                  by_domain: {
-                    terms: {
-                      field: "organization_domain.keyword",
-                      missing_bucket: true
-                    }
-                  }
-                },
-                // Finally by name
-                {
-                  by_name: {
-                    terms: {
-                      field: "organization_name.keyword",
-                      missing_bucket: true
-                    }
-                  }
-                }
-              ]
+          },
+          aggs: {
+            top_hit: {
+              top_hits: {
+                size: 1,
+                _source: [
+                  "organization_name",
+                  "organization_domain",
+                  "company_name",
+                  "company_domain",
+                  "organization_id",
+                  "organization_website_url"
+                ]
+              }
             },
-            aggs: {
-              // Get top hits to extract additional fields
-              top_hit: {
-                top_hits: {
-                  size: 1,
-                  _source: [
-                    "organization_name",
-                    "organization_domain",
-                    "organization_id",
-                    "organization_website_url"
-                  ]
-                }
-              },
-              // Count documents per company
-              doc_count: {
-                value_count: {
-                  field: "_index"
-                }
+            doc_count: {
+              value_count: {
+                field: "_index"
               }
             }
           }
@@ -617,12 +614,12 @@ class CompanyDeduplicationService {
     // Apply additional filters
     if (Object.keys(filters).length > 0) {
       const filterClauses = this._buildFilterClauses(filters);
-      query.body.query.bool.filter = filterClauses;
+      query.query.bool.filter = filterClauses;
     }
 
     // Add after key for pagination
     if (afterKey) {
-      query.body.aggs.unique_companies.composite.after = afterKey;
+      query.aggs.unique_companies.composite.after = afterKey;
     }
 
     return query;
@@ -642,8 +639,8 @@ class CompanyDeduplicationService {
     if (!hit) return null;
 
     const company = {
-      name: hit.organization_name || null,
-      domain: hit.organization_domain || null,
+      name: hit.organization_name || hit.company_name || null,
+      domain: hit.organization_domain || hit.company_domain || null,
       id: hit.organization_id || null,
       website: hit.organization_website_url || null,
       _contactCount: bucket.doc_count?.value || 0
@@ -730,13 +727,13 @@ class CompanyDeduplicationService {
             const contact = hit._source;
             
             // Skip if the contact lacks any identifier (id, name, domain)
-            if (!contact.organization_id && !contact.organization_name && !contact.organization_domain) {
+            if (!contact.organization_id && !contact.organization_name && !contact.organization_domain && !contact.company_name && !contact.company_domain) {
               continue;
             }
 
             const company = {
-              name: this._sanitizeString(contact.organization_name),
-              domain: this._sanitizeString(contact.organization_domain),
+              name: this._sanitizeString(contact.organization_name) || this._sanitizeString(contact.company_name),
+              domain: this._sanitizeString(contact.organization_domain) || this._sanitizeString(contact.company_domain),
               id: this._sanitizeString(contact.organization_id),
             };
 
@@ -824,7 +821,76 @@ class CompanyDeduplicationService {
       throw error;
     }
   }
-/**
+
+  /**
+   * ============================================================================
+   * GET FILTERED COMPANIES (For Pagination)
+   * ============================================================================
+   * 
+   * Returns paginated unique companies with total count for pagination.
+   * This method is called by the /companies endpoint.
+   * 
+   * @param {Object} options - Search options
+   * @param {Object} options.filters - Elasticsearch filters to apply
+   * @param {number} options.page - Page number (1-based)
+   * @param {number} options.limit - Items per page
+   * @returns {Promise<Object>} - Paginated results { companies, total, page, totalPages }
+   */
+  async getFilteredCompanies(options = {}) {
+    const { filters = {}, page = 1, limit = 25 } = options;
+    
+    logger.info("[CompanyDeduplication] Getting filtered companies", { filters, page, limit });
+
+    const startTime = Date.now();
+    
+    try {
+      // First, get the total count of unique companies
+      const countResult = await this.getUniqueCompanyCounts({
+        filters,
+        maxResults: 50000
+      });
+      
+      const total = countResult.total;
+      const totalPages = Math.ceil(total / limit);
+      const offset = (page - 1) * limit;
+      
+      // Then get the paginated companies using Node.js approach
+      const companiesResult = await this.getUniqueCompaniesNodeJs({
+        filters,
+        maxResults: offset + limit // Fetch enough to cover all pages up to current
+      });
+      
+      // Extract only the companies for the current page
+      const companies = companiesResult.companies.slice(offset, offset + limit);
+      
+      const duration = Date.now() - startTime;
+      
+      logger.info("[CompanyDeduplication] Filtered companies complete", {
+        total,
+        page,
+        limit,
+        totalPages,
+        returnedCompanies: companies.length,
+        durationMs: duration
+      });
+
+      return {
+        companies,
+        total,
+        page: parseInt(page, 10),
+        totalPages
+      };
+
+    } catch (error) {
+      logger.error("[CompanyDeduplication] Error getting filtered companies", {
+        error: error.message,
+        stack: error.stack
+      });
+      throw error;
+    }
+  }
+
+  /**
    * Build filter clauses from user filters
    * 
    * @param {Object} filters - User filters
@@ -845,7 +911,9 @@ class CompanyDeduplicationService {
               should: [
                 { exists: { field: "organization_id" } },
                 { exists: { field: "organization_domain" } },
-                { exists: { field: "organization_name" } }
+                { exists: { field: "organization_name" } },
+                { exists: { field: "company_name" } },
+                { exists: { field: "company_domain" } }
               ],
               minimum_should_match: 1
             }
@@ -899,6 +967,8 @@ class CompanyDeduplicationService {
       'organizationName': 'organization_name.keyword',
       'organization_domain': 'organization_domain.keyword',
       'organization_name': 'organization_name.keyword',
+      'company_name': 'company_name.keyword',
+      'company_domain': 'company_domain.keyword',
       'location': 'location.keyword',
       'industry': 'industry.keyword',
       'employeeRange': 'employee_range.keyword',

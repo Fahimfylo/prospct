@@ -67,4 +67,5 @@ router.patch(
   teamController.updateMemberRole,
 );
 
+router.delete("/leave", authMiddleware, workspaceContextMiddleware, requireTeamMember, teamController.leaveTeam);
 module.exports = router;

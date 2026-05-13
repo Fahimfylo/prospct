@@ -1,5 +1,6 @@
 const Plan = require('../models/Plans');
 const User = require('../models/User');
+const Team = require('../models/Team');
 const { applyPlanToUser, removePlanFromUser } = require('../services/planService');
 
 /**
@@ -52,6 +53,14 @@ const assignOfficialPlan = async (req, res) => {
       });
     }
 
+    // Check seat availability
+    if (plan.assigned.length >= plan.maxUsers) {
+      return res.status(400).json({
+        success: false,
+        message: `No seats available. Plan limit is ${plan.maxUsers} user(s).`
+      });
+    }
+
     // Apply plan to user
     const updatedUser = await applyPlanToUser(userId, plan, 'official');
 
@@ -66,6 +75,13 @@ const assignOfficialPlan = async (req, res) => {
         },
         { new: true }
       );
+    }
+
+    // Update team's purchased plan if user has a team
+    const team = await Team.findOne({ owner: userId });
+    if (team) {
+      team.purchasedPlan = planId;
+      await team.save();
     }
 
     res.status(200).json({
@@ -93,7 +109,7 @@ const assignOfficialPlan = async (req, res) => {
  */
 const removePlanAssignment = async (req, res) => {
   try {
-    const { userId } = req.body;
+    const userId = req.params.userId || req.body.userId;
 
     if (!userId) {
       return res.status(400).json({
@@ -132,6 +148,13 @@ const removePlanAssignment = async (req, res) => {
         },
         { new: true }
       );
+    }
+
+    // Clear team's purchased plan
+    const team = await Team.findOne({ owner: userId });
+    if (team) {
+      team.purchasedPlan = null;
+      await team.save();
     }
 
     res.status(200).json({

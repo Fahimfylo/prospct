@@ -631,7 +631,7 @@ const Dashboard = () => {
                       onClick={handleInviteMember}
                       className="w-32 py-1 text-sm text-center text-gray-700 border border-gray-300 rounded-sm cursor-pointer hover:text-blue-400 hover:border-blue-500"
                     >
-                      Invite members
+                      {user?.teamRole && user.teamRole !== "owner" ? "See Members" : "Invite members"}
                     </button>
                     {showViewAllMembers && (
                       <button

@@ -1,4 +1,6 @@
 import { useState, useEffect, useCallback } from "react";
+import { useNavigate } from "react-router-dom";
+import { logout } from "../../utils/authServices";
 import { Trash2, Loader2, Copy, Check, UserPlus, Shield, User, Mail, Link as LinkIcon, RefreshCw } from "lucide-react";
 import axios from "axios";
 import Cookies from "js-cookie";
@@ -16,6 +18,7 @@ const SettingsTeam = () => {
   const [workspaceName, setWorkspaceName] = useState("");
   const [savingName, setSavingName] = useState(false);
   const [showInviteSuccess, setShowInviteSuccess] = useState(false);
+  const [leaving, setLeaving] = useState(false);
   const [removing, setRemoving] = useState(null);
   const [removingAll, setRemovingAll] = useState(false);
   const [copiedEmail, setCopiedEmail] = useState(null);
@@ -54,7 +57,9 @@ const SettingsTeam = () => {
           isOwner: true
         };
         
-        const otherMembers = (teamData.members || []).map(m => ({
+        const otherMembers = (teamData.members || [])
+          .filter(m => m.status !== "removed")
+          .map(m => ({
           ...m,
           isOwner: false
         }));
@@ -211,6 +216,26 @@ const SettingsTeam = () => {
     }
   };
 
+  const handleLeaveTeam = async () => {
+    if (!team) return;
+    if (!confirm('Leaving your team will log you out and delete your account. Continue?')) return;
+    setLeaving(true);
+    try {
+      await axios.delete(
+        `${API_CONFIG.API_ENDPOINT}/api/team/leave`,
+        { headers: getAuthHeaders() },
+      );
+      toast.success('You have left the team and your account is deleted');
+      // Logout and redirect to login
+      await logout();
+      navigate('/login');
+    } catch (err) {
+      toast.error(err.response?.data?.error || 'Failed to leave team');
+    } finally {
+      setLeaving(false);
+    }
+  };
+
   const handleRemoveAllMembers = async () => {
     if (!team) return;
     if (!confirm("Remove all members from your team?")) return;
@@ -231,7 +256,7 @@ const SettingsTeam = () => {
 
   const isOwner = team?.owner?._id === user?._id || team?.owner === user?._id;
 
-  return (
+return (
     <div className="w-full max-w-5xl mx-auto bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-sm shadow-sm font-sans min-h-[600px] flex flex-col transition-colors">
       {/* Header */}
       <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center">
@@ -243,65 +268,59 @@ const SettingsTeam = () => {
       </div>
 
       <div className="p-6">
-        {/* Workspace Name Section */}
-        <div className="mb-8 p-4 bg-gray-50 dark:bg-gray-800/30 rounded-lg border border-gray-100 dark:border-gray-800">
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
-            Workspace settings
-          </label>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-            Rename your workspace to help your team identify it.
-          </p>
-          <div className="flex gap-3">
-            <input
-              type="text"
-              value={workspaceName}
-              onChange={(e) => setWorkspaceName(e.target.value)}
-              disabled={!isOwner}
-              placeholder={`${user?.firstName || "User"}'s Team`}
-              className="w-full max-w-sm px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 disabled:opacity-50"
-            />
-            {isOwner && (
+        {/* Workspace Name Section - visible to owners only */}
+        {isOwner && (
+          <div className="mb-8 p-4 bg-gray-50 dark:bg-gray-800/30 rounded-lg border border-gray-100 dark:border-gray-800">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+              Workspace settings
+            </label>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+              Rename your workspace to help your team identify it.
+            </p>
+            <div className="flex gap-3">
+              <input
+                type="text"
+                value={workspaceName}
+                onChange={(e) => setWorkspaceName(e.target.value)}
+                placeholder={`${user?.firstName || "User"}'s Team`}
+                className="w-full max-w-sm px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
+              />
               <button
                 onClick={handleSaveWorkspaceName}
                 disabled={savingName || !workspaceName.trim()}
                 className="px-6 py-2 bg-[#1e90ff] text-white text-sm font-medium rounded-md hover:bg-blue-600 transition-colors disabled:opacity-50 flex items-center gap-2"
               >
-                {savingName ? (
-                  <Loader2 size={16} className="animate-spin" />
-                ) : (
-                  "Update"
-                )}
+                {savingName ? <Loader2 size={16} className="animate-spin" /> : "Update"}
               </button>
-            )}
-          </div>
-        </div>
-
-        {/* Invitation Section */}
-        <div className="mb-4">
-          <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 flex items-center gap-2">
-            <UserPlus size={16} className="text-blue-500" />
-            Invite team members
-          </label>
-          <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
-            Share your subscription limit and leads with your team. They will receive an email to join.
-          </p>
-          <form onSubmit={handleSendInvite} className="flex gap-3 mb-1">
-            <div className="relative w-full max-w-sm">
-              <div className="absolute inset-y-0 left-0 pl-3 flex items-center pointer-events-none text-gray-400">
-                <Mail size={16} />
-              </div>
-              <input
-                type="email"
-                placeholder="colleague@company.com"
-                value={email}
-                onChange={(e) => setEmail(e.target.value)}
-                disabled={!isOwner}
-                className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none text-sm transition-all bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 ${
-                  showInviteSuccess ? "border-green-500 ring-1 ring-green-500" : "border-gray-300 dark:border-gray-700 focus:ring-1 focus:ring-blue-500"
-                } disabled:opacity-50`}
-              />
             </div>
-            {isOwner && (
+          </div>
+        )}
+
+        {/* Invitation Section - visible to owners only */}
+        {isOwner && (
+          <div className="mb-4">
+            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 flex items-center gap-2">
+              <UserPlus size={16} className="text-blue-500" />
+              Invite team members
+            </label>
+            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+              Share your subscription limit and leads with your team. They will receive an email to join.
+            </p>
+            <form onSubmit={handleSendInvite} className="flex gap-3 mb-1">
+              <div className="relative w-full max-w-sm">
+                <div className="absolute inset-y-0 left-3 pl-3 flex items-center pointer-events-none text-gray-400">
+                  <Mail size={16} />
+                </div>
+                <input
+                  type="email"
+                  placeholder="colleague@company.com"
+                  value={email}
+                  onChange={(e) => setEmail(e.target.value)}
+                  className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none text-sm transition-all bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 ${
+                    showInviteSuccess ? "border-green-500 ring-1 ring-green-500" : "border-gray-300 dark:border-gray-700 focus:ring-1 focus:ring-blue-500"
+                  }`}
+                />
+              </div>
               <button
                 type="submit"
                 disabled={!email || sending}
@@ -309,15 +328,15 @@ const SettingsTeam = () => {
               >
                 {sending ? "Sending..." : "Send Invite"}
               </button>
+            </form>
+            {showInviteSuccess && (
+              <p className="text-green-500 text-sm font-medium mt-2 flex items-center gap-1 animate-in fade-in slide-in-from-top-1">
+                <Check size={14} />
+                Invitation was sent successfully
+              </p>
             )}
-          </form>
-          {showInviteSuccess && (
-            <p className="text-green-500 text-sm font-medium mt-2 flex items-center gap-1 animate-in fade-in slide-in-from-top-1">
-              <Check size={14} />
-              Invitation was sent successfully
-            </p>
-          )}
-        </div>
+          </div>
+        )}
       </div>
 
       {/* Conditional Content: Table or Empty State */}
@@ -333,7 +352,7 @@ const SettingsTeam = () => {
                 <thead>
                   <tr className="bg-gray-50 dark:bg-gray-800/50">
                     <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-800">
-                      User
+                      User {team?.purchasedPlan ? `${1 + (team.members || []).filter(m => m.status !== "removed").length}/${team.purchasedPlan.maxUsers || 1}` : ""}
                     </th>
                     <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-800">
                       Status

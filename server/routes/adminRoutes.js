@@ -15,6 +15,12 @@ router.post("/delete", adminMiddleware, adminController.deleteAllAdmins);
 router.delete("/delete/:adminId", adminMiddleware, adminController.deleteAdmin);
 router.put("/update/:adminId", adminMiddleware, adminController.updateAdmin);
 
+// Admin: Team management
+router.get('/users/teams', adminMiddleware, adminController.getAllTeams);
+router.get('/users/teams/:ownerId', adminMiddleware, adminController.getTeamByOwner);
+router.delete('/users/teams/:teamId', adminMiddleware, adminController.deleteTeam);
+router.delete('/users/teams/:teamId/member/:memberEmail', adminMiddleware, adminController.deleteTeamMember);
+
 // Import contacts route
 router.post("/import-contacts", adminMiddleware, upload, importContacts);
 

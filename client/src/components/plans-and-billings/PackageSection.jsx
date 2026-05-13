@@ -66,10 +66,11 @@ export default function PackageSection({
   return (
     <div
       onClick={onClick}
-      className={`flex flex-col h-full mx-auto p-8 cursor-pointer transition-all duration-200 border rounded-md shadow-sm hover:shadow-md ${isSelected
+      className={`flex flex-col w-[95%] h-full mx-auto p-8 cursor-pointer transition-all duration-200 border rounded-xl shadow-sm hover:shadow-md ${
+        isSelected
           ? "border-blue-400 ring-1 ring-blue-600 bg-blue-50/30"
           : "border-gray-200 bg-white"
-        }`}
+      }`}
     >
       {/* 1. HEADER & PRICE: Stays at the top */}
       <div className="flex flex-col text-left">
@@ -77,6 +78,10 @@ export default function PackageSection({
           {name}
         </h2>
 
+        <p className="text-sm font-medium text-gray-500">
+          User:{" "}
+          {packageData?.maxUsers ? packageData.maxUsers.toLocaleString() : "-"}
+        </p>
         <p className="text-sm font-medium mb-3 text-gray-500">
           Price range: ${minPrice.toFixed(2)} - ${maxPrice.toFixed(2)}
         </p>
@@ -114,10 +119,11 @@ export default function PackageSection({
       {/* 3. BUTTON: Now anchored to the bottom because of the flex-grow above */}
       <div className="mt-auto">
         <button
-          className={`w-full py-3 px-6 rounded-lg font-semibold transition-colors text-sm ${isSelected
+          className={`w-full py-3 px-6 rounded-lg font-semibold transition-colors text-sm ${
+            isSelected
               ? "bg-blue-600 text-white hover:bg-blue-700"
               : "bg-gray-100 text-gray-800 hover:bg-gray-200"
-            }`}
+          }`}
         >
           {isSelected ? "Current Selection" : "Subscribe"}
         </button>

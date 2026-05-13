@@ -9,7 +9,7 @@ const memberSchema = new mongoose.Schema(
     user: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
-      default: null, // null until user registers
+      default: null, // null until invited user registers/joins
     },
 
     email: {
@@ -23,24 +23,28 @@ const memberSchema = new mongoose.Schema(
       type: String,
       trim: true,
       maxlength: 50,
+      default: "",
     },
 
     lastName: {
       type: String,
       trim: true,
       maxlength: 50,
+      default: "",
     },
 
     company: {
       type: String,
       trim: true,
       maxlength: 100,
+      default: "",
     },
 
     countryCode: {
       type: String,
       trim: true,
       maxlength: 5,
+      default: "",
     },
 
     role: {
@@ -51,15 +55,23 @@ const memberSchema = new mongoose.Schema(
 
     status: {
       type: String,
-      enum: ["pending", "joined"],
+      enum: ["pending", "joined", "removed", "rejected", "expired"],
       default: "pending",
+    },
+
+    invitedAt: {
+      type: Date,
+      default: Date.now,
     },
 
     joinedAt: {
       type: Date,
+      default: null,
     },
   },
-  { _id: false }, // prevent unnecessary ObjectId for each member
+  {
+    _id: false,
+  },
 );
 
 // ===============================
@@ -81,88 +93,169 @@ const teamSchema = new mongoose.Schema(
       maxlength: 100,
     },
 
+    // Connected purchased plan
+    purchasedPlan: {
+      type: mongoose.Schema.Types.ObjectId,
+      ref: "Plan",
+      default: null,
+    },
+
     members: {
       type: [memberSchema],
       default: [],
     },
-
-    createdAt: {
-      type: Date,
-      default: Date.now,
-    },
   },
   {
-    timestamps: true, // adds createdAt + updatedAt automatically
+    timestamps: true,
   },
 );
 
 // ===============================
-// INDEXES (IMPORTANT)
+// INDEXES
 // ===============================
 
-// Fast lookup for team by owner (workspace context resolution)
+// Fast lookup by owner
 teamSchema.index({ owner: 1 });
 
-// Fast lookup for team members by email
+// Fast lookup by member email
 teamSchema.index({ "members.email": 1 });
 
-// Fast lookup for team members by user reference
+// Fast lookup by linked user
 teamSchema.index({ "members.user": 1 });
 
-// Prevent duplicate emails inside same team
+// Prevent duplicate member email inside same team
 teamSchema.index(
-  { _id: 1, "members.email": 1 },
+  { owner: 1, "members.email": 1 },
   {
     unique: true,
-    partialFilterExpression: { "members.email": { $exists: true } },
+    partialFilterExpression: {
+      "members.email": { $exists: true },
+    },
   },
 );
 
 // ===============================
-// METHODS (CLEAN + SAFE)
+// INSTANCE METHODS
 // ===============================
 
+// Check if team can invite more members
+teamSchema.methods.canInviteMoreMembers = async function () {
+  await this.populate("purchasedPlan");
+
+  // No plan assigned
+  if (!this.purchasedPlan) {
+    return false;
+  }
+
+  const maxUsers = this.purchasedPlan.maxUsers || 1;
+
+  // Owner counts as a seat
+  const usedSeats = this.members.filter(
+    (m) => m.status !== "removed",
+  ).length + 1;
+
+  return usedSeats < maxUsers;
+};
+
+// Get remaining seats
+teamSchema.methods.getRemainingSeats = async function () {
+  await this.populate("purchasedPlan");
+
+  if (!this.purchasedPlan) {
+    return 0;
+  }
+
+  const maxUsers = this.purchasedPlan.maxUsers || 1;
+
+  const usedSeats = this.members.filter(
+    (m) => m.status !== "removed",
+  ).length + 1;
+
+  return Math.max(maxUsers - usedSeats, 0);
+};
+
 // Add member safely
-teamSchema.methods.addMember = function (memberData) {
+teamSchema.methods.addMember = async function (memberData) {
+  const email = memberData.email.toLowerCase().trim();
+
+  // Check duplicate
   const exists = this.members.find(
-    (m) => m.email.toLowerCase() === memberData.email.toLowerCase(),
+    (m) => m.email === email && m.status !== "removed",
   );
 
   if (exists) {
     throw new Error("Member already exists in team");
   }
 
+  // Check seat availability
+  const canInvite = await this.canInviteMoreMembers();
+
+  if (!canInvite) {
+    throw new Error("Team member limit reached");
+  }
+
   this.members.push({
     ...memberData,
-    email: memberData.email.toLowerCase(),
+    email,
   });
 };
 
-// Mark member as joined (links to User or Member ObjectId)
-teamSchema.methods.markMemberJoined = function (email, memberId, firstName, lastName) {
-  const member = this.members.find((m) => m.email === email.toLowerCase());
+// Mark invited member as joined
+teamSchema.methods.markMemberJoined = function (
+  email,
+  userId,
+  firstName,
+  lastName,
+) {
+  const member = this.members.find(
+    (m) => m.email === email.toLowerCase(),
+  );
 
   if (!member) {
     throw new Error("Member not found");
   }
 
-  member.user = memberId; // Can be User or Member ObjectId
+  member.user = userId;
   member.status = "joined";
   member.joinedAt = new Date();
-  
-  // Update name from registered user (was empty during invite)
-  if (firstName) member.firstName = firstName;
-  if (lastName) member.lastName = lastName;
+
+  if (firstName) {
+    member.firstName = firstName;
+  }
+
+  if (lastName) {
+    member.lastName = lastName;
+  }
 };
 
 // Remove member
 teamSchema.methods.removeMember = function (email) {
-  this.members = this.members.filter((m) => m.email !== email.toLowerCase());
+  const normalized = email.toLowerCase().trim();
+  const member = this.members.find(
+    (m) => m.email && m.email.toLowerCase().trim() === normalized,
+  );
+
+  if (!member) {
+    throw new Error("Member not found");
+  }
+
+  member.status = "removed";
 };
 
 // Remove all members
 teamSchema.methods.removeAllMembers = function () {
   this.members = [];
+};
+
+// ===============================
+// STATIC METHODS
+// ===============================
+
+// Find team by member email
+teamSchema.statics.findByMemberEmail = function (email) {
+  return this.findOne({
+    "members.email": email.toLowerCase(),
+  });
 };
 
 // ===============================

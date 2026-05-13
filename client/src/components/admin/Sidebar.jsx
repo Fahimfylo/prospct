@@ -35,6 +35,7 @@ export default function Sidebar({ isExpanded, sidebarDivRef, expandSidebar }) {
       hasSubmenu: true,
       submenuLinks: [
         { label: "User List", link: "/admin/users" },
+        { label: "Teams", link: "/admin/users/teams" },
         { label: "Add User", link: "/admin/users/add" },
       ],
     },

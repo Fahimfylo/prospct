@@ -16,6 +16,7 @@ router.delete("/delete/:id", adminMiddleware, planController.deletePlan);
 
 // Plan Assignment Routes
 router.post("/assign-plan", adminMiddleware, assignOfficialPlan);
+router.delete("/remove-plan-assignment/:userId", adminMiddleware, removePlanAssignment);
 router.delete("/remove-plan-assignment", adminMiddleware, removePlanAssignment);
 router.get("/plan-assignments/:planId", adminMiddleware, getPlanAssignments);
 

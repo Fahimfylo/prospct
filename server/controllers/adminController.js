@@ -326,6 +326,110 @@ const adminController = {
       });
     }
   },
+
+  // ===============================
+  // Teams (Admin)
+  // ===============================
+  getAllTeams: async (req, res) => {
+    try {
+      const Team = require('../models/Team');
+      const { page = 1, limit = 50 } = req.query;
+      const skip = (parseInt(page, 10) - 1) * parseInt(limit, 10);
+
+      const teams = await Team.find()
+        .populate('owner', 'firstName lastName email')
+        .populate('members.user', 'firstName lastName email')
+        .populate('purchasedPlan')
+        .skip(skip)
+        .limit(parseInt(limit, 10))
+        .sort({ createdAt: -1 });
+
+      const totalCount = await Team.countDocuments();
+
+      res.status(200).json({ success: true, teams, totalCount });
+    } catch (error) {
+      console.error('getAllTeams error', error);
+      res.status(500).json({ success: false, message: 'Error fetching teams' });
+    }
+  },
+
+  getTeamByOwner: async (req, res) => {
+    try {
+      const Team = require('../models/Team');
+      const { ownerId } = req.params;
+      if (!ownerId) return res.status(400).json({ success: false, message: 'ownerId required' });
+
+      const team = await Team.findOne({ owner: ownerId })
+        .populate('owner', 'firstName lastName email')
+        .populate('members.user', 'firstName lastName email')
+        .populate('purchasedPlan');
+
+      if (!team) return res.status(404).json({ success: false, message: 'Team not found' });
+
+      res.status(200).json({ success: true, team });
+    } catch (error) {
+      console.error('getTeamByOwner error', error);
+      res.status(500).json({ success: false, message: 'Error fetching team' });
+    }
+  },
+
+  deleteTeam: async (req, res) => {
+    try {
+      const Team = require('../models/Team');
+      const User = require('../models/User');
+      const { teamId } = req.params;
+      if (!teamId) return res.status(400).json({ success: false, message: 'teamId required' });
+
+      const team = await Team.findById(teamId);
+      if (!team) return res.status(404).json({ success: false, message: 'Team not found' });
+
+      // Collect member user ids to delete (exclude owner)
+      const memberUserIds = team.members.filter(m => m.user).map(m => m.user.toString());
+
+      await Team.findByIdAndDelete(teamId);
+
+      // Delete member user accounts (but do not delete owner)
+      for (const uid of memberUserIds) {
+        if (uid !== team.owner.toString()) {
+          await User.findByIdAndDelete(uid).catch(() => null);
+        }
+      }
+
+      res.status(200).json({ success: true, message: 'Team deleted' });
+    } catch (error) {
+      console.error('deleteTeam error', error);
+      res.status(500).json({ success: false, message: 'Error deleting team' });
+    }
+  },
+
+  deleteTeamMember: async (req, res) => {
+    try {
+      const Team = require('../models/Team');
+      const User = require('../models/User');
+      const { teamId, memberEmail } = req.params;
+      if (!teamId || !memberEmail) return res.status(400).json({ success: false, message: 'teamId and memberEmail required' });
+
+      const team = await Team.findById(teamId);
+      if (!team) return res.status(404).json({ success: false, message: 'Team not found' });
+
+      const email = decodeURIComponent(memberEmail).toLowerCase();
+      const member = team.members.find(m => m.email === email);
+      if (!member) return res.status(404).json({ success: false, message: 'Member not found' });
+
+      const memberUserId = member.user;
+      team.removeMember(email);
+      await team.save();
+
+      if (memberUserId) {
+        await User.findByIdAndDelete(memberUserId).catch(() => null);
+      }
+
+      res.status(200).json({ success: true, message: 'Member removed' });
+    } catch (error) {
+      console.error('deleteTeamMember error', error);
+      res.status(500).json({ success: false, message: 'Error removing member' });
+    }
+  },
 };
 
 module.exports = adminController;

@@ -95,6 +95,12 @@ const customPlanSchema = new mongoose.Schema(
       type: [String],
       default: [],
     },
+
+    maxUsers: {
+      type: Number,
+      default: 1,
+      min: [1, "Minimum users must be 1"],
+    },
   },
   { timestamps: true },
 );

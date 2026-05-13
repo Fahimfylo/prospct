@@ -215,7 +215,26 @@ const teamController = {
         .populate(
           "owner",
           "firstName lastName email company countryCode role",
-        );
+        )
+        .populate("purchasedPlan", "maxUsers name");
+
+      // Backfill: if a team has no purchasedPlan but the owner has a plan, sync it
+      let backfilled = false;
+      for (const team of teams) {
+        if (!team.purchasedPlan && team.owner) {
+          const ownerId = typeof team.owner === 'object' ? team.owner._id : team.owner;
+          const owner = await User.findById(ownerId).select('plan');
+          if (owner && owner.plan) {
+            team.purchasedPlan = owner.plan;
+            await team.save();
+            backfilled = true;
+          }
+        }
+      }
+      // Re-populate purchasedPlan if any teams were backfilled
+      if (backfilled) {
+        await Team.populate(teams, { path: "purchasedPlan", select: "maxUsers name" });
+      }
 
       res.status(200).json(teams);
     } catch (error) {
@@ -248,10 +267,12 @@ const teamController = {
       }
 
       // memberId is now the email (URL-encoded)
-      const email = decodeURIComponent(memberId);
+      const email = decodeURIComponent(memberId).toLowerCase().trim();
 
       // Find the member to get their user ID before removing
-      const member = team.members.find(m => m.email === email.toLowerCase());
+      const member = team.members.find(
+        (m) => m.email && m.email.toLowerCase().trim() === email,
+      );
       const memberUserId = member?.user;
 
       // Remove member from team
@@ -271,6 +292,58 @@ const teamController = {
   },
 
   // 6️⃣ Remove all members from a team (team owner only)
+
+  // 7️⃣ Update a member's role (team owner only)
+  updateMemberRole: async (req, res) => {
+    try {
+      // Only team owners can update member roles
+      if (req.user.teamRole !== "owner") {
+        return res.status(403).json({
+          error: "Access denied: Only team owners can update member roles.",
+          code: "TEAM_OWNER_REQUIRED",
+          currentRole: req.user.teamRole
+        });
+      }
+
+      const { teamId } = req.params;
+      const { memberId, newRole } = req.body;
+
+      if (!memberId || !newRole) {
+        return res.status(400).json({ error: "memberId and newRole are required" });
+      }
+
+      const allowedRoles = ["admin", "member"];
+      if (!allowedRoles.includes(newRole)) {
+        return res.status(400).json({ error: "Invalid role specified" });
+      }
+
+      const team = await Team.findById(teamId);
+      if (!team) return res.status(404).json({ error: "Team not found" });
+
+      // Verify user is the team owner
+      if (team.owner.toString() !== req.user.userId.toString()) {
+        return res.status(403).json({ error: "Only the team owner can update member roles" });
+      }
+
+      // Find the member
+      const member = team.members.find(m => m.user && m.user.toString() === memberId);
+      if (!member) {
+        return res.status(404).json({ error: "Member not found in team" });
+      }
+
+      // Prevent changing owner's role
+      if (member.user.toString() === team.owner.toString()) {
+        return res.status(400).json({ error: "Cannot change the owner's role" });
+      }
+
+      member.role = newRole;
+      await team.save();
+
+      res.status(200).json({ message: "Member role updated successfully", member });
+    } catch (error) {
+      res.status(500).json({ error: error.message });
+    }
+  },
   removeAllMembers: async (req, res) => {
     try {
       // CRITICAL: Only team owners can remove members
@@ -314,46 +387,34 @@ const teamController = {
     }
   },
 
-  // 7️⃣ Update a member's role (team owner only)
-  updateMemberRole: async (req, res) => {
+  // 8️⃣ Leave the team (member only)
+  leaveTeam: async (req, res) => {
     try {
-      // CRITICAL: Only team owners can update roles
-      if (req.user.teamRole !== "owner") {
-        return res.status(403).json({
-          error: "Access denied: Only team owners can update roles.",
-          code: "TEAM_OWNER_REQUIRED",
-          currentRole: req.user.teamRole
-        });
+      const userId = req.user.userId;
+      const email = req.user.email?.toLowerCase();
+
+      // Ensure user is a member and not owner
+      if (!req.user.teamId) {
+        return res.status(400).json({ error: "User is not part of any team" });
+      }
+      if (req.user.teamRole === "owner") {
+        return res.status(403).json({ error: "Team owners cannot leave their own team" });
       }
 
-      const { teamId } = req.params;
-      const { email, role } = req.body;
-
-      if (!email || !role) {
-        return res.status(400).json({ error: "Email and role are required" });
-      }
-
-      if (!["admin", "member"].includes(role)) {
-        return res.status(400).json({ error: "Invalid role. Must be 'admin' or 'member'." });
-      }
-
-      const team = await Team.findById(teamId);
+      // Find the team
+      const team = await Team.findById(req.user.teamId);
       if (!team) return res.status(404).json({ error: "Team not found" });
 
-      // Verify user is the team owner
-      if (team.owner.toString() !== req.user.userId.toString()) {
-        return res.status(403).json({ error: "Only the team owner can update roles" });
+      // Remove member from team
+      if (email) {
+        team.removeMember(email);
+        await team.save();
       }
 
-      const member = team.members.find(m => m.email.toLowerCase() === email.toLowerCase());
-      if (!member) {
-        return res.status(404).json({ error: "Member not found in team" });
-      }
+      // Delete user account
+      await User.findByIdAndDelete(userId);
 
-      member.role = role;
-      await team.save();
-
-      res.status(200).json({ message: `Member role updated to ${role}`, team });
+      res.status(200).json({ message: "Left team and account deleted" });
     } catch (error) {
       res.status(500).json({ error: error.message });
     }

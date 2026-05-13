@@ -41,6 +41,8 @@ import AdminAuth from "./components/layout/AdminAuth";
 import AdminDashboard from "./components/admin/dashboard/AdminDashboard";
 import AdminLogin from "./pages/auth/AdminLogin";
 import ViewUsers from "./components/admin/users/ViewUsers";
+import ViewTeams from "./components/admin/users/ViewTeams";
+import TeamDetails from "./components/admin/users/TeamDetails";
 import JoinTeam from "../src/pages/dashboard/JoinTeam";
 
 import UpdateUser from "./components/admin/users/UpdateUser";
@@ -165,6 +167,8 @@ function App() {
               <Route element={<AdminAuth />}>
                 <Route path="/admin/dashboard" element={<AdminDashboard />} />
                 <Route path="/admin/users" element={<ViewUsers />} />
+                <Route path="/admin/users/teams" element={<ViewTeams />} />
+                <Route path="/admin/users/teams/:id" element={<TeamDetails />} />
                 <Route path="/admin/users/add" element={<AddUser />} />
                 <Route
                   path="/admin/update-user/:userId"

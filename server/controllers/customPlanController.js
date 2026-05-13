@@ -91,6 +91,7 @@ const customPlanControllers = {
         recommended,
         duration,
         assigned,
+        maxUsers,
       } = req.body;
 
       if (!name || !pricing || !features) {
@@ -127,6 +128,7 @@ const customPlanControllers = {
         recommended: recommended || false,
         duration,
         assigned: assigned || [],
+        maxUsers: maxUsers || 1,
       });
 
       res.status(201).json({

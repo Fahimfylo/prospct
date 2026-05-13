@@ -263,8 +263,7 @@ export default function UpdatePlan() {
               }
 
               try {
-                const response = await axios.delete(`${BASE_URL}/api/plans/remove-plan-assignment`, {
-                  data: { userId: userToRemove._id },
+                const response = await axios.delete(`${BASE_URL}/api/plans/remove-plan-assignment/${userToRemove._id}`, {
                   headers: { Authorization: `Bearer ${token}` },
                 });
 
@@ -546,6 +545,18 @@ export default function UpdatePlan() {
                 />
               </InputWrapper>
             </div>
+            <div className="mt-4">
+              <InputWrapper label="Max Users (seats)">
+                <input
+                  type="number"
+                  min={1}
+                  name="maxUsers"
+                  value={formData.maxUsers || 1}
+                  onChange={handleChange}
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+            </div>
 
             <div className="mt-8 border-t border-gray-50 dark:border-gray-700 pt-6">
               <div className="flex items-center justify-between mb-4">
@@ -667,7 +678,19 @@ export default function UpdatePlan() {
             <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
               <RiUserAddLine className="text-gray-400 dark:text-gray-500" />
               <h2 className="font-semibold text-gray-700 dark:text-gray-300">Assigned Users</h2>
+              <span className="ml-auto text-xs font-medium text-gray-500 dark:text-gray-400">
+                {(formData.assigned || []).length} / {formData.maxUsers || 1} seats used
+              </span>
             </div>
+
+            {/* No seats warning */}
+            {(formData.assigned || []).length >= (formData.maxUsers || 1) && (
+              <div className="mb-4 px-4 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+                <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                  All seats are filled. Increase "Max Users (seats)" or remove an assigned user to assign more.
+                </p>
+              </div>
+            )}
 
             {/* Search */}
             <div className="relative mb-5">
@@ -707,7 +730,8 @@ export default function UpdatePlan() {
                       <button
                         type="button"
                         onClick={() => confirmAssignUser(user)}
-                        className="ml-3 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-900/30 hover:bg-sky-100 dark:hover:bg-sky-900/50 rounded-md transition-colors shrink-0"
+                        disabled={(formData.assigned || []).length >= (formData.maxUsers || 1)}
+                        className="ml-3 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-900/30 hover:bg-sky-100 dark:hover:bg-sky-900/50 rounded-md transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
                       >
                         Assign
                       </button>
