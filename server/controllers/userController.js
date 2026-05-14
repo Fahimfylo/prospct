@@ -5,9 +5,11 @@ const crypto = require("crypto");
 const User = require("../models/User");
 const Admin = require("../models/Admin");
 const Plan = require("../models/Plans");
+const CustomPlan = require("../models/CustomPlan");
 const Subscription = require("../models/Subscription");
 const axios = require("axios");
 const logger = require("../utils/logger");
+const { applyPlanToUser } = require("../services/planService");
 
 const userController = {
   getAllUsers: async (req, res) => {
@@ -325,10 +327,69 @@ const userController = {
         });
     }
 
-    // Whitelist Strategy: Extract only allowed fields
-    const { firstName, lastName, bio, countryCode, phone, email, alternativeEmails } = req.body;
+    const {
+      firstName, lastName, bio, countryCode, phone, email, alternativeEmails,
+      selectedPlan, credits, role, password, isBlocked, company,
+    } = req.body;
 
     try {
+      // Get current user
+      const user = await User.findById(userId);
+      if (!user) {
+        return res.status(404).json({ message: "User not found" });
+      }
+
+      // Handle plan change (only if plan actually changed)
+      let planWasApplied = false;
+      const newEmail = email !== undefined ? email : user.email;
+      if (selectedPlan !== undefined) {
+        const currentPlanName = user.plan
+          ? (await Plan.findById(user.plan, { name: 1, _id: 0 }))?.name
+          : "";
+        if (selectedPlan !== currentPlanName) {
+          if (selectedPlan && selectedPlan !== "custom") {
+            const planObj = await Plan.findOne({ name: selectedPlan });
+            if (planObj) {
+              // Remove from old plan's assigned array
+              if (user.plan) {
+                await Plan.findByIdAndUpdate(user.plan, {
+                  $pull: { assigned: user.email },
+                  updatedAt: new Date(),
+                });
+                await CustomPlan.findByIdAndUpdate(user.plan, {
+                  $pull: { assigned: user.email },
+                  updatedAt: new Date(),
+                });
+              }
+              // Apply new plan (updates user.plan, planType, credits)
+              await applyPlanToUser(userId, planObj, "official");
+              planWasApplied = true;
+              // Add to new plan's assigned array (use new email if changing)
+              await Plan.findByIdAndUpdate(planObj._id, {
+                $addToSet: { assigned: newEmail },
+                updatedAt: new Date(),
+              });
+            }
+          } else {
+            // "custom" or empty — remove plan assignment
+            if (user.plan) {
+              await Plan.findByIdAndUpdate(user.plan, {
+                $pull: { assigned: user.email },
+                updatedAt: new Date(),
+              });
+              await CustomPlan.findByIdAndUpdate(user.plan, {
+                $pull: { assigned: user.email },
+                updatedAt: new Date(),
+              });
+            }
+            await User.findByIdAndUpdate(userId, {
+              $unset: { plan: 1, planType: 1 },
+            });
+          }
+        }
+      }
+
+      // Build update data for remaining fields
       const updateData = {};
       if (firstName !== undefined) updateData.firstName = firstName;
       if (lastName !== undefined) updateData.lastName = lastName;
@@ -336,7 +397,6 @@ const userController = {
       if (email !== undefined) updateData.email = email;
       if (phone !== undefined) updateData.phone = phone;
       if (alternativeEmails !== undefined) {
-        // Validate: must be an array, max 3 emails, all valid format
         if (!Array.isArray(alternativeEmails)) {
           return res.status(400).json({ message: "alternativeEmails must be an array" });
         }
@@ -351,29 +411,56 @@ const userController = {
         updateData.alternativeEmails = alternativeEmails;
       }
       if (countryCode !== undefined) {
-        // Validate countryCode format
         if (countryCode && !/^\+\d{1,3}$/.test(countryCode)) {
-          return res.status(400).json({ 
-            message: "Invalid country code format. Please use format like +1, +880, etc." 
+          return res.status(400).json({
+            message: "Invalid country code format. Please use format like +1, +880, etc.",
           });
         }
         updateData.countryCode = countryCode;
       }
+      if (!planWasApplied && credits !== undefined) {
+        updateData.credits = {
+          emailCredits: {
+            current: credits.emailCredits?.current ?? 0,
+            max: credits.emailCredits?.max ?? 0,
+          },
+          phoneCredits: {
+            current: credits.phoneCredits?.current ?? 0,
+            max: credits.phoneCredits?.max ?? 0,
+          },
+          verificationCredits: {
+            current: credits.verificationCredits?.current ?? 0,
+            max: credits.verificationCredits?.max ?? 0,
+          },
+          exportCredits: {
+            current: credits.exportCredits?.current ?? 0,
+            max: credits.exportCredits?.max ?? 0,
+          },
+        };
+      }
+      if (role !== undefined) updateData.role = role;
+      if (isBlocked !== undefined) updateData.isBlocked = isBlocked;
+      if (company !== undefined) updateData.company = company;
+      if (password) {
+        const salt = await bcrypt.genSalt(10);
+        updateData.password = await bcrypt.hash(password, salt);
+      }
 
-      // Atomic Update logic using findByIdAndUpdate instead of .save() to prevent race conditions
-      const updatedUser = await User.findByIdAndUpdate(
-        userId,
-        { $set: updateData },
-        { new: true, runValidators: true },
-      )
+      // Only run update if there are fields to update
+      if (Object.keys(updateData).length > 0) {
+        updateData.updatedAt = new Date();
+        await User.findByIdAndUpdate(
+          userId,
+          { $set: updateData },
+          { new: true, runValidators: false },
+        );
+      }
+
+      // Fetch final user state
+      const updatedUser = await User.findById(userId)
         .populate("plan")
         .populate("subscription")
         .select("-password -__v");
-
-      if (!updatedUser) {
-        logger.error(`Failed to update user: ${userId} not found`);
-        return res.status(404).json({ message: "User not found" });
-      }
 
       logger.info(
         `User ${userId} updated successfully at ${new Date().toISOString()}`,

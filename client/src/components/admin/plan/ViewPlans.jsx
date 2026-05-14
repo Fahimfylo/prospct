@@ -155,28 +155,21 @@ export default function ViewPlans() {
             onClick={async () => {
               toast.dismiss();
               const token = Cookies.get("adminAccessToken");
+              const userToRemove = users.find(u => u.email === email);
+              if (!userToRemove) {
+                toast.error("User not found");
+                return;
+              }
               try {
-                const response = await axios.delete(`${BASE_URL}/api/plans/remove-plan-assignment/${user._id}`, {
+                const response = await axios.delete(`${BASE_URL}/api/plans/remove-plan-assignment/${userToRemove._id}`, {
                   headers: { Authorization: `Bearer ${token}` },
                 });
 
                 if (response.data.success) {
-                  const updatedAssigned = (selectedPlan.assigned || []).filter((e) => e !== email);
+                  const updatedAssigned = (selectedPlan?.assigned || []).filter((e) => e !== email);
                   setSelectedPlan(prev => ({ ...prev, assigned: updatedAssigned }));
+                  setPlans(prev => prev.map(p => p._id === selectedPlan._id ? { ...p, assigned: updatedAssigned } : p));
                   toast.success("User removed from plan successfully");
-                  
-                  // Refresh plan data to get updated assigned users
-                  try {
-                    const token = Cookies.get("adminAccessToken");
-                    const updatedPlanRes = await axios.get(`${BASE_URL}/api/plans/${selectedPlan._id}`, {
-                      headers: { Authorization: `Bearer ${token}` },
-                    });
-                    if (updatedPlanRes.data.success) {
-                      setSelectedPlan(updatedPlanRes.data.plan);
-                    }
-                  } catch (refreshError) {
-                    console.error("Error refreshing plan data:", refreshError);
-                  }
                 } else {
                   toast.error(response.data.message || "Failed to remove user");
                 }
@@ -194,8 +187,77 @@ export default function ViewPlans() {
     );
   };
 
+  const doAssignUser = async (user) => {
+    const token = Cookies.get("adminAccessToken");
+    try {
+      const response = await axios.post(`${BASE_URL}/api/plans/assign-plan`, {
+        userId: user._id,
+        planId: selectedPlan._id
+      }, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (response.data.success) {
+        setSearchResults((prev) => prev.filter((u) => u._id !== user._id));
+        setUserSearchQuery("");
+        toast.success("User assigned to plan successfully");
+        const token2 = Cookies.get("adminAccessToken");
+        const plansRes = await axios.get(`${BASE_URL}/api/plans/`, {
+          headers: { Authorization: `Bearer ${token2}` },
+        });
+        const sortedPlans = sortPlansByType(plansRes.data.plans || []);
+        setPlans(sortedPlans);
+        setTotalCount(plansRes.data.totalCount || 0);
+        const refreshed = sortedPlans.find(p => p._id === selectedPlan._id);
+        if (refreshed) setSelectedPlan(refreshed);
+      } else {
+        toast.error(response.data.message || "Failed to assign user");
+      }
+    } catch (err) {
+      toast.error(err?.response?.data?.message || "Error assigning user to plan");
+    }
+  };
+
   const confirmAssignUser = (user) => {
-    toast.info(
+    let existingPlanName = null;
+    if (user?.plan) {
+      existingPlanName = typeof user.plan === 'object' && user.plan !== null ? user.plan.name : null;
+    }
+    if (!existingPlanName) {
+      const assignedPlan = plans.find(p => (p.assigned || []).includes(user.email));
+      if (assignedPlan) existingPlanName = assignedPlan.name;
+    }
+
+    if (existingPlanName) {
+      const toastId = toast.info(
+        <div className="p-1">
+          <p className="text-md font-semibold text-white tracking-tight">
+            This user is already assigned into {existingPlanName} plan. Do you want to switch it
+          </p>
+          <div className="flex gap-2 justify-end mt-5">
+            <button
+              onClick={() => toast.dismiss(toastId)}
+              className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => {
+                toast.dismiss(toastId);
+                doAssignUser(user);
+              }}
+              className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+            >
+              Confirm
+            </button>
+          </div>
+        </div>,
+        { autoClose: false, icon: false }
+      );
+      return;
+    }
+
+    const toastId = toast.info(
       <div className="p-1">
         <p className="text-md font-semibold text-white tracking-tight">
           Assign this user to the plan?
@@ -205,50 +267,15 @@ export default function ViewPlans() {
         </p>
         <div className="flex gap-2 justify-end mt-5">
           <button
-            onClick={() => toast.dismiss()}
+            onClick={() => toast.dismiss(toastId)}
             className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
           >
             Cancel
           </button>
           <button
-            onClick={async () => {
-              toast.dismiss();
-              const token = Cookies.get("adminAccessToken");
-              try {
-                const response = await axios.post(`${BASE_URL}/api/plans/assign-plan`, {
-                  userId: user._id,
-                  planId: selectedPlan._id
-                }, {
-                  headers: { Authorization: `Bearer ${token}` },
-                });
-
-                if (response.data.success) {
-                  setSelectedPlan(prev => ({ 
-                    ...prev, 
-                    assigned: [...(prev.assigned || []), user.email] 
-                  }));
-                  setSearchResults((prev) => prev.filter((u) => u._id !== user._id));
-                  setUserSearchQuery("");
-                  toast.success("User assigned to plan successfully");
-                  
-                  // Refresh plan data to get updated assigned users
-                  try {
-                    const token = Cookies.get("adminAccessToken");
-                    const updatedPlanRes = await axios.get(`${BASE_URL}/api/plans/${selectedPlan._id}`, {
-                      headers: { Authorization: `Bearer ${token}` },
-                    });
-                    if (updatedPlanRes.data.success) {
-                      setSelectedPlan(updatedPlanRes.data.plan);
-                    }
-                  } catch (refreshError) {
-                    console.error("Error refreshing plan data:", refreshError);
-                  }
-                } else {
-                  toast.error(response.data.message || "Failed to assign user");
-                }
-              } catch (err) {
-                toast.error(err?.response?.data?.message || "Error assigning user to plan");
-              }
+            onClick={() => {
+              toast.dismiss(toastId);
+              doAssignUser(user);
             }}
             className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
           >

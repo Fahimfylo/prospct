@@ -1,4 +1,4 @@
-import { useState, useEffect } from "react";
+import { useState, useEffect, useRef } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
@@ -10,6 +10,7 @@ import {
   RiMoneyDollarCircleLine,
   RiStackLine,
   RiSettings4Line,
+  RiUserAddLine,
 } from "react-icons/ri";
 import AdminComponent from "../AdminComponent";
 import API_CONFIG from "../../../utils/apiConstant";
@@ -32,6 +33,13 @@ export default function AddPlan() {
   const isCustom = planType === "custom";
   const assignedEmail = searchParams.get("assignedEmail");
   const [submitting, setSubmitting] = useState(false);
+  const [users, setUsers] = useState([]);
+  const [userSearchQuery, setUserSearchQuery] = useState("");
+  const [searchingUsers, setSearchingUsers] = useState(false);
+  const [searchResults, setSearchResults] = useState([]);
+  const [isCreatingCustom, setIsCreatingCustom] = useState(isCustom);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const searchContainerRef = useRef(null);
 
   const [formData, setFormData] = useState({
     name: "",
@@ -77,6 +85,31 @@ export default function AddPlan() {
     fetchUsersAndMatch();
   }, [isCustom, assignedEmail]);
 
+  const fetchAvailableUsers = async () => {
+    const token = Cookies.get("adminAccessToken");
+    if (!token) return;
+    try {
+      const res = await axios.get(`${BASE_URL}/api/users?limit=5`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setUsers(res.data?.users || res.data?.data || []);
+    } catch (err) {
+      console.error("Error fetching users:", err);
+    }
+  };
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
+        setUserSearchQuery("");
+        setSearchResults([]);
+        setIsSearchFocused(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setSubmitting(true);
@@ -101,18 +134,18 @@ export default function AddPlan() {
           discount: +formData.pricing.yearly.discount || 0,
         },
       },
-      type: planType,
+      type: isCreatingCustom ? "custom" : planType,
     };
 
-    const endpoint = isCustom ? `${BASE_URL}/api/custom-plans/addPlan` : `${BASE_URL}/api/plans/addPlan`;
+    const endpoint = isCreatingCustom ? `${BASE_URL}/api/custom-plans/addPlan` : `${BASE_URL}/api/plans/addPlan`;
 
     try {
       await axios.post(endpoint, validatedData, {
         headers: { Authorization: `Bearer ${token}` },
         timeout: 30000,
       });
-      toast.success(isCustom ? "Custom plan created successfully!" : "Plan created successfully!");
-      setTimeout(() => navigate(isCustom ? "/admin/custom-plans" : "/admin/plans"), 1500);
+      toast.success(isCreatingCustom ? "Custom plan created successfully!" : "Plan created successfully!");
+      setTimeout(() => navigate(isCreatingCustom ? "/admin/custom-plans" : "/admin/plans"), 1500);
     } catch (error) {
       console.error("Error adding plan:", error);
       if (error.code === 'ECONNABORTED') {
@@ -204,6 +237,113 @@ export default function AddPlan() {
     });
   };
 
+  const handleUserSearch = async (query) => {
+    setUserSearchQuery(query);
+    if (!query.trim()) {
+      setSearchResults([]);
+      setSearchingUsers(false);
+      return;
+    }
+    setSearchingUsers(true);
+    await new Promise((r) => setTimeout(r, 300));
+    const token = Cookies.get("adminAccessToken");
+    try {
+      const res = await axios.get(`${BASE_URL}/api/users/search`, {
+        params: { searchQuery: query.trim(), limit: 5 },
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const allUsers = res.data?.users || res.data?.data || [];
+      const filtered = allUsers.filter(
+        (u) => !(formData.assigned || []).includes(u.email)
+      );
+      setSearchResults(filtered);
+    } catch (err) {
+      console.error("Error searching users:", err);
+    }
+    setSearchingUsers(false);
+  };
+
+  const doAssignUser = (user) => {
+    setFormData((prev) => ({
+      ...prev,
+      assigned: [...(prev.assigned || []), user.email],
+    }));
+    setSearchResults((prev) => prev.filter((u) => u._id !== user._id));
+    setUsers((prev) => prev.filter((u) => u._id !== user._id));
+    setUserSearchQuery("");
+  };
+
+  const assignUser = (user) => {
+    if ((formData.assigned || []).length >= (formData.maxUsers || 1)) {
+      toast.warning("All seats are filled. Increase max users or remove an assigned user.");
+      return;
+    }
+
+    const existingPlan = user?.plan?.name;
+    if (existingPlan && !/^free\s*plan$/i.test(existingPlan) && existingPlan.toLowerCase() !== "free") {
+      const toastId = toast.info(
+        <div className="p-1">
+          <p className="text-md font-semibold text-white tracking-tight">
+            {user.firstName} {user.lastName} is already assigned in ({existingPlan}). Do you want to assign this user to ({formData.name || "this plan"})?
+          </p>
+          <div className="flex gap-2 justify-end mt-5">
+            <button
+              onClick={() => toast.dismiss(toastId)}
+              className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={async () => {
+                toast.dismiss(toastId);
+                doAssignUser(user);
+              }}
+              className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+            >
+              Confirm
+            </button>
+          </div>
+        </div>,
+        { autoClose: false, icon: false }
+      );
+      return;
+    }
+
+    doAssignUser(user);
+  };
+
+  const removeAssignedUser = (email) => {
+    const toastId = toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Remove assigned user?
+        </p>
+        <p className="text-sm text-gray-300 mt-1">{email}</p>
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss(toastId)}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={() => {
+              toast.dismiss(toastId);
+              setFormData((prev) => ({
+                ...prev,
+                assigned: (prev.assigned || []).filter((e) => e !== email),
+              }));
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, icon: false }
+    );
+  };
+
   const calculateDiscountedPrice = (basePrice, discount) => {
     const price = parseFloat(basePrice) || 0;
     const discountPercent = parseFloat(discount) || 0;
@@ -216,13 +356,13 @@ export default function AddPlan() {
         <div className="flex items-center justify-between mb-8">
           <div>
             <button
-              onClick={() => navigate(isCustom ? "/admin/custom-plans" : "/admin/plans")}
+              onClick={() => navigate(isCreatingCustom ? "/admin/custom-plans" : "/admin/plans")}
               className="flex items-center gap-1 text-sm text-sky-600 dark:text-sky-400 font-medium hover:underline mb-2"
             >
-              <RiArrowLeftLine /> Back to {isCustom ? "Custom Plans" : "Plans"}
+              <RiArrowLeftLine /> Back to {isCreatingCustom ? "Custom Plans" : "Plans"}
             </button>
             <h1 className="text-2xl font-bold text-gray-800 dark:text-gray-100 tracking-tight flex items-center gap-2">
-              <RiPriceTag3Line className="text-sky-500 dark:text-sky-400" /> {isCustom ? "Create Custom Plan" : "Create New Plan"}
+              <RiPriceTag3Line className="text-sky-500 dark:text-sky-400" /> {isCreatingCustom ? "Create Custom Plan" : "Create New Plan"}
             </h1>
           </div>
         </div>
@@ -238,7 +378,7 @@ export default function AddPlan() {
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5">
               <div className="md:col-span-2">
                 <InputWrapper label="Plan Name">
-                  {isCustom ? (
+                  {isCreatingCustom ? (
                     <input
                       type="text"
                       name="name"
@@ -253,7 +393,12 @@ export default function AddPlan() {
                       name="name"
                       required
                       value={formData.name}
-                      onChange={handleChange}
+                      onChange={(e) => {
+                        handleChange(e);
+                        if (e.target.value === "Custom") {
+                          setIsCreatingCustom(true);
+                        }
+                      }}
                       className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all cursor-pointer"
                     >
                       <option value="">Select a plan</option>
@@ -261,6 +406,7 @@ export default function AddPlan() {
                       <option value="Basic">Basic</option>
                       <option value="Professional">Professional</option>
                       <option value="Premium">Premium</option>
+                      <option value="Custom">Custom</option>
                     </select>
                   )}
                 </InputWrapper>
@@ -519,10 +665,160 @@ export default function AddPlan() {
             </div>
           </div>
 
+          {/* Assign Users */}
+          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+              <RiUserAddLine className="text-gray-400 dark:text-gray-500" />
+              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Assign Users</h2>
+              <span className="ml-auto text-xs font-medium text-gray-500 dark:text-gray-400">
+                {(formData.assigned || []).length} / {formData.maxUsers || 1} seats used
+              </span>
+            </div>
+
+            {/* No seats warning */}
+            {(formData.assigned || []).length >= (formData.maxUsers || 1) && (
+              <div className="mb-4 px-4 py-2 bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800 rounded-lg">
+                <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                  All seats are filled. Increase "Max Users (seats)" or remove an assigned user to assign more.
+                </p>
+              </div>
+            )}
+
+            {/* Search */}
+              <div ref={searchContainerRef}>
+              <div className="relative mb-5">
+                <input
+                  type="text"
+                  value={userSearchQuery}
+                  onFocus={() => {
+                    setIsSearchFocused(true);
+                    if (!userSearchQuery.trim()) fetchAvailableUsers();
+                  }}
+                  onChange={(e) => handleUserSearch(e.target.value)}
+                  placeholder="Search users by name or email..."
+                  className="w-full px-4 py-2.5 pr-10 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900 text-sm text-gray-800 dark:text-gray-200 focus:border-transparent"
+                />
+                <div className="absolute right-3 top-2.5">
+                  {searchingUsers ? (
+                    <div className="w-4 h-4 border rounded-full animate-spin" />
+                  ) : (
+                    <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                      <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                    </svg>
+                  )}
+                </div>
+              </div>
+
+              {/* Search Results (when searching) */}
+              {userSearchQuery.trim() && searchResults.length > 0 && (
+                <div className="mb-5 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+                  <div className="bg-gray-50 dark:bg-gray-900/50 px-3 py-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">
+                    Search Results
+                  </div>
+                  <div className="divide-y divide-gray-50 dark:divide-gray-700">
+                    {searchResults.map((user) => (
+                      <div key={user._id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
+                        <div className="min-w-0">
+                          <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                            {user.firstName} {user.lastName}
+                          </p>
+                          <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.email}</p>
+                        </div>
+                        <button
+                          type="button"
+                          onClick={() => assignUser(user)}
+                          disabled={(formData.assigned || []).length >= (formData.maxUsers || 1)}
+                          className="ml-3 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-900/30 hover:bg-sky-100 dark:hover:bg-sky-900/50 rounded-md transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                        >
+                          Assign
+                        </button>
+                      </div>
+                    ))}
+                  </div>
+                </div>
+              )}
+
+              {userSearchQuery.trim() && searchResults.length === 0 && !searchingUsers && (
+                <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">No matching users found.</p>
+              )}
+            </div>
+
+            {/* Available Users (when search is focused but empty) */}
+            {isSearchFocused && !userSearchQuery.trim() && (
+              <div className="mb-5">
+                <h3 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3">
+                  Available Users
+                </h3>
+                {users.filter((u) => !(formData.assigned || []).includes(u.email)).length === 0 ? (
+                  <p className="text-sm text-gray-400 dark:text-gray-500 italic">No users available.</p>
+                ) : (
+                  <div className="max-h-[200px] overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg divide-y divide-gray-50 dark:divide-gray-700">
+                    {users
+                      .filter((u) => !(formData.assigned || []).includes(u.email))
+                      .map((user) => (
+                        <div key={user._id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
+                          <div className="min-w-0">
+                            <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                              {user.firstName} {user.lastName}
+                            </p>
+                            <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.email}</p>
+                          </div>
+                          <button
+                            type="button"
+                            onClick={() => assignUser(user)}
+                            disabled={(formData.assigned || []).length >= (formData.maxUsers || 1)}
+                            className="ml-3 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-900/30 hover:bg-sky-100 dark:hover:bg-sky-900/50 rounded-md transition-colors shrink-0 disabled:opacity-40 disabled:cursor-not-allowed"
+                          >
+                            Assign
+                          </button>
+                        </div>
+                      ))}
+                  </div>
+                )}
+              </div>
+            )}
+
+            {/* Currently Assigned */}
+            <div>
+              <h3 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3">
+                Currently Assigned
+              </h3>
+              {(formData.assigned || []).length === 0 ? (
+                <p className="text-sm text-gray-400 dark:text-gray-500 italic">No users assigned yet.</p>
+              ) : (
+                <div className="flex flex-wrap gap-2">
+                  {(formData.assigned || []).map((email) => {
+                    const user = users.find((u) => u.email === email);
+                    return (
+                      <div
+                        key={email}
+                        className="group flex items-center gap-2 pl-3 pr-2 py-1.5 bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 rounded-full text-sm"
+                        title={user ? `${user.firstName} ${user.lastName}` : email}
+                      >
+                        <span className="text-sky-700 dark:text-sky-300 font-medium text-xs truncate max-w-[180px]">
+                          {email}
+                        </span>
+                        <button
+                          type="button"
+                          onClick={() => removeAssignedUser(email)}
+                          className="p-0.5 rounded-full hover:bg-sky-200 dark:hover:bg-sky-800 text-sky-600 dark:text-sky-400 transition-colors"
+                        >
+                          <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                          </svg>
+                        </button>
+                      </div>
+                    );
+                  })}
+                </div>
+              )}
+            </div>
+          </div>
+
           <div className="flex items-center justify-end gap-4 pt-4">
             <button
               type="button"
-              onClick={() => navigate(isCustom ? "/admin/custom-plans" : "/admin/plans")}
+              onClick={() => navigate(isCreatingCustom ? "/admin/custom-plans" : "/admin/plans")}
               disabled={submitting}
               className="px-6 py-2.5 text-sm font-semibold text-gray-500 dark:text-gray-400 hover:text-gray-700 dark:hover:text-gray-200 transition-colors disabled:opacity-50"
             >
@@ -539,7 +835,7 @@ export default function AddPlan() {
                   <span>Creating...</span>
                 </>
               ) : (
-                isCustom ? "Create Custom Plan" : "Create Plan"
+                isCreatingCustom ? "Create Custom Plan" : "Create Plan"
               )}
             </button>
           </div>

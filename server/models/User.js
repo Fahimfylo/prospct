@@ -67,7 +67,12 @@ const userSchema = new mongoose.Schema({
   plan: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Plan",
-    required: true,
+    default: null,
+  },
+  planType: {
+    type: String,
+    enum: ["official", "custom", "free"],
+    default: null,
   },
   subscription: {
     type: mongoose.Schema.Types.ObjectId,

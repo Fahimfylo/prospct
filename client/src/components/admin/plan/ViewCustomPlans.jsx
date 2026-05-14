@@ -2,7 +2,7 @@ import { useEffect, useState, useRef, useCallback } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import { toast } from "react-toastify";
-import { RiPriceTag3Line, RiArrowLeftLine, RiAddLine } from "react-icons/ri";
+import { RiPriceTag3Line, RiArrowLeftLine, RiAddLine, RiUserAddLine } from "react-icons/ri";
 import { HiDotsVertical } from "react-icons/hi";
 import { Link, useNavigate } from "react-router-dom";
 import AdminComponent from "../AdminComponent";
@@ -19,6 +19,13 @@ export default function ViewCustomPlans() {
   const [activeId, setActiveId] = useState(null);
   const [selectedPlan, setSelectedPlan] = useState(null);
 
+  const [users, setUsers] = useState([]);
+  const [userSearchQuery, setUserSearchQuery] = useState("");
+  const [searchingUsers, setSearchingUsers] = useState(false);
+  const [searchResults, setSearchResults] = useState([]);
+  const [isSearchFocused, setIsSearchFocused] = useState(false);
+  const searchContainerRef = useRef(null);
+
   const navigate = useNavigate();
   const dropdownRef = useRef(null);
 
@@ -32,13 +39,19 @@ export default function ViewCustomPlans() {
     }
 
     try {
-      const response = await axios.get(`${BASE_URL}/api/custom-plans/`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
+      const [plansRes, usersRes] = await Promise.all([
+        axios.get(`${BASE_URL}/api/custom-plans/`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+        axios.get(`${BASE_URL}/api/users?limit=5`, {
+          headers: { Authorization: `Bearer ${token}` },
+        }),
+      ]);
 
-      const plans = response.data.plans || [];
+      const plans = plansRes.data.plans || [];
       setPlans(plans);
-      setTotalCount(response.data.totalCount || plans.length);
+      setTotalCount(plansRes.data.totalCount || plans.length);
+      setUsers(usersRes.data?.users || usersRes.data?.data || []);
       setError("");
     } catch (err) {
       console.error("Error fetching custom plan data:", err);
@@ -109,6 +122,223 @@ export default function ViewCustomPlans() {
     document.addEventListener("mousedown", handleOutsideClick);
     return () => document.removeEventListener("mousedown", handleOutsideClick);
   }, []);
+
+  useEffect(() => {
+    const handleClickOutside = (e) => {
+      if (searchContainerRef.current && !searchContainerRef.current.contains(e.target)) {
+        setUserSearchQuery("");
+        setSearchResults([]);
+        setIsSearchFocused(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, []);
+
+  const fetchAvailableUsers = async () => {
+    const token = Cookies.get("adminAccessToken");
+    if (!token) return;
+    try {
+      const res = await axios.get(`${BASE_URL}/api/users?limit=5`, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      setUsers(res.data?.users || res.data?.data || []);
+    } catch (err) {
+      console.error("Error fetching users:", err);
+    }
+  };
+
+  const handleUserSearch = async (query) => {
+    setUserSearchQuery(query);
+    if (!query.trim()) {
+      setSearchResults([]);
+      setSearchingUsers(false);
+      return;
+    }
+    setSearchingUsers(true);
+    await new Promise((r) => setTimeout(r, 300));
+    const token = Cookies.get("adminAccessToken");
+    try {
+      const res = await axios.get(`${BASE_URL}/api/users/search`, {
+        params: { searchQuery: query.trim(), limit: 5 },
+        headers: { Authorization: `Bearer ${token}` },
+      });
+      const allUsers = res.data?.users || res.data?.data || [];
+      const filtered = allUsers.filter(
+        (u) => !(selectedPlan?.assigned || []).includes(u.email)
+      );
+      setSearchResults(filtered);
+    } catch (err) {
+      console.error("Error searching users:", err);
+    }
+    setSearchingUsers(false);
+  };
+
+  const updateLocalAssignState = (user) => {
+    const updatedAssigned = [...(selectedPlan?.assigned || []), user.email];
+    setSelectedPlan((prev) => ({ ...prev, assigned: updatedAssigned }));
+    setPlans(prev => prev.map(p => p._id === selectedPlan._id ? { ...p, assigned: updatedAssigned } : p));
+    setSearchResults((prev) => prev.filter((u) => u._id !== user._id));
+    setUsers((prev) => prev.filter((u) => u._id !== user._id));
+    setUserSearchQuery("");
+  };
+
+  const doAssignUser = async (user) => {
+    const token = Cookies.get("adminAccessToken");
+    try {
+      const response = await axios.post(`${BASE_URL}/api/custom-plans/assign-custom-plan`, {
+        userId: user._id,
+        planId: selectedPlan._id,
+        email: user.email,
+      }, {
+        headers: { Authorization: `Bearer ${token}` },
+      });
+
+      if (response.data.success) {
+        setSearchResults((prev) => prev.filter((u) => u._id !== user._id));
+        setUserSearchQuery("");
+        toast.success("User assigned to custom plan successfully");
+        const token2 = Cookies.get("adminAccessToken");
+        const plansRes = await axios.get(`${BASE_URL}/api/custom-plans/`, {
+          headers: { Authorization: `Bearer ${token2}` },
+        });
+        const refreshedPlans = plansRes.data.plans || [];
+        setPlans(refreshedPlans);
+        setTotalCount(plansRes.data.totalCount || refreshedPlans.length);
+        const refreshed = refreshedPlans.find(p => p._id === selectedPlan._id);
+        if (refreshed) setSelectedPlan(refreshed);
+      } else {
+        toast.error(response.data.message || "Failed to assign user");
+      }
+    } catch (error) {
+      toast.error(error?.response?.data?.message || "Error assigning user to custom plan");
+    }
+  };
+
+  const confirmAssignUser = (user) => {
+    let existingPlanName = null;
+    if (user?.plan) {
+      existingPlanName = typeof user.plan === 'object' && user.plan !== null ? user.plan.name : null;
+    }
+    if (!existingPlanName) {
+      const assignedPlan = plans.find(p => (p.assigned || []).includes(user.email));
+      if (assignedPlan) existingPlanName = assignedPlan.name;
+    }
+
+    if (existingPlanName) {
+      const toastId = toast.info(
+        <div className="p-1">
+          <p className="text-md font-semibold text-white tracking-tight">
+            This user is already assigned into {existingPlanName} plan. Do you want to switch it
+          </p>
+          <div className="flex gap-2 justify-end mt-5">
+            <button
+              onClick={() => toast.dismiss(toastId)}
+              className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+            >
+              Cancel
+            </button>
+            <button
+              onClick={() => {
+                toast.dismiss(toastId);
+                doAssignUser(user);
+              }}
+              className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+            >
+              Confirm
+            </button>
+          </div>
+        </div>,
+        { autoClose: false, icon: false }
+      );
+      return;
+    }
+
+    const toastId = toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Assign this user to the plan?
+        </p>
+        <p className="text-sm text-gray-300 mt-1">
+          {user.firstName} {user.lastName} ({user.email})
+        </p>
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss(toastId)}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={() => {
+              toast.dismiss(toastId);
+              doAssignUser(user);
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, icon: false }
+    );
+  };
+
+  const confirmRemoveUser = (email) => {
+    const toastId = toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Remove assigned user?
+        </p>
+        <p className="text-sm text-gray-300 mt-1">{email}</p>
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss(toastId)}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={async () => {
+              toast.dismiss(toastId);
+              const token = Cookies.get("adminAccessToken");
+              const userToRemove = users.find(u => u.email === email);
+
+              if (!userToRemove) {
+                toast.error("User not found");
+                return;
+              }
+
+              try {
+                const response = await axios.delete(`${BASE_URL}/api/custom-plans/remove-custom-plan-assignment`, {
+                  data: {
+                    userId: userToRemove._id,
+                    email: email,
+                  },
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+
+                if (response.data.success) {
+                  const updatedAssigned = (selectedPlan?.assigned || []).filter((e) => e !== email);
+                  setSelectedPlan((prev) => ({ ...prev, assigned: updatedAssigned }));
+                  setPlans(prev => prev.map(p => p._id === selectedPlan._id ? { ...p, assigned: updatedAssigned } : p));
+                  toast.success("User removed from custom plan successfully");
+                } else {
+                  toast.error(response.data.message || "Failed to remove user");
+                }
+              } catch (error) {
+                toast.error(error?.response?.data?.message || "Error removing user from custom plan");
+              }
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, icon: false }
+    );
+  };
 
   const StatusBadge = ({ status }) => (
     <span className={`px-2 py-1 rounded-full text-[10px] font-bold uppercase tracking-tighter ${status !== 'active' ? 'bg-red-100 dark:bg-red-900/30 text-red-600 dark:text-red-400' : 'bg-green-100 dark:bg-green-900/30 text-green-600 dark:text-green-400'}`}>
@@ -271,18 +501,141 @@ export default function ViewCustomPlans() {
                   </div>
                 </div>
 
-                {selectedPlan.assigned && selectedPlan.assigned.length > 0 && (
-                  <div className="bg-gray-50 dark:bg-gray-900/50 p-6 rounded-xl border border-gray-100 dark:border-gray-700">
-                    <h3 className="text-xs font-bold text-gray-500 dark:text-gray-400 uppercase mb-4 tracking-widest">Assigned Users</h3>
-                    <div className="flex flex-wrap gap-2">
-                      {selectedPlan.assigned.map((email, idx) => (
-                        <span key={idx} className="px-3 py-1 bg-sky-100 dark:bg-sky-900/30 text-sky-700 dark:text-sky-300 rounded-full text-xs font-medium">
-                          {email}
-                        </span>
-                      ))}
-                    </div>
+                {/* Assigned Users */}
+                <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
+                  <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
+                    <RiUserAddLine className="text-gray-400 dark:text-gray-500" />
+                    <h2 className="font-semibold text-gray-700 dark:text-gray-300">Assigned Users</h2>
                   </div>
-                )}
+
+                  {/* Search */}
+                  <div ref={searchContainerRef}>
+                    <div className="relative mb-5">
+                      <input
+                        type="text"
+                        value={userSearchQuery}
+                        onFocus={() => {
+                          setIsSearchFocused(true);
+                          if (!userSearchQuery.trim()) fetchAvailableUsers();
+                        }}
+                        onChange={(e) => handleUserSearch(e.target.value)}
+                        placeholder="Search users by name or email..."
+                        className="w-full px-4 py-2.5 pr-10 border border-gray-200 dark:border-gray-700 rounded-lg bg-gray-50 dark:bg-gray-900 text-sm text-gray-800 dark:text-gray-200 focus:border-transparent"
+                      />
+                      <div className="absolute right-3 top-2.5">
+                        {searchingUsers ? (
+                          <div className="w-4 h-4 border rounded-full animate-spin" />
+                        ) : (
+                          <svg className="w-4 h-4 text-gray-400" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                            <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M21 21l-6-6m2-5a7 7 0 11-14 0 7 7 0 0114 0z" />
+                          </svg>
+                        )}
+                      </div>
+                    </div>
+
+                    {/* Search Results */}
+                    {userSearchQuery.trim() && searchResults.length > 0 && (
+                      <div className="mb-5 border border-gray-200 dark:border-gray-700 rounded-lg overflow-hidden">
+                        <div className="bg-gray-50 dark:bg-gray-900/50 px-3 py-2 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">
+                          Search Results
+                        </div>
+                        <div className="divide-y divide-gray-50 dark:divide-gray-700">
+                          {searchResults.map((user) => (
+                            <div key={user._id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
+                              <div className="min-w-0">
+                                <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                                  {user.firstName} {user.lastName}
+                                </p>
+                                <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.email}</p>
+                              </div>
+                              <button
+                                type="button"
+                                onClick={() => confirmAssignUser(user)}
+                                className="ml-3 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-900/30 hover:bg-sky-100 dark:hover:bg-sky-900/50 rounded-md transition-colors shrink-0"
+                              >
+                                Assign
+                              </button>
+                            </div>
+                          ))}
+                        </div>
+                      </div>
+                    )}
+
+                    {userSearchQuery.trim() && searchResults.length === 0 && !searchingUsers && (
+                      <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">No matching users found.</p>
+                    )}
+
+                    {/* Available Users (when search is focused but empty) */}
+                    {isSearchFocused && !userSearchQuery.trim() && (
+                      <div className="mb-5">
+                        <h3 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3">
+                          Available Users
+                        </h3>
+                        {users.filter((u) => !(selectedPlan?.assigned || []).includes(u.email)).length === 0 ? (
+                          <p className="text-sm text-gray-400 dark:text-gray-500 italic">No users available.</p>
+                        ) : (
+                          <div className="max-h-[200px] overflow-y-auto border border-gray-200 dark:border-gray-700 rounded-lg divide-y divide-gray-50 dark:divide-gray-700">
+                            {users
+                              .filter((u) => !(selectedPlan?.assigned || []).includes(u.email))
+                              .map((user) => (
+                                <div key={user._id} className="flex items-center justify-between px-4 py-3 hover:bg-gray-50 dark:hover:bg-gray-700/30 transition-colors">
+                                  <div className="min-w-0">
+                                    <p className="text-sm font-medium text-gray-900 dark:text-gray-100 truncate">
+                                      {user.firstName} {user.lastName}
+                                    </p>
+                                    <p className="text-xs text-gray-500 dark:text-gray-400 truncate">{user.email}</p>
+                                  </div>
+                                  <button
+                                    type="button"
+                                    onClick={() => confirmAssignUser(user)}
+                                    className="ml-3 px-3 py-1 text-xs font-semibold text-sky-700 dark:text-sky-300 bg-sky-50 dark:bg-sky-900/30 hover:bg-sky-100 dark:hover:bg-sky-900/50 rounded-md transition-colors shrink-0"
+                                  >
+                                    Assign
+                                  </button>
+                                </div>
+                              ))}
+                          </div>
+                        )}
+                      </div>
+                    )}
+                  </div>
+
+                  {/* Assigned List */}
+                  <div>
+                    <h3 className="text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase mb-3">
+                      Currently Assigned
+                    </h3>
+                    {(selectedPlan?.assigned || []).length === 0 ? (
+                      <p className="text-sm text-gray-400 dark:text-gray-500 italic">No users assigned yet.</p>
+                    ) : (
+                      <div className="flex flex-wrap gap-2">
+                        {(selectedPlan?.assigned || []).map((email) => {
+                          const user = users.find((u) => u.email === email);
+                          return (
+                            <div
+                              key={email}
+                              className="group flex items-center gap-2 pl-3 pr-2 py-1.5 bg-sky-50 dark:bg-sky-900/30 border border-sky-200 dark:border-sky-800 rounded-full text-sm"
+                              title={user ? `${user.firstName} ${user.lastName}` : email}
+                            >
+                              <span className="text-sky-700 dark:text-sky-300 font-medium text-xs truncate max-w-[180px]">
+                                {email}
+                              </span>
+                              <button
+                                type="button"
+                                onClick={() => confirmRemoveUser(email)}
+                                className="p-0.5 rounded-full hover:bg-sky-200 dark:hover:bg-sky-800 text-sky-600 dark:text-sky-400 transition-colors"
+                              >
+                                <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                                  <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M6 18L18 6M6 6l12 12" />
+                                </svg>
+                              </button>
+                            </div>
+                          );
+                        })}
+                      </div>
+                    )}
+                  </div>
+                </div>
 
                 <div className="flex gap-4">
                   <button onClick={(e) => { e.stopPropagation(); navigate(`/admin/update-custom-plan/${selectedPlan._id}`, { state: { plan: selectedPlan } }); }} className="flex-1 bg-sky-600 text-white py-2.5 rounded-lg font-semibold hover:bg-sky-700 transition-shadow shadow-md">Update Plan Details</button>

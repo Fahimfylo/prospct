@@ -1,4 +1,5 @@
 const Plan = require('../models/Plans');
+const CustomPlan = require('../models/CustomPlan');
 const User = require('../models/User');
 const Team = require('../models/Team');
 const { applyPlanToUser, removePlanFromUser } = require('../services/planService');
@@ -60,6 +61,17 @@ const assignOfficialPlan = async (req, res) => {
         message: `No seats available. Plan limit is ${plan.maxUsers} user(s).`
       });
     }
+
+    // Remove user from ALL other plans' assigned arrays (prevents duplicate assignments)
+    const userEmail = user.email;
+    await Plan.updateMany(
+      { _id: { $ne: planId }, assigned: userEmail },
+      { $pull: { assigned: userEmail } }
+    );
+    await CustomPlan.updateMany(
+      { assigned: userEmail },
+      { $pull: { assigned: userEmail } }
+    );
 
     // Apply plan to user
     const updatedUser = await applyPlanToUser(userId, plan, 'official');

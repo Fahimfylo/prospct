@@ -25,7 +25,9 @@ export default function Pagination({ data, viewType: viewTypeProp }) {
     ? Math.ceil(totalData / itemPerPage)
     : 1;
 
-  const maxPageForAlert = 3;
+  const { user } = useStore();
+  const isFreePlan = user?.plan?.name?.toLowerCase() === "free";
+  const maxPageForAlert = isFreePlan ? 3 : totalPages;
 
   // ─── DEBUG ─────────────────────────────────────────────────────────────────
   useEffect(() => {

@@ -1,5 +1,7 @@
 const CustomPlan = require("../models/CustomPlan");
 const User = require("../models/User");
+const Plans = require("../models/Plans");
+const { applyPlanToUser } = require("../services/planService");
 
 const customPlanControllers = {
   /**
@@ -131,6 +133,27 @@ const customPlanControllers = {
         maxUsers: maxUsers || 1,
       });
 
+      // Process assigned users: remove from old plans and assign to this plan
+      if (assigned && assigned.length > 0) {
+        for (const email of assigned) {
+          const user = await User.findOne({ email });
+          if (!user) continue;
+
+          if (user.plan) {
+            await Plans.findByIdAndUpdate(user.plan, {
+              $pull: { assigned: email },
+              updatedAt: new Date(),
+            });
+            await CustomPlan.findByIdAndUpdate(user.plan, {
+              $pull: { assigned: email },
+              updatedAt: new Date(),
+            });
+          }
+
+          await applyPlanToUser(user._id, newPlan, "custom");
+        }
+      }
+
       res.status(201).json({
         success: true,
         message: "Custom plan added successfully",
@@ -161,19 +184,76 @@ const customPlanControllers = {
     try {
       const { id } = req.params;
 
-      // Frontend now sends final discounted prices directly
-      let updateData = { ...req.body };
+      // Get current plan to compare assigned lists
+      const currentPlan = await CustomPlan.findById(id);
+      if (!currentPlan) {
+        return res.status(404).json({ success: false, message: "Custom plan not found" });
+      }
+
+      const { assigned, ...planData } = req.body;
+      const oldAssigned = currentPlan.assigned || [];
+      const newAssigned = assigned || [];
+
+      // Users removed from this plan
+      const removedUsers = oldAssigned.filter((email) => !newAssigned.includes(email));
+      for (const email of removedUsers) {
+        const user = await User.findOne({ email });
+        if (user && user.plan && user.plan.toString() === id) {
+          await User.findByIdAndUpdate(user._id, {
+            $unset: { plan: 1, planType: 1 },
+            $set: {
+              credits: {
+                emailCredits: { current: 0, max: 0 },
+                phoneCredits: { current: 0, max: 0 },
+                verificationCredits: { current: 0, max: 0 },
+                exportCredits: { current: 0, max: 0 },
+              },
+              updatedAt: new Date(),
+            },
+          });
+        }
+      }
+
+      // Users newly added to this plan
+      const addedUsers = newAssigned.filter((email) => !oldAssigned.includes(email));
+      for (const email of addedUsers) {
+        const user = await User.findOne({ email });
+        if (!user) continue;
+
+        // Remove from old plan
+        if (user.plan && user.plan.toString() !== id) {
+          await Plans.findByIdAndUpdate(user.plan, {
+            $pull: { assigned: email },
+            updatedAt: new Date(),
+          });
+          await CustomPlan.findByIdAndUpdate(user.plan, {
+            $pull: { assigned: email },
+            updatedAt: new Date(),
+          });
+        }
+
+        // Apply this plan to user
+        const planForUser = {
+          _id: id,
+          name: planData.name || currentPlan.name,
+          features: planData.features || currentPlan.features,
+        };
+        await applyPlanToUser(user._id, planForUser, "custom");
+      }
+
+      // Build update data
+      let updateData = { ...planData, assigned: newAssigned };
       if (req.body.pricing) {
         updateData.pricing = {
           monthly: {
             price: req.body.pricing.monthly?.price || 0,
             discount: req.body.pricing.monthly?.discount || 0,
-            finalPrice: req.body.pricing.monthly?.price || 0, // Frontend sends final price as price field
+            finalPrice: req.body.pricing.monthly?.price || 0,
           },
           yearly: {
             price: req.body.pricing.yearly?.price || 0,
             discount: req.body.pricing.yearly?.discount || 0,
-            finalPrice: req.body.pricing.yearly?.price || 0, // Frontend sends final price as price field
+            finalPrice: req.body.pricing.yearly?.price || 0,
           },
         };
       }
@@ -182,47 +262,27 @@ const customPlanControllers = {
         new: true,
       });
 
-      if (!updatedPlan)
-        return res
-          .status(404)
-          .json({ success: false, message: "Custom plan not found" });
-
-      // Sync credits for all assigned users in one bulk operation
+      // Sync credits for assigned users
       const features = updatedPlan.features || {};
       const credits = {
-        emailCredits: {
-          current: features.emailCredits?.max || 0,
-          max: features.emailCredits?.max || 0,
-        },
-        phoneCredits: {
-          current: features.phoneCredits?.max || 0,
-          max: features.phoneCredits?.max || 0,
-        },
-        verificationCredits: {
-          current: features.verificationCredits?.max || 0,
-          max: features.verificationCredits?.max || 0,
-        },
-        exportCredits: {
-          current: features.exportCredits?.max || 0,
-          max: features.exportCredits?.max || 0,
-        },
+        emailCredits: { current: features.emailCredits?.max || 0, max: features.emailCredits?.max || 0 },
+        phoneCredits: { current: features.phoneCredits?.max || 0, max: features.phoneCredits?.max || 0 },
+        verificationCredits: { current: features.verificationCredits?.max || 0, max: features.verificationCredits?.max || 0 },
+        exportCredits: { current: features.exportCredits?.max || 0, max: features.exportCredits?.max || 0 },
       };
 
-      // Update all users assigned to this custom plan, regardless of planType
-      // This ensures users get updated credits immediately when plan is modified
-      const updateResult = await User.updateMany(
-        { plan: updatedPlan._id },
-        { 
-          $set: { 
-            credits: credits, 
-            updatedAt: new Date(),
-            // Ensure planType is set for custom plans
-            planType: 'custom'
-          } 
-        }
-      );
-
-      console.log(`Updated credits for ${updateResult.modifiedCount} users assigned to custom plan: ${updatedPlan.name}`);
+      if (newAssigned.length > 0) {
+        await User.updateMany(
+          { email: { $in: newAssigned } },
+          {
+            $set: {
+              credits,
+              updatedAt: new Date(),
+              planType: "custom",
+            },
+          },
+        );
+      }
 
       res.json({
         success: true,
