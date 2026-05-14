@@ -56,6 +56,8 @@ router.get("/keywords-suggestions", searchLimiter, authMiddleware, workspaceCont
 
 router.get("/industry-suggestions", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getIndustrySuggestions);
 
+router.get("/name-suggestions", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getPersonNameSuggestions);
+
 router.post("/companies-count", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getUniqueCompaniesCount);
 
 router.post("/companies-count-exact", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getExactUniqueCompaniesCount);

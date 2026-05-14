@@ -17,13 +17,14 @@ const initialFilters = {
   gender: [],
   emailStatus: [],
   employeeRange: [],
-  personName: [], // already আছে (keep it)
+  personName: [],
+  keywords: [],
   revenueRange: [],
   stage: [],
   emailType: [],
   list: [],
-  organizationName: [], // Added Company Name
-  sortOrder: "descending", // Sort order for selected relevances
+  organizationName: [],
+  sortOrder: "descending",
 };
 
 const initialExcludedFilters = {
@@ -37,12 +38,13 @@ const initialExcludedFilters = {
   gender: [],
   emailStatus: [],
   employeeRange: [],
-  personName: [], // already আছে (keep it)
+  personName: [],
+  keywords: [],
   revenueRange: [],
   stage: [],
   emailType: [],
   list: [],
-  organizationName: [], // Added Company Name
+  organizationName: [],
 };
 
 const defaultVisibleColumns = [

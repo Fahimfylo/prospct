@@ -914,13 +914,7 @@ const searchController = {
 
       }
 
-
-
       const startTime = Date.now();
-
-
-
-      // Search for keywords using prefix wildcard for better performance
 
       const esQuery = {
 
@@ -928,37 +922,15 @@ const searchController = {
 
         body: {
 
-          size: 0,
+          size: 30,
+
+          _source: ["keywords"],
 
           query: {
 
             wildcard: {
 
-              "keywords": {
-
-                value: `${query}*`,
-
-                case_insensitive: true
-
-              }
-
-            }
-
-          },
-
-          aggs: {
-
-            keywords: {
-
-              terms: {
-
-                field: "keywords",
-
-                size: 10,
-
-                min_doc_count: 1
-
-              }
+              keywords: { value: `*${query}*`, case_insensitive: true }
 
             }
 
@@ -968,21 +940,21 @@ const searchController = {
 
       };
 
-
-
       const response = await esClient.search(esQuery);
 
-      const suggestions = response.aggregations?.keywords?.buckets?.map(bucket => bucket.key) || [];
+      const keywords = response.hits.hits
 
+        .flatMap(hit => Array.isArray(hit._source.keywords) ? hit._source.keywords : [])
 
+        .filter((v, i, a) => a.indexOf(v) === i)
+
+        .slice(0, 10);
 
       const duration = Date.now() - startTime;
 
-      console.log(`[Keywords Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${suggestions.length}`);
+      console.log(`[Keywords Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${keywords.length}`);
 
-
-
-      res.status(200).json({ suggestions });
+      res.status(200).json({ suggestions: keywords });
 
     } catch (error) {
 
@@ -1088,7 +1060,43 @@ const searchController = {
 
   },
 
+  getPersonNameSuggestions: async (req, res) => {
+    try {
+      const { query } = req.query;
+      if (!query || query.length < 2) {
+        return res.status(200).json({ suggestions: [] });
+      }
+      const startTime = Date.now();
 
+      const esQuery = {
+        index: "contacts_search",
+        body: {
+          size: 30,
+          _source: ["full_name"],
+          query: {
+            wildcard: {
+              full_name: { value: `*${query}*`, case_insensitive: true }
+            }
+          }
+        }
+      };
+
+      const response = await esClient.search(esQuery);
+      const names = response.hits.hits
+        .map(hit => hit._source.full_name)
+        .filter(Boolean)
+        .filter((v, i, a) => a.indexOf(v) === i)
+        .slice(0, 10);
+
+      const duration = Date.now() - startTime;
+      console.log(`[Name Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${names.length}`);
+
+      res.status(200).json({ suggestions: names });
+    } catch (error) {
+      console.error("Error fetching name suggestions:", error);
+      res.status(500).json({ error: "Failed to fetch name suggestions" });
+    }
+  },
 
   getShareState: async (req, res) => {
 

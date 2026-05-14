@@ -12,6 +12,7 @@ import {
   MapPinHouse,
   MapPinned,
   List as ListIcon,
+  Tag,
 } from "lucide-react";
 
 import {
@@ -73,10 +74,14 @@ const filterList = (lists) => [
     optionType: "industry",
     icon: Building2,
     hasSearch: true,
-    hasSubFilter: true,
-    subFilterType: "keywords",
-    subFilterLabel: "Keyword",
-    subFilterPlaceholder: "Search keywords...",
+  },
+  {
+    id: 16,
+    label: "Keywords",
+    optionsList: [],
+    optionType: "keywords",
+    icon: Tag,
+    hasSearch: true,
   },
   {
     id: 7,
