@@ -31,12 +31,17 @@ const ListSchema = new mongoose.Schema(
       ref: "Folder",
       default: null,
     },
+    type: {
+      type: String,
+      enum: ["contacts", "companies"],
+      default: "contacts",
+    },
   },
   { timestamps: true }
 );
 
-// Add a compound index for uniqueness on userId and list name
-ListSchema.index({ userId: 1, slug: 1 }, { unique: true });
+// Add a compound index for uniqueness on userId, list name, and type
+ListSchema.index({ userId: 1, slug: 1, type: 1 }, { unique: true });
 
 const List = mongoose.model("List", ListSchema);
 

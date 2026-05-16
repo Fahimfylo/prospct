@@ -38,32 +38,25 @@ const savedCompaniesController = {
       // Step 1: If lists are provided, create or fetch them
       let listIds = [];
       if (listNames.length > 0) {
-        const lists = await createOrFetchLists(userId, listNames);
+        const lists = await createOrFetchLists(userId, listNames, "companies");
         listIds = lists.map((list) => list._id);
+        console.log(`[addSavedCompanies] Lists created/fetched: ${lists.length}, listIds: ${listIds.map(id => String(id)).join(", ")}`);
       }
 
-      // Step 2: Extract companyIds from items
-      const companyIds = itemsToSave.map(item =>
-        typeof item === "object" && item._id ? item._id : String(item)
-      );
+      // Step 2: Prepare bulk operations from frontend items directly
+      console.log(`[addSavedCompanies] itemsToSave count: ${itemsToSave.length}`);
+      if (itemsToSave.length > 0) {
+        console.log(`[addSavedCompanies] First item keys: ${Object.keys(itemsToSave[0]).join(", ")}`);
+      }
 
-      // Step 3: Fetch full data from contacts_v5
-      console.log(`[addSavedCompanies] Fetching ${companyIds.length} companies from contacts_v5`);
-      const contactsData = await contacts_v5.find({ _id: { $in: companyIds } }).lean();
-      const contactsMap = new Map(contactsData.map(c => [c._id, c]));
-      console.log(`[addSavedCompanies] Fetched ${contactsData.length} companies from contacts_v5`);
-
-      // Step 4: Prepare bulk operation for saving items with full data from contacts_v5
       const bulkOps = itemsToSave.map((item) => {
-        const companyId = typeof item === "object" && item._id ? item._id : String(item);
-        const companyData = contactsMap.get(companyId);
+        const companyId = item && typeof item === "object"
+          ? (item.companyId || item._id)
+          : String(item);
 
-        console.log(`[addSavedCompanies] Processing item - companyId: ${companyId}, hasData: !!companyData}`);
-
-        if (!companyData) {
-          console.warn(`[addSavedCompanies] Company not found in contacts_v5: ${companyId}`);
-          return null;
-        }
+        // Build companyData from whatever the frontend sent
+        const source = item._source || item.companyData?._source || item.companyData || item;
+        const companyData = { _id: companyId, _source: source };
 
         return {
           updateOne: {
@@ -79,12 +72,14 @@ const savedCompaniesController = {
             upsert: true,
           },
         };
-      }).filter(op => op !== null);
+      });
 
       console.log(`[addSavedCompanies] Prepared ${bulkOps.length} bulk operations`);
 
       // Step 5: Execute bulk operation on SavedCompanies
+      console.log(`[addSavedCompanies] About to execute bulkWrite...`);
       const result = await SavedCompanies.bulkWrite(bulkOps);
+      console.log(`[addSavedCompanies] bulkWrite result: upserted=${result.upsertedCount}, modified=${result.modifiedCount}, matched=${result.matchedCount}`);
 
       // Step 6: Automatically remove duplicates by companyId
       const duplicates = await SavedCompanies.aggregate([
@@ -114,14 +109,15 @@ const savedCompaniesController = {
         console.error("Failed to clear companies cache after saving items:", cacheError);
       }
 
+      console.log(`[addSavedCompanies] Responding with success: inserted=${result.upsertedCount}, modified=${result.modifiedCount}`);
       res.status(200).json({
         message: "Companies saved successfully",
         inserted: result.upsertedCount,
         modified: result.modifiedCount,
       });
     } catch (error) {
-      console.log("Error saving companies:", error);
-      res.status(500).json({ error: "Failed to save companies" });
+      console.log("Error saving companies:", error.message, error.stack);
+      res.status(500).json({ error: error.message || "Failed to save companies", details: error.message });
     }
   },
 
@@ -329,9 +325,12 @@ const savedCompaniesController = {
 module.exports = savedCompaniesController;
 
 // function to save or fetch list
-async function createOrFetchLists(userId, listNames) {
+async function createOrFetchLists(userId, listNames, type = "contacts") {
+  console.log(`[createOrFetchLists] Looking for lists: userId=${userId}, names=${listNames.join(", ")}, type=${type}`);
+
   // Fetch existing lists that match list names for given user
-  const existingLists = await List.find({ userId, name: { $in: listNames } });
+  const existingLists = await List.find({ userId, name: { $in: listNames }, type });
+  console.log(`[createOrFetchLists] Found ${existingLists.length} existing lists of type "${type}": ${existingLists.map(l => l.name).join(", ")}`);
 
   // Get names of existing lists
   const existingListNames = existingLists.map((list) => list.name);
@@ -343,16 +342,20 @@ async function createOrFetchLists(userId, listNames) {
       userId,
       name,
       slug: name.toLowerCase().replace(/\s+/g, "-"),
+      type,
     }));
 
   // Insert new lists into database
   let insertedLists = [];
   if (newLists.length > 0) {
+    console.log(`[createOrFetchLists] Creating ${newLists.length} new lists: ${newLists.map(l => l.name).join(", ")}`);
     insertedLists = await List.insertMany(newLists);
+    console.log(`[createOrFetchLists] Created ${insertedLists.length} lists`);
   }
 
   // Combine existing and newly created lists
   const allLists = [...existingLists, ...insertedLists];
+  console.log(`[createOrFetchLists] Returning ${allLists.length} lists total`);
 
   // Return both existing and newly created lists
   return allLists;

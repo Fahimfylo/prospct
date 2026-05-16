@@ -1,7 +1,6 @@
 import { GoTriangleLeft, GoTriangleRight } from "react-icons/go";
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import useStore from "../../store/store";
-import { useEffect } from "react";
 import { toast } from "react-toastify";
 
 export default function Pagination({ data, viewType: viewTypeProp }) {
@@ -29,17 +28,6 @@ export default function Pagination({ data, viewType: viewTypeProp }) {
   const isFreePlan = user?.plan?.name?.toLowerCase() === "free";
   const maxPageForAlert = isFreePlan ? 3 : totalPages;
 
-  // ─── DEBUG ─────────────────────────────────────────────────────────────────
-  useEffect(() => {
-    //console.log("📊 [Pagination] counts =", data);
-  }, [currentPage, totalData, totalPages, itemPerPage, data, activeViewType]);
-
-  // Force all users to 25 items per page
-  useEffect(() => {
-    if (filters.limit !== 25) {
-      setFilters("limit", 25);
-    }
-  }, [filters.limit, setFilters]);
   // ──────────────────────────────────────────────────────────────────────────
 
   const showAlert = () => {
@@ -54,7 +42,6 @@ export default function Pagination({ data, viewType: viewTypeProp }) {
       showAlert();
       return;
     }
-    console.log(`🔄 [Pagination] → page ${page}`);
     setFilters("currentPage", page);
   };
 

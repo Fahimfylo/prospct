@@ -108,7 +108,7 @@ export const formatCompany = (company) => {
       .join('')
       .toUpperCase()
       .slice(0, 2) || '??',
-    location: formatCompanyLocation(source),
+    location: formatLocation(source),
     // Raw location fields for client-side filtering
     _locationCity: source.organization_hq_location_city || '',
     _locationState: source.organization_hq_location_state || '',

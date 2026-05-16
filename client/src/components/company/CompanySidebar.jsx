@@ -1,6 +1,7 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { ChevronDown, ChevronUp, Building2, ListTree, MapPin, Users, Factory, Tag, SortAsc, X } from "lucide-react";
+import { ImSpinner9 } from "react-icons/im";
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
 import CreateListModal from "../lists/CreateListModal";
@@ -47,6 +48,7 @@ function CompanySidebar() {
     removeCompanyActiveFilter,
     clearCompanyActiveFilters,
     setCreateNewPropertyVisible,
+    isDataLoading,
   } = useStore();
 
   const [filterValue, setFilterValue] = useState("");
@@ -97,14 +99,6 @@ function CompanySidebar() {
     // Don't clear list or active filters when switching tabs
     setFilterValue("");
   };
-
-  // Debug: Log companyCounts
-  useEffect(() => {
-    console.log("[Sidebar] companyCounts:", companyCounts);
-    console.log("[Sidebar] companyCounts keys:", Object.keys(companyCounts || {}));
-    console.log("[Sidebar] companyCounts values:", Object.values(companyCounts || {}));
-    console.log("[Sidebar] Filter values:", COMPANY_FILTERS.map(f => f.value));
-  }, [companyCounts]);
 
   const applySearchFilter = (field, value) => {
     const trimmedValue = value?.trim();
@@ -315,10 +309,7 @@ function CompanySidebar() {
 
   const totalFiltersApplied = Object.keys(companyActiveFilters).length + (companyListId ? 1 : 0);
 
-  // Log company counts for debugging
-  useEffect(() => {
-    console.log("[CompanySidebar] Current company counts:", companyCounts);
-  }, [companyCounts]);
+
 
   return (
     <section id="company-section" className="mt-3 ml-3 company-section sm:w-auto">
@@ -365,7 +356,7 @@ function CompanySidebar() {
                       }`}
                     onClick={() => selectFilter(value)}
                   >
-                    {label} ({companyCounts?.[value] !== undefined ? companyCounts[value].toLocaleString() : '0'})
+                    {label} ({isDataLoading ? <ImSpinner9 className="inline animate-spin" /> : companyCounts?.[value] !== undefined ? companyCounts[value].toLocaleString() : '0'})
                   </div>
                 );
               })}

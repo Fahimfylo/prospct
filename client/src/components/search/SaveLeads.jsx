@@ -88,7 +88,8 @@ export default function SaveLeads() {
 
   const [exportColumns, setExportColumns] = useState(exportFields);
 
-  const { lists, isLoading: listsLoading, refetch: refetchLists } = useLists();
+  const { lists: allLists, isLoading: listsLoading, refetch: refetchLists } = useLists();
+  const lists = allLists.filter(list => list.type === "contacts" || !list.type);
 
   const [activeTab, setActiveTab] = useState("list"); // 'list', 'assign', 'phone', 'export'
   const [showColumnSelector, setShowColumnSelector] = useState(false);

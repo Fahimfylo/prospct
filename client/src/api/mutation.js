@@ -115,11 +115,11 @@ export const deductCredits = async ({ type, quantity }) => {
 const getAuthToken = () =>
   localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
-export const saveList = async (listName, items = [], folderId = null) => {
+export const saveList = async (listName, items = [], folderId = null, type = "contacts") => {
   try {
     const token = getAuthToken();
 
-    const payload = { list: { name: listName, items } };
+    const payload = { list: { name: listName, items, type } };
     if (folderId) {
       payload.list.folderId = folderId;
     }

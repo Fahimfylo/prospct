@@ -118,7 +118,7 @@ export default function Sidebar({ isExpanded, sidebarDivRef, expandSidebar }) {
     <section
       ref={sidebarDivRef}
       id="dashboard-sidebar"
-      className={`text-sm py-4 border-r bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 fixed top-0 left-0 flex-col flex-shrink-0 pt-[70px] h-full duration-300 lg:flex transition-all z-30 ${
+      className={`text-sm py-4 border-r bg-white dark:bg-slate-900 border-slate-200 dark:border-slate-800 text-slate-600 dark:text-slate-300 fixed top-0 left-0 flex-col flex-shrink-0 pt-[70px] h-full duration-300 lg:flex transition-all z-30 overflow-y-auto overflow-x-hidden no-scrollbar ${
         isExpanded ? "w-[220px] translate-x-0" : "w-[80px] translate-x-0"
       } ${!isExpanded ? "max-lg:-translate-x-full" : "max-lg:translate-x-0"}`}
     >

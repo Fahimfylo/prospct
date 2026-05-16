@@ -57,12 +57,8 @@ const LeadTable = memo(function LeadTable({
     const src = item?._source || item || {};
     const hasData = src.person_name || src.organization_name || src.person_email;
 
-    console.log("[LeadTable] Checkbox toggle - hasId:", hasId, "hasData:", hasData, "item:", item);
-
     if (hasId && hasData) {
       toggleCheckedItems(item);
-    } else {
-      console.warn("[LeadTable] Skipping invalid item:", item);
     }
   };
 

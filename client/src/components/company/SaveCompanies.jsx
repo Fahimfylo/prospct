@@ -42,10 +42,14 @@ export default function SaveCompanies() {
   // Clean up invalid items from checkedItems when modal opens
   useEffect(() => {
     if (isSaveCompaniesVisible && checkedItems.length > 0) {
+      console.log(`[SaveCompanies] Checking ${checkedItems.length} items, first item:`, JSON.stringify(Object.keys(checkedItems[0])));
+      console.log(`[SaveCompanies] First item _id type:`, typeof checkedItems[0]?._id, checkedItems[0]?._id);
       const validItems = checkedItems.filter((item) => {
         const hasId = item && item._id && typeof item._id === "string" && item._id.length > 0;
         const src = item?._source || item || {};
-        const hasData = src.organization_name || src.company || src.company_name;
+        const hasData = Object.keys(src).some(k => 
+          typeof src[k] === "string" && src[k].length > 0
+        );
         return hasId && hasData;
       });
       if (validItems.length !== checkedItems.length) {
@@ -61,25 +65,26 @@ export default function SaveCompanies() {
 
   const exportFields = [
     "Company Name",
-    "Website",
-    "Industry",
-    "Keywords",
     "Employees",
-    "Headquarters",
-    "Company Phone",
-    "Company Address",
-    "Company City",
-    "Company State",
-    "Company Country",
+    "Industry",
+    "Website",
     "Company Linkedin Url",
     "Facebook Url",
     "Twitter Url",
+    "Company Street",
+    "Company City",
+    "Company State",
+    "Company Country",
+    "Company Address",
+    "Keywords",
+    "Company Phone",
     "Annual Revenue",
   ];
 
   const [exportColumns, setExportColumns] = useState(exportFields);
 
-  const { lists, isLoading: listsLoading, refetch: refetchLists } = useLists();
+  const { lists: allLists, isLoading: listsLoading, refetch: refetchLists } = useLists();
+  const lists = allLists.filter(list => list.type === "companies");
 
   const [activeTab, setActiveTab] = useState("list"); // 'list', 'assign', 'phone', 'export'
   const [showColumnSelector, setShowColumnSelector] = useState(false);
@@ -175,7 +180,7 @@ export default function SaveCompanies() {
       );
 
       for (const listName of missingLists) {
-        await saveList(listName);
+        await saveList(listName, [], null, "companies");
         showToastIfPopupDisabled(`List "${listName}" created.`);
         notifyListCreated(listName);
       }
@@ -223,16 +228,14 @@ export default function SaveCompanies() {
         if (validItems.length > 0) {
           // Only save to database if "list" tab is checked
           if (checkedTabs.list) {
-            // Send IDs - backend fetches full data from Contacts_V5
-            const itemIds = validItems.map((item) => item._id);
+            // Send full items so backend has data even if Contacts_V5 lookup fails
             console.log("[SaveCompanies] About to save with data:", {
-              itemIds: itemIds,
+              itemCount: validItems.length,
               listNames: selectedList,
-              validItemsCount: validItems.length
             });
             
             const result = await saveItemsMutation.mutateAsync({
-              savedItems: itemIds,
+              savedItems: validItems,
               listNames: selectedList,
             });
             console.log("[SaveCompanies] Save completed successfully, result:", result);
@@ -283,27 +286,31 @@ export default function SaveCompanies() {
               const src = item._source || item || {};
               const mapped = {
                 "Company Name": src.organization_name || src.company || src.company_name || "",
-                Website: src.organization_website_url || src.website || src.domain || "",
+                Employees: src.organization_num_current_employees || src.employees || "",
                 Industry: Array.isArray(src.organization_industries)
                   ? src.organization_industries.join(", ")
                   : src.organization_industries || src.industry || "",
-                Keywords: src.organization_relevant_keywords_str || src.keywords || "",
-                Employees: src.organization_num_current_employees || src.employees || "",
-                Headquarters: [
-                  src.organization_hq_location_city,
-                  src.organization_hq_location_state,
-                  src.organization_hq_location_country,
-                ]
-                  .filter(Boolean)
-                  .join(", ") || src.location || "",
-                "Company Phone": src.organization_phone || src.company_phone || "",
-                "Company Address": src.organization_hq_location_address || "",
-                "Company City": src.organization_hq_location_city || "",
-                "Company State": src.organization_hq_location_state || "",
-                "Company Country": src.organization_hq_location_country || "",
+                Website: src.organization_website_url || src.website || src.domain || "",
                 "Company Linkedin Url": src.organization_linkedin_url || src.company_linkedin || src.companyLinkedin || "",
                 "Facebook Url": src.organization_facebook_url || "",
                 "Twitter Url": src.organization_twitter_url || "",
+                "Company Street": src.organization_hq_location_address || "",
+                "Company City": src.organization_hq_location_city || "",
+                "Company State": src.organization_hq_location_state || "",
+                "Company Country": src.organization_hq_location_country || "",
+                "Company Address": (() => {
+                  const c = src.organization_hq_location_city || "";
+                  const s = src.organization_hq_location_state || "";
+                  const co = src.organization_hq_location_country || "";
+                  let z = src.organization_hq_location_postal_code || src.company_zip || src.company_postal_code || "";
+                  if (!z) {
+                    const a = src.organization_hq_location_address || "";
+                    if (a) { const p = a.split(",").map(x => x.trim()).filter(Boolean); if (p.length > 0) z = p[p.length - 1]; }
+                  }
+                  return [c, s, co, z].filter(Boolean).join(", ");
+                })(),
+                Keywords: src.organization_relevant_keywords_str || src.keywords || "",
+                "Company Phone": src.organization_phone || src.company_phone || "",
                 "Annual Revenue": src.organization_annual_revenue || src.annual_revenue || "",
               };
               return mapped;

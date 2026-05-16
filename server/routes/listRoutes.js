@@ -7,6 +7,7 @@ const workspaceContextMiddleware = require("../middleware/workspaceContextMiddle
 const router = express.Router();
 
 router.post("/add", authMiddleware, workspaceContextMiddleware, listController.addList);
+router.post("/add-item", authMiddleware, workspaceContextMiddleware, listController.addItemToList);
 router.get("/", authMiddleware, workspaceContextMiddleware, listController.getListByUserId);
 router.get("/page-data", authMiddleware, workspaceContextMiddleware, listController.getListsPageData);
 router.get("/:listId/data", authMiddleware, workspaceContextMiddleware, listController.getListData);

@@ -21,7 +21,23 @@ const ExportContacts = () => {
 
   // Strict column order matching backend EXPORT_ORDER
   const exportFields = isCompanyPage
-    ? ["Name", "Domain", "Industry", "Employees", "Headquarters"]
+    ? [
+        "Company Name",
+        "Employees",
+        "Industry",
+        "Website",
+        "Company Linkedin Url",
+        "Facebook Url",
+        "Twitter Url",
+        "Company Street",
+        "Company City",
+        "Company State",
+        "Company Country",
+        "Company Address",
+        "Keywords",
+        "Company Phone",
+        "Annual Revenue",
+      ]
     : [
         "First Name",
         "Last Name",
@@ -108,6 +124,7 @@ const ExportContacts = () => {
     const source = sample._source || sample;
 
     const resolveKey = (col) => {
+      if (isCompanyPage && col === "Company Address") return "companyAddress";
       const mapping = {
         // STANDARDIZED FIELDS (matching backend EXPORT_ORDER)
         "First Name": ["firstName", "first_name"],
@@ -135,12 +152,9 @@ const ExportContacts = () => {
         "Keywords": ["keywords", "keywords_str", "organization_relevant_keywords_str"],
         "Annual Revenue": ["revenue", "annual_revenue", "organization_revenue"],
         
-        // COMPANY PAGE FIELDS (unchanged)
-        Name: ["name", "company"],
-        Domain: ["domain", "organizationWebsite", "organization_website_url"],
-        Headquarters: ["location", "headquarters"],
-        "Created at": ["createdAt", "created_at"],
-        Source: ["source"],
+        // COMPANY PAGE FIELDS
+        "Company Street": ["organization_hq_location_address", "company_address"],
+        "Company Postal Code": ["organization_hq_location_postal_code", "company_zip", "company_postal_code"],
       };
 
       const candidates = mapping[col] || [col.toLowerCase().replace(/\s+/g, "")];
@@ -148,20 +162,12 @@ const ExportContacts = () => {
     };
 
     const defaultColumns = isCompanyPage
-      ? [
-          "Name",
-          "Domain",
-          "Industry",
-          "Employees",
-          "Headquarters",
-          "Created at",
-          "Source",
-        ]
+      ? exportFields
       : visibleColumns || [];
 
     const columnsToUse =
       propertyOption === "all"
-        ? []
+        ? isCompanyPage ? exportFields : []
         : propertyOption === "custom"
           ? exportColumns
           : defaultColumns;
@@ -169,6 +175,13 @@ const ExportContacts = () => {
     const fieldsToUse = columnsToUse
       .map((col) => resolveKey(col))
       .filter(Boolean);
+
+    // Build reverse mapping so column headers use friendly names
+    const fieldLabels = {};
+    columnsToUse.forEach((col) => {
+      const key = resolveKey(col);
+      if (key) fieldLabels[key] = col;
+    });
 
     const filename = customFilename.trim()
       ? `${customFilename.trim()}.${fileFormat.toLowerCase()}`
@@ -180,7 +193,7 @@ const ExportContacts = () => {
     const quantity = checkedItems.length;
     await deductCredit({ type: "export", quantity: quantity });
 
-    exportToCSV(checkedItems, filename, fieldsToUse, isCompanyPage);
+    exportToCSV(checkedItems, filename, fieldsToUse, isCompanyPage, fieldLabels);
     notifyExport(checkedItems.length, fileFormat);
 
     // Update company counts saved count after export on company page

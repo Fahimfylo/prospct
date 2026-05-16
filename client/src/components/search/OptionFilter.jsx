@@ -133,9 +133,6 @@ const OptionFilter = ({
 
 
   const handleItemSelect = (item) => {
-
-    console.log(optionType, item);
-
     onHandleCheckboxChange(optionType, item);
 
   };

@@ -6,7 +6,8 @@ export const exportToCSV = (
   data,
   filename = "export_data.csv",
   fields = [],
-  isCompanyExport = false
+  isCompanyExport = false,
+  fieldLabels = {}
 ) => {
   if (!Array.isArray(data) || data.length === 0) {
     console.warn("No data to export");
@@ -56,6 +57,7 @@ export const exportToCSV = (
   const fieldMapping = {
     "twitter": ["organization_twitter_url", "twitter", "person_twitter", "organizationTwitter"],
     "companyAddress": ["organization_hq_location_city", "companyAddress", "company_address", "organization_address", "location", "headquarters"],
+    "companyPostalCode": ["organization_hq_location_postal_code", "company_zip", "company_postal_code"],
     "companyLinkedin": ["companyLinkedin", "company_linkedin", "organization_linkedin_url", "organizationLinkedin"],
     "facebook": ["organization_facebook_url", "facebook", "person_facebook", "organizationFacebook"],
     "linkedinUrl": ["linkedinUrl", "linkedin_url", "person_linkedin_url", "person_linkedin"],
@@ -72,13 +74,20 @@ export const exportToCSV = (
 
   // Helper function to get value from item using field mapping
   const getValue = (source, field) => {
-    // Special handling for companyAddress - combine city, state, country
+    // Special handling for companyAddress - combine city, state, country, and postal code
     if (field === "companyAddress") {
       const city = source.organization_hq_location_city || source.companyCity || source.company_city || "";
       const state = source.organization_hq_location_state || source.companyState || source.company_state || "";
       const country = source.organization_hq_location_country || source.companyCountry || source.company_country || "";
-      const combined = [city, state, country].filter(Boolean).join(", ");
-      console.log(`[exportToCSV] DEBUG - Field "${field}" combined:`, combined);
+      let postalCode = source.organization_hq_location_postal_code || source.company_zip || source.company_postal_code || "";
+      if (!postalCode) {
+        const address = source.organization_hq_location_address || source.company_address || "";
+        if (address) {
+          const parts = address.split(",").map(s => s.trim()).filter(Boolean);
+          if (parts.length > 0) postalCode = parts[parts.length - 1];
+        }
+      }
+      const combined = [city, state, country, postalCode].filter(Boolean).join(", ");
       return combined || source[field] || "";
     }
 
@@ -117,7 +126,8 @@ export const exportToCSV = (
       const source = getSource(item);
       const filteredItem = {};
       fieldsToUse.forEach((field) => {
-        filteredItem[field] = getValue(source, field);
+        const label = fieldLabels[field] || field;
+        filteredItem[label] = getValue(source, field);
       });
       return filteredItem;
     });

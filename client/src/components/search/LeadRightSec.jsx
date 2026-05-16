@@ -1,4 +1,4 @@
-import { useEffect, useState, useRef } from "react";
+import { useEffect, useState, useRef, useMemo } from "react";
 import axios from "axios";
 import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
@@ -35,14 +35,6 @@ const fetchData = async (filters, excludedFilters, viewType) => {
     },
   );
 
-  console.log("[fetchData] Response:", {
-    status: response.status,
-    hasResults: !!response.data?.results,
-    resultsLength: response.data?.results?.length,
-    hasCounts: !!response.data?.counts,
-    counts: response.data?.counts,
-  });
-
   if (response.status !== 200) {
     throw new Error("Failed to fetch data");
   }
@@ -74,7 +66,6 @@ const LeadRightSec = ({
     setInitialFilters,
     setVisibleColumns,
     visibleColumns,
-    setSavedCount,
     incrementSavedCount,
   } = useStore();
 
@@ -91,14 +82,13 @@ const LeadRightSec = ({
   =============================== */
   const queryClient = useQueryClient();
 
-  const { data, error, isLoading, refetch } = useQuery({
+  const { data, error, isLoading } = useQuery({
     queryKey: ["data", filters, excludedFilters],
     queryFn: () => fetchData(filters, excludedFilters, filters.viewType),
-    keepPreviousData: false, // Disable stale data keeping
-    staleTime: 0, // Always fetch fresh data
-    cacheTime: 0, // Don't cache - always refetch
-    refetchOnMount: 'always', // Always refetch on mount
-    refetchOnWindowFocus: false, // Don't refetch when window regains focus
+    keepPreviousData: true,
+    staleTime: 0,
+    gcTime: 5 * 60 * 1000,
+    refetchOnWindowFocus: false,
   });
 
   const recentSearchKeyRef = useRef(null);
@@ -131,27 +121,17 @@ const LeadRightSec = ({
     setIsDataLoading(isLoading);
   }, [isLoading, setIsDataLoading]);
 
-  // Clear ALL stale cache on mount and force refetch - run only once
+  // Clear stale cache on mount only if no share link
   useEffect(() => {
     const shareId = searchParams.get("s");
-    if (shareId) return; // Skip clearing if restoring from share link
+    if (shareId) return;
     
-    // Clear React Query cache
-    queryClient.clear();
     queryClient.invalidateQueries({ queryKey: ["data"] });
-    // Clear localStorage search data to prevent stale filters
     localStorage.removeItem("prospectSearchFilters");
     localStorage.removeItem("prospectExcludedFilters");
     hasClearedCache.current = true;
-    console.log("[LeadRightSec] All cache and localStorage cleared on mount");
-    // Force immediate refetch after a short delay
-    const timer = setTimeout(() => {
-      refetch();
-      console.log("[LeadRightSec] Forced refetch executed");
-    }, 100);
-    return () => clearTimeout(timer);
   // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []); // Empty deps = run once on mount
+  }, []);
 
   const LOCAL_STORAGE_FILTERS_KEY = "prospectSearchFilters";
   const LOCAL_STORAGE_EXCLUDED_KEY = "prospectExcludedFilters";
@@ -265,10 +245,7 @@ const LeadRightSec = ({
     if (shareId) return; // share link already handles state restore
     
     // Skip if we just cleared cache (fresh load)
-    if (hasClearedCache.current) {
-      console.log("[LeadRightSec] Skipping filter restore - cache was cleared");
-      return;
-    }
+    if (hasClearedCache.current) return;
 
     const savedFilters = localStorage.getItem("prospectSearchFilters");
     const savedExcluded = localStorage.getItem("prospectExcludedFilters");
@@ -295,49 +272,16 @@ const LeadRightSec = ({
   /* ===============================
      FORMAT CONTACTS
   =============================== */
-  // Debug: Log data structure
-  if (data) {
-    console.log("[LeadRightSec] data structure:", {
-      hasResults: !!data.results,
-      resultsLength: data.results?.length,
-      hasCounts: !!data.counts,
-      counts: data.counts,
-      firstResult: data.results?.[0] ? { _id: data.results[0]._id, keys: Object.keys(data.results[0]).slice(0, 5) } : null
-    });
-  }
   
-  // Debug: Log error
-  if (error) {
-    console.error("[LeadRightSec] Query error:", error);
-  }
-  
-  // Debug: Track data changes
-  useEffect(() => {
-    console.log("[LeadRightSec] DATA CHANGED:", {
-      isLoading,
-      resultsLength: data?.results?.length,
-      counts: data?.counts,
-    });
-  }, [data, isLoading]);
+  const formattedContacts = useMemo(
+    () => (data?.results ? formatContacts(data.results) : []),
+    [data?.results]
+  );
 
-  
-  const formattedContacts = data?.results ? formatContacts(data.results) : [];
-
-  // Debug: Check for invalid items in search results
-  if (data?.results) {
-    const invalidItems = data.results.filter(item => {
-      const src = item._source || item;
-      return !(src.person_name || src.organization_name || src.person_email);
-    });
-    if (invalidItems.length > 0) {
-      console.warn("[LeadRightSec] Found invalid items in search results:", invalidItems.length);
-      console.log("[LeadRightSec] Invalid items sample:", invalidItems.slice(0, 2));
-    }
-  }
-
-// Apply sorting based on appliedRelevances
+  // Apply sorting based on appliedRelevances
   const { appliedRelevances, appliedSortOrder } = useStore();
-  const sortedContacts = [...formattedContacts].sort((a, b) => {
+  const sortedContacts = useMemo(() => {
+    return [...formattedContacts].sort((a, b) => {
     // Field name mapping from display names to data keys
     const fieldMap = {
       "Relevance": "relevance",
@@ -387,7 +331,8 @@ const LeadRightSec = ({
     }
 
     return 0;
-  });
+    });
+  }, [formattedContacts, appliedRelevances, appliedSortOrder]);
 
   const saveMutation = useMutation({
     mutationFn: saveItemToDatabase,

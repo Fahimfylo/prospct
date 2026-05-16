@@ -1,13 +1,13 @@
-import { useEffect, useMemo, useRef } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
-import { useQuery } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import { PulseLoader } from "react-spinners";
 import { toast } from "react-toastify";
 import { getCompanyLogo } from "../../utils/logoHelper";
 import { FaLinkedinIn, FaLink, FaFacebookF } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
-import { Save, Download } from "lucide-react";
+import { Save, Download, MoreVertical, Trash2 } from "lucide-react";
 
 import Pagination from "../search/Pagination";
 import EditCompanyColumns from "./EditCompanyColumns";
@@ -21,6 +21,7 @@ import ExportCompanies from "./ExportCompanies";
 import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
 import { formatContact, formatCompany } from "../../utils/contactFormatter";
+import { notifyContactDeleted, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
 // Legal suffixes to strip for better matching
 const LEGAL_SUFFIXES = [
@@ -70,8 +71,11 @@ function CompanyContainer() {
     checkedItems,
     toggleCheckedItems,
     toggleAllCheckedItems,
+    clearCheckedItems,
+    decrementSavedCount,
     setHasCompanyData,
     visibleCompanyColumns,
+    companyCounts,
     setCompanyCounts,
     setIsDataLoading,
     setSaveCompaniesVisible,
@@ -82,63 +86,27 @@ function CompanyContainer() {
   const perPage = filters?.limit || 10000;
 
   const BASE_URL = API_CONFIG.API_ENDPOINT;
-  const prevCountsRef = useRef({ total: 0, saved: 0, new: 0 });
+  const queryClient = useQueryClient();
 
-  // Fetch unique COMPANY counts (not contact counts) from the new endpoint
-  const { data: companyCountsData } = useQuery({
-    queryKey: ["companyCounts", JSON.stringify(companyActiveFilters), companyListId],
-    queryFn: async () => {
-      const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-      
-      // Build query params from active filters
-      const params = new URLSearchParams();
-      Object.entries(companyActiveFilters).forEach(([key, value]) => {
-        if (value && typeof value === "string") params.append(key, value);
-      });
+  const [isSavedMenuVisible, setIsSavedMenuVisible] = useState(false);
+  const savedMenuRef = useRef(null);
+  const savedMenuToggleRef = useRef(null);
 
-      // Include list filter if a list is selected
-      if (companyListId && companyFilter === "list") {
-        params.append("list", companyListId);
-      }
-
-      const url = `${BASE_URL}/api/companies/counts?${params.toString()}`;
-      console.log("[CompanyContainer] Fetching company counts with filters:", companyActiveFilters);
-      console.log("[CompanyContainer] Request URL:", url);
-
-      const res = await axios.get(
-        url,
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      
-      console.log("[CompanyContainer] Received company counts:", res.data?.data);
-      
-      return res.data?.data || { total: 0, saved: 0, new: 0 };
-    },
-    staleTime: 0, // No cache to ensure immediate updates
-    gcTime: 5 * 60 * 1000,
-    refetchOnWindowFocus: false,
-  });
-
-  // Update store with unique COMPANY counts when data changes
   useEffect(() => {
-    if (companyCountsData) {
-      const newCounts = {
-        total: companyCountsData.total || 0,
-        saved: companyCountsData.saved || 0,
-        new: companyCountsData.new || 0,
-      };
-
-      // Only update if counts actually changed
+    const handleClickOutside = (e) => {
       if (
-        prevCountsRef.current.total !== newCounts.total ||
-        prevCountsRef.current.saved !== newCounts.saved ||
-        prevCountsRef.current.new !== newCounts.new
+        isSavedMenuVisible &&
+        savedMenuRef.current &&
+        !savedMenuRef.current.contains(e.target) &&
+        savedMenuToggleRef.current &&
+        !savedMenuToggleRef.current.contains(e.target)
       ) {
-        prevCountsRef.current = newCounts;
-        setCompanyCounts(newCounts);
+        setIsSavedMenuVisible(false);
       }
-    }
-  }, [companyCountsData, setCompanyCounts]);
+    };
+    document.addEventListener("mousedown", handleClickOutside);
+    return () => document.removeEventListener("mousedown", handleClickOutside);
+  }, [isSavedMenuVisible]);
 
   // Function to generate a deeper shade of a color
   const shadeColor = (color, percent) => {
@@ -298,16 +266,14 @@ function CompanyContainer() {
 
   
   const savedItems = response?.results || response?.data || [];
-  console.log("[CompanyContainer] API Response:", response);
-  console.log("[CompanyContainer] Response results:", response?.results);
-  console.log("[CompanyContainer] Response length:", response?.results?.length);
+
 
   // Combine formatting and filtering into one useMemo for better performance
   const filteredCompanies = useMemo(() => {
     const afterFormat = savedItems
       .map((saved) => {
-        // Use companyData from SavedCompanies, fallback to contactData for compatibility
-        const raw = saved?.companyData || saved?.contactData || saved?.contactId || saved?.itemId || saved?._source || saved;
+        // Use companyData from SavedCompanies, fallback to the full document
+        const raw = saved?.companyData || saved?.contactData || saved; // NOT saved._source — that loses _id and _source fields
 
         // Use formatCompany for company data, formatContact for contact data
         const formatted = raw ? (saved?.companyData ? formatCompany(raw) : formatContact(raw)) : null;
@@ -334,7 +300,7 @@ function CompanyContainer() {
 
         return {
           ...formatted,
-          is_saved: companyFilter === "all" ? Boolean(saved?.is_saved) : true,
+          is_saved: companyFilter === "all" || companyFilter === "total" ? Boolean(saved?.is_saved) : true,
           listIds,
         };
       })
@@ -441,36 +407,25 @@ function CompanyContainer() {
     const deduplicated = afterFilter.filter((company, index) => {
       // Use company_name for deduplication - check multiple possible fields
       const orgName = company.company || company.company_name || company.organization_name || company.organization;
-      console.log(`[Deduplication] Company ${index}:`, orgName);
       
       if (!orgName || typeof orgName !== "string") {
-        console.log(`[Deduplication] Company ${index} filtered - no valid name:`, orgName);
         return false;
       }
       
-      // Apply full normalization (strips legal suffixes, punctuation, etc.)
       const normalized = normalizeCompanyName(orgName);
-      console.log(`[Deduplication] Company ${index} normalized:`, normalized);
       
       if (!normalized) {
-        console.log(`[Deduplication] Company ${index} filtered - no normalized name`);
         return false;
       }
       
       if (seenCompanies.has(normalized)) {
-        console.log(`[Deduplication] Company ${index} filtered - duplicate:`, normalized);
         return false;
       }
       
       seenCompanies.add(normalized);
-      console.log(`[Deduplication] Company ${index} kept:`, normalized);
       return true;
     });
 
-    console.log("[Deduplication] Unique companies after normalization:", deduplicated.length);
-    console.log("[Deduplication] After filter length:", afterFilter.length);
-    console.log("[Deduplication] Sample company:", afterFilter[0]);
-    console.log("[Deduplication] Sample company fields:", Object.keys(afterFilter[0] || {}));
     return deduplicated;
   }, [savedItems, companyFilter, companySearchQuery, companyListId, companyActiveFilters]);
 
@@ -479,6 +434,27 @@ function CompanyContainer() {
 
   const totalItems = optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
+
+  // Compute counts from the filtered data the user is viewing — instant & always accurate
+  const computedCounts = useMemo(() => {
+    const total = totalItems;
+    const saved = optimizedCompanies.filter((c) => c.is_saved).length;
+    return { total, saved, new: Math.max(0, total - saved) };
+  }, [optimizedCompanies, totalItems]);
+
+  const prevCountsRef = useRef({ total: 0, saved: 0, new: 0 });
+
+  // Sync computed counts to store
+  useEffect(() => {
+    if (
+      computedCounts.total !== prevCountsRef.current.total ||
+      computedCounts.saved !== prevCountsRef.current.saved ||
+      computedCounts.new !== prevCountsRef.current.new
+    ) {
+      prevCountsRef.current = computedCounts;
+      setCompanyCounts(computedCounts);
+    }
+  }, [computedCounts, setCompanyCounts]);
 
   const paginatedCompanies = optimizedCompanies.slice(
     (page - 1) * perPage,
@@ -529,6 +505,84 @@ function CompanyContainer() {
   }, [isLoading, response, savedItems, setHasCompanyData]);
 
   
+  const handleDeleteSelectedSaved = async () => {
+    if (checkedItems.length === 0) {
+      toast.warn("No items selected to delete.");
+      return;
+    }
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+    if (!token) { toast.error("Please log in."); return; }
+
+    const toastId = toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Delete {checkedItems.length} saved company/companies?
+        </p>
+        <div className="flex gap-2 justify-end mt-5">
+          <button onClick={() => toast.dismiss(toastId)} className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all">Cancel</button>
+          <button onClick={async () => {
+            try {
+              const ids = checkedItems.map(item => item._id);
+              const res = await axios.delete(`${BASE_URL}/api/saved-companies`, {
+                headers: { Authorization: `Bearer ${token}` },
+                data: { companyIds: ids },
+              });
+              const deleted = res.data?.deleted || 0;
+              showToastIfPopupDisabled(`${deleted} companies deleted.`);
+              setIsSavedMenuVisible(false);
+              toast.dismiss(toastId);
+              notifyContactDeleted(deleted);
+              decrementSavedCount(deleted);
+              clearCheckedItems();
+              queryClient.invalidateQueries({ queryKey: ["companies"] });
+              queryClient.refetchQueries({ queryKey: ["companies"] });
+              queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
+            } catch (err) {
+              toast.error(err.response?.data?.message || "Failed to delete.");
+            }
+          }} className="px-3 py-1.5 text-xs font-semibold text-white bg-red-500 hover:bg-red-600 rounded-md transition-all">Delete</button>
+        </div>
+      </div>,
+      { autoClose: false, closeButton: false, draggable: false },
+    );
+  };
+
+  const handleDeleteAllSaved = async () => {
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+    if (!token) { toast.error("Please log in."); return; }
+
+    const toastId = toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Delete ALL saved companies?
+        </p>
+        <div className="flex gap-2 justify-end mt-5">
+          <button onClick={() => toast.dismiss(toastId)} className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all">Cancel</button>
+          <button onClick={async () => {
+            try {
+              const res = await axios.delete(`${BASE_URL}/api/saved-companies/all`, {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              const deleted = res.data?.deleted || 0;
+              showToastIfPopupDisabled(`${deleted} companies deleted.`);
+              setIsSavedMenuVisible(false);
+              toast.dismiss(toastId);
+              notifyContactDeleted(deleted);
+              decrementSavedCount(deleted);
+              clearCheckedItems();
+              queryClient.invalidateQueries({ queryKey: ["companies"] });
+              queryClient.refetchQueries({ queryKey: ["companies"] });
+              queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
+            } catch (err) {
+              toast.error(err.response?.data?.message || "Failed to delete all.");
+            }
+          }} className="px-3 py-1.5 text-xs font-semibold text-white bg-red-500 hover:bg-red-600 rounded-md transition-all">Delete</button>
+        </div>
+      </div>,
+      { autoClose: false, closeButton: false, draggable: false },
+    );
+  };
+
   if (isCompanyEmpty) {
     return (
       <div className="mx-4 w-full py-10 h-full overflow-y-hidden">
@@ -542,21 +596,14 @@ function CompanyContainer() {
 
   const handleSelectPage = () => {
     if (allChecked) {
-      // Deselect all on current page
-      const pageIds = new Set(paginatedCompanies.map(c => c._id));
-      const remaining = checkedItems.filter(item => !pageIds.has(item._id));
-      toggleAllCheckedItems(remaining);
+      toggleAllCheckedItems([]);
     } else {
-      // Select all on current page
-      const newSelections = paginatedCompanies.filter(company =>
-        !checkedItems.some(item => item._id === company._id)
-      );
-      toggleAllCheckedItems([...checkedItems, ...newSelections]);
+      toggleAllCheckedItems([...paginatedCompanies]);
     }
   };
 
   return (
-    <div className="mx-4 -translate-x-[5px] w-full pt-3 h-full flex flex-col overflow-hidden">
+    <><div className="mx-4 -translate-x-[5px] w-full pt-3 h-full flex flex-col overflow-hidden">
       {/* Topbar with Select Page button */}
       <div className="flex items-center justify-between mb-1">
         <div className="flex items-center gap-3">
@@ -615,6 +662,39 @@ function CompanyContainer() {
             <span className="text-sm font-medium text-blue-600">
               {checkedItems.length} Selected
             </span>
+          )}
+
+          {(companyFilter === "saved" || companyFilter === "my") && (
+            <div className="relative ml-auto">
+              <button
+                ref={savedMenuToggleRef}
+                onClick={(e) => { e.stopPropagation(); setIsSavedMenuVisible(prev => !prev); }}
+                className="p-1 hover:bg-gray-100 rounded"
+              >
+                <MoreVertical size={16} />
+              </button>
+              {isSavedMenuVisible && (
+                <div
+                  ref={savedMenuRef}
+                  className="absolute right-0 top-full mt-2 bg-white border border-gray-200 rounded shadow-lg z-50 min-w-[150px]"
+                >
+                  <button
+                    onClick={handleDeleteSelectedSaved}
+                    className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+                  >
+                    <Trash2 size={12} />
+                    Delete Selected
+                  </button>
+                  <button
+                    onClick={handleDeleteAllSaved}
+                    className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+                  >
+                    <Trash2 size={12} />
+                    Delete All
+                  </button>
+                </div>
+              )}
+            </div>
           )}
         </div>
       </div>
@@ -814,8 +894,8 @@ function CompanyContainer() {
         <Pagination
           data={{
             total: totalItems,
-            saved: optimizedCompanies.filter((c) => c.is_saved).length,
-            new: Math.max(0, totalItems - optimizedCompanies.filter((c) => c.is_saved).length),
+            saved: companyCounts.saved,
+            new: companyCounts.new,
           }}
           viewType={
             companyFilter === "new"
@@ -827,13 +907,15 @@ function CompanyContainer() {
         />
       )}
 
-      <EditCompanyColumns />
-      <CreateNewProperty />
-      <ExportContacts />
-      <CreateNewContact />
-      <SaveCompanies />
-      <ExportCompanies />
     </div>
+
+    <EditCompanyColumns />
+    <CreateNewProperty />
+    <ExportContacts />
+    <CreateNewContact />
+    <SaveCompanies />
+    <ExportCompanies />
+    </>
   );
 }
 

@@ -74,6 +74,7 @@ app.use("/payment/stripe/webhook", express.raw({ type: "application/json" }));
 
 // Global JSON parser with rawBody capture for signature validation
 app.use(express.json({
+  limit: "10mb",
   verify: (req, _res, buf) => {
     req.rawBody = buf.toString("utf8");
   },

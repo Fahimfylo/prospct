@@ -24,13 +24,23 @@ function ListsContainer({
   onDeleteAll,
 }) {
   const navigate = useNavigate();
-  const { user, setContactFilter, setContactListId } = useStore();
+  const { user, setContactFilter, setContactListId, setCompanyFilter, setCompanyListId } = useStore();
+  const [listTypeFilter, setListTypeFilter] = useState("all");
 
   function formatDate(date) {
     const dateToFormat = new Date(date);
     const options = { month: "short", day: "numeric" };
     return new Intl.DateTimeFormat("en-US", options).format(dateToFormat);
   }
+
+  const getListType = (list) => {
+    const c = list.contactCount || 0;
+    const co = list.companyCount || 0;
+    if (c > 0 && co === 0) return "contacts";
+    if (co > 0 && c === 0) return "companies";
+    if (c > 0 && co > 0) return "mixed";
+    return list.type || "empty";
+  };
 
   const getOwnerName = (list) => {
     const listUser = list?.userId;
@@ -52,11 +62,18 @@ function ListsContainer({
     }
   };
 
-  // HANDLE LIST CLICK - Navigate to contacts page with list filter
+  // HANDLE LIST CLICK - Navigate to contacts or companies page based on list type
   const handleListClick = (list) => {
-    setContactFilter("list");
-    setContactListId(list._id);
-    navigate("/contacts");
+    const type = getListType(list);
+    if (type === "companies") {
+      setCompanyFilter("list");
+      setCompanyListId(list._id);
+      navigate("/companies");
+    } else {
+      setContactFilter("list");
+      setContactListId(list._id);
+      navigate("/contacts");
+    }
   };
 
   // DELETE ALL LISTS
@@ -72,10 +89,16 @@ function ListsContainer({
   const isFolderEmpty = !!selectedFolderId && data.length === 0;
 
   const filteredData = useMemo(() => {
-    if (!searchTerm.trim()) return data;
-    const lower = searchTerm.trim().toLowerCase();
-    return data.filter((list) => list.name?.toLowerCase().includes(lower));
-  }, [data, searchTerm]);
+    let result = data;
+    if (listTypeFilter !== "all") {
+      result = result.filter((list) => getListType(list) === listTypeFilter || getListType(list) === "mixed");
+    }
+    if (searchTerm.trim()) {
+      const lower = searchTerm.trim().toLowerCase();
+      result = result.filter((list) => list.name?.toLowerCase().includes(lower));
+    }
+    return result;
+  }, [data, searchTerm, listTypeFilter]);
 
   return (
     <div className="mx-4 w-full py-4 h-[100%] overflow-y-hidden">
@@ -86,6 +109,23 @@ function ListsContainer({
         </div>
       ) : (
         <>
+          {/* Type Tabs */}
+          <div className="flex gap-1 mb-3">
+            {["all", "contacts", "companies"].map((tab) => (
+              <button
+                key={tab}
+                onClick={() => setListTypeFilter(tab)}
+                className={`px-4 py-1.5 text-sm font-semibold rounded transition capitalize ${
+                  listTypeFilter === tab
+                    ? "bg-sky-600 text-white"
+                    : "bg-gray-100 text-gray-600 hover:bg-gray-200"
+                }`}
+              >
+                {tab === "all" ? "All" : tab === "contacts" ? "Contacts" : "Companies"}
+              </button>
+            ))}
+          </div>
+
           {/* Header */}
           {hasAnyListData && (
         <div className="flex flex-col gap-3 md:flex-row justify-end mb-3">
@@ -162,7 +202,8 @@ function ListsContainer({
                   <input type="checkbox" />
                 </th>
                 <th className="border w-[230px] py-3 px-4 text-start">Name</th>
-                <th className="border w-[120px] py-3 px-4 text-start">Items (Contact/Company)</th>
+                <th className="border w-[100px] py-3 px-4 text-start">Items</th>
+                <th className="border w-[110px] py-3 px-4 text-start">Type</th>
                 <th className="border w-[150px] py-3 px-4 text-start">
                   Last updated
                 </th>
@@ -177,7 +218,7 @@ function ListsContainer({
             <tbody>
               {filteredData.length === 0 ? (
                 <tr>
-                  <td colSpan={7} className="py-10 text-center text-gray-500">
+                  <td colSpan={8} className="py-10 text-center text-gray-500">
                     No lists found in this folder.
                   </td>
                 </tr>
@@ -199,11 +240,15 @@ function ListsContainer({
 
                     <td className="px-4 py-3 text-center border">
                       {list.totalCount || 0}
-                      {list.contactCount > 0 && list.companyCount > 0 && (
-                        <span className="text-xs text-gray-500 block">
-                          {list.contactCount || 0}C / {list.companyCount || 0}Co
-                        </span>
-                      )}
+                    </td>
+                    <td className="px-4 py-3 border">
+                      {(() => {
+                        const t = getListType(list);
+                        if (t === "contacts") return <span className="text-xs px-2 py-0.5 rounded-full bg-blue-100 text-blue-700 font-medium">Contacts</span>;
+                        if (t === "companies") return <span className="text-xs px-2 py-0.5 rounded-full bg-green-100 text-green-700 font-medium">Companies</span>;
+                        if (t === "mixed") return <span className="text-xs px-2 py-0.5 rounded-full bg-purple-100 text-purple-700 font-medium">Mixed</span>;
+                        return <span className="text-xs px-2 py-0.5 rounded-full bg-gray-100 text-gray-500 font-medium">Empty</span>;
+                      })()}
                     </td>
 
                     <td className="px-4 py-3 border">

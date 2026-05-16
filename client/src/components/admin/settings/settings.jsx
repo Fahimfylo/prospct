@@ -783,7 +783,7 @@ export default function AdminSettings() {
                       <h3 className="text-xl font-bold text-gray-800 dark:text-gray-100">
                         Login Carousel
                       </h3>
-                      <p className="text-sm text-gray-500 italic">
+                      <p className="text-sm text-gray-500">
                         Testimonials and features shown on login.
                       </p>
                     </div>
@@ -803,7 +803,7 @@ export default function AdminSettings() {
                               }))
                             }
                             rows={4}
-                            className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-xl p-4 text-sm focus:ring-2 focus:ring-purple-500 outline-none transition-all"
+                            className="w-full bg-gray-50 dark:bg-gray-800 border rounded-xl p-4 text-sm focus:ring-2 focus:ring-purple-500 outline-none transition-all"
                             placeholder="Slide message..."
                           />
                         </div>
@@ -821,7 +821,7 @@ export default function AdminSettings() {
                                     name: e.target.value,
                                   }))
                                 }
-                                className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-lg p-2 text-sm outline-none"
+                                className="w-full border bg-gray-50 dark:bg-gray-800 rounded-lg p-2 text-sm outline-none"
                               />
                             </div>
                             <div>
@@ -836,7 +836,7 @@ export default function AdminSettings() {
                                     title: e.target.value,
                                   }))
                                 }
-                                className="w-full bg-gray-50 dark:bg-gray-800 border-none rounded-lg p-2 text-sm outline-none"
+                                className="w-full border bg-gray-50 dark:bg-gray-800 rounded-lg p-2 text-sm outline-none"
                               />
                             </div>
                           </div>

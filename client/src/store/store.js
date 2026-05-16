@@ -306,25 +306,10 @@ const useStore = create((set) => ({
           ) // Uncheck
         : [...state.checkedItems, item]; // Check
 
-      console.log("[Store] toggleCheckedItems - Adding:", !isChecked, "New total:", newItems.length);
-      if (!isChecked) {
-        const src = item._source || item;
-        const hasData = src.person_name || src.organization_name || src.person_email;
-        console.log("[Store] Item being added - hasData:", hasData, "item:", item);
-      }
-
       return { checkedItems: newItems };
     }),
 
-  toggleAllCheckedItems: (allItems) => {
-    console.log("[Store] toggleAllCheckedItems - Setting", allItems.length, "items");
-    const invalidCount = allItems.filter(item => {
-      const src = item._source || item;
-      return !(src.person_name || src.organization_name || src.person_email);
-    }).length;
-    console.log("[Store] toggleAllCheckedItems - Invalid items:", invalidCount);
-    return set({ checkedItems: allItems });
-  },
+  toggleAllCheckedItems: (allItems) => set({ checkedItems: allItems }),
 
   clearCheckedItems: () =>
     set({

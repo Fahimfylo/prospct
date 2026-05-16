@@ -32,7 +32,7 @@ const savedController = {
       // Step 1: If lists are provided, create or fetch them
       let listIds = [];
       if (listNames.length > 0) {
-        const lists = await createOrFetchLists(userId, listNames);
+        const lists = await createOrFetchLists(userId, listNames, "contacts");
         listIds = lists.map((list) => list._id);
       }
 
@@ -323,9 +323,9 @@ const savedController = {
 module.exports = savedController;
 
 // function to save or fetch list
-async function createOrFetchLists(userId, listNames) {
+async function createOrFetchLists(userId, listNames, type = "contacts") {
   // Fetch existing lists that match the list names for the given user
-  const existingLists = await List.find({ userId, name: { $in: listNames } });
+  const existingLists = await List.find({ userId, name: { $in: listNames }, type });
 
   // Get the names of the existing lists
   const existingListNames = existingLists.map((list) => list.name);
@@ -337,6 +337,7 @@ async function createOrFetchLists(userId, listNames) {
       userId,
       name,
       slug: name.toLowerCase().replace(/\s+/g, "-"),
+      type,
     }));
 
   // Insert new lists into the database

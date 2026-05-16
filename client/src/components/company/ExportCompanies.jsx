@@ -13,19 +13,19 @@ const EXPORT_TIMEOUT_MS = 5 * 60 * 1000;
 
 const exportFields = [
   "Company Name",
-  "Website",
-  "Industry",
-  "Keywords",
   "Employees",
-  "Headquarters",
-  "Company Phone",
-  "Company Address",
-  "Company City",
-  "Company State",
-  "Company Country",
+  "Industry",
+  "Website",
   "Company Linkedin Url",
   "Facebook Url",
   "Twitter Url",
+  "Company Street",
+  "Company City",
+  "Company State",
+  "Company Country",
+  "Company Address",
+  "Keywords",
+  "Company Phone",
   "Annual Revenue",
 ];
 
@@ -134,11 +134,9 @@ const ExportCompanies = () => {
           ids: ids,
           exportOption: propertyOption,
           selectedColumns:
-            propertyOption === "all"
-              ? []
-              : propertyOption === "custom"
-                ? exportColumns
-                : exportFields,
+            propertyOption === "all" || propertyOption === "columns"
+              ? exportFields
+              : exportColumns,
         }),
         signal: controller.signal,
       });
@@ -287,9 +285,16 @@ const ExportCompanies = () => {
             <button
               onClick={exportHandler}
               disabled={isExporting}
-              className="px-6 py-2.5 bg-[#2563eb] text-white rounded-md font-medium text-sm hover:bg-blue-700 transition-colors disabled:bg-blue-300"
+              className="px-6 py-2.5 bg-[#2563eb] text-white rounded-md font-medium text-sm hover:bg-blue-700 transition-colors disabled:bg-blue-300 flex items-center"
             >
-              {isExporting ? "Exporting..." : "Confirm"}
+              {isExporting ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  <span className="ml-2">Exporting...</span>
+                </>
+              ) : (
+                "Confirm"
+              )}
             </button>
             <button
               onClick={() => setExportCompaniesVisible(false)}

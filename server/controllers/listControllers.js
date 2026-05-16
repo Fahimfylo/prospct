@@ -13,8 +13,8 @@ const listController = {
       const userId = req.workspaceOwner;
       const slug = list.name.replace(/\s+/g, "-").toLowerCase();
 
-      // Ensure slug is unique per workspace
-      const existingList = await List.findOne({ userId, slug });
+      // Ensure slug is unique per workspace and type
+      const existingList = await List.findOne({ userId, slug, type: list.type || "contacts" });
       if (existingList) {
         return res.status(400).json({ message: "List already exists" });
       }
@@ -25,6 +25,7 @@ const listController = {
         slug,
         items: Array.isArray(list.items) ? list.items : [],
         folderId: list.folderId || null,
+        type: list.type || "contacts",
       });
       await newList.save();
       console.log("[listControllers.addList] created list", {
@@ -79,7 +80,7 @@ const listController = {
       // Optimize: Only populate user and folder, skip items (not used in current system)
       // Use lean() for faster queries and less memory
       const lists = await List.find(filter)
-        .select("name slug userId folderId items createdAt updatedAt")
+        .select("name slug userId folderId type items createdAt updatedAt")
         .populate("userId", "username firstName lastName email")
         .populate("folderId", "name")
         .lean();
@@ -102,13 +103,13 @@ const listController = {
       const [lists, allLists, folders] = await Promise.all([
         // Lists for current folder view
         List.find(folderId ? { userId, folderId } : { userId })
-          .select("name slug userId folderId items createdAt updatedAt")
+          .select("name slug userId folderId type items createdAt updatedAt")
           .populate("userId", "username firstName lastName email")
           .populate("folderId", "name")
           .lean(),
         // All lists (for sidebar counts)
         List.find({ userId })
-          .select("name folderId")
+          .select("name folderId type")
           .lean(),
         // All folders
         Folder.find({ userId })
