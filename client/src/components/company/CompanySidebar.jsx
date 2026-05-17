@@ -74,6 +74,11 @@ function CompanySidebar() {
   const [showKeywordsSuggestions, setShowKeywordsSuggestions] = useState(false);
   const [loadingKeywordsSuggestions, setLoadingKeywordsSuggestions] = useState(false);
 
+  // Industry filter suggestions
+  const [industrySuggestions, setIndustrySuggestions] = useState([]);
+  const [showIndustrySuggestions, setShowIndustrySuggestions] = useState(false);
+  const [loadingIndustrySuggestions, setLoadingIndustrySuggestions] = useState(false);
+
   const BASE_URL = API_CONFIG.API_ENDPOINT;
 
   useEffect(() => {
@@ -125,6 +130,8 @@ function CompanySidebar() {
     setLocationSuggestions([]);
     setShowKeywordsSuggestions(false);
     setKeywordsSuggestions([]);
+    setShowIndustrySuggestions(false);
+    setIndustrySuggestions([]);
   };
 
   const handleSaveSearch = async () => {
@@ -151,7 +158,7 @@ function CompanySidebar() {
               return field;
           }
         })();
-        formattedFilters[apiField] = [value];
+        formattedFilters[apiField] = Array.isArray(value) ? value : [value];
       });
 
       // Also include companyListId if it is selected and filter is list
@@ -266,6 +273,36 @@ function CompanySidebar() {
     return () => clearTimeout(timer);
   }, [filterValue, activeFilter, BASE_URL]);
 
+  // Fetch industry suggestions with debounce
+  useEffect(() => {
+    if (activeFilter !== "industry") return;
+
+    const timer = setTimeout(async () => {
+      if (filterValue.trim().length >= 2) {
+        setLoadingIndustrySuggestions(true);
+        try {
+          const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+          const res = await axios.get(
+            `${BASE_URL}/api/search/industry-suggestions?query=${encodeURIComponent(filterValue.trim())}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          setIndustrySuggestions(res.data.suggestions || []);
+          setShowIndustrySuggestions(true);
+        } catch (err) {
+          console.error("Failed to fetch industry suggestions", err);
+          setIndustrySuggestions([]);
+        } finally {
+          setLoadingIndustrySuggestions(false);
+        }
+      } else {
+        setIndustrySuggestions([]);
+        setShowIndustrySuggestions(false);
+      }
+    }, 300);
+
+    return () => clearTimeout(timer);
+  }, [filterValue, activeFilter, BASE_URL]);
+
   const handleCreateList = async (listName) => {
     try {
       const token = localStorage.getItem("userAccessToken");
@@ -366,7 +403,8 @@ function CompanySidebar() {
           <div className="mb-5 font-medium filter-options">
             {FILTER_OPTIONS.map((filter) => {
               const isActive = activeFilter === filter.value;
-              const hasActiveValue = (filter.value === "lists" && companyListId) || companyActiveFilters[filter.value];
+              const activeVal = companyActiveFilters[filter.value];
+              const hasActiveValue = (filter.value === "lists" && companyListId) || (Array.isArray(activeVal) ? activeVal.length > 0 : activeVal);
 
               return (
                 <div key={filter.value} className="group">
@@ -385,7 +423,7 @@ function CompanySidebar() {
                         {hasActiveValue && (
                           <span className="h-5 mr-2 text-gray-500 border border-gray-300 rounded-sm counter-country">
                             <span className="flex items-center ml-1">
-                              <span className="text-[12px]">1</span>
+                              <span className="text-[12px]">{Array.isArray(activeVal) ? activeVal.length : 1}</span>
                               <X
                                 size={14}
                                 className="ml-1 cursor-pointer"
@@ -414,25 +452,24 @@ function CompanySidebar() {
                       <div className="pb-4 pl-4 text-xs font-normal bg-white included">
                         <div className="mb-2">Included:</div>
                         <div className="flex flex-wrap">
-                          <div className="flex items-center p-1 mb-2 mr-2 font-medium text-white bg-blue-400 rounded-sm">
-                            <span>
-                              {filter.value === "lists"
-                                ? (lists.find(l => l._id === companyListId)?.name || "Selected")
-                                : companyActiveFilters[filter.value]}
-                            </span>
-                            <X
-                              size={13}
-                              className="ml-1 cursor-pointer"
-                              onClick={(e) => {
-                                e.stopPropagation();
-                                if (filter.value === "lists") {
-                                  setCompanyListId(null);
-                                } else {
-                                  removeCompanyActiveFilter(filter.value);
-                                }
-                              }}
-                            />
-                          </div>
+                          {filter.value === "lists" ? (
+                            <div className="flex items-center p-1 mb-2 mr-2 font-medium text-white bg-blue-400 rounded-sm">
+                              <span>{lists.find(l => l._id === companyListId)?.name || "Selected"}</span>
+                              <X size={13} className="ml-1 cursor-pointer" onClick={(e) => { e.stopPropagation(); setCompanyListId(null); }} />
+                            </div>
+                          ) : Array.isArray(companyActiveFilters[filter.value]) ? (
+                            companyActiveFilters[filter.value].map((val) => (
+                              <div key={val} className="flex items-center p-1 mb-2 mr-2 font-medium text-white bg-blue-400 rounded-sm">
+                                <span>{val}</span>
+                                <X size={13} className="ml-1 cursor-pointer" onClick={(e) => { e.stopPropagation(); addCompanyActiveFilter(filter.value, val); }} />
+                              </div>
+                            ))
+                          ) : (
+                            <div className="flex items-center p-1 mb-2 mr-2 font-medium text-white bg-blue-400 rounded-sm">
+                              <span>{companyActiveFilters[filter.value]}</span>
+                              <X size={13} className="ml-1 cursor-pointer" onClick={(e) => { e.stopPropagation(); removeCompanyActiveFilter(filter.value); }} />
+                            </div>
+                          )}
                         </div>
                       </div>
                     )}
@@ -640,6 +677,32 @@ function CompanySidebar() {
                                   onChange={(e) => setFilterValue(e.target.value)}
                                   className="w-full p-1 text-sm font-normal border border-gray-300 rounded shadow-sm search-bar-input focus:outline-1 focus:outline-blue-300"
                                 />
+                                {/* Industry suggestions dropdown */}
+                                {showIndustrySuggestions && (
+                                  <div className="mt-1 bg-white border border-gray-300 rounded shadow-sm max-h-32 overflow-y-auto">
+                                    {loadingIndustrySuggestions ? (
+                                      <div className="p-2 text-sm text-gray-500">Loading...</div>
+                                    ) : industrySuggestions.length > 0 ? (
+                                      industrySuggestions.map((item, index) => (
+                                        <div
+                                          key={index}
+                                          className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
+                                          onClick={() => {
+                                            addCompanyActiveFilter("industry", item);
+                                            setFilterValue("");
+                                            setShowIndustrySuggestions(false);
+                                            setIndustrySuggestions([]);
+                                            setActiveFilter(null);
+                                          }}
+                                        >
+                                          <div className="font-medium">{item}</div>
+                                        </div>
+                                      ))
+                                    ) : (
+                                      <div className="p-2 text-sm text-gray-500">No suggestions found</div>
+                                    )}
+                                  </div>
+                                )}
                               </div>
                             )}
                             <ul className="ml-1 overflow-y-scroll font-normal max-h-44">
@@ -650,7 +713,9 @@ function CompanySidebar() {
                                     : true
                                 )
                                 .map((option, index) => {
-                                  const isSelected = companyActiveFilters[filter.value] === option;
+                                  const isSelected = filter.value === "industry"
+                                    ? (companyActiveFilters[filter.value] || []).includes(option)
+                                    : companyActiveFilters[filter.value] === option;
                                   return (
                                     <li
                                       className="flex items-center py-2 pr-1 text-xs border-b cursor-pointer checkbox-container-div hover:bg-blue-50"
@@ -662,12 +727,17 @@ function CompanySidebar() {
                                           type="checkbox"
                                           checked={isSelected}
                                           onChange={() => {
-                                            if (isSelected) {
-                                              removeCompanyActiveFilter(filter.value);
-                                              setActiveFilter(null);
-                                            } else {
+                                            if (filter.value === "industry") {
                                               addCompanyActiveFilter(filter.value, option);
                                               setActiveFilter(null);
+                                            } else {
+                                              if (isSelected) {
+                                                removeCompanyActiveFilter(filter.value);
+                                                setActiveFilter(null);
+                                              } else {
+                                                addCompanyActiveFilter(filter.value, option);
+                                                setActiveFilter(null);
+                                              }
                                             }
                                           }}
                                         />

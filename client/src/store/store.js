@@ -438,9 +438,32 @@ const useStore = create((set) => ({
   companyActiveFilters: {},
   setCompanyActiveFilters: (filters) => set({ companyActiveFilters: filters }),
   addCompanyActiveFilter: (field, value) =>
-    set((state) => ({
-      companyActiveFilters: { ...state.companyActiveFilters, [field]: value },
-    })),
+    set((state) => {
+      if (field === "industry") {
+        const currentArray = state.companyActiveFilters[field] || [];
+        const itemExists = currentArray.includes(value);
+        let newArray;
+        if (itemExists) {
+          newArray = currentArray.filter((i) => i !== value);
+        } else {
+          newArray = [...currentArray, value];
+        }
+        if (newArray.length === 0) {
+          const next = { ...state.companyActiveFilters };
+          delete next[field];
+          return { companyActiveFilters: next };
+        }
+        return {
+          companyActiveFilters: {
+            ...state.companyActiveFilters,
+            [field]: newArray,
+          },
+        };
+      }
+      return {
+        companyActiveFilters: { ...state.companyActiveFilters, [field]: value },
+      };
+    }),
   removeCompanyActiveFilter: (field) =>
     set((state) => {
       const next = { ...state.companyActiveFilters };

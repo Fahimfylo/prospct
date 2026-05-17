@@ -1160,37 +1160,79 @@ const searchController = {
         }
       };
 
-      // Apply additional filters
+      // Apply additional filters (handles both string and array values)
+      const toArray = (v) => Array.isArray(v) ? v : (v != null ? [v] : []);
+
       if (filters.organizationName || filters.company) {
         const companyFilter = filters.organizationName || filters.company;
-        baseQuery.bool.filter.push({
-          bool: {
-            should: [
-              { wildcard: { "company_name.keyword": { value: `*${companyFilter}*` } } },
-              { wildcard: { "organization_name.keyword": { value: `*${companyFilter}*` } } }
-            ],
-            minimum_should_match: 1
-          }
-        });
+        const values = toArray(companyFilter);
+        const should = values.flatMap(v => [
+          { wildcard: { "company_name.keyword": { value: `*${v}*` } } },
+          { wildcard: { "organization_name.keyword": { value: `*${v}*` } } }
+        ]);
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
+
+      if (filters.organizationDomain) {
+        const values = toArray(filters.organizationDomain);
+        const should = values.map(v => ({
+          wildcard: { "organization_domain.keyword": { value: `*${v}*` } }
+        }));
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
       }
 
       if (filters.industry) {
-        baseQuery.bool.filter.push({
-          match: { "industry.keyword": filters.industry }
-        });
+        const values = toArray(filters.industry);
+        const should = values.map(v => ({
+          match: { "industry.keyword": v }
+        }));
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
       }
 
       if (filters.location) {
-        baseQuery.bool.filter.push({
-          bool: {
-            should: [
-              { match: { "company_city.keyword": filters.location } },
-              { match: { "company_state.keyword": filters.location } },
-              { match: { "company_country.keyword": filters.location } }
-            ],
-            minimum_should_match: 1
+        const values = toArray(filters.location);
+        const should = values.flatMap(v => [
+          { match: { "company_city.keyword": v } },
+          { match: { "company_state.keyword": v } },
+          { match: { "company_country.keyword": v } }
+        ]);
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
+
+      if (filters.employeeRange) {
+        const values = toArray(filters.employeeRange);
+        const rangeQueries = values.map(range => {
+          const cleanStr = String(range).replace(/\s/g, "").trim();
+          const rParams = {};
+          if (cleanStr.includes("andmore") || cleanStr.includes("+")) {
+            const numStr = cleanStr.replace("andmore", "").replace("+", "");
+            const num = parseFloat(numStr);
+            if (!isNaN(num)) rParams.gte = num;
+          } else if (cleanStr.includes("-")) {
+            const parts = cleanStr.split("-").filter(p => p.trim());
+            if (parts.length === 2) {
+              const minVal = parseFloat(parts[0]);
+              const maxVal = parseFloat(parts[1]);
+              if (!isNaN(minVal)) rParams.gte = minVal;
+              if (!isNaN(maxVal)) rParams.lte = maxVal;
+            }
           }
-        });
+          if (Object.keys(rParams).length > 0) {
+            return { range: { "employee_count": rParams } };
+          }
+          return null;
+        }).filter(Boolean);
+        if (rangeQueries.length > 0) {
+          baseQuery.bool.filter.push({ bool: { should: rangeQueries, minimum_should_match: 1 } });
+        }
+      }
+
+      if (filters.keywords) {
+        const values = toArray(filters.keywords);
+        const should = values.map(v => ({
+          match: { "keywords": v }
+        }));
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
       }
 
       let total;

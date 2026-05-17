@@ -182,10 +182,8 @@ function CompanyContainer() {
       if (effectiveFilter === "all" || effectiveFilter === "new") {
         const postData = {
           filters: {
-            // Only fetch records that have company/organization data
             hasCompany: true,
-            // Fetch all companies without pagination limit
-            limit: 10000,
+            limit: 500,
           },
         };
 
@@ -214,7 +212,7 @@ function CompanyContainer() {
             })();
 
             // Add as array (like /search expects)
-            postData.filters[apiField] = [value];
+            postData.filters[apiField] = Array.isArray(value) ? value : [value];
           });
         }
 
@@ -257,6 +255,55 @@ function CompanyContainer() {
       };
     },
 
+    staleTime: 15 * 60 * 1000,
+    gcTime: 30 * 60 * 1000,
+    keepPreviousData: true,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
+  });
+
+  // Fetch accurate unique companies count from server
+  const {
+    data: countData,
+  } = useQuery({
+    queryKey: [
+      "companies-count",
+      JSON.stringify(companyActiveFilters),
+    ],
+    queryFn: async () => {
+      const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+      const countFilters = {};
+      if (companyActiveFilters && Object.keys(companyActiveFilters).length > 0) {
+        Object.entries(companyActiveFilters).forEach(([field, value]) => {
+          const apiField = (() => {
+            switch (field?.toLowerCase()) {
+              case "company":
+              case "name":
+                return "organizationName";
+              case "domain":
+                return "organizationDomain";
+              case "location":
+                return "location";
+              case "industry":
+                return "industry";
+              case "employees":
+                return "employeeRange";
+              case "keywords":
+                return "keywords";
+              default:
+                return field;
+            }
+          })();
+          countFilters[apiField] = Array.isArray(value) ? value : value;
+        });
+      }
+      const res = await axios.post(
+        `${BASE_URL}/api/search/companies-count`,
+        { filters: countFilters },
+        { headers: { Authorization: `Bearer ${token}` } }
+      );
+      return res.data;
+    },
     staleTime: 15 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     keepPreviousData: true,
@@ -367,13 +414,14 @@ function CompanyContainer() {
             }
           })();
 
-          // Case-insensitive partial match
+          // Case-insensitive partial match (supports multi-select values)
+          const valueList = Array.isArray(value) ? value : [value];
           if (fieldValue && typeof fieldValue === 'string') {
-            if (!fieldValue.toLowerCase().includes(value.toLowerCase())) {
+            if (!valueList.some(v => fieldValue.toLowerCase().includes(v.toLowerCase()))) {
               return false;
             }
           } else if (fieldValue && Array.isArray(fieldValue)) {
-            if (!fieldValue.some(v => String(v).toLowerCase().includes(value.toLowerCase()))) {
+            if (!valueList.some(v => fieldValue.some(fv => String(fv).toLowerCase().includes(v.toLowerCase())))) {
               return false;
             }
           } else {
@@ -435,12 +483,15 @@ function CompanyContainer() {
   const totalItems = optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
-  // Compute counts from the filtered data the user is viewing — instant & always accurate
+  // Compute counts — use server-side count when available for accuracy
   const computedCounts = useMemo(() => {
-    const total = totalItems;
+    // Server count doesn't support list filtering, fall back to client-side for lists
+    const total = (companyFilter !== "list" && countData?.total != null)
+      ? countData.total
+      : totalItems;
     const saved = optimizedCompanies.filter((c) => c.is_saved).length;
     return { total, saved, new: Math.max(0, total - saved) };
-  }, [optimizedCompanies, totalItems]);
+  }, [optimizedCompanies, totalItems, countData, companyFilter]);
 
   const prevCountsRef = useRef({ total: 0, saved: 0, new: 0 });
 
@@ -890,12 +941,12 @@ function CompanyContainer() {
         </table>
       </div>
 
-      {totalItems > 0 && (
+      {(computedCounts.total > 0) && (
         <Pagination
           data={{
-            total: totalItems,
-            saved: companyCounts.saved,
-            new: companyCounts.new,
+            total: computedCounts.total,
+            saved: computedCounts.saved,
+            new: computedCounts.new,
           }}
           viewType={
             companyFilter === "new"

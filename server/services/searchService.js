@@ -77,19 +77,28 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   }
 
   // ── Phase 2: Saved IDs Hydration (Mongo Metadata) ────────────────────────
+  // Cached in Redis because saved IDs change infrequently
   let savedContactIds;
-  await timed("saved_meta_hydration", async () => {
-    const [savedItemDocs, savedContactsDocs] = await Promise.all([
-      SavedItem.find({ userId }).select("contactId").lean(),
-      SavedContacts.find({ userId }).select("contactId").lean(),
-    ]);
-    savedContactIds = Array.from(
-      new Set([
-        ...savedItemDocs.map((item) => String(item.contactId)),
-        ...savedContactsDocs.map((item) => String(item.contactId)),
-      ]),
-    );
-  }, timings);
+  const savedIdsCacheKey = `savedIds:${userId}`;
+  const cachedSavedIds = await timed("saved_ids_cache_check", () =>
+    redisClient.get(savedIdsCacheKey).catch(() => null), timings);
+  if (cachedSavedIds) {
+    savedContactIds = JSON.parse(cachedSavedIds);
+  } else {
+    await timed("saved_meta_hydration", async () => {
+      const [savedItemDocs, savedContactsDocs] = await Promise.all([
+        SavedItem.find({ userId }).select("contactId").lean(),
+        SavedContacts.find({ userId }).select("contactId").lean(),
+      ]);
+      savedContactIds = Array.from(
+        new Set([
+          ...savedItemDocs.map((item) => String(item.contactId)),
+          ...savedContactsDocs.map((item) => String(item.contactId)),
+        ]),
+      );
+      redisClient.set(savedIdsCacheKey, JSON.stringify(savedContactIds), { EX: 300 }).catch(() => {});
+    }, timings);
+  }
 
   // Build a Set for O(1) in-memory is_saved lookups — avoids Mongo $lookup
   const savedContactIdSet = new Set(savedContactIds);
@@ -102,43 +111,45 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
 
   const effectiveQuery = buildEffectiveQuery(baseEsQuery, viewType, savedContactIds);
 
-  // ── Phase 3: ES Count (Total hits for pagination) ─────────────────────────
+  // ── Phase 3: ES Search + Count (combined — eliminates redundant queries) ──
   let totalHits = 0;
-  await timed("es_count", async () => {
-    if (viewType === "total") {
-      const queryResult = await esClient.search({
-        index: "contacts_search",
-        track_total_hits: true,
-        size: 0,
-        query: baseEsQuery,
-      });
-      totalHits = queryResult.hits.total.value;
-    } else {
-      const totalResult = await esClient.count({
-        index: "contacts_search",
-        query: baseEsQuery,
-      });
-      totalHits = totalResult.count;
-    }
-  }, timings);
-
-  // ── Phase 4: ES Search (Page fetch — IDs only, _source pruned) ───────────
   let esHits;
   let pageTotalHits;
   await timed("es_search", async () => {
-    const esResponse = await esClient.search({
-      index: "contacts_search",
-      from: (page - 1) * limit,
-      size: limit,
-      track_total_hits: true,
-      query: effectiveQuery,
-      _source: false,         // ✂ Field Pruning: IDs only — profiles fetched from Mongo
-      ...(debugMode && { profile: true }), // 🔬 Profiling: reveals which query clause is expensive
-    });
-    pageTotalHits = esResponse.hits.total.value;
-    esHits = esResponse.hits.hits;
+    if (viewType === "total") {
+      // "total" view: baseEsQuery === effectiveQuery — single query returns both count + results
+      const esResponse = await esClient.search({
+        index: "contacts_search",
+        from: (page - 1) * limit,
+        size: limit,
+        track_total_hits: true,
+        query: baseEsQuery,
+        _source: false,
+        ...(debugMode && { profile: true }),
+      });
+      totalHits = esResponse.hits.total.value;
+      pageTotalHits = totalHits;
+      esHits = esResponse.hits.hits;
+    } else {
+      // "saved" / "new": need base count + filtered page results in parallel
+      const [countResult, esResponse] = await Promise.all([
+        esClient.count({ index: "contacts_search", query: baseEsQuery }),
+        esClient.search({
+          index: "contacts_search",
+          from: (page - 1) * limit,
+          size: limit,
+          track_total_hits: true,
+          query: effectiveQuery,
+          _source: false,
+          ...(debugMode && { profile: true }),
+        }),
+      ]);
+      totalHits = countResult.count;
+      pageTotalHits = esResponse.hits.total.value;
+      esHits = esResponse.hits.hits;
+    }
 
-    if (debugMode && esResponse.profile) {
+    if (debugMode && esResponse?.profile) {
       timings.es_profile_shards = esResponse.profile.shards?.length || 0;
     }
   }, timings);
@@ -158,14 +169,12 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   const esIds = esHits.map((hit) => hit._id);
 
   // ── Phase 5: Mongo Result Enrichment ────────────
-  // Fetch full contact documents from MongoDB matching ES IDs
+  // Fetch full contact documents — uses find() + in-memory sort (much faster than aggregate + $indexOfArray)
   let rawContacts;
   await timed("mongo_hydration", async () => {
-    rawContacts = await contacts_v5.aggregate([
-      { $match: { _id: { $in: esIds } } },
-      { $addFields: { __order: { $indexOfArray: [esIds, "$_id"] } } },
-      { $sort: { __order: 1 } },
-    ]);
+    const docs = await contacts_v5.find({ _id: { $in: esIds } }).lean();
+    const idOrder = new Map(esIds.map((id, i) => [id, i]));
+    rawContacts = docs.sort((a, b) => (idOrder.get(a._id) ?? 0) - (idOrder.get(b._id) ?? 0));
   }, timings);
 
   // ── In-memory is_saved tagging (replaces $lookup) ─────────────────────────
@@ -235,7 +244,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     };
   }
 
-  await redisClient.set(cacheKey, JSON.stringify(finalResponse), { EX: 30 });
+  await redisClient.set(cacheKey, JSON.stringify(finalResponse), { EX: 300 });
 
   return finalResponse;
 };
