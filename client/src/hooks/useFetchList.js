@@ -21,7 +21,11 @@ const useFetchLists = () => {
             Authorization: `Bearer ${token}`,
           },
         });
-        setLists(response.data.map((list) => list.name));
+        setLists(
+          response.data
+            .filter((list) => list.type !== "companies")
+            .map((list) => list.name)
+        );
       } catch (err) {
         setError(err.message || "An error occurred while fetching the data.");
       } finally {

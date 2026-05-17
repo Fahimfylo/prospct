@@ -85,7 +85,35 @@ const listController = {
         .populate("folderId", "name")
         .lean();
 
-      res.status(200).json(lists);
+      // Compute contact and company counts per list
+      const listIds = lists.map(list => list._id);
+      const SavedContacts = require("../models/SavedContacts");
+      const SavedCompanies = require("../models/SavedCompanies");
+
+      const [contactCounts, companyCounts] = await Promise.all([
+        SavedContacts.aggregate([
+          { $match: { userId, listIds: { $in: listIds } } },
+          { $unwind: "$listIds" },
+          { $group: { _id: "$listIds", count: { $sum: 1 } } }
+        ]),
+        SavedCompanies.aggregate([
+          { $match: { userId, listIds: { $in: listIds } } },
+          { $unwind: "$listIds" },
+          { $group: { _id: "$listIds", count: { $sum: 1 } } }
+        ])
+      ]);
+
+      const contactCountMap = new Map(contactCounts.map(c => [String(c._id), c.count]));
+      const companyCountMap = new Map(companyCounts.map(c => [String(c._id), c.count]));
+
+      const listsWithCount = lists.map(list => ({
+        ...list,
+        contactCount: contactCountMap.get(String(list._id)) || 0,
+        companyCount: companyCountMap.get(String(list._id)) || 0,
+        totalCount: (contactCountMap.get(String(list._id)) || 0) + (companyCountMap.get(String(list._id)) || 0)
+      }));
+
+      res.status(200).json(listsWithCount);
     } catch (err) {
       res.status(500).json(err);
     }

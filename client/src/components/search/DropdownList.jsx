@@ -1,5 +1,5 @@
 import PropTypes from "prop-types";
-import { Plus } from "lucide-react"; // Matches the plus icon in the screenshot
+import { Plus } from "lucide-react";
 
 const DropdownList = ({
   items,
@@ -27,9 +27,12 @@ const DropdownList = ({
                 <li
                   key={item._id}
                   onClick={() => onSelect(item.name)}
-                  className="px-4 py-2 text-sm text-gray-700 cursor-pointer hover:bg-blue-50 hover:text-blue-600 transition-colors"
+                  className="flex items-center justify-between px-4 py-2 text-sm text-gray-700 cursor-pointer hover:bg-blue-50 hover:text-blue-600 transition-colors"
                 >
-                  {item.name}
+                  <span>{item.name}</span>
+                  <span className="text-xs text-gray-400 ml-2 whitespace-nowrap">
+                    {item.totalCount ?? item.contactCount ?? 0}
+                  </span>
                 </li>
               ))}
             </ul>

@@ -102,6 +102,7 @@ export default function SaveLeads() {
   const [customFilename, setCustomFilename] = useState("");
   const [checkedTabs, setCheckedTabs] = useState({ list: true, assign: false, phone: false, export: false });
 
+  const [isSaving, setIsSaving] = useState(false);
   const [isCreateListModalOpen, setIsCreateListModalOpen] = useState(false);
   const [pendingCreateListName, setPendingCreateListName] = useState("");
 
@@ -153,6 +154,8 @@ export default function SaveLeads() {
   });
 
   const handleConfirm = async () => {
+    if (isSaving) return;
+    setIsSaving(true);
     try {
       // Check if at least one tab is checked
       const hasCheckedTab = Object.values(checkedTabs).some(checked => checked);
@@ -177,11 +180,6 @@ export default function SaveLeads() {
         notifyListCreated(listName);
       }
 
-      if (missingLists.length > 0) {
-        await refetchLists();
-      }
-
-      // 1. Create missing lists
       showToastIfPopupDisabled("Save leads confirmed.");
 
       // 2. Save selected leads to SavedContacts DB (if checkedItems exist)
@@ -234,6 +232,7 @@ export default function SaveLeads() {
             queryClient.refetchQueries({ queryKey: ["data"] });
             queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
             localStorage.removeItem("savedContactsCache");
+            refetchLists();
             
             notifySave(validItems.length, selectedList);
           }
@@ -333,6 +332,8 @@ export default function SaveLeads() {
         err.message ||
         "Unable to complete save";
       toast.error(message);
+    } finally {
+      setIsSaving(false);
     }
   };
 
@@ -676,9 +677,17 @@ export default function SaveLeads() {
           <div className="p-4 border-t flex justify-start gap-3 bg-white">
             <button
               onClick={handleConfirm}
-              className="px-8 py-2.5 bg-blue-500 text-white rounded-md font-semibold hover:bg-blue-600 shadow-md transition-all"
+              disabled={isSaving}
+              className="px-8 py-2.5 bg-blue-500 text-white rounded-md font-semibold hover:bg-blue-600 shadow-md transition-all disabled:bg-blue-300 disabled:cursor-not-allowed flex items-center"
             >
-              Confirm
+              {isSaving ? (
+                <>
+                  <div className="w-4 h-4 border-2 border-white border-t-transparent rounded-full animate-spin"></div>
+                  <span className="ml-2">Saving...</span>
+                </>
+              ) : (
+                "Confirm"
+              )}
             </button>
             <button
               onClick={handleClose}

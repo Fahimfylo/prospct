@@ -62,7 +62,7 @@ function ListsContainer({
     }
   };
 
-  // HANDLE LIST CLICK - Navigate to contacts or companies page based on list type
+  // HANDLE LIST CLICK - Navigate based on list type
   const handleListClick = (list) => {
     const type = getListType(list);
     if (type === "companies") {
@@ -70,9 +70,7 @@ function ListsContainer({
       setCompanyListId(list._id);
       navigate("/companies");
     } else {
-      setContactFilter("list");
-      setContactListId(list._id);
-      navigate("/contacts");
+      navigate(`/search?list=${encodeURIComponent(list.name)}`);
     }
   };
 
