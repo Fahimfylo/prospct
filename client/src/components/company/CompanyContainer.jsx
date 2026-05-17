@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { PulseLoader } from "react-spinners";
 import { toast } from "react-toastify";
 import { getCompanyLogo } from "../../utils/logoHelper";
@@ -257,7 +257,7 @@ function CompanyContainer() {
 
     staleTime: 15 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
-    keepPreviousData: true,
+    placeholderData: keepPreviousData,
     refetchOnWindowFocus: false,
     refetchOnMount: false,
   });
@@ -750,7 +750,7 @@ function CompanyContainer() {
         </div>
       </div>
 
-      <div className="overflow-x-auto border border-gray-300 relative h-[calc(100vh-210px)] overflow-y-auto bg-white shadow-sm">
+      <div className="overflow-x-auto border border-gray-300 relative h-[calc(100vh-210px)] overflow-y-auto bg-white shadow-sm no-y-scrollbar">
         <table className="min-w-full text-left text-gray-800 table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
             className="text-xs bg-white border-b sticky top-0 z-30"

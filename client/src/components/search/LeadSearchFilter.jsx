@@ -47,7 +47,7 @@ const LeadSearchFilter = ({ filterName }) => {
       ref={filterRef}
     >
       <div id="lead-section-div" className="lead-section-div">
-        <div className="left-lead-section  w-[94vw] sm:w-72 md:h-[80vh] overflow-y-scroll">
+        <div className="left-lead-section  w-[94vw] sm:w-72 md:h-[80vh] overflow-y-scroll no-scrollbar">
           <div className="filter-title flex justify-between items-baseline p-4 bg-white border-b border-gray-100 text-gray-700 font-medium text-[14px]">
             <span className="text-xl">Filter</span>
 

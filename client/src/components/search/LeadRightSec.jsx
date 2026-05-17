@@ -421,7 +421,7 @@ const LeadRightSec = ({
       <LeadRightTopbar data={data} isLoading={isLoading} />
       <LeadSelectBar data={data} />
 
-      <div className="lead-table-div flex-1 overflow-x-auto overflow-y-auto border border-gray-300 rounded-lg relative bg-white shadow-sm min-h-0">
+      <div className="lead-table-div flex-1 overflow-x-auto overflow-y-auto border border-gray-300 rounded-lg relative bg-white shadow-sm min-h-0 no-y-scrollbar">
         <LeadTable
           handleMouseEnter={handleMouseEnter}
           handleMouseLeave={handleMouseLeave}

@@ -33,6 +33,14 @@
   display: none;
 }
 
+.no-y-scrollbar {
+  overflow-y: auto;
+  scrollbar-width: thin;
+}
+.no-y-scrollbar::-webkit-scrollbar:vertical {
+  display: none;
+}
+
 .hover-scrollbar {
   overflow-y: hidden;
 }
