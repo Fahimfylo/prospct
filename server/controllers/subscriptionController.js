@@ -173,6 +173,17 @@ const subscriptionController = {
   },
 
 
+  // Delete all subscriptions
+  deleteAllSubscriptions: async (req, res) => {
+    try {
+      const result = await Subscription.deleteMany({});
+      res.status(200).json({ success: true, deletedCount: result.deletedCount });
+    } catch (error) {
+      console.error("Error deleting all subscriptions:", error);
+      res.status(500).json({ success: false, message: "Error deleting all subscriptions", error: error.message });
+    }
+  },
+
   // Get subscriptions by search criteria
   getSubscriptionsBySearch: async (req, res) => {
     const { query } = req.query;

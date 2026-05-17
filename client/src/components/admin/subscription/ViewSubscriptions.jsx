@@ -137,6 +137,44 @@ export default function Subscription() {
     );
   };
 
+  const handleDeleteAll = () => {
+    toast.info(
+      <div className="p-1">
+        <p className="text-md font-semibold text-white tracking-tight">
+          Delete all subscriptions?
+        </p>
+        <p className="text-xs text-gray-400 mt-1">This action cannot be undone.</p>
+        <div className="flex gap-2 justify-end mt-5">
+          <button
+            onClick={() => toast.dismiss()}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+          <button
+            onClick={async () => {
+              toast.dismiss();
+              const token = Cookies.get("adminAccessToken");
+              try {
+                await axios.post(`${BASE_URL}/api/subscriptions/deleteAll`, {}, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                toast.success("All subscriptions deleted successfully!");
+                fetchSubscriptionData(1, "");
+              } catch (err) {
+                toast.error(err?.response?.data?.message || "Delete failed.");
+              }
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-red-600 hover:bg-red-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
+        </div>
+      </div>,
+      { autoClose: false, icon: false }
+    );
+  };
+
   const handlePreviousPage = () => {
     if (currentPage > 1) setCurrentPage((prevPage) => prevPage - 1);
   };
@@ -185,6 +223,9 @@ export default function Subscription() {
                 </div>
               )}
             </div>
+            <button onClick={handleDeleteAll} className="flex items-center gap-2 bg-red-600 hover:bg-red-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-sm whitespace-nowrap">
+              Delete All
+            </button>
             <Link to="/admin/subscriptions/add" className="flex items-center gap-2 bg-sky-600 hover:bg-sky-700 text-white px-4 py-2 rounded-lg text-sm font-medium transition-all shadow-sm whitespace-nowrap">
               <RiAddLine size={18} /> Add Subscription
             </Link>

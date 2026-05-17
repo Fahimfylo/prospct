@@ -11,6 +11,7 @@ router.get("/search", adminMiddleware, subscriptionController.getSubscriptionsBy
 router.post("/addsubscription", adminMiddleware, subscriptionController.addSubscription);
 router.delete("/delete/:subscriptionId", adminMiddleware, subscriptionController.deleteSubscription);
 router.put("/update/:subscriptionId", adminMiddleware, subscriptionController.updateSubscription);
+router.post("/deleteAll", adminMiddleware, subscriptionController.deleteAllSubscriptions);
 
 
 
