@@ -54,6 +54,7 @@ const defaultVisibleColumns = [
   "Email",
   "Phone",
   "Location",
+  "Zip/Postal",
   "Employees",
   "Industry",
   "Keywords",
@@ -439,7 +440,7 @@ const useStore = create((set) => ({
   setCompanyActiveFilters: (filters) => set({ companyActiveFilters: filters }),
   addCompanyActiveFilter: (field, value) =>
     set((state) => {
-      if (field === "industry") {
+      if (field === "industry" || field === "location") {
         const currentArray = state.companyActiveFilters[field] || [];
         const itemExists = currentArray.includes(value);
         let newArray;

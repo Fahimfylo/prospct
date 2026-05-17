@@ -1192,9 +1192,11 @@ const searchController = {
       if (filters.location) {
         const values = toArray(filters.location);
         const should = values.flatMap(v => [
-          { match: { "company_city.keyword": v } },
-          { match: { "company_state.keyword": v } },
-          { match: { "company_country.keyword": v } }
+          { wildcard: { "company_city.keyword": { value: `*${v}*`, case_insensitive: true } } },
+          { wildcard: { "company_state.keyword": { value: `*${v}*`, case_insensitive: true } } },
+          { wildcard: { "company_country.keyword": { value: `*${v}*`, case_insensitive: true } } },
+          { wildcard: { "company_postal_code.keyword": { value: `*${v}*`, case_insensitive: true } } },
+          { wildcard: { "company_zip.keyword": { value: `*${v}*`, case_insensitive: true } } },
         ]);
         baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
       }

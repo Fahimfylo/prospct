@@ -45,6 +45,15 @@ export default function LeadTableSkeleton() {
               />
             </div>
           </th>
+          <th className="pl-4 py-2 font-normal w-[130px]">
+            <div className="flex items-center">
+              <span>Zip/Postal</span>
+              <ChevronsUpDown
+                size={14}
+                className="ml-1 text-gray-500 cursor-pointer"
+              />
+            </div>
+          </th>
           <th className="pl-4 py-2 font-normal w-[180px]">
             <div className="flex items-center">
               <span>Employees</span>
@@ -113,6 +122,9 @@ export default function LeadTableSkeleton() {
             </td>
             <td className="py-3 pr-5 truncate border-b whitespace-nowrap">
               <div className="h-[10px] w-32 rounded-full bg-gradient-to-r from-gray-300 to-gray-200"></div>
+            </td>
+            <td className="py-3 pr-5 truncate border-b whitespace-nowrap">
+              <div className="h-[10px] w-20 rounded-full bg-gradient-to-r from-gray-300 to-gray-200"></div>
             </td>
             <td className="px-5 py-3 border-b whitespace-nowrap">
               <div className="h-[10px] w-32 rounded-full bg-gradient-to-r from-gray-300 to-gray-200"></div>

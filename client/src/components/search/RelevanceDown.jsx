@@ -8,6 +8,7 @@ const relevanceOptions = [
   "Email",
   "Phone",
   "Location",
+  "Zip/Postal",
   "Employees",
   "Industry",
   "Keywords",

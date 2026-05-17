@@ -106,7 +106,7 @@ const OptionFilter = ({
 
     .filter((item) => {
       const q = searchInput.toLowerCase();
-      if (item.toLowerCase().startsWith(q)) return true;
+      if (item.toLowerCase().includes(q)) return true;
       const abbrMatch =
         Object.entries(countryAbbreviations).find(
           ([code, name]) => name === item && code.startsWith(q)

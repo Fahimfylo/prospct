@@ -262,6 +262,10 @@ const LeadRightSec = ({
         setInitialFilters(parsedFilters, parsedExcluded);
       }
       if (parsedColumns) {
+        // Ensure new columns are present in restored preferences
+        if (!parsedColumns.includes("Zip/Postal")) {
+          parsedColumns.push("Zip/Postal");
+        }
         setVisibleColumns(parsedColumns);
       }
     } catch (error) {
@@ -291,6 +295,7 @@ const LeadRightSec = ({
       "Email": "email",
       "Phone": "phone",
       "Location": "location",
+      "Zip/Postal": "postalCode",
       "Employees": "employees",
       "Industry": "industry",
       "Keywords": "keywords",

@@ -4,6 +4,8 @@ const fs = require('fs');
 const XLSX = require('xlsx');
 const crypto = require('crypto');
 const Contacts_V5 = require('../models/Contacts');
+const esClient = require('../config/elasticsearch');
+const redisClient = require('../redisClient');
 
 // Configure multer for file uploads
 const storage = multer.diskStorage({
@@ -64,6 +66,7 @@ const fieldMappings = {
   'Facebook Url': 'facebookUrl',
   'Twitter Url': 'twitterUrl',
   'Company Address': 'companyAddress',
+  'Zip/Postal': 'zipPostal',
   'Company City': 'companyCity',
   'Company State': 'companyState',
   'Company Country': 'companyCountry',
@@ -75,6 +78,33 @@ const fieldMappings = {
 };
 
 const requiredFields = ['First Name', 'Last Name', 'Email', 'Company Name'];
+
+// Maps MongoDB _source field names to Elasticsearch field names used by search queries
+const esFieldMappings = {
+  'title': 'title',
+  'email': 'email',
+  'emailStatus': 'email_status',
+  'mobilePhone': 'mobile_phone',
+  'city': 'city',
+  'state': 'state',
+  'country': 'country',
+  'personLinkedinUrl': 'linkedin_url',
+  'companyName': 'company_name',
+  'website': 'website',
+  'companyLinkedinUrl': 'company_linkedin_url',
+  'facebookUrl': 'facebook_url',
+  'twitterUrl': 'twitter_url',
+  'companyAddress': 'company_address',
+  'zipPostal': 'company_postal_code',
+  'companyCity': 'company_city',
+  'companyState': 'company_state',
+  'companyCountry': 'company_country',
+  'companyPhone': 'company_phone',
+  'employees': 'employee_count',
+  'industry': 'industry',
+  'keywords': 'keywords',
+  'annualRevenue': 'revenue',
+};
 
 const adminImportController = {
   // Upload and process file
@@ -128,13 +158,31 @@ const adminImportController = {
         });
       }
 
-      // Insert into database
+      // Insert into database + index into Elasticsearch
       const insertResult = await insertContacts(validationResult.validData);
       
       // Clean up uploaded file
       fs.unlinkSync(req.file.path);
 
-      console.log(`[Import] Successfully processed ${insertResult.insertedCount} contacts`);
+      console.log(`[Import] Successfully processed ${insertResult.insertedCount} contacts (ES indexed: ${insertResult.esIndexed})`);
+
+      // Clear Redis search cache so next /search returns fresh totals
+      if (insertResult.esIndexed > 0) {
+        try {
+          const cacheKeyPattern = 'search:v2:*';
+          let cursor = 0;
+          do {
+            const reply = await redisClient.scan(cursor, { MATCH: cacheKeyPattern, COUNT: 100 });
+            cursor = reply.cursor;
+            if (reply.keys.length > 0) {
+              await redisClient.del(reply.keys);
+            }
+          } while (cursor !== 0);
+          console.log(`[Import] Cleared Redis search cache`);
+        } catch (cacheError) {
+          console.error('[Import] Failed to clear Redis cache:', cacheError.message);
+        }
+      }
 
       res.json({
         success: true,
@@ -142,6 +190,7 @@ const adminImportController = {
         data: {
           totalRecords: data.length,
           importedRecords: insertResult.insertedCount,
+          esIndexed: insertResult.esIndexed,
           failedRecords: validationResult.failedRecords,
           errors: validationResult.errors
         }
@@ -252,6 +301,53 @@ function isValidEmail(email) {
   return emailRegex.test(email);
 }
 
+// Build an Elasticsearch document from a MongoDB contact document
+function buildEsDocument(contactDoc) {
+  const source = contactDoc._source;
+  const esDoc = {
+    full_name: [source.firstName, source.lastName].filter(Boolean).join(' '),
+    importedAt: source.importedAt,
+    importSource: source.importSource,
+  };
+
+  Object.keys(esFieldMappings).forEach(key => {
+    const esField = esFieldMappings[key];
+    const value = source[key];
+    if (value !== undefined && value !== null && value !== '') {
+      if (key === 'employees') {
+        esDoc[esField] = parseInt(value, 10) || value;
+      } else if (key === 'annualRevenue') {
+        esDoc[esField] = parseInt(value, 10) || value;
+      } else {
+        esDoc[esField] = value;
+      }
+    }
+  });
+
+  return esDoc;
+}
+
+// Index contacts into Elasticsearch. Returns number of successfully indexed docs.
+async function indexContactsToES(contacts) {
+  const body = contacts.flatMap(doc => [
+    { index: { _index: 'contacts_search', _id: doc._id } },
+    buildEsDocument(doc),
+  ]);
+
+  if (body.length === 0) return 0;
+
+  const response = await esClient.bulk({ body, refresh: 'wait_for' });
+  if (response.errors) {
+    const errorItems = response.items.filter(i => i.index?.error);
+    errorItems.forEach(i => console.error(`[Import] ES index error for ${i.index._id}:`, i.index.error));
+    console.log(`[Import] Indexed ${response.items.length / 2 - errorItems.length} / ${response.items.length / 2} contacts into Elasticsearch`);
+    return response.items.length / 2 - errorItems.length;
+  }
+  const count = response.items.length / 2;
+  console.log(`[Import] Indexed ${count} contacts into Elasticsearch`);
+  return count;
+}
+
 // Insert contacts into database
 async function insertContacts(validData) {
   const contacts = validData.map(row => {
@@ -280,24 +376,33 @@ async function insertContacts(validData) {
   });
 
   // Bulk insert into contacts_v5
+  let insertedContacts = [];
   try {
     const result = await Contacts_V5.insertMany(contacts, { ordered: false });
-    return { insertedCount: result.length };
+    insertedContacts = contacts.slice(0, result.length);
   } catch (error) {
     console.error('[Import] Database insertion error:', error);
     
-    // Handle duplicate key errors
+    // Handle duplicate key errors — only index the ones that were actually inserted
     if (error.code === 11000) {
-      const duplicateCount = error.writeErrors ? error.writeErrors.length : 1;
-      console.log(`[Import] ${duplicateCount} duplicate records skipped`);
-      return { 
-        insertedCount: error.result.nInserted || 0,
-        duplicateCount 
-      };
+      const failedIndices = new Set((error.writeErrors || []).map(e => e.index));
+      insertedContacts = contacts.filter((_, i) => !failedIndices.has(i));
+    } else {
+      throw error;
     }
-    
-    throw error;
   }
+
+  // Index into Elasticsearch (best-effort — don't fail import if ES is down)
+  let esIndexed = 0;
+  if (insertedContacts.length > 0) {
+    try {
+      esIndexed = await indexContactsToES(insertedContacts);
+    } catch (esError) {
+      console.error('[Import] Elasticsearch indexing error:', esError);
+    }
+  }
+
+  return { insertedCount: insertedContacts.length, esIndexed };
 }
 
 // Export the upload middleware and controller

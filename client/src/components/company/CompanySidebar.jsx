@@ -624,9 +624,11 @@ function CompanySidebar() {
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") {
                                     e.preventDefault();
-                                    applySearchFilter(filter.value, filterValue);
-                                    setShowLocationSuggestions(false);
-                                    setActiveFilter(null);
+                                    if (filterValue.trim()) {
+                                      addCompanyActiveFilter("location", filterValue.trim());
+                                      setFilterValue("");
+                                      setShowLocationSuggestions(false);
+                                    }
                                   }
                                 }}
                                 placeholder="Search location..."
@@ -648,10 +650,10 @@ function CompanySidebar() {
                                             key={index}
                                             className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
                                             onClick={() => {
-                                              setFilterValue(capitalizedItemName);
-                                              applySearchFilter("location", capitalizedItemName);
+                                              addCompanyActiveFilter("location", capitalizedItemName);
+                                              setFilterValue("");
                                               setShowLocationSuggestions(false);
-                                              setActiveFilter(null);
+                                              setLocationSuggestions([]);
                                             }}
                                           >
                                             <div className="font-medium">{capitalizedItemName}</div>

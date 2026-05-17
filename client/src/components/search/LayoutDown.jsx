@@ -8,6 +8,7 @@ const fields = [
   "Email",
   "Phone",
   "Location",
+  "Zip/Postal",
   "Employees",
   "Industry",
   "Keywords",

@@ -39,6 +39,7 @@ export const formatContact = (contact) => {
       .toUpperCase()
       .slice(0, 2) || '??',
     location: formatLocation(source),
+    postalCode: source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || '',
     // Raw location fields for client-side filtering (ES flat fields + nested fallbacks)
     _locationCity: source.company_city || source.organization_hq_location_city || '',
     _locationState: source.company_state || source.organization_hq_location_state || '',
@@ -109,6 +110,7 @@ export const formatCompany = (company) => {
       .toUpperCase()
       .slice(0, 2) || '??',
     location: formatLocation(source),
+    postalCode: source.organization_hq_location_postal_code || '',
     // Raw location fields for client-side filtering
     _locationCity: source.organization_hq_location_city || '',
     _locationState: source.organization_hq_location_state || '',

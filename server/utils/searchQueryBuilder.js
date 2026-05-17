@@ -35,7 +35,7 @@ const fieldConfig = {
   // ── Person location ──────────────────────────────────────────────────────
   countries:    { type: "keyword",           esField: "company_country",    transform: toProperCase, useKeywordSuffix: false },
   city:         { type: "wildcard",          esField: "company_city",       useKeywordSuffix: false },
-  zip:          { type: "zip_search",        esFields: ["company_short_description", "company_description", "location"] },
+  zip:          { type: "zip_search",        esFields: ["company_postal_code", "company_zip", "organization_hq_location_postal_code"] },
 
   // ── Unified location filter (searches city + state + country + ZIP) ──────
   location:     { type: "location_search",   esFields: ["company_city", "company_state", "company_country", "company_postal_code", "company_zip", "location"] },
@@ -131,10 +131,16 @@ const buildBaseQuery = (filters = {}) => {
       case "zip_search": {
         const targetFields = config.esFields;
         const should = validValues.map((v) => ({
-          query_string: {
-            query: `*${v}*`,
-            fields: targetFields,
-            default_operator: "AND",
+          bool: {
+            should: targetFields.map((field) => ({
+              wildcard: {
+                [field]: {
+                  value: `*${v}*`,
+                  case_insensitive: true,
+                },
+              },
+            })),
+            minimum_should_match: 1,
           },
         }));
         filter.push({ bool: { should, minimum_should_match: 1 } });

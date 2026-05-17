@@ -123,6 +123,7 @@ const LeadTable = memo(function LeadTable({
     Email: { width: "w-[180px]", sticky: false },
     Phone: { width: "w-[180px]", sticky: false },
     Location: { width: "w-[180px]", sticky: false },
+    "Zip/Postal": { width: "w-[130px]", sticky: false },
     Employees: { width: "w-[180px]", sticky: false },
     Industry: { width: "w-[180px]", sticky: false },
     Keywords: { width: "w-[280px]", sticky: false },
@@ -196,6 +197,17 @@ const LeadTable = memo(function LeadTable({
               <th className={`pl-4 py-2 font-normal ${columnConfig.Location.width}`}>
                 <div className="flex items-center">
                   <span>Location</span>
+                  <ChevronsUpDown
+                    size={14}
+                    className="ml-1 text-gray-500 cursor-pointer"
+                  />
+                </div>
+              </th>
+            )}
+            {isColumnVisible("Zip/Postal") && (
+              <th className={`pl-4 py-2 font-normal ${columnConfig["Zip/Postal"].width}`}>
+                <div className="flex items-center">
+                  <span>Zip/Postal</span>
                   <ChevronsUpDown
                     size={14}
                     className="ml-1 text-gray-500 cursor-pointer"
@@ -551,6 +563,18 @@ const LeadTable = memo(function LeadTable({
                         onMouseLeave={handleMouseLeave}
                       >
                         {item.location}
+                      </p>
+                    </td>
+                  )}
+
+                  {isColumnVisible("Zip/Postal") && (
+                    <td className={`py-3 pr-5 border-b ${dynamicPadding}`}>
+                      <p
+                        className="truncate whitespace-nowrap"
+                        onMouseEnter={handleMouseEnter}
+                        onMouseLeave={handleMouseLeave}
+                      >
+                        {item.postalCode || 'Not Available'}
                       </p>
                     </td>
                   )}
