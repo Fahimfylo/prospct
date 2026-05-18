@@ -48,25 +48,10 @@ const authController = {
         return res.status(400).json({ message: "Email already in use" });
       }
 
-      // Get or create Free Plan
-      let freePlan = await Plan.findOne({ name: "Free" });
+      // Get Free Plan from database
+      const freePlan = await Plan.findOne({ name: "Free", status: "active" });
       if (!freePlan) {
-        freePlan = new Plan({
-          name: "Free",
-          description: "Default free plan",
-          pricing: {
-            monthly: { price: 0 },
-            yearly: { price: 0 },
-          },
-          features: {
-            emailCredits: { max: 10 },
-            phoneCredits: { max: 5 },
-            verificationCredits: { max: 10 },
-            exportCredits: { max: 10 },
-          },
-          type: "free",
-        });
-        await freePlan.save();
+        return res.status(400).json({ message: "Free plan is not configured. Please contact support." });
       }
 
       const hashedPassword = await bcrypt.hash(password, 10);
@@ -118,6 +103,9 @@ const authController = {
       });
 
       const savedAccount = await newAccount.save();
+
+      // Add user email to plan's assigned list
+      await Plan.findByIdAndUpdate(freePlan._id, { $addToSet: { assigned: email.toLowerCase() } });
 
       // Create free subscription
       const startDate = new Date();
@@ -529,23 +517,9 @@ const authController = {
         }
       } else {
         // New account: create with USER role
-        let freePlan = await Plan.findOne({ name: "Free" });
+        const freePlan = await Plan.findOne({ name: "Free", status: "active" });
         if (!freePlan) {
-          freePlan = new Plan({
-            name: "Free",
-            description: "Default free plan",
-            pricing: {
-              monthly: { price: 0 },
-              yearly: { price: 0 },
-            },
-            features: {
-              emailCredits: { max: 10 },
-              phoneCredits: { max: 5 },
-              verificationCredits: { max: 10 },
-            },
-            type: "free",
-          });
-          await freePlan.save();
+          return res.status(400).json({ message: "Free plan is not configured. Please contact support." });
         }
 
         account = new Account({
@@ -579,6 +553,9 @@ const authController = {
         });
 
         const savedAccount = await account.save();
+
+        // Add user email to plan's assigned list
+        await Plan.findByIdAndUpdate(freePlan._id, { $addToSet: { assigned: email.toLowerCase() } });
 
         // Create subscription
         const startDate = new Date();
@@ -704,23 +681,9 @@ const authController = {
         }
       } else {
         // New account: create with USER role
-        let freePlan = await Plan.findOne({ name: "Free" });
+        const freePlan = await Plan.findOne({ name: "Free", status: "active" });
         if (!freePlan) {
-          freePlan = new Plan({
-            name: "Free",
-            description: "Default free plan",
-            pricing: {
-              monthly: { price: 0 },
-              yearly: { price: 0 },
-            },
-            features: {
-              emailCredits: { max: 10 },
-              phoneCredits: { max: 5 },
-              verificationCredits: { max: 10 },
-            },
-            type: "free",
-          });
-          await freePlan.save();
+          return res.status(400).json({ message: "Free plan is not configured. Please contact support." });
         }
 
         account = new Account({
@@ -753,6 +716,9 @@ const authController = {
         });
 
         const savedAccount = await account.save();
+
+        // Add user email to plan's assigned list
+        await Plan.findByIdAndUpdate(freePlan._id, { $addToSet: { assigned: email.toLowerCase() } });
 
         // Create subscription
         const startDate = new Date();

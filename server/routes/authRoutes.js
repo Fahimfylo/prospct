@@ -33,7 +33,7 @@ const passwordResetLimiter = rateLimit({
   message: { error: "Too many password reset requests. Please try again later." },
 });
 
-router.post("/register", registerLimiter, authController.registration, planController.initializeFreePlanSubscription);
+router.post("/register", registerLimiter, authController.registration);
 router.post("/login", loginLimiter, authController.login);
 router.post("/resend-otp", authController.resendOtp);
 router.post("/verify-token", authController.verifyToken);

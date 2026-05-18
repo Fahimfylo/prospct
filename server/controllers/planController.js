@@ -58,7 +58,7 @@ const planControllers = {
   getOfficialPlans: async (req, res) => {
     try {
       const plans = await Plans.find({
-        type: "official",
+        type: { $in: ["official", "free"] },
         status: "active",
       }).sort({ createdAt: 1 });
 
@@ -248,7 +248,7 @@ const planControllers = {
           .json({ success: false, message: "User not found" });
 
       const freePlan = await Plans.findOne({
-        type: "free",
+        name: "Free",
         status: "active",
       });
 

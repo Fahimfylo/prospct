@@ -71,31 +71,31 @@ const accountSchema = new mongoose.Schema({
     emailCredits: {
       current: {
         type: Number,
-        default: 100,
+        default: 0,
       },
       max: {
         type: Number,
-        default: 100,
+        default: 0,
       },
     },
     phoneCredits: {
       current: {
         type: Number,
-        default: 30,
+        default: 0,
       },
       max: {
         type: Number,
-        default: 30,
+        default: 0,
       },
     },
     verificationCredits: {
       current: {
         type: Number,
-        default: 50,
+        default: 0,
       },
       max: {
         type: Number,
-        default: 50,
+        default: 0,
       },
     },
     exportCredits: {
@@ -105,7 +105,7 @@ const accountSchema = new mongoose.Schema({
       },
       max: {
         type: Number,
-        default: 30,
+        default: 0,
       },
     },
   },

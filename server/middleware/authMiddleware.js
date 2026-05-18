@@ -51,6 +51,7 @@ const authMiddleware = async (req, res, next) => {
     // Fetch fresh user data from database
     const user = await User.findById(userId).select("_id email role teamId invitedBy isBlocked");
     if (!user) {
+      console.error(`[authMiddleware] User not found for userId: ${userId}`);
       return res.status(401).json({ message: "User account not found" });
     }
 

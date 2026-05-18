@@ -125,10 +125,14 @@ const authController = {
           return res.status(400).json({ message: "This email is already registered" });
         }
 
-        // Fetch owner's plan to assign to new member
-        const owner = await User.findById(invitedBy).select("plan subscription");
-        const ownerPlan = owner?.plan || null;
-        const ownerSubscription = owner?.subscription || null;
+        // Fetch the Free plan for the new team member
+        const freePlan = await Plan.findOne({ name: "Free", status: "active" });
+
+        if (!freePlan) {
+          return res.status(400).json({
+            message: "Free plan is not configured. Please contact support."
+          });
+        }
 
         // Create User with team context (not Member)
         // Note: teamRole is NOT stored here - single source of truth is Team.members
@@ -147,16 +151,19 @@ const authController = {
           teamId: targetTeamId,
           isVerified: true, // Team invitees skip OTP verification
           credits: {
-            emailCredits: { current: 0, max: 0 }, // Members share owner's credits
-            phoneCredits: { current: 0, max: 0 },
-            verificationCredits: { current: 0, max: 0 },
-            exportCredits: { current: 0, max: 0 },
+            emailCredits: { current: freePlan.features.emailCredits?.max || 0, max: freePlan.features.emailCredits?.max || 0 },
+            phoneCredits: { current: freePlan.features.phoneCredits?.max || 0, max: freePlan.features.phoneCredits?.max || 0 },
+            verificationCredits: { current: freePlan.features.verificationCredits?.max || 0, max: freePlan.features.verificationCredits?.max || 0 },
+            exportCredits: { current: freePlan.features.exportCredits?.max || 0, max: freePlan.features.exportCredits?.max || 0 },
           },
-          plan: ownerPlan, // Use owner's plan (required field)
-          subscription: ownerSubscription, // Use owner's subscription
+          plan: freePlan._id,
+          subscription: null,
         });
 
         const savedUser = await newUser.save();
+
+        // Add user email to plan's assigned list
+        await Plan.findByIdAndUpdate(freePlan._id, { $addToSet: { assigned: email.toLowerCase() } });
 
         // Update team member status to joined (link to User and copy name)
         team.markMemberJoined(email.toLowerCase(), savedUser._id, firstName, lastName);
@@ -192,25 +199,12 @@ const authController = {
       }
 
       // Regular registration - create User with OTP verification
-      let freePlan = await Plan.findOne({ name: "Free" });
+      const freePlan = await Plan.findOne({ name: "Free", status: "active" });
 
       if (!freePlan) {
-        freePlan = new Plan({
-          name: "Free",
-          description: "Default free plan",
-          pricing: {
-            monthly: { price: 0 },
-            yearly: { price: 0 },
-          },
-          features: {
-            emailCredits: { max: 10 },
-            phoneCredits: { max: 5 },
-            verificationCredits: { max: 10 },
-            exportCredits: { max: 10 },
-          },
-          type: "free",
+        return res.status(400).json({
+          message: "Free plan is not configured. Please contact support."
         });
-        await freePlan.save();
       }
 
       // Regular registrations require SMTP OTP
@@ -270,6 +264,9 @@ const authController = {
 
       // Save the new user
       const savedUser = await newUser.save();
+
+      // Add user email to plan's assigned list
+      await Plan.findByIdAndUpdate(freePlan._id, { $addToSet: { assigned: email.toLowerCase() } });
 
       // Create a free subscription for the user
       const startDate = new Date();
@@ -885,25 +882,12 @@ const authController = {
         }
         
         // Registration - create new user account
-        let freePlan = await Plan.findOne({ name: "Free" });
+        const freePlan = await Plan.findOne({ name: "Free", status: "active" });
 
         if (!freePlan) {
-          freePlan = new Plan({
-            name: "Free",
-            description: "Default free plan",
-            pricing: {
-              monthly: { price: 0 },
-              yearly: { price: 0 },
-            },
-            features: {
-              emailCredits: { max: 10 },
-              phoneCredits: { max: 5 },
-              verificationCredits: { max: 10 },
-              exportCredits: { max: 10 },
-            },
-            type: "free",
+          return res.status(400).json({
+            message: "Free plan is not configured. Please contact support."
           });
-          await freePlan.save();
         }
 
         // Generate a 6-digit OTP
@@ -1142,25 +1126,10 @@ const authController = {
         }
 
         // OTP is valid - NOW create the user in the database
-        let freePlan = await Plan.findOne({ name: "Free" });
+        const freePlan = await Plan.findOne({ name: "Free", status: "active" });
 
         if (!freePlan) {
-          freePlan = new Plan({
-            name: "Free",
-            description: "Default free plan",
-            pricing: {
-              monthly: { price: 0 },
-              yearly: { price: 0 },
-            },
-            features: {
-              emailCredits: { max: 10 },
-              phoneCredits: { max: 5 },
-              verificationCredits: { max: 10 },
-              exportCredits: { max: 10 },
-            },
-            type: "free",
-          });
-          await freePlan.save();
+          return res.status(400).json({ message: "Free plan is not configured. Please contact support." });
         }
 
         const user = new User({
@@ -1193,6 +1162,9 @@ const authController = {
         });
         await user.save();
 
+        // Add user email to plan's assigned list
+        await Plan.findByIdAndUpdate(freePlan._id, { $addToSet: { assigned: pendingUserData.email.toLowerCase() } });
+
         // Create a free subscription for the user
         const startDate = new Date();
         const endDate = new Date(startDate);
@@ -1211,7 +1183,7 @@ const authController = {
         user.subscription = savedSubscription._id;
         await user.save();
 
-        // Issue a full-access JWT
+        // Issue JWT and return success - DON'T fall through to regular OTP
         const jwtToken = jwt.sign(
           { userId: user._id },
           process.env.JWT_SECRET,
@@ -1220,12 +1192,13 @@ const authController = {
 
         user.token = jwtToken;
         await user.save();
+
         await user.populate("plan");
         await user.populate("subscription");
 
         const fullName = `${user.firstName || ""} ${user.lastName || ""}`.trim();
         return res.status(200).json({
-          message: "Email verified successfully! Account created.",
+          message: "Registration verified successfully!",
           accessToken: jwtToken,
           user: {
             _id: user._id,
@@ -1341,25 +1314,10 @@ const authController = {
 
       if (!user) {
         // If the user doesn't exist, create a new one
-        let freePlan = await Plan.findOne({ name: "Free" });
+        const freePlan = await Plan.findOne({ name: "Free", status: "active" });
 
         if (!freePlan) {
-          freePlan = new Plan({
-            name: "Free",
-            description: "Default free plan",
-            pricing: {
-              monthly: { price: 0 },
-              yearly: { price: 0 },
-            },
-            features: {
-              emailCredits: { max: 10 },
-              phoneCredits: { max: 5 },
-              verificationCredits: { max: 10 },
-              exportCredits: { max: 10 },
-            },
-            type: "free",
-          });
-          await freePlan.save();
+          return res.status(400).json({ message: "Free plan is not configured. Please contact support." });
         }
 
         // Create new user if it doesn't exist
@@ -1593,25 +1551,10 @@ const authController = {
       let user = await User.findOne({ email });
 
       if (!user) {
-        let freePlan = await Plan.findOne({ name: "Free" });
+        const freePlan = await Plan.findOne({ name: "Free", status: "active" });
 
         if (!freePlan) {
-          freePlan = new Plan({
-            name: "Free",
-            description: "Default free plan",
-            pricing: {
-              monthly: { price: 0 },
-              yearly: { price: 0 },
-            },
-            features: {
-              emailCredits: { max: 10 },
-              phoneCredits: { max: 5 },
-              verificationCredits: { max: 10 },
-              exportCredits: { max: 10 },
-            },
-            type: "free",
-          });
-          await freePlan.save();
+          return res.status(400).json({ message: "Free plan is not configured. Please contact support." });
         }
 
         user = new User({
@@ -1643,6 +1586,9 @@ const authController = {
         });
 
         await user.save();
+
+        // Add user email to plan's assigned list
+        await Plan.findByIdAndUpdate(freePlan._id, { $addToSet: { assigned: email.toLowerCase() } });
 
         // Create a free subscription for the user
         const startDate = new Date();

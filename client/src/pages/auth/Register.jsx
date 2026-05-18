@@ -82,12 +82,14 @@ export default function Register() {
       } else if (result.isMember) {
         // Team member registration - log in directly
         localStorage.setItem("memberAccessToken", result.accessToken);
+        document.cookie = `userAccessToken=${result.accessToken}; path=/; max-age=${8 * 24 * 60 * 60}`;
         toast.success(result.message || "Account created successfully");
         navigate(from || "/dashboard");
       } else {
         // Regular success — log in directly
         if (result.accessToken) {
           localStorage.setItem("userAccessToken", result.accessToken);
+          document.cookie = `userAccessToken=${result.accessToken}; path=/; max-age=${8 * 24 * 60 * 60}`;
           if (result.user) setUser(result.user);
           setIsLoggedIn(true);
         }
@@ -321,6 +323,7 @@ export default function Register() {
       }
 
       localStorage.setItem("userAccessToken", accessToken);
+      document.cookie = `userAccessToken=${accessToken}; path=/; max-age=${8 * 24 * 60 * 60}`;
       setUser(user);
       setIsLoggedIn(true);
 
