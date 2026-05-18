@@ -312,7 +312,7 @@ function CompanyContainer() {
       }
       const res = await axios.post(
         `${BASE_URL}/api/search/companies-count`,
-        { filters: countFilters },
+        { filters: { ...countFilters, hasCompany: true } },
         { headers: { Authorization: `Bearer ${token}` } }
       );
       return res.data;
@@ -473,30 +473,113 @@ function CompanyContainer() {
       return true;
     });
 
-    // Deduplicate companies using normalized company name
-    // This matches the backend normalization for consistent deduplication
-    const seenCompanies = new Set();
-    const deduplicated = afterFilter.filter((company, index) => {
-      // Use company_name for deduplication - check multiple possible fields
+    // Deduplicate companies using domain first (most reliable), then normalized name.
+    // Also selects the record with the most complete data per company.
+    //
+    // To prevent cross-bucket duplicates (e.g. contact X with domain "hackneys.net" and
+    // contact Y with no domain but name "Hackneys.net" ending up in separate buckets),
+    // domain entries also record their normalized name so the name-based fallback can
+    // check whether it should merge into a domain entry.
+    const seenDomains = new Map();
+    const domainToName = new Map(); // normalizedName → cleanDomain
+    const seenNames = new Map();
+    const dedupBuffer = [];
+
+    afterFilter.forEach((company) => {
       const orgName = company.company || company.company_name || company.organization_name || company.organization;
-      
-      if (!orgName || typeof orgName !== "string") {
-        return false;
+      const rawDomain = company.organizationDomain || company.organizationWebsite || null;
+
+      // Extract clean domain
+      let cleanDomain = null;
+      if (rawDomain && typeof rawDomain === 'string' && rawDomain !== '#' && rawDomain !== 'Not Available') {
+        try {
+          const urlStr = rawDomain.startsWith('http') ? rawDomain : `https://${rawDomain}`;
+          cleanDomain = new URL(urlStr).hostname.replace(/^www\./, '').toLowerCase();
+        } catch {
+          const match = rawDomain.match(/(?:https?:\/\/)?(?:www\.)?([^/?]+)/i);
+          if (match) cleanDomain = match[1].replace(/^www\./, '').toLowerCase();
+        }
       }
-      
-      const normalized = normalizeCompanyName(orgName);
-      
-      if (!normalized) {
-        return false;
+
+      // Normalize company name — strip legal suffixes FIRST, then extract domain prefix
+      // so "hackneys.net", "Hackneys.net", "hackneys.net Inc." all yield "hackneys".
+      let normalizedName = null;
+      if (orgName && typeof orgName === 'string') {
+        let s = orgName.trim().toLowerCase();
+        // 1. Strip legal suffixes (same logic as normalizeCompanyName)
+        LEGAL_SUFFIXES.forEach(regex => { s = s.replace(regex, ""); });
+        // 2. If result is a bare domain (contains dot, no spaces), extract before the dot
+        if (s.includes('.') && !s.includes(' ')) {
+          const parts = s.split('.');
+          // Skip common subdomain prefixes like "www"
+          s = ['www', 'mail', 'app', 'api'].includes(parts[0]) && parts.length > 1 ? parts[1] : parts[0];
+        }
+        // 3. Apply punctuation / whitespace cleanup (same as normalizeCompanyName)
+        s = s.replace(/[.,;:'"()]/g, "").replace(/\s+/g, " ").replace(/&/g, "and").trim();
+        normalizedName = s.length > 0 ? s : null;
       }
-      
-      if (seenCompanies.has(normalized)) {
-        return false;
+
+      // Score how complete this record is (higher = better)
+      const score = (company.organizationDomain && company.organizationDomain !== '#' ? 2 : 0) +
+                    (company.organizationWebsite && company.organizationWebsite !== '#' ? 1 : 0) +
+                    (parseInt(company.employees, 10) > 0 ? 1 : 0) +
+                    (company.industry && company.industry !== 'Not Available' ? 1 : 0) +
+                    (company.keywords && company.keywords !== 'Not Available' ? 1 : 0);
+
+      // Domain-based dedup (primary, most reliable)
+      if (cleanDomain) {
+        const existing = seenDomains.get(cleanDomain);
+        if (existing !== undefined) {
+          if (score > dedupBuffer[existing]._score) {
+            dedupBuffer[existing] = { ...company, _score: score };
+          }
+          return;
+        }
+
+        // If a name-based entry with the same normalized name already exists,
+        // merge into it and register the domain for future domain matches.
+        if (normalizedName && seenNames.has(normalizedName)) {
+          const existingIdx = seenNames.get(normalizedName);
+          if (score > dedupBuffer[existingIdx]._score) {
+            dedupBuffer[existingIdx] = { ...company, _score: score };
+          }
+          seenDomains.set(cleanDomain, existingIdx);
+          return;
+        }
+
+        seenDomains.set(cleanDomain, dedupBuffer.length);
+        if (normalizedName) {
+          domainToName.set(normalizedName, cleanDomain);
+        }
+        dedupBuffer.push({ ...company, _score: score });
+        return;
       }
-      
-      seenCompanies.add(normalized);
-      return true;
+
+      // Name-based dedup (fallback)
+      if (!normalizedName) return;
+
+      // Check if this normalized name matches a domain-based entry (cross-bucket merge)
+      const matchedDomain = domainToName.get(normalizedName);
+      if (matchedDomain !== undefined) {
+        const existingIdx = seenDomains.get(matchedDomain);
+        if (score > dedupBuffer[existingIdx]._score) {
+          dedupBuffer[existingIdx] = { ...company, _score: score };
+        }
+        return;
+      }
+
+      const existing = seenNames.get(normalizedName);
+      if (existing !== undefined) {
+        if (score > dedupBuffer[existing]._score) {
+          dedupBuffer[existing] = { ...company, _score: score };
+        }
+        return;
+      }
+      seenNames.set(normalizedName, dedupBuffer.length);
+      dedupBuffer.push({ ...company, _score: score });
     });
+
+    const deduplicated = dedupBuffer.map(({ _score, ...rest }) => rest);
 
     return deduplicated;
   }, [savedItems, companyFilter, companySearchQuery, companyListId, companyActiveFilters]);
@@ -507,15 +590,16 @@ function CompanyContainer() {
   const totalItems = optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
-  // Compute counts — use server-side count when available for accuracy
+  // Compute counts — use the companies index total (actual unique companies)
+  // for the header count, fall back to client-side deduplicated count.
+  // Saved count uses server-side MongoDB count when loaded batch has none.
   const computedCounts = useMemo(() => {
-    // Server count doesn't support list filtering, fall back to client-side for lists
-    const total = (companyFilter !== "list" && countData?.total != null)
-      ? countData.total
-      : totalItems;
-    const saved = optimizedCompanies.filter((c) => c.is_saved).length;
+    const total = countData?.companies_total ?? totalItems;
+    const clientSaved = optimizedCompanies.filter((c) => c.is_saved).length;
+    const serverSaved = countData?.saved ?? 0;
+    const saved = clientSaved > 0 ? clientSaved : Math.min(serverSaved, total);
     return { total, saved, new: Math.max(0, total - saved) };
-  }, [optimizedCompanies, totalItems, countData, companyFilter]);
+  }, [optimizedCompanies, totalItems, countData]);
 
   const prevCountsRef = useRef({ total: 0, saved: 0, new: 0 });
 

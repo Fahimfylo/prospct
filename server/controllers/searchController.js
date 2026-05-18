@@ -1338,6 +1338,11 @@ const searchController = {
         }
       }
 
+      // Match the main search endpoint: records must have a company_name
+      if (filters.hasCompany === true || filters.hasCompany === "true") {
+        baseQuery.bool.filter.push({ exists: { field: "company_name" } });
+      }
+
       if (filters.keywords) {
         const values = toArray(filters.keywords);
         const should = values.map(v => ({
@@ -1442,80 +1447,85 @@ const searchController = {
         total = uniqueCompanies.size;
 
       } else {
-        // FAST approximate count using nested cardinality aggregations
-        const response = await esClient.search({
+        // Get total matching contacts (the search endpoint also loads up to 1000 contacts,
+        // and the client-side deduplicates those. This endpoint provides the total available
+        // contacts count, while unique company counts are computed client-side.)
+        const countResponse = await esClient.count({
           index: "contacts_search",
-          size: 0,
-          body: {
-            query: baseQuery,
-            aggs: {
-              // Priority 1: unique by domain (most reliable)
-              by_domain: {
-                cardinality: {
-                  field: "company_domain.keyword",
-                  precision_threshold: 40000
-                }
-              },
-              // Priority 2: unique IDs among records WITHOUT domain
-              by_id_only: {
-                filter: {
-                  bool: {
-                    must_not: { exists: { field: "company_domain.keyword" } },
-                    must: { exists: { field: "organization_id.keyword" } }
-                  }
-                },
-                aggs: {
-                  count: {
-                    cardinality: {
-                      field: "organization_id.keyword",
-                      precision_threshold: 40000
-                    }
-                  }
-                }
-              },
-              // Priority 3: unique names among records WITHOUT domain or ID
-              by_name_only: {
-                filter: {
-                  bool: {
-                    must_not: [
-                      { exists: { field: "company_domain.keyword" } },
-                      { exists: { field: "organization_id.keyword" } }
-                    ],
-                    must: { exists: { field: "company_name.keyword" } }
-                  }
-                },
-                aggs: {
-                  count: {
-                    cardinality: {
-                      field: "company_name.keyword",
-                      precision_threshold: 40000
-                    }
-                  }
-                }
-              }
-            }
-          }
+          query: baseQuery
         });
 
-        const aggs = response.aggregations;
-
-        const domainCount = aggs.by_domain?.value || 0;
-        const idOnlyCount = aggs.by_id_only?.count?.value || 0;
-        const nameOnlyCount = aggs.by_name_only?.count?.value || 0;
-
-        // Name-only records are highly duplicated (messy naming conventions).
-        // Assume ~90% are duplicates of existing companies, 10% are unique.
-        total = Math.round(domainCount + idOnlyCount + (nameOnlyCount * 0.1));
-
-        console.log("[Companies Count] Cardinality breakdown:", {
-          by_domain: domainCount,
-          by_id_only: idOnlyCount,
-          by_name_only: nameOnlyCount,
-          estimated_total: total
-        });
+        total = countResponse?.count || 0;
       }
 
-      // Get saved companies count from MongoDB
+      // ── Companies Index Count ──────────────────────────────────────────
+      // The "companies" ES index has ~2.2M unique company documents. Query
+      // it with the same sidebar filters to get the true unique company total.
+      let companiesTotal = 0;
+      let companiesSaved = 0;
+      try {
+        const companyFilterClauses = [];
+        if (filters.organizationName || filters.company) {
+          const companyFilter = filters.organizationName || filters.company;
+          const values = toArray(companyFilter);
+          const should = values.flatMap(v => [
+            { wildcard: { "organization_name.keyword": { value: `*${v}*`, case_insensitive: true } } },
+            { wildcard: { "company_name.keyword": { value: `*${v}*`, case_insensitive: true } } }
+          ]);
+          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
+        }
+        if (filters.location) {
+          const values = toArray(filters.location);
+          const should = values.map(v => ({
+            wildcard: { "location.keyword": { value: `*${v}*`, case_insensitive: true } }
+          }));
+          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
+        }
+        if (filters.industry) {
+          const values = toArray(filters.industry);
+          const should = values.map(v => ({ term: { "industry.keyword": v } }));
+          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
+        }
+        if (filters.employeeRange) {
+          const values = toArray(filters.employeeRange);
+          // Companies index stores employee_range.keyword as-is
+          const should = values.map(v => ({ term: { "employee_range.keyword": v } }));
+          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
+        }
+        if (filters.keywords) {
+          const values = toArray(filters.keywords);
+          const should = values.map(v => ({
+            wildcard: { "keywords.keyword": { value: `*${v}*`, case_insensitive: true } }
+          }));
+          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
+        }
+
+        const companiesQuery = companyFilterClauses.length > 0
+          ? { bool: { filter: companyFilterClauses } }
+          : undefined;
+
+        const companiesResult = await esClient.count({
+          index: "companies",
+          ...(companiesQuery ? { query: companiesQuery } : {})
+        });
+        companiesTotal = companiesResult?.count || 0;
+
+        // Also get the filtered saved count from the companies index (has is_saved field)
+        const savedCompaniesQuery = companiesQuery
+          ? { bool: { filter: [...companyFilterClauses, { term: { is_saved: true } }] } }
+          : { term: { is_saved: true } };
+        const savedCompaniesResult = await esClient.count({
+          index: "companies",
+          query: savedCompaniesQuery
+        });
+        companiesSaved = savedCompaniesResult?.count || 0;
+      } catch (companiesErr) {
+        console.error("[Companies Count] Error querying companies index:", companiesErr.message);
+        companiesTotal = 0;
+        companiesSaved = 0;
+      }
+
+      // Get saved companies count from MongoDB (fallback / cross-reference)
       const userId = req.workspaceOwner;
       const SavedContacts = require("../models/SavedContacts");
 
@@ -1549,31 +1559,26 @@ const searchController = {
       });
 
       const savedCount = savedCompanyKeys.size;
-      const newCount = Math.max(0, total - savedCount);
+
+      // Prefer companies-index saved count (filter-aware) over MongoDB count (unfiltered)
+      const bestSaved = companiesSaved > 0 ? companiesSaved : savedCount;
 
       res.status(200).json({
-        total,
-        saved: savedCount,
-        new: newCount,
+        contacts_total: total,
+        companies_total: companiesTotal,
+        saved: bestSaved,
         exact,
         _debug: exact ? null : {
-          method: "cardinality_aggregation",
-          note: "Approximate count (±0.5% error). Use exact=true for precise counting."
+          method: "companies_index_count",
+          note: `contacts_total=${total} (contacts_search), companies_total=${companiesTotal} (companies index), saved=${bestSaved} (companies index)`
         }
       });
 
     } catch (error) {
       console.error("Error getting unique companies count:", error);
       
-      // Check if error is due to missing .keyword fields
-      if (error.message?.includes("Fielddata is disabled") || 
-          error.message?.includes("No mapping found for field")) {
-        return res.status(400).json({
-          error: "Index not properly configured for aggregations",
-          details: "Missing .keyword subfields. Run: node scripts/reindexWithKeywords.js",
-          message: error.message
-        });
-      }
+      // Provide useful error context
+      console.error("Full error:", error);
       
       res.status(500).json({ error: "Failed to get companies count", details: error.message });
     }

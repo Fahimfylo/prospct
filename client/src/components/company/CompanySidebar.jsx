@@ -698,8 +698,10 @@ function CompanySidebar() {
                                             key={index}
                                             className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700 flex items-center gap-3"
                                             onClick={() => {
-                                              setFilterValue(name);
-                                              applySearchFilter("company", name);
+                                              const isDomainSearch = filterValue.includes('.') || /^https?:\/\//i.test(filterValue);
+                                              const val = isDomainSearch && domain ? domain : name;
+                                              setFilterValue(val);
+                                              applySearchFilter("company", val);
                                               setShowCompanySuggestions(false);
                                               setActiveFilter(null);
                                             }}
