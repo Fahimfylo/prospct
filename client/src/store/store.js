@@ -430,7 +430,7 @@ const useStore = create((set) => ({
   setCompanyActiveFilters: (filters) => set({ companyActiveFilters: filters }),
   addCompanyActiveFilter: (field, value) =>
     set((state) => {
-      if (field === "industry" || field === "location") {
+      if (field === "industry" || field === "location" || field === "company") {
         const currentArray = state.companyActiveFilters[field] || [];
         const itemExists = currentArray.includes(value);
         let newArray;
