@@ -46,8 +46,9 @@ export default function Pagination({ data, viewType: viewTypeProp }) {
   };
 
   const handleItemsPerPageChange = (e) => {
-    // All users are limited to 25 items per page
-    return;
+    if (isFreePlan) return;
+    setFilters("limit", Number(e.target.value));
+    setFilters("currentPage", 1);
   };
 
   // ─── Windowed page numbers ─────────────────────────────────────────────────
@@ -84,12 +85,16 @@ export default function Pagination({ data, viewType: viewTypeProp }) {
       <div className="flex items-center gap-2 text-sm text-gray-500">
         <span>Show</span>
         <select
-          value={25}
-          className="px-2 py-1 text-sm border border-gray-300 rounded-sm focus:outline-none focus:border-blue-500 hover:border-blue-400"
+          value={itemPerPage}
+          onChange={handleItemsPerPageChange}
+          disabled={isFreePlan}
+          className={`px-2 py-1 text-sm border border-gray-300 rounded-sm focus:outline-none transition-colors ${
+            isFreePlan ? 'text-gray-500 bg-gray-50 cursor-not-allowed' : 'focus:border-blue-500 hover:border-blue-400'
+          }`}
         >
           <option value={25}>25</option>
-          <option value={50} disabled className="text-gray-400">50</option>
-          <option value={100} disabled className="text-gray-400">100</option>
+          {!isFreePlan && <option value={50}>50</option>}
+          {!isFreePlan && <option value={100}>100</option>}
         </select>
         <span>per page</span>
         {totalData !== undefined && (

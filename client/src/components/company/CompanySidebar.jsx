@@ -20,7 +20,9 @@ const COMPANY_FILTERS = [
 const FILTER_OPTIONS = [
   { label: "Lists", value: "lists", icon: <ListTree size={17} /> },
   { label: "Company", value: "company", icon: <Building2 size={17} /> },
-  { label: "Location", value: "location", icon: <MapPin size={17} /> },
+  { label: "City / State", value: "cityState", icon: <MapPin size={17} /> },
+  { label: "Country", value: "country", icon: <MapPin size={17} /> },
+  { label: "Zip / Postal Code", value: "zip", icon: <MapPin size={17} /> },
   { label: "Employees", value: "employees", icon: <Users size={17} /> },
   { label: "Industry", value: "industry", icon: <Factory size={17} /> },
   { label: "Keywords", value: "keywords", icon: <Tag size={17} /> },
@@ -33,6 +35,23 @@ const LIST_SORT_OPTIONS = [
   { label: "Most Recent", value: "mostRecent" },
   { label: "Oldest", value: "oldest" },
 ];
+
+const extractDomain = (input) => {
+  if (!input) return input;
+  const trimmed = input.trim();
+  if (!trimmed.includes(".") && !trimmed.startsWith("http")) return trimmed;
+  try {
+    let urlStr = trimmed;
+    if (!urlStr.startsWith("http://") && !urlStr.startsWith("https://")) {
+      urlStr = "https://" + urlStr;
+    }
+    const url = new URL(urlStr);
+    return url.hostname.replace(/^www\./, "");
+  } catch {
+    const match = trimmed.match(/(?:https?:\/\/)?(?:www\.)?([^/?]+)/i);
+    return match ? match[1].replace(/^www\./, "") : trimmed;
+  }
+};
 
 function CompanySidebar() {
   const {
@@ -47,7 +66,6 @@ function CompanySidebar() {
     addCompanyActiveFilter,
     removeCompanyActiveFilter,
     clearCompanyActiveFilters,
-    setCreateNewPropertyVisible,
     isDataLoading,
   } = useStore();
 
@@ -64,10 +82,20 @@ function CompanySidebar() {
   const [showCompanySuggestions, setShowCompanySuggestions] = useState(false);
   const [loadingCompanySuggestions, setLoadingCompanySuggestions] = useState(false);
 
-  // Location filter suggestions
-  const [locationSuggestions, setLocationSuggestions] = useState([]);
-  const [showLocationSuggestions, setShowLocationSuggestions] = useState(false);
-  const [loadingLocationSuggestions, setLoadingLocationSuggestions] = useState(false);
+  // City/State filter suggestions
+  const [cityStateSuggestions, setCityStateSuggestions] = useState([]);
+  const [showCityStateSuggestions, setShowCityStateSuggestions] = useState(false);
+  const [loadingCityStateSuggestions, setLoadingCityStateSuggestions] = useState(false);
+
+  // Country filter suggestions
+  const [countrySuggestions, setCountrySuggestions] = useState([]);
+  const [showCountrySuggestions, setShowCountrySuggestions] = useState(false);
+  const [loadingCountrySuggestions, setLoadingCountrySuggestions] = useState(false);
+
+  // Zip/Postal Code filter suggestions
+  const [zipSuggestions, setZipSuggestions] = useState([]);
+  const [showZipSuggestions, setShowZipSuggestions] = useState(false);
+  const [loadingZipSuggestions, setLoadingZipSuggestions] = useState(false);
 
   // Keywords filter suggestions
   const [keywordsSuggestions, setKeywordsSuggestions] = useState([]);
@@ -112,13 +140,16 @@ function CompanySidebar() {
       return;
     }
 
-    // Capitalize first letter for company filter
     let formattedValue = trimmedValue;
     if (field === "company") {
-      formattedValue = trimmedValue.charAt(0).toUpperCase() + trimmedValue.slice(1);
+      const isUrlOrDomain = trimmedValue.match(/^https?:\/\//i) || trimmedValue.includes(".");
+      if (isUrlOrDomain) {
+        formattedValue = extractDomain(trimmedValue).toLowerCase();
+      } else {
+        formattedValue = trimmedValue.charAt(0).toUpperCase() + trimmedValue.slice(1);
+      }
     }
 
-    // Don't clear list when applying other filters - allow cascading
     addCompanyActiveFilter(field, formattedValue);
   };
 
@@ -126,8 +157,12 @@ function CompanySidebar() {
     setActiveFilter(activeFilter === val ? null : val);
     setFilterValue("");
     setCompanySuggestions([]);
-    setShowLocationSuggestions(false);
-    setLocationSuggestions([]);
+    setShowCityStateSuggestions(false);
+    setCityStateSuggestions([]);
+    setShowCountrySuggestions(false);
+    setCountrySuggestions([]);
+    setShowZipSuggestions(false);
+    setZipSuggestions([]);
     setShowKeywordsSuggestions(false);
     setKeywordsSuggestions([]);
     setShowIndustrySuggestions(false);
@@ -146,6 +181,12 @@ function CompanySidebar() {
               return "organizationName";
             case "domain":
               return "organizationDomain";
+            case "citystate":
+              return "cityState";
+            case "country":
+              return "country";
+            case "zip":
+              return "zip";
             case "location":
               return "location";
             case "industry":
@@ -183,12 +224,15 @@ function CompanySidebar() {
     if (activeFilter !== "company") return;
 
     const timer = setTimeout(async () => {
-      if (filterValue.trim().length >= 2) {
+      const trimmed = filterValue.trim();
+      if (trimmed.length >= 2) {
+        // Extract domain if user pasted a full URL
+        const searchQuery = extractDomain(trimmed);
         setLoadingCompanySuggestions(true);
         try {
           const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
           const res = await axios.get(
-            `${BASE_URL}/api/search/company-domain-suggestions?query=${encodeURIComponent(filterValue.trim())}`,
+            `${BASE_URL}/api/search/company-domain-suggestions?query=${encodeURIComponent(searchQuery)}`,
             { headers: { Authorization: `Bearer ${token}` } }
           );
           const data = res.data.suggestions || [];
@@ -211,13 +255,53 @@ function CompanySidebar() {
     return () => clearTimeout(timer);
   }, [filterValue, activeFilter, BASE_URL]);
 
-  // Fetch location suggestions (city/state/country/zip + country abbreviations) with debounce
+  // Fetch City/State suggestions (city + state fields only) with debounce
   useEffect(() => {
-    if (activeFilter !== "location") return;
+    if (activeFilter !== "cityState") return;
 
     const timer = setTimeout(async () => {
       if (filterValue.trim().length >= 1) {
-        setLoadingLocationSuggestions(true);
+        setLoadingCityStateSuggestions(true);
+        try {
+          const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+          const res = await axios.get(
+            `${BASE_URL}/api/search/city-suggestions?query=${encodeURIComponent(filterValue.trim())}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          const apiSuggestions = res.data.suggestions || [];
+          // Filter to only city/state-like results (exclude country names and zip codes)
+          const filtered = apiSuggestions.filter(s => {
+            const lower = s.toLowerCase();
+            // Check if it looks like a country (from countryAbbreviations)
+            const isCountry = Object.values(countryAbbreviations).some(c => c.toLowerCase() === lower);
+            // Check if it looks like a zip code (starts with digits)
+            const isZip = /^\d/.test(s);
+            return !isCountry && !isZip;
+          });
+          setCityStateSuggestions(filtered);
+          setShowCityStateSuggestions(true);
+        } catch (err) {
+          console.error("Failed to fetch city/state suggestions", err);
+          setCityStateSuggestions([]);
+        } finally {
+          setLoadingCityStateSuggestions(false);
+        }
+      } else {
+        setCityStateSuggestions([]);
+        setShowCityStateSuggestions(false);
+      }
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [filterValue, activeFilter, BASE_URL]);
+
+  // Fetch Country suggestions (country field + countryAbbreviations) with debounce
+  useEffect(() => {
+    if (activeFilter !== "country") return;
+
+    const timer = setTimeout(async () => {
+      if (filterValue.trim().length >= 1) {
+        setLoadingCountrySuggestions(true);
         try {
           const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
           const res = await axios.get(
@@ -226,21 +310,60 @@ function CompanySidebar() {
           );
           const apiSuggestions = res.data.suggestions || [];
           const q = filterValue.trim().toLowerCase();
+          // Merge with country abbreviations for short form support (e.g., "US" -> "United States")
           const abbrMatches = Object.entries(countryAbbreviations)
-            .filter(([code]) => code.startsWith(q))
+            .filter(([code]) => code.startsWith(q) || Object.values(countryAbbreviations)[0]?.toLowerCase().startsWith(q))
             .map(([, name]) => name);
-          const merged = [...new Set([...apiSuggestions, ...abbrMatches])];
-          setLocationSuggestions(merged);
-          setShowLocationSuggestions(true);
+          // Filter to only country names
+          const countryNames = new Set(Object.values(countryAbbreviations).map(c => c.toLowerCase()));
+          const filteredApi = apiSuggestions.filter(s => countryNames.has(s.toLowerCase()));
+          const merged = [...new Set([...filteredApi, ...abbrMatches])];
+          setCountrySuggestions(merged);
+          setShowCountrySuggestions(true);
         } catch (err) {
-          console.error("Failed to fetch location suggestions", err);
-          setLocationSuggestions([]);
+          console.error("Failed to fetch country suggestions", err);
+          setCountrySuggestions([]);
         } finally {
-          setLoadingLocationSuggestions(false);
+          setLoadingCountrySuggestions(false);
         }
       } else {
-        setLocationSuggestions([]);
-        setShowLocationSuggestions(false);
+        setCountrySuggestions([]);
+        setShowCountrySuggestions(false);
+      }
+    }, 200);
+
+    return () => clearTimeout(timer);
+  }, [filterValue, activeFilter, BASE_URL]);
+
+  // Fetch Zip/Postal Code suggestions with debounce
+  useEffect(() => {
+    if (activeFilter !== "zip") return;
+
+    const timer = setTimeout(async () => {
+      if (filterValue.trim().length >= 1) {
+        setLoadingZipSuggestions(true);
+        try {
+          const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+          const res = await axios.get(
+            `${BASE_URL}/api/search/city-suggestions?query=${encodeURIComponent(filterValue.trim())}`,
+            { headers: { Authorization: `Bearer ${token}` } }
+          );
+          const apiSuggestions = res.data.suggestions || [];
+          // Filter to only zip/postal code-like results (starts with digits or looks like a postal code)
+          const filtered = apiSuggestions.filter(s => {
+            return /^\d/.test(s) || /^[A-Za-z]\d/.test(s);
+          });
+          setZipSuggestions(filtered);
+          setShowZipSuggestions(true);
+        } catch (err) {
+          console.error("Failed to fetch zip suggestions", err);
+          setZipSuggestions([]);
+        } finally {
+          setLoadingZipSuggestions(false);
+        }
+      } else {
+        setZipSuggestions([]);
+        setShowZipSuggestions(false);
       }
     }, 200);
 
@@ -617,10 +740,10 @@ function CompanySidebar() {
                               )}
                             </div>
                           </div>
-                        ) : filter.value === "location" ? (
+                        ) : filter.value === "cityState" ? (
                           <div className="space-y-3">
                             <div className="text-sm font-semibold text-gray-700">Select region</div>
-                            <div className="text-xs text-gray-500 mb-2">City / State / Country / ZIP</div>
+                            <div className="text-xs text-gray-500 mb-2">City / State</div>
                             <div className="relative">
                               <input
                                 autoFocus
@@ -630,26 +753,26 @@ function CompanySidebar() {
                                   if (e.key === "Enter") {
                                     e.preventDefault();
                                     if (filterValue.trim()) {
-                                      addCompanyActiveFilter("location", filterValue.trim());
+                                      addCompanyActiveFilter("cityState", filterValue.trim());
                                       setFilterValue("");
-                                      setShowLocationSuggestions(false);
-                                      setLocationSuggestions([]);
+                                      setShowCityStateSuggestions(false);
+                                      setCityStateSuggestions([]);
                                       setActiveFilter(null);
                                     }
                                   }
                                 }}
-                                placeholder="Search location..."
+                                placeholder="Search city or state..."
                                 className="w-full p-1 text-sm font-normal border border-gray-300 rounded shadow-sm search-bar-input focus:outline-1 focus:outline-blue-300"
                               />
 
-                              {showLocationSuggestions && (
+                              {showCityStateSuggestions && (
                                 <>
-                                  <div className="fixed inset-0 z-40" onClick={() => setShowLocationSuggestions(false)} />
+                                  <div className="fixed inset-0 z-40" onClick={() => setShowCityStateSuggestions(false)} />
                                   <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-300 rounded-md shadow-xl z-50 py-1 max-h-60 overflow-y-auto">
-                                    {loadingLocationSuggestions ? (
+                                    {loadingCityStateSuggestions ? (
                                       <div className="px-3 py-2 text-sm text-gray-500">Loading...</div>
-                                    ) : locationSuggestions.length > 0 ? (
-                                      locationSuggestions.map((item, index) => {
+                                    ) : cityStateSuggestions.length > 0 ? (
+                                      cityStateSuggestions.map((item, index) => {
                                         const itemName = typeof item === 'string' ? item : item.name;
                                         const capitalizedItemName = itemName.charAt(0).toUpperCase() + itemName.slice(1);
                                         return (
@@ -657,10 +780,10 @@ function CompanySidebar() {
                                             key={index}
                                             className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
                                             onClick={() => {
-                                              addCompanyActiveFilter("location", capitalizedItemName);
+                                              addCompanyActiveFilter("cityState", capitalizedItemName);
                                               setFilterValue("");
-                                              setShowLocationSuggestions(false);
-                                              setLocationSuggestions([]);
+                                              setShowCityStateSuggestions(false);
+                                              setCityStateSuggestions([]);
                                               setActiveFilter(null);
                                             }}
                                           >
@@ -668,6 +791,133 @@ function CompanySidebar() {
                                           </div>
                                         );
                                       })
+                                    ) : (
+                                      <div className="px-3 py-2 text-sm text-gray-500">No suggestions found</div>
+                                    )}
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        ) : filter.value === "country" ? (
+                          <div className="space-y-3">
+                            <div className="text-sm font-semibold text-gray-700">Select country</div>
+                            <div className="text-xs text-gray-500 mb-2">Full name or short form (e.g., US, UK)</div>
+                            <div className="relative">
+                              <input
+                                autoFocus
+                                value={filterValue}
+                                onChange={(e) => setFilterValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    if (filterValue.trim()) {
+                                      // Check if it's a short form abbreviation
+                                      const q = filterValue.trim().toLowerCase();
+                                      let finalValue = filterValue.trim();
+                                      if (countryAbbreviations[q]) {
+                                        finalValue = countryAbbreviations[q];
+                                      } else {
+                                        finalValue = finalValue.charAt(0).toUpperCase() + finalValue.slice(1);
+                                      }
+                                      addCompanyActiveFilter("country", finalValue);
+                                      setFilterValue("");
+                                      setShowCountrySuggestions(false);
+                                      setCountrySuggestions([]);
+                                      setActiveFilter(null);
+                                    }
+                                  }
+                                }}
+                                placeholder="Search country..."
+                                className="w-full p-1 text-sm font-normal border border-gray-300 rounded shadow-sm search-bar-input focus:outline-1 focus:outline-blue-300"
+                              />
+
+                              {showCountrySuggestions && (
+                                <>
+                                  <div className="fixed inset-0 z-40" onClick={() => setShowCountrySuggestions(false)} />
+                                  <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-300 rounded-md shadow-xl z-50 py-1 max-h-60 overflow-y-auto">
+                                    {loadingCountrySuggestions ? (
+                                      <div className="px-3 py-2 text-sm text-gray-500">Loading...</div>
+                                    ) : countrySuggestions.length > 0 ? (
+                                      countrySuggestions.map((item, index) => {
+                                        const itemName = typeof item === 'string' ? item : item;
+                                        // Find matching abbreviation if any
+                                        const abbr = Object.entries(countryAbbreviations)
+                                          .find(([, name]) => name.toLowerCase() === itemName.toLowerCase())?.[0]?.toUpperCase();
+                                        return (
+                                          <div
+                                            key={index}
+                                            className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
+                                            onClick={() => {
+                                              addCompanyActiveFilter("country", itemName);
+                                              setFilterValue("");
+                                              setShowCountrySuggestions(false);
+                                              setCountrySuggestions([]);
+                                              setActiveFilter(null);
+                                            }}
+                                          >
+                                            <div className="font-medium">
+                                              {itemName}
+                                              {abbr && <span className="ml-2 text-xs text-gray-400">({abbr})</span>}
+                                            </div>
+                                          </div>
+                                        );
+                                      })
+                                    ) : (
+                                      <div className="px-3 py-2 text-sm text-gray-500">No suggestions found</div>
+                                    )}
+                                  </div>
+                                </>
+                              )}
+                            </div>
+                          </div>
+                        ) : filter.value === "zip" ? (
+                          <div className="space-y-3">
+                            <div className="text-sm font-semibold text-gray-700">Select zip / postal code</div>
+                            <div className="text-xs text-gray-500 mb-2">e.g., 10001, SW1A 1AA</div>
+                            <div className="relative">
+                              <input
+                                autoFocus
+                                value={filterValue}
+                                onChange={(e) => setFilterValue(e.target.value)}
+                                onKeyDown={(e) => {
+                                  if (e.key === "Enter") {
+                                    e.preventDefault();
+                                    if (filterValue.trim()) {
+                                      addCompanyActiveFilter("zip", filterValue.trim());
+                                      setFilterValue("");
+                                      setShowZipSuggestions(false);
+                                      setZipSuggestions([]);
+                                      setActiveFilter(null);
+                                    }
+                                  }
+                                }}
+                                placeholder="Search zip code..."
+                                className="w-full p-1 text-sm font-normal border border-gray-300 rounded shadow-sm search-bar-input focus:outline-1 focus:outline-blue-300"
+                              />
+
+                              {showZipSuggestions && (
+                                <>
+                                  <div className="fixed inset-0 z-40" onClick={() => setShowZipSuggestions(false)} />
+                                  <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-300 rounded-md shadow-xl z-50 py-1 max-h-60 overflow-y-auto">
+                                    {loadingZipSuggestions ? (
+                                      <div className="px-3 py-2 text-sm text-gray-500">Loading...</div>
+                                    ) : zipSuggestions.length > 0 ? (
+                                      zipSuggestions.map((item, index) => (
+                                        <div
+                                          key={index}
+                                          className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
+                                          onClick={() => {
+                                            addCompanyActiveFilter("zip", item);
+                                            setFilterValue("");
+                                            setShowZipSuggestions(false);
+                                            setZipSuggestions([]);
+                                            setActiveFilter(null);
+                                          }}
+                                        >
+                                          <div className="font-medium">{item}</div>
+                                        </div>
+                                      ))
                                     ) : (
                                       <div className="px-3 py-2 text-sm text-gray-500">No suggestions found</div>
                                     )}

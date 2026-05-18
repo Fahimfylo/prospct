@@ -4,9 +4,7 @@ import { Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import ListsPagination from "./ListsPagination";
 import EditColumns from "../contact/EditColumns";
-import CreateNewProperty from "../contact/CreateNewProperty";
 import ExportContacts from "../contact/ExportContacts";
-import CreateNewContact from "../contact/CreateNewContact";
 import EmptyPage from "../common/EmptyPage";
 import useStore from "../../store/store";
 
@@ -277,9 +275,7 @@ function ListsContainer({
 
       {hasData && <ListsPagination />}
       <EditColumns />
-      <CreateNewProperty />
       <ExportContacts />
-      <CreateNewContact />
         </>
       )}
     </div>

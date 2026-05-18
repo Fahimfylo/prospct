@@ -8,9 +8,7 @@ function CompanyHeader() {
   const [isOpen, setIsOpen] = useState(false);
   const {
     setCompanyEditColumnsVisible,
-    setCreateNewPropertyVisible,
     setExportVisible,
-    setCreateNewContactVisible,
     hasCompanyData,
   } = useStore();
 
@@ -56,12 +54,6 @@ function CompanyHeader() {
               >
                 Edit Columns
               </div>
-              <div
-                className="text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border border-gray-500 py-5 sm:py-[4px] px-4 rounded-sm cursor-pointer hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-sky-500 transition-colors duration-500"
-                onClick={() => setCreateNewPropertyVisible(true)}
-              >
-                Create Property
-              </div>
               <Link
                 to="/import"
                 className="text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border border-gray-500 py-5 sm:py-[4px] px-4 rounded-sm cursor-pointer hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-sky-500 transition-colors duration-500"
@@ -73,12 +65,6 @@ function CompanyHeader() {
                 onClick={() => setExportVisible(true)}
               >
                 Export
-              </div>
-              <div
-                className="text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border border-gray-500 py-5 sm:py-[4px] px-4 rounded-sm cursor-pointer hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-sky-500 transition-colors duration-500"
-                onClick={() => setCreateNewContactVisible(true)}
-              >
-                Create Company
               </div>
             </>
           )}

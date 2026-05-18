@@ -772,7 +772,7 @@ const searchController = {
 
     try {
 
-      const { query } = req.query;
+      let { query } = req.query;
 
       if (!query || query.length < 2) {
 
@@ -780,11 +780,26 @@ const searchController = {
 
       }
 
-
+      // Extract domain from full URL if needed
+      const trimmed = query.trim();
+      let cleanQuery = trimmed;
+      if (trimmed.includes(".") || trimmed.startsWith("http")) {
+        try {
+          let urlStr = trimmed;
+          if (!urlStr.startsWith("http://") && !urlStr.startsWith("https://")) {
+            urlStr = "https://" + urlStr;
+          }
+          const url = new URL(urlStr);
+          cleanQuery = url.hostname.replace(/^www\./, "").toLowerCase();
+        } catch {
+          const match = trimmed.match(/(?:https?:\/\/)?(?:www\.)?([^/?]+)/i);
+          if (match) cleanQuery = match[1].replace(/^www\./, "").toLowerCase();
+        }
+      }
 
       const startTime = Date.now();
 
-      const isDomainQuery = query.includes(".");
+      const isDomainQuery = cleanQuery.includes(".");
 
       let esQuery;
 
@@ -800,15 +815,17 @@ const searchController = {
 
             query: {
 
-              wildcard: {
+              bool: {
 
-                "company_domain": {
+                should: [
 
-                  value: `*${query}*`,
+                  { wildcard: { "company_domain.keyword": { value: `*${cleanQuery}*` } } },
 
-                  case_insensitive: true
+                  { wildcard: { "company_website": { value: `*${cleanQuery}*` } } }
 
-                }
+                ],
+
+                minimum_should_match: 1
 
               }
 
@@ -830,15 +847,13 @@ const searchController = {
 
                 aggs: {
 
-                  domains: {
+                  sample_domain: {
 
-                    terms: {
-
-                      field: "company_domain",
+                    top_hits: {
 
                       size: 1,
 
-                      min_doc_count: 1
+                      _source: ["company_domain", "company_name"]
 
                     }
 
@@ -870,9 +885,7 @@ const searchController = {
 
                 "company_name.keyword": {
 
-                  value: `${query}*`,
-
-                  case_insensitive: true
+                  value: `${cleanQuery}*`
 
                 }
 
@@ -896,15 +909,13 @@ const searchController = {
 
                 aggs: {
 
-                  domains: {
+                  sample_domain: {
 
-                    terms: {
-
-                      field: "company_domain",
+                    top_hits: {
 
                       size: 1,
 
-                      min_doc_count: 1
+                      _source: ["company_domain", "company_name"]
 
                     }
 
@@ -922,35 +933,23 @@ const searchController = {
 
       }
 
-
-
       const response = await esClient.search(esQuery);
 
-      const companyBuckets = response.aggregations.companies.buckets;
+      const companyBuckets = response.aggregations?.companies?.buckets || [];
 
-
-
-      // Format suggestions with company name and domain
-
-      const suggestions = companyBuckets.map(bucket => ({
-
-        name: bucket.key,
-
-        domain: bucket.domains.buckets[0]?.key || '',
-
-        employeeCount: bucket.doc_count
-
-      }));
-
-
+      // Format suggestions with company name and domain from top_hits
+      const suggestions = companyBuckets.map(bucket => {
+        const hit = bucket.sample_domain?.hits?.hits?.[0]?._source;
+        return {
+          name: hit?.company_name || bucket.key,
+          domain: hit?.company_domain || '',
+          employeeCount: bucket.doc_count
+        };
+      }).filter(s => s.name);
 
       const duration = Date.now() - startTime;
 
-      console.log(`[Company Domain Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${suggestions.length}`);
-
-      console.log(`[Company Domain Suggestions] Sample results:`, suggestions.slice(0, 3));
-
-
+      console.log(`[Company Domain Suggestions] Query: "${cleanQuery}" | Duration: ${duration}ms | Results: ${suggestions.length}`);
 
       res.status(200).json({ suggestions });
 
@@ -1228,18 +1227,42 @@ const searchController = {
       if (filters.organizationName || filters.company) {
         const companyFilter = filters.organizationName || filters.company;
         const values = toArray(companyFilter);
-        const should = values.flatMap(v => [
-          { wildcard: { "company_name.keyword": { value: `*${v}*` } } },
-          { wildcard: { "organization_name.keyword": { value: `*${v}*` } } }
-        ]);
+        const should = values.flatMap(v => {
+          const clauses = [
+            { wildcard: { "company_name": { value: `*${v}*` } } },
+            { wildcard: { "company_name.keyword": { value: `*${v}*` } } }
+          ];
+          if (v.includes(".")) {
+            clauses.push({ wildcard: { "company_domain.keyword": { value: `*${v}*` } } });
+            clauses.push({ wildcard: { "company_website": { value: `*${v}*` } } });
+          }
+          return clauses;
+        });
         baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
       }
 
       if (filters.organizationDomain) {
-        const values = toArray(filters.organizationDomain);
-        const should = values.map(v => ({
-          wildcard: { "company_domain": { value: `*${v}*` } }
-        }));
+        const extractDomainFromInput = (input) => {
+          if (!input) return input;
+          const trimmed = String(input).trim();
+          if (!trimmed.includes(".") && !trimmed.startsWith("http")) return trimmed;
+          try {
+            let urlStr = trimmed;
+            if (!urlStr.startsWith("http://") && !urlStr.startsWith("https://")) {
+              urlStr = "https://" + urlStr;
+            }
+            const url = new URL(urlStr);
+            return url.hostname.replace(/^www\./, "");
+          } catch {
+            const match = trimmed.match(/(?:https?:\/\/)?(?:www\.)?([^/?]+)/i);
+            return match ? match[1].replace(/^www\./, "") : trimmed;
+          }
+        };
+        const values = toArray(filters.organizationDomain).map(extractDomainFromInput);
+        const should = values.flatMap(v => [
+          { wildcard: { "company_domain.keyword": { value: `*${v}*` } } },
+          { wildcard: { "company_website": { value: `*${v}*` } } }
+        ]);
         baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
       }
 
@@ -1257,6 +1280,30 @@ const searchController = {
           { wildcard: { "company_city": { value: `*${v}*` } } },
           { wildcard: { "company_state": { value: `*${v}*` } } },
           { wildcard: { "company_country": { value: `*${v}*` } } },
+          { wildcard: { "company_postal_code": { value: `*${v}*` } } },
+          { wildcard: { "postal_code": { value: `*${v}*` } } },
+        ]);
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
+
+      if (filters.cityState) {
+        const values = toArray(filters.cityState);
+        const should = values.flatMap(v => [
+          { wildcard: { "company_city": { value: `*${v}*` } } },
+          { wildcard: { "company_state": { value: `*${v}*` } } },
+        ]);
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
+
+      if (filters.country) {
+        const values = toArray(filters.country);
+        const should = values.map(v => ({ match: { "company_country": v } }));
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
+
+      if (filters.zip) {
+        const values = toArray(filters.zip);
+        const should = values.flatMap(v => [
           { wildcard: { "company_postal_code": { value: `*${v}*` } } },
           { wildcard: { "postal_code": { value: `*${v}*` } } },
         ]);

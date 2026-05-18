@@ -396,21 +396,11 @@ const useStore = create((set) => ({
       isCompanyEditColumnsVisible: value,
     }),
 
-  isCreateNewPropertyVisible: false,
-  setCreateNewPropertyVisible: (value) =>
-    set({
-      isCreateNewPropertyVisible: value,
-    }),
-
   isExportVisible: false,
   setExportVisible: (value) =>
     set({
       isExportVisible: value,
     }),
-
-  isCreateNewContactVisible: false,
-  setCreateNewContactVisible: (value) =>
-    set({ isCreateNewContactVisible: value }),
 
   // Data availability states
   hasContactData: false,

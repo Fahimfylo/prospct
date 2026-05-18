@@ -11,9 +11,7 @@ import { Save, Download, MoreVertical, Trash2 } from "lucide-react";
 
 import Pagination from "../search/Pagination";
 import EditCompanyColumns from "./EditCompanyColumns";
-import CreateNewProperty from "../contact/CreateNewProperty";
 import ExportContacts from "../contact/ExportContacts";
-import CreateNewContact from "../contact/CreateNewContact";
 import EmptyPage from "../common/EmptyPage";
 import SaveCompanies from "./SaveCompanies";
 import ExportCompanies from "./ExportCompanies";
@@ -184,11 +182,13 @@ function CompanyContainer() {
         const postData = {
           filters: {
             hasCompany: true,
-            limit: 500,
+            // Fetch a buffer of results for client-side pagination.
+            // Backend caps at 1000, so 100/page gives 10 pages of data.
+            limit: Math.min(Math.max(perPage * 5, 500), 1000),
           },
         };
 
-        // Add sidebar filters to the request (like /search does)
+          // Add sidebar filters to the request (like /search does)
         if (companyActiveFilters && Object.keys(companyActiveFilters).length > 0) {
           Object.entries(companyActiveFilters).forEach(([field, value]) => {
             // Map sidebar filter names to API field names
@@ -199,6 +199,12 @@ function CompanyContainer() {
                   return "organizationName";
                 case "domain":
                   return "organizationDomain";
+                case "citystate":
+                  return "cityState";
+                case "country":
+                  return "country";
+                case "zip":
+                  return "zip";
                 case "location":
                   return "location";
                 case "industry":
@@ -283,6 +289,12 @@ function CompanyContainer() {
                 return "organizationName";
               case "domain":
                 return "organizationDomain";
+              case "citystate":
+                return "cityState";
+              case "country":
+                return "country";
+              case "zip":
+                return "zip";
               case "location":
                 return "location";
               case "industry":
@@ -396,6 +408,17 @@ function CompanyContainer() {
                 return company.company || company.organization_name;
               case "domain":
                 return company.organizationWebsite;
+              case "citystate":
+                return [
+                  company._locationCity,
+                  company._locationState,
+                  company._locationCityWithStateOrCountry,
+                  company._locationStateWithCountry,
+                ].filter(Boolean).join(' ');
+              case "country":
+                return company._locationCountry || company.country;
+              case "zip":
+                return company._locationPostalCode || company.postalCode;
               case "location":
                 return [
                   company.location,
@@ -962,9 +985,7 @@ function CompanyContainer() {
     </div>
 
     <EditCompanyColumns />
-    <CreateNewProperty />
     <ExportContacts />
-    <CreateNewContact />
     <SaveCompanies />
     <ExportCompanies />
     </>

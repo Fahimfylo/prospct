@@ -5,9 +5,7 @@ import Cookies from "js-cookie";
 import { useQuery } from "@tanstack/react-query";
 import Pagination from "../search/Pagination";
 import EditColumns from "./EditColumns";
-import CreateNewProperty from "./CreateNewProperty";
 import ExportContacts from "./ExportContacts";
-import CreateNewContact from "./CreateNewContact";
 import EmptyPage from "../common/EmptyPage";
 import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
@@ -499,9 +497,7 @@ function ContactsContainer() {
 
       {paginationData.total > 0 && <Pagination data={paginationData} />}
       <EditColumns />
-      <CreateNewProperty />
       <ExportContacts />
-      <CreateNewContact />
     </div>
   );
 }

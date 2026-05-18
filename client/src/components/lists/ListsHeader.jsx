@@ -8,9 +8,7 @@ function ListsHeader() {
   const [isOpen, setIsOpen] = useState(false);
   const {
     setContactEditColumnsVisible,
-    setCreateNewPropertyVisible,
     setExportVisible,
-    setCreateNewContactVisible,
   } = useStore();
 
   const toggleVisibility = () => {

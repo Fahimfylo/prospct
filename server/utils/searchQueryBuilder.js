@@ -36,6 +36,8 @@ const fieldConfig = {
   countries:    { type: "keyword",           esField: "company_country",    transform: toProperCase, useKeywordSuffix: false },
   city:         { type: "wildcard",          esField: "company_city",       useKeywordSuffix: false },
   zip:          { type: "zip_search",        esFields: ["company_postal_code", "postal_code"] },
+  cityState:    { type: "location_search",   esFields: ["company_city", "company_state"] },
+  country:      { type: "keyword",           esField: "company_country",    transform: toProperCase, useKeywordSuffix: false },
 
   // ── Unified location filter (searches city + state + country + ZIP) ──────
   location:     { type: "location_search",   esFields: ["company_city", "company_state", "company_country", "company_postal_code", "postal_code"] },
@@ -60,8 +62,8 @@ const fieldConfig = {
   // ── Company attributes ────────────────────────────────────────────────────
   organizationName:         { type: "wildcard", esField: "company_name.keyword", useKeywordSuffix: false },
   organization_name:        { type: "wildcard", esField: "company_name.keyword", useKeywordSuffix: false },
-  organizationDomain:       { type: "wildcard", esField: "company_domain", useKeywordSuffix: false },
-  organization_domain:      { type: "wildcard", esField: "company_domain", useKeywordSuffix: false },
+  organizationDomain:       { type: "domain_match", esField: "company_domain", useKeywordSuffix: false },
+  organization_domain:      { type: "domain_match", esField: "company_domain", useKeywordSuffix: false },
   organizationLinkedinUrl:  { type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false },
   organization_linkedin_url:{ type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false },
 
@@ -261,14 +263,13 @@ const buildBaseQuery = (filters = {}) => {
       }
       case "wildcard": {
         const targetField = config.esField || key;
+        const isCompanyField = key === "organizationName" || key === "organization_name";
         const wildcardQueries = validValues.flatMap((v) => {
-          const queryValue = `*${v}*`;
           const queries = [
             {
               wildcard: {
                 [targetField]: {
-                  value: queryValue,
-                  case_insensitive: true,
+                  value: `*${v}*`
                 },
               },
             }
@@ -277,17 +278,45 @@ const buildBaseQuery = (filters = {}) => {
              queries.push({
                wildcard: {
                  [`${targetField}.keyword`]: {
-                   value: queryValue,
-                   case_insensitive: true,
+                   value: `*${v}*`
                  },
                },
              });
+          }
+          // If searching company name and value looks like a domain, also search company_domain
+          if (isCompanyField && v.includes(".")) {
+            queries.push({
+              wildcard: {
+                "company_domain.keyword": {
+                  value: `*${v}*`
+                },
+              },
+            });
+            queries.push({
+              wildcard: {
+                "company_website": {
+                  value: `*${v}*`
+                },
+              },
+            });
           }
           return queries;
         });
         filter.push({
           bool: { should: wildcardQueries, minimum_should_match: 1 },
         });
+        break;
+      }
+      case "domain_match": {
+        const targetField = config.esField || key;
+        const should = validValues.flatMap((v) => {
+          const clauses = [
+            { wildcard: { [`${targetField}.keyword`]: { value: `*${v}*` } } }
+          ];
+          clauses.push({ wildcard: { "company_website": { value: `*${v}*` } } });
+          return clauses;
+        });
+        filter.push({ bool: { should, minimum_should_match: 1 } });
         break;
       }
       case "exists": {
