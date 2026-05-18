@@ -35,10 +35,10 @@ const fieldConfig = {
   // ── Person location ──────────────────────────────────────────────────────
   countries:    { type: "keyword",           esField: "company_country",    transform: toProperCase, useKeywordSuffix: false },
   city:         { type: "wildcard",          esField: "company_city",       useKeywordSuffix: false },
-  zip:          { type: "zip_search",        esFields: ["company_postal_code", "company_zip", "organization_hq_location_postal_code"] },
+  zip:          { type: "zip_search",        esFields: ["company_postal_code", "postal_code"] },
 
   // ── Unified location filter (searches city + state + country + ZIP) ──────
-  location:     { type: "location_search",   esFields: ["company_city", "company_state", "company_country", "company_postal_code", "company_zip", "location"] },
+  location:     { type: "location_search",   esFields: ["company_city", "company_state", "company_country", "company_postal_code", "postal_code"] },
 
   // ── Person attributes ────────────────────────────────────────────────────
   emailStatus:  { type: "keyword",           esField: "email_status",       transform: toProperCase, useKeywordSuffix: false },
@@ -118,7 +118,6 @@ const buildBaseQuery = (filters = {}) => {
               wildcard: {
                 [field]: {
                   value: `*${v}*`,
-                  case_insensitive: true,
                 },
               },
             })),
@@ -136,7 +135,6 @@ const buildBaseQuery = (filters = {}) => {
               wildcard: {
                 [field]: {
                   value: `*${v}*`,
-                  case_insensitive: true,
                 },
               },
             })),

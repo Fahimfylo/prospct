@@ -5,7 +5,7 @@ import { ImSpinner9 } from "react-icons/im";
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
 import CreateListModal from "../lists/CreateListModal";
-import { employeeRange, industryList } from "../../utils/data";
+import { employeeRange, industryList, countryAbbreviations } from "../../utils/data";
 import { getCompanyLogo } from "../../utils/logoHelper";
 import { saveSearch } from "../../services/searchServices";
 import { toast } from "react-toastify";
@@ -211,12 +211,12 @@ function CompanySidebar() {
     return () => clearTimeout(timer);
   }, [filterValue, activeFilter, BASE_URL]);
 
-  // Fetch location suggestions (state/country) with debounce
+  // Fetch location suggestions (city/state/country/zip + country abbreviations) with debounce
   useEffect(() => {
     if (activeFilter !== "location") return;
 
     const timer = setTimeout(async () => {
-      if (filterValue.trim().length >= 2) {
+      if (filterValue.trim().length >= 1) {
         setLoadingLocationSuggestions(true);
         try {
           const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
@@ -224,8 +224,13 @@ function CompanySidebar() {
             `${BASE_URL}/api/search/city-suggestions?query=${encodeURIComponent(filterValue.trim())}`,
             { headers: { Authorization: `Bearer ${token}` } }
           );
-          const data = res.data.suggestions || [];
-          setLocationSuggestions(data);
+          const apiSuggestions = res.data.suggestions || [];
+          const q = filterValue.trim().toLowerCase();
+          const abbrMatches = Object.entries(countryAbbreviations)
+            .filter(([code]) => code.startsWith(q))
+            .map(([, name]) => name);
+          const merged = [...new Set([...apiSuggestions, ...abbrMatches])];
+          setLocationSuggestions(merged);
           setShowLocationSuggestions(true);
         } catch (err) {
           console.error("Failed to fetch location suggestions", err);
@@ -237,7 +242,7 @@ function CompanySidebar() {
         setLocationSuggestions([]);
         setShowLocationSuggestions(false);
       }
-    }, 300);
+    }, 200);
 
     return () => clearTimeout(timer);
   }, [filterValue, activeFilter, BASE_URL]);
@@ -628,6 +633,8 @@ function CompanySidebar() {
                                       addCompanyActiveFilter("location", filterValue.trim());
                                       setFilterValue("");
                                       setShowLocationSuggestions(false);
+                                      setLocationSuggestions([]);
+                                      setActiveFilter(null);
                                     }
                                   }
                                 }}
@@ -654,6 +661,7 @@ function CompanySidebar() {
                                               setFilterValue("");
                                               setShowLocationSuggestions(false);
                                               setLocationSuggestions([]);
+                                              setActiveFilter(null);
                                             }}
                                           >
                                             <div className="font-medium">{capitalizedItemName}</div>

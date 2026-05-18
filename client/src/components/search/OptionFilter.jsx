@@ -19,6 +19,23 @@ import { countryAbbreviations, jobTitleAbbreviations, industryAbbreviations } fr
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
+const extractDomain = (input) => {
+  if (!input) return input;
+  const trimmed = input.trim();
+  if (!trimmed.includes(".") && !trimmed.startsWith("http")) return trimmed;
+  try {
+    let urlStr = trimmed;
+    if (!urlStr.startsWith("http://") && !urlStr.startsWith("https://")) {
+      urlStr = "https://" + urlStr;
+    }
+    const url = new URL(urlStr);
+    return url.hostname.replace(/^www\./, "");
+  } catch {
+    const match = trimmed.match(/(?:https?:\/\/)?(?:www\.)?([^/?]+)/i);
+    return match ? match[1].replace(/^www\./, "") : trimmed;
+  }
+};
+
 
 
 const OptionFilter = ({
@@ -70,6 +87,8 @@ const OptionFilter = ({
   const [nameSuggestions, setNameSuggestions] = useState([]);
 
   const [industrySuggestions, setIndustrySuggestions] = useState([]);
+
+  const [jobTitleSuggestions, setJobTitleSuggestions] = useState([]);
 
   const [showSuggestions, setShowSuggestions] = useState(false);
 
@@ -134,6 +153,7 @@ const OptionFilter = ({
 
   const handleItemSelect = (item) => {
     onHandleCheckboxChange(optionType, item);
+    onToggleVisibility(optionType);
 
   };
 
@@ -202,6 +222,10 @@ const OptionFilter = ({
   // Separate state for industry suggestions
   const [showIndustrySuggestions, setShowIndustrySuggestions] = useState(false);
   const [loadingIndustrySuggestions, setLoadingIndustrySuggestions] = useState(false);
+
+  // Job title abbreviation suggestions state
+  const [showJobTitleSuggestions, setShowJobTitleSuggestions] = useState(false);
+
   // Fetch city, company domain or keyword suggestions with debounce (NOT industry)
 
   useEffect(() => {
@@ -224,12 +248,8 @@ const OptionFilter = ({
 
             else if (optionType === "organizationName") endpoint = "/api/search/company-domain-suggestions";
 
-            else if (optionType === "keywords") endpoint = "/api/search/keywords-suggestions";
-
-            else if (optionType === "personName") endpoint = "/api/search/name-suggestions";
-
-
-            const res = await axios.get(`${BASE_URL}${endpoint}?query=${searchInput}`, {
+            const searchQuery = optionType === "organizationName" ? extractDomain(searchInput) : searchInput;
+            const res = await axios.get(`${BASE_URL}${endpoint}?query=${searchQuery}`, {
 
               headers: { Authorization: `Bearer ${token}` },
 
@@ -242,9 +262,7 @@ const OptionFilter = ({
               setCitySuggestions(res.data.suggestions || []);
 
             } else if (optionType === "organizationName") {
-
               setCompanyDomainSuggestions(res.data.suggestions || []);
-
             } else if (optionType === "keywords") {
 
               const apiSuggestions = res.data.suggestions || [];
@@ -287,12 +305,21 @@ const OptionFilter = ({
 
           else if (optionType === "organizationName") setCompanyDomainSuggestions([]);
 
-          else if (optionType === "keywords") setKeywordSuggestions([]);
+          else if (optionType === "keywords") {
 
-          else if (optionType === "personName") setNameSuggestions([]);
+            setKeywordSuggestions([]);
+
+          } else if (optionType === "industry") {
+
+            setIndustrySuggestions([]);
+
+          } else if (optionType === "personName") {
+
+            setNameSuggestions([]);
+
+          }
 
           setShowSuggestions(false);
-
         }
 
       }, 300);
@@ -317,7 +344,6 @@ const OptionFilter = ({
           });
           setIndustrySuggestions(res.data.suggestions || []);
           setShowIndustrySuggestions(true);
-          setShowIndustryKeywordSuggestions(false);
 
         } catch (error) {
           console.error("Failed to fetch industry suggestions:", error);
@@ -330,6 +356,30 @@ const OptionFilter = ({
     } else {
       setIndustrySuggestions([]);
       setShowIndustrySuggestions(false);
+    }
+  }, [searchInput, optionType]);
+
+  // Job title abbreviation suggestions
+  useEffect(() => {
+    if (optionType === "jobTitle" && searchInput.length >= 1) {
+      const timer = setTimeout(() => {
+        const q = searchInput.toLowerCase();
+        const matches = Object.entries(jobTitleAbbreviations)
+          .filter(([code]) => code.startsWith(q))
+          .map(([, name]) => name);
+        const uniqueMatches = [...new Set(matches)];
+        if (uniqueMatches.length > 0) {
+          setJobTitleSuggestions(uniqueMatches);
+          setShowJobTitleSuggestions(true);
+        } else {
+          setJobTitleSuggestions([]);
+          setShowJobTitleSuggestions(false);
+        }
+      }, 200);
+      return () => clearTimeout(timer);
+    } else {
+      setJobTitleSuggestions([]);
+      setShowJobTitleSuggestions(false);
     }
   }, [searchInput, optionType]);
 
@@ -348,6 +398,10 @@ const OptionFilter = ({
     // Also close industry suggestions if industry type
     if (optionType === "industry") {
       setShowIndustrySuggestions(false);
+    }
+    if (optionType === "jobTitle") {
+      setShowJobTitleSuggestions(false);
+      setJobTitleSuggestions([]);
     }
 
     if (optionType === "city") {
@@ -375,6 +429,9 @@ const OptionFilter = ({
     // Clear the search input
 
     onSearchInputChange({ target: { value: '' } });
+
+    // Close the filter dropdown
+    onToggleVisibility(optionType);
 
   };
 
@@ -744,6 +801,25 @@ const OptionFilter = ({
                       <div className="p-2 text-sm text-gray-500">Loading...</div>
                     ) : industrySuggestions.length > 0 ? (
                       industrySuggestions.map((item, index) => (
+                        <div
+                          key={index}
+                          className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
+                          onClick={() => handleSuggestionClick(item)}
+                        >
+                          <div className="font-medium">{item}</div>
+                        </div>
+                      ))
+                    ) : (
+                      <div className="p-2 text-sm text-gray-500">No suggestions found</div>
+                    )}
+                  </div>
+                )}
+
+                {/* Job Title abbreviation suggestions */}
+                {optionType === "jobTitle" && showJobTitleSuggestions && (
+                  <div className="mt-1 mb-2 bg-white border border-gray-300 rounded shadow-sm max-h-32 overflow-y-auto">
+                    {jobTitleSuggestions.length > 0 ? (
+                      jobTitleSuggestions.map((item, index) => (
                         <div
                           key={index}
                           className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"

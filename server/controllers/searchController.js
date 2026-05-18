@@ -558,7 +558,7 @@ const searchController = {
 
       const { query } = req.query;
 
-      if (!query || query.length < 2) {
+      if (!query || query.length < 1) {
 
         return res.status(200).json({ suggestions: [] });
 
@@ -568,9 +568,7 @@ const searchController = {
 
       const startTime = Date.now();
 
-
-
-      // Search across company_city, company_state, company_country, and postal code fields
+      const isZipLike = /^\d/.test(query.trim());
 
       const esQuery = {
 
@@ -640,9 +638,7 @@ const searchController = {
 
                     "company_postal_code": {
 
-                      value: `${query}*`,
-
-                      case_insensitive: true
+                      value: `${isZipLike ? "*" : ""}${query}*`
 
                     }
 
@@ -654,11 +650,9 @@ const searchController = {
 
                   wildcard: {
 
-                    "company_zip": {
+                    "postal_code": {
 
-                      value: `${query}*`,
-
-                      case_insensitive: true
+                      value: `${isZipLike ? "*" : ""}${query}*`
 
                     }
 
@@ -682,7 +676,7 @@ const searchController = {
 
                 field: "company_city",
 
-                size: 5,
+                size: 10,
 
                 min_doc_count: 1
 
@@ -696,7 +690,7 @@ const searchController = {
 
                 field: "company_state",
 
-                size: 3,
+                size: 10,
 
                 min_doc_count: 1
 
@@ -710,7 +704,7 @@ const searchController = {
 
                 field: "company_country",
 
-                size: 5,
+                size: 10,
 
                 min_doc_count: 1
 
@@ -724,7 +718,7 @@ const searchController = {
 
                 field: "company_postal_code",
 
-                size: 3,
+                size: 10,
 
                 min_doc_count: 1
 
@@ -750,7 +744,7 @@ const searchController = {
 
       const postalBuckets = response.aggregations?.postal_codes?.buckets?.map(bucket => bucket.key) || [];
 
-      const suggestions = [...cityBuckets, ...stateBuckets, ...countryBuckets, ...postalBuckets];
+      const suggestions = [...new Set([...cityBuckets, ...stateBuckets, ...countryBuckets, ...postalBuckets])];
 
 
 
@@ -790,59 +784,63 @@ const searchController = {
 
       const startTime = Date.now();
 
+      const isDomainQuery = query.includes(".");
 
+      let esQuery;
 
-      // Use aggregation to get company names with domains
+      if (isDomainQuery) {
 
-      const esQuery = {
+        esQuery = {
 
-        index: "contacts_search",
+          index: "contacts_search",
 
-        body: {
+          body: {
 
-          size: 0,
+            size: 0,
 
-          query: {
+            query: {
 
-            wildcard: {
+              wildcard: {
 
-              "company_name.keyword": {
+                "company_domain": {
 
-                value: `${query}*`,
+                  value: `*${query}*`,
 
-                case_insensitive: true
+                  case_insensitive: true
+
+                }
 
               }
 
-            }
+            },
 
-          },
+            aggs: {
 
-          aggs: {
+              companies: {
 
-            companies: {
+                terms: {
 
-              terms: {
+                  field: "company_name.keyword",
 
-                field: "company_name.keyword",
+                  size: 10,
 
-                size: 5,
+                  min_doc_count: 1
 
-                min_doc_count: 1
+                },
 
-              },
+                aggs: {
 
-              aggs: {
+                  domains: {
 
-                domains: {
+                    terms: {
 
-                  terms: {
+                      field: "company_domain",
 
-                    field: "company_domain",
+                      size: 1,
 
-                    size: 1,
+                      min_doc_count: 1
 
-                    min_doc_count: 1
+                    }
 
                   }
 
@@ -854,9 +852,75 @@ const searchController = {
 
           }
 
-        }
+        };
 
-      };
+      } else {
+
+        esQuery = {
+
+          index: "contacts_search",
+
+          body: {
+
+            size: 0,
+
+            query: {
+
+              wildcard: {
+
+                "company_name.keyword": {
+
+                  value: `${query}*`,
+
+                  case_insensitive: true
+
+                }
+
+              }
+
+            },
+
+            aggs: {
+
+              companies: {
+
+                terms: {
+
+                  field: "company_name.keyword",
+
+                  size: 5,
+
+                  min_doc_count: 1
+
+                },
+
+                aggs: {
+
+                  domains: {
+
+                    terms: {
+
+                      field: "company_domain",
+
+                      size: 1,
+
+                      min_doc_count: 1
+
+                    }
+
+                  }
+
+                }
+
+              }
+
+            }
+
+          }
+
+        };
+
+      }
 
 
 
@@ -1150,8 +1214,6 @@ const searchController = {
       const baseQuery = {
         bool: {
           should: [
-            { exists: { field: "organization_domain" } },
-            { exists: { field: "organization_id" } },
             { exists: { field: "company_name" } },
             { exists: { field: "organization_name" } }
           ],
@@ -1176,7 +1238,7 @@ const searchController = {
       if (filters.organizationDomain) {
         const values = toArray(filters.organizationDomain);
         const should = values.map(v => ({
-          wildcard: { "organization_domain.keyword": { value: `*${v}*` } }
+          wildcard: { "company_domain": { value: `*${v}*` } }
         }));
         baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
       }
@@ -1192,11 +1254,11 @@ const searchController = {
       if (filters.location) {
         const values = toArray(filters.location);
         const should = values.flatMap(v => [
-          { wildcard: { "company_city.keyword": { value: `*${v}*`, case_insensitive: true } } },
-          { wildcard: { "company_state.keyword": { value: `*${v}*`, case_insensitive: true } } },
-          { wildcard: { "company_country.keyword": { value: `*${v}*`, case_insensitive: true } } },
-          { wildcard: { "company_postal_code.keyword": { value: `*${v}*`, case_insensitive: true } } },
-          { wildcard: { "company_zip.keyword": { value: `*${v}*`, case_insensitive: true } } },
+          { wildcard: { "company_city": { value: `*${v}*` } } },
+          { wildcard: { "company_state": { value: `*${v}*` } } },
+          { wildcard: { "company_country": { value: `*${v}*` } } },
+          { wildcard: { "company_postal_code": { value: `*${v}*` } } },
+          { wildcard: { "postal_code": { value: `*${v}*` } } },
         ]);
         baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
       }
@@ -1260,32 +1322,32 @@ const searchController = {
                 companies: {
                   composite: {
                     size: 10000,
-                    sources: [
-                      {
-                        by_domain: {
-                          terms: {
-                            field: "organization_domain.keyword",
-                            missing_bucket: true
-                          }
-                        }
-                      },
-                      {
-                        by_id: {
-                          terms: {
-                            field: "organization_id.keyword",
-                            missing_bucket: true
-                          }
-                        }
-                      },
-                      {
-                        by_name: {
-                          terms: {
-                            field: "company_name.keyword",
-                            missing_bucket: true
-                          }
-                        }
+                sources: [
+                  {
+                    by_domain: {
+                      terms: {
+                        field: "company_domain.keyword",
+                        missing_bucket: true
                       }
-                    ],
+                    }
+                  },
+                  {
+                    by_id: {
+                      terms: {
+                        field: "organization_id.keyword",
+                        missing_bucket: true
+                      }
+                    }
+                  },
+                  {
+                    by_name: {
+                      terms: {
+                        field: "company_name.keyword",
+                        missing_bucket: true
+                      }
+                    }
+                  }
+                ],
                     ...(afterKey ? { after: afterKey } : {})
                   }
                 }
@@ -1333,7 +1395,7 @@ const searchController = {
         total = uniqueCompanies.size;
 
       } else {
-        // FAST approximate count using cardinality aggregation
+        // FAST approximate count using nested cardinality aggregations
         const response = await esClient.search({
           index: "contacts_search",
           size: 0,
@@ -1343,44 +1405,44 @@ const searchController = {
               // Priority 1: unique by domain (most reliable)
               by_domain: {
                 cardinality: {
-                  field: "organization_domain.keyword",
+                  field: "company_domain.keyword",
                   precision_threshold: 40000
                 }
               },
-              // Priority 2: unique by id (for records without domain)
-              by_id: {
-                cardinality: {
-                  field: "organization_id.keyword",
-                  precision_threshold: 40000
-                }
-              },
-              // Priority 3: unique by name (fallback)
-              by_name: {
-                cardinality: {
-                  field: "company_name.keyword",
-                  precision_threshold: 40000
-                }
-              },
-              // Count how many records have each identifier
-              has_domain: {
-                filter: { exists: { field: "organization_domain" } }
-              },
-              has_id: {
+              // Priority 2: unique IDs among records WITHOUT domain
+              by_id_only: {
                 filter: {
                   bool: {
-                    must_not: { exists: { field: "organization_domain" } },
-                    must: { exists: { field: "organization_id" } }
+                    must_not: { exists: { field: "company_domain.keyword" } },
+                    must: { exists: { field: "organization_id.keyword" } }
+                  }
+                },
+                aggs: {
+                  count: {
+                    cardinality: {
+                      field: "organization_id.keyword",
+                      precision_threshold: 40000
+                    }
                   }
                 }
               },
-              has_name_only: {
+              // Priority 3: unique names among records WITHOUT domain or ID
+              by_name_only: {
                 filter: {
                   bool: {
                     must_not: [
-                      { exists: { field: "organization_domain" } },
-                      { exists: { field: "organization_id" } }
+                      { exists: { field: "company_domain.keyword" } },
+                      { exists: { field: "organization_id.keyword" } }
                     ],
-                    must: { exists: { field: "company_name" } }
+                    must: { exists: { field: "company_name.keyword" } }
+                  }
+                },
+                aggs: {
+                  count: {
+                    cardinality: {
+                      field: "company_name.keyword",
+                      precision_threshold: 40000
+                    }
                   }
                 }
               }
@@ -1390,29 +1452,19 @@ const searchController = {
 
         const aggs = response.aggregations;
 
-        // Calculate weighted estimate
-        // Domain-based count is most reliable
         const domainCount = aggs.by_domain?.value || 0;
-        const idCount = aggs.by_id?.value || 0;
-        const nameCount = aggs.by_name?.value || 0;
+        const idOnlyCount = aggs.by_id_only?.count?.value || 0;
+        const nameOnlyCount = aggs.by_name_only?.count?.value || 0;
 
-        // Estimate deduplicated count
-        // Assume 60% of id-only records are duplicates with domain records
-        // Assume 40% of name-only records are duplicates
-        total = Math.round(
-          domainCount +
-          (idCount * 0.4) +
-          (nameCount * 0.2)
-        );
+        // Name-only records are highly duplicated (messy naming conventions).
+        // Assume ~90% are duplicates of existing companies, 10% are unique.
+        total = Math.round(domainCount + idOnlyCount + (nameOnlyCount * 0.1));
 
         console.log("[Companies Count] Cardinality breakdown:", {
           by_domain: domainCount,
-          by_id: idCount,
-          by_name: nameCount,
-          estimated_total: total,
-          records_with_domain: aggs.has_domain?.doc_count || 0,
-          records_with_id_only: aggs.has_id?.doc_count || 0,
-          records_with_name_only: aggs.has_name_only?.doc_count || 0
+          by_id_only: idOnlyCount,
+          by_name_only: nameOnlyCount,
+          estimated_total: total
         });
       }
 

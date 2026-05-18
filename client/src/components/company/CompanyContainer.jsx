@@ -147,6 +147,7 @@ function CompanyContainer() {
   const {
     data: response,
     isLoading,
+    isFetching,
     error,
   } = useQuery({
     queryKey: [
@@ -512,7 +513,7 @@ function CompanyContainer() {
     page * perPage
   );
 
-  const isCompanyEmpty = !isLoading && !error && paginatedCompanies.length === 0;
+  const isCompanyEmpty = !isFetching && !error && paginatedCompanies.length === 0;
 
   const allChecked =
     paginatedCompanies.length > 0 &&
@@ -541,8 +542,8 @@ function CompanyContainer() {
 
   // Sync loading state to global store (same pattern as LeadRightSec)
   useEffect(() => {
-    setIsDataLoading(isLoading);
-  }, [isLoading, setIsDataLoading]);
+    setIsDataLoading(isFetching);
+  }, [isFetching, setIsDataLoading]);
 
   useEffect(() => {
     setFilters("currentPage", 1);
@@ -772,7 +773,7 @@ function CompanyContainer() {
           </thead>
 
           <tbody className="divide-y divide-gray-200">
-            {isLoading && (
+            {isFetching && (
               <tr>
                 <td colSpan={visibleColumnDefs.length + 1} className="py-12 text-center">
                   <div className="flex flex-col items-center justify-center space-y-4">
@@ -791,7 +792,7 @@ function CompanyContainer() {
               </tr>
             )}
 
-            {!isLoading && !error && paginatedCompanies.length === 0 && (
+            {!isFetching && !error && paginatedCompanies.length === 0 && (
               <tr>
                 <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-gray-500 font-medium">
                   No companies to display
