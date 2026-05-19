@@ -146,9 +146,9 @@ const OptionFilter = ({
 
       (item) =>
 
-        !includedOptions[optionType].includes(item) &&
+        !(includedOptions[optionType] || []).includes(item) &&
 
-        !excludedOptions[optionType].includes(item)
+        !(excludedOptions[optionType] || []).includes(item)
 
     );
 
