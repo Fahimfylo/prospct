@@ -5,7 +5,7 @@ import { ImSpinner9 } from "react-icons/im";
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
 import CreateListModal from "../lists/CreateListModal";
-import { employeeRange, industryList, countryAbbreviations } from "../../utils/data";
+import { employeeRange, industryList, countryAbbreviations, industryAbbreviations } from "../../utils/data";
 import { getCompanyLogo } from "../../utils/logoHelper";
 import { saveSearch } from "../../services/searchServices";
 import { toast } from "react-toastify";
@@ -969,11 +969,15 @@ function CompanySidebar() {
                             )}
                             <ul className="ml-1 overflow-y-scroll font-normal max-h-44">
                               {(filter.value === "employees" ? employeeRange : industryList)
-                                .filter((option) =>
-                                  filter.value === "industry"
-                                    ? option.toLowerCase().includes(filterValue.toLowerCase())
-                                    : true
-                                )
+                                .filter((option) => {
+                                  if (filter.value !== "industry") return true;
+                                  const q = filterValue.toLowerCase();
+                                  if (option.toLowerCase().includes(q)) return true;
+                                  const abbrEntry = Object.entries(industryAbbreviations).find(
+                                    ([code, name]) => name === option && code.startsWith(q)
+                                  );
+                                  return !!abbrEntry;
+                                })
                                 .map((option, index) => {
                                   const isSelected = (companyActiveFilters[filter.value] || []).includes(option);
                                   return (

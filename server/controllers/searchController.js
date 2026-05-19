@@ -1498,10 +1498,8 @@ const searchController = {
         if (filters.industry) {
           const values = toArray(filters.industry);
           const should = values.flatMap(v => {
-            const lower = v.toLowerCase();
             return [
-              { wildcard: { "industry": { value: `*${lower}*` } } },
-              { term: { "industry.keyword": v } }
+              { wildcard: { "industry.keyword": { value: `*${v}*`, case_insensitive: true } } },
             ];
           });
           companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });

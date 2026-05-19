@@ -276,7 +276,7 @@ const companyController = {
 
       if (industry && typeof industry === "string" && industry.trim()) {
         filterClauses.push({
-          term: { "industry.keyword": industry.trim() }
+          wildcard: { "industry.keyword": { value: `*${industry.trim()}*`, case_insensitive: true } }
         });
       }
 
@@ -307,16 +307,22 @@ const companyController = {
       });
       const total = totalResult.count || 0;
 
-      // Saved companies count — with or without filters
-      const savedQuery = hasFilters
-        ? { bool: { filter: [...filterClauses, { term: { is_saved: true } }] } }
-        : { term: { is_saved: true } };
-
-      const savedResult = await esClient.count({
-        index: ES_COMPANIES_INDEX,
-        query: savedQuery
-      });
-      const saved = savedResult.count || 0;
+      // Saved count — cross-reference SavedCompanies (contacts_search _ids) with filters
+      const SavedCompanies = require("../models/SavedCompanies");
+      const savedDocs = await SavedCompanies.find({ userId: req.workspaceOwner }).select("companyId").lean();
+      const savedIds = savedDocs.map(d => d.companyId).filter(Boolean);
+      let saved = 0;
+      if (savedIds.length > 0) {
+        const savedQuery = hasFilters
+          ? { bool: { filter: [...filterClauses, { terms: { _id: savedIds } }] } }
+          : { bool: { filter: [{ terms: { _id: savedIds } }] } };
+        try {
+          const savedResult = await esClient.count({ index: "contacts_search", query: savedQuery });
+          saved = savedResult.count || 0;
+        } catch {
+          saved = 0;
+        }
+      }
 
       console.log("[CompanyController] FINAL counts — total:", total, "saved:", saved, "new:", total - saved);
 

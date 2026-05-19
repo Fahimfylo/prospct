@@ -69,7 +69,7 @@ const fieldConfig = {
 
   // ── Company classification ────────────────────────────────────────────────
   // industry is stored as a lowercase string (e.g. "consumer goods")
-  industry:     { type: "wildcard", esField: "industry.keyword", useKeywordSuffix: false },
+  industry:     { type: "wildcard", esField: "industry.keyword", caseInsensitive: true, useKeywordSuffix: false },
   // technologies is an array of lowercase slug strings (e.g. "gmail", "asp_net")
   technologies: { type: "keyword",  esField: "technologies",   transform: toLower, useKeywordSuffix: false },
   // keywords is the organization's keyword array
