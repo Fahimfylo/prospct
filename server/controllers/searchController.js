@@ -1468,10 +1468,16 @@ const searchController = {
         if (filters.organizationName || filters.company) {
           const companyFilter = filters.organizationName || filters.company;
           const values = toArray(companyFilter);
-          const should = values.flatMap(v => [
-            { wildcard: { "organization_name.keyword": { value: `*${v}*`, case_insensitive: true } } },
-            { wildcard: { "company_name.keyword": { value: `*${v}*`, case_insensitive: true } } }
-          ]);
+          const should = values.flatMap(v => {
+            const clauses = [
+              { wildcard: { "organization_name.keyword": { value: `*${v}*`, case_insensitive: true } } },
+              { wildcard: { "company_name.keyword": { value: `*${v}*`, case_insensitive: true } } }
+            ];
+            if (v.includes(".")) {
+              clauses.push({ wildcard: { "domain.keyword": { value: `*${v}*`, case_insensitive: true } } });
+            }
+            return clauses;
+          });
           companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
         }
         if (filters.location) {

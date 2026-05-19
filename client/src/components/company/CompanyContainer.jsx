@@ -591,10 +591,11 @@ function CompanyContainer() {
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
   // Compute counts — use the companies index total (actual unique companies)
-  // for the header count, fall back to client-side deduplicated count.
-  // Saved count uses server-side MongoDB count when loaded batch has none.
+  // for the header count. The contacts_search total is a fallback when the
+  // companies index returns 0 (e.g. data misalignment between indices).
+  // Client-side deduplicated count is the last resort.
   const computedCounts = useMemo(() => {
-    const total = countData?.companies_total ?? totalItems;
+    const total = countData?.companies_total || countData?.contacts_total || totalItems;
     const clientSaved = optimizedCompanies.filter((c) => c.is_saved).length;
     const serverSaved = countData?.saved ?? 0;
     const saved = clientSaved > 0 ? clientSaved : Math.min(serverSaved, total);
