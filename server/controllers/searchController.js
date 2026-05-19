@@ -1507,6 +1507,37 @@ const searchController = {
           });
           companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
         }
+        if (filters.cityState) {
+          const values = toArray(filters.cityState);
+          const should = values.flatMap(v => {
+            const lower = v.toLowerCase();
+            return [
+              { wildcard: { "company_city": { value: `*${lower}*` } } },
+              { wildcard: { "company_state": { value: `*${lower}*` } } },
+            ];
+          });
+          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
+        }
+        if (filters.country) {
+          const values = toArray(filters.country);
+          const should = values.flatMap(v => {
+            const lower = v.toLowerCase();
+            return [
+              { wildcard: { "company_country": { value: `*${lower}*` } } },
+            ];
+          });
+          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
+        }
+        if (filters.zip) {
+          const values = toArray(filters.zip);
+          const should = values.flatMap(v => {
+            const lower = v.toLowerCase();
+            return [
+              { wildcard: { "company_postal_code": { value: `*${lower}*` } } },
+            ];
+          });
+          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
+        }
         if (filters.employeeRange) {
           const values = toArray(filters.employeeRange);
           const should = values.map(v => ({ term: { "employee_range.keyword": v } }));
