@@ -25,7 +25,7 @@ export default function SelectOptions({
       </div>
       <div className="flex items-center justify-between px-4 py-2 transition-colors delay-75 border-b cursor-pointer hover:bg-blue-500 hover:text-white">
         <span>
-          <span>Select all people </span>
+          <span>Select all people</span>
           <span>(25)</span>
         </span>
         <Lock size={15} />

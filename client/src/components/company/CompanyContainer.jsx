@@ -647,6 +647,7 @@ function CompanyContainer() {
     "Industry": { key: "industry", label: "Industry", width: "300px" },
     "Keywords": { key: "keywords", label: "Keywords", width: "380px" },
     "Employees": { key: "employees", label: "Employees", width: "220px" },
+    "Zip": { key: "zip", label: "Zip", width: "140px" },
     "Headquarters": { key: "location", label: "Headquarters", width: "320px" },
   };
 
@@ -766,10 +767,21 @@ function CompanyContainer() {
   }
 
   const handleSelectPage = () => {
+    const validResults = paginatedCompanies.filter(
+      (item) => item && item._id && typeof item._id === "string" && item._id.length > 0
+    );
     if (allChecked) {
-      toggleAllCheckedItems([]);
+      const currentIds = validResults.map((r) => r._id);
+      const remaining = checkedItems.filter((ci) => !currentIds.includes(ci._id));
+      toggleAllCheckedItems(remaining);
     } else {
-      toggleAllCheckedItems([...paginatedCompanies]);
+      const merged = [...checkedItems];
+      validResults.forEach((item) => {
+        if (!merged.some((ci) => ci._id === item._id)) {
+          merged.push(item);
+        }
+      });
+      toggleAllCheckedItems(merged);
     }
   };
 
@@ -790,7 +802,8 @@ function CompanyContainer() {
             {allChecked ? "Deselect Page" : "Select Page"}
           </button>
 
-          {/* Save Companies Button */}
+          {/* Save Companies Button — hidden in saved view */}
+          {companyFilter !== "saved" && companyFilter !== "my" && (
           <button
             className="flex items-center ml-5 text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
             onClick={() => {
@@ -808,6 +821,7 @@ function CompanyContainer() {
               Save Companies{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
             </span>
           </button>
+          )}
 
           {/* Export Companies Button */}
           <button
@@ -1040,6 +1054,8 @@ function CompanyContainer() {
                             return truncatedWords.join(', ') + (words.length > 2 ? '...' : '');
                           })() : "—"}
                         </span>
+                      ) : col.key === "zip" ? (
+                        <span className="truncate">{company._locationPostalCode || company.postalCode || "—"}</span>
                       ) : col.isDate ? (
                         company[col.key]
                           ? new Date(company[col.key]).toLocaleString()

@@ -67,6 +67,7 @@ const defaultVisibleCompanyColumns = [
   "Industry",
   "Keywords",
   "Employees",
+  "Zip",
   "Headquarters",
 ];
 
