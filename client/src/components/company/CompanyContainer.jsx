@@ -317,11 +317,11 @@ function CompanyContainer() {
       );
       return res.data;
     },
-    staleTime: 0,
+    staleTime: 15 * 60 * 1000,
     gcTime: 30 * 60 * 1000,
     keepPreviousData: true,
-    refetchOnWindowFocus: true,
-    refetchOnMount: true,
+    refetchOnWindowFocus: false,
+    refetchOnMount: false,
   });
 
   
