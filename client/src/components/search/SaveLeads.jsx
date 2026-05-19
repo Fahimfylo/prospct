@@ -157,103 +157,60 @@ export default function SaveLeads() {
     if (isSaving) return;
     setIsSaving(true);
     try {
-      // Check if at least one tab is checked
-      const hasCheckedTab = Object.values(checkedTabs).some(checked => checked);
-      if (!hasCheckedTab) {
-        toast.error("Please select at least one option (Add to list, Assign owner, or Export)");
-        return;
-      }
-
       // Check if Add to list is checked but no list is selected
       if (checkedTabs.list && selectedList.length === 0) {
         toast.error("Please select at least one list to add contacts to");
         return;
       }
 
-      const missingLists = selectedList.filter(
-        (name) => !lists.some((item) => item.name === name),
-      );
-
-      for (const listName of missingLists) {
-        await saveList(listName);
-        showToastIfPopupDisabled(`List "${listName}" created.`);
-        notifyListCreated(listName);
+      // Create missing lists only if "Add to list" is checked and lists selected
+      if (checkedTabs.list && selectedList.length > 0) {
+        const missingLists = selectedList.filter(
+          (name) => !lists.some((item) => item.name === name),
+        );
+        for (const listName of missingLists) {
+          await saveList(listName);
+          showToastIfPopupDisabled(`List "${listName}" created.`);
+          notifyListCreated(listName);
+        }
       }
 
       showToastIfPopupDisabled("Save leads confirmed.");
 
-      // 2. Save selected leads to SavedContacts DB (if checkedItems exist)
-      console.log("[SaveLeads] checkedItems before save:", checkedItems);
-      console.log("[SaveLeads] checkedItems count:", checkedItems.length);
-
       if (checkedItems && checkedItems.length > 0) {
-        // Log first few items to debug
-        console.log("[SaveLeads] Sample checkedItems:", checkedItems.slice(0, 3).map(item => ({
-          _id: item._id,
-          hasSource: !!item._source,
-          sourceKeys: item._source ? Object.keys(item._source) : [],
-          hasName: item._source?.person_name || item.person_name,
-          hasCompany: item._source?.organization_name || item.organization_name,
-        })));
-
-        // Filter only valid items with actual contact data - skip empty/invalid entries
         const validItems = checkedItems.filter((item) => {
           const hasId = item && item._id && typeof item._id === "string" && item._id.length > 0;
           const src = item?._source || item || {};
           const hasData = src.person_name || src.organization_name || src.person_email;
-
-          if (!hasId || !hasData) {
-            console.warn("[SaveLeads] Filtering out invalid item:", {
-              hasId,
-              hasData,
-              _id: item._id,
-              sourceKeys: Object.keys(src),
-            });
-          }
-
           return hasId && hasData;
         });
-        console.log("[SaveLeads] Valid items to save:", validItems.length, "of", checkedItems.length);
-        console.log("[SaveLeads] Invalid items filtered:", checkedItems.length - validItems.length);
 
         if (validItems.length > 0) {
-          // Only save to database if "list" tab is checked
-          if (checkedTabs.list) {
-            // Send IDs - backend fetches full data from Contacts_V5
-            const itemIds = validItems.map((item) => item._id);
-            await saveItemsMutation.mutateAsync({
-              savedItems: itemIds,
-              listNames: selectedList,
-            });
-            console.log("[SaveLeads] Save completed successfully");
+          // Always save to SavedContacts DB
+          const itemIds = validItems.map((item) => item._id);
+          await saveItemsMutation.mutateAsync({
+            savedItems: itemIds,
+            listNames: selectedList,
+          });
 
-            incrementSavedCount(validItems.length);
-            queryClient.invalidateQueries({ queryKey: ["data"] });
-            queryClient.refetchQueries({ queryKey: ["data"] });
-            queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
-            localStorage.removeItem("savedContactsCache");
-            refetchLists();
-            
-            notifySave(validItems.length, selectedList);
-          }
+          incrementSavedCount(validItems.length);
+          queryClient.invalidateQueries({ queryKey: ["data"] });
+          queryClient.refetchQueries({ queryKey: ["data"] });
+          queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
+          localStorage.removeItem("savedContactsCache");
+          refetchLists();
 
-          // Only export if "export" tab is checked
+          notifySave(validItems.length, selectedList);
+
+          // Always deduct 1 export credit per saved item
+          await deductCredit({ type: "export", quantity: validItems.length });
+
+          // Only export + deduct email/phone if "export" tab is checked
           if (checkedTabs.export) {
-            console.log("[Export] Starting export with validItems:", validItems.length);
-            console.log("[Export] Sample item:", validItems[0]);
-
-            // Calculate and deduct credits for export (Total tab behavior)
-            const itemIds = validItems.map((item) => item._id);
             const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
+            const emailCreditsNeeded = validItems.length - alreadyRevealedEmail;
+            const phoneCreditsNeeded = validItems.length - alreadyRevealedPhone;
 
-            const quantity = validItems.length;
-            const emailCreditsNeeded = quantity - alreadyRevealedEmail;
-            const phoneCreditsNeeded = quantity - alreadyRevealedPhone;
-
-            // Deduct export credit for all items
-            await deductCredit({ type: "export", quantity: quantity });
-
-            // Only deduct email/phone credits for items that haven't been revealed yet
             if (emailCreditsNeeded > 0) {
               await deductCredit({ type: "email", quantity: emailCreditsNeeded });
             }
@@ -261,32 +218,16 @@ export default function SaveLeads() {
               await deductCredit({ type: "phone", quantity: phoneCreditsNeeded });
             }
 
-            console.log("[Export] Credits deducted:", {
-              export: quantity,
-              email: emailCreditsNeeded,
-              phone: phoneCreditsNeeded,
-              alreadyRevealed: { email: alreadyRevealedEmail, phone: alreadyRevealedPhone }
-            });
-
             const mappedExportData = validItems.map((item) => {
               const src = item._source || item || {};
-              const mapped = {
+              return {
                 Name: src.person_name || "",
                 Company: src.organization_name || "",
                 Email: src.person_email || "",
                 Phone: src.person_phone || "",
-                Location:
-                  [
-                    src.person_location_city,
-                    src.person_location_state,
-                    src.person_location_country,
-                  ]
-                    .filter(Boolean)
-                    .join(", ") || "",
+                Location: [src.person_location_city, src.person_location_state, src.person_location_country].filter(Boolean).join(", ") || "",
                 Employees: src.organization_num_current_employees || "",
-                Industry: Array.isArray(src.organization_industries)
-                  ? src.organization_industries.join(", ")
-                  : src.organization_industries || src.industry || "",
+                Industry: Array.isArray(src.organization_industries) ? src.organization_industries.join(", ") : src.organization_industries || src.industry || "",
                 Keywords: src.organization_relevant_keywords_str || "",
                 "Facebook Url": src.organization_facebook_url || "",
                 "Twitter Url": src.organization_twitter_url || "",
@@ -299,28 +240,19 @@ export default function SaveLeads() {
                 "Company Linkedin Url": src.organization_linkedin_url || src.company_linkedin || src.companyLinkedin || "",
                 "Person Linkedin Url": src.person_linkedin_url || src.linkedin_url || src.linkedinUrl || "",
               };
-              return mapped;
             });
-
-            console.log("[Export] Mapped data:", mappedExportData.length);
-            console.log("[Export] Sample mapped data:", mappedExportData[0]);
 
             const fileName = customFilename.trim()
               ? `${customFilename.trim()}.${exportFormat.toLowerCase()}`
               : `saved_leads_${Date.now()}.${exportFormat.toLowerCase()}`;
-            const fieldsToExport =
-              exportPropertyType === "all" ? [] : exportColumns;
+            const fieldsToExport = exportPropertyType === "all" ? [] : exportColumns;
 
-            console.log("[Export] Calling exportToCSV with:", { fileName, fieldsToExport, dataLength: mappedExportData.length });
             exportToCSV(mappedExportData, fileName, fieldsToExport);
-            console.log("[Export] Export completed");
-            
             notifyExport(validItems.length, exportFormat);
           }
         }
       }
 
-      // 3. Clean up state
       handleClose();
       setSelectedList([]);
       clearCheckedItems();

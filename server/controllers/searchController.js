@@ -1049,7 +1049,7 @@ const searchController = {
 
 
 
-      // Search for industries using prefix wildcard for better performance
+      // Search for industries using substring wildcard on keyword field (supports terms agg)
 
       const esQuery = {
 
@@ -1063,9 +1063,9 @@ const searchController = {
 
             wildcard: {
 
-              "industry": {
+              "industry.keyword": {
 
-                value: `${query}*`,
+                value: `*${query}*`,
 
                 case_insensitive: true
 
@@ -1081,7 +1081,7 @@ const searchController = {
 
               terms: {
 
-                field: "industry",
+                field: "industry.keyword",
 
                 size: 10,
 
@@ -1268,9 +1268,11 @@ const searchController = {
 
       if (filters.industry) {
         const values = toArray(filters.industry);
-        const should = values.map(v => ({
-          match: { "industry.keyword": v }
-        }));
+        const should = values.flatMap(v => {
+          return [
+            { wildcard: { "industry.keyword": { value: `*${v}*`, case_insensitive: true } } }
+          ];
+        });
         baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
       }
 
@@ -1469,12 +1471,15 @@ const searchController = {
           const companyFilter = filters.organizationName || filters.company;
           const values = toArray(companyFilter);
           const should = values.flatMap(v => {
+            const lower = v.toLowerCase();
             const clauses = [
-              { wildcard: { "organization_name.keyword": { value: `*${v}*`, case_insensitive: true } } },
-              { wildcard: { "company_name.keyword": { value: `*${v}*`, case_insensitive: true } } }
+              { wildcard: { "organization_name": { value: `*${lower}*` } } },
+              { wildcard: { "organization_name.keyword": { value: `*${v}*` } } },
+              { wildcard: { "company_name": { value: `*${lower}*` } } },
+              { wildcard: { "company_name.keyword": { value: `*${v}*` } } }
             ];
             if (v.includes(".")) {
-              clauses.push({ wildcard: { "domain.keyword": { value: `*${v}*`, case_insensitive: true } } });
+              clauses.push({ wildcard: { "domain.keyword": { value: `*${v}*` } } });
             }
             return clauses;
           });
@@ -1482,27 +1487,40 @@ const searchController = {
         }
         if (filters.location) {
           const values = toArray(filters.location);
-          const should = values.map(v => ({
-            wildcard: { "location.keyword": { value: `*${v}*`, case_insensitive: true } }
-          }));
+          const should = values.flatMap(v => {
+            const lower = v.toLowerCase();
+            return [
+              { wildcard: { "location": { value: `*${lower}*` } } },
+              { wildcard: { "location.keyword": { value: `*${v}*` } } }
+            ];
+          });
           companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
         }
         if (filters.industry) {
           const values = toArray(filters.industry);
-          const should = values.map(v => ({ term: { "industry.keyword": v } }));
+          const should = values.flatMap(v => {
+            const lower = v.toLowerCase();
+            return [
+              { wildcard: { "industry": { value: `*${lower}*` } } },
+              { term: { "industry.keyword": v } }
+            ];
+          });
           companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
         }
         if (filters.employeeRange) {
           const values = toArray(filters.employeeRange);
-          // Companies index stores employee_range.keyword as-is
           const should = values.map(v => ({ term: { "employee_range.keyword": v } }));
           companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
         }
         if (filters.keywords) {
           const values = toArray(filters.keywords);
-          const should = values.map(v => ({
-            wildcard: { "keywords.keyword": { value: `*${v}*`, case_insensitive: true } }
-          }));
+          const should = values.flatMap(v => {
+            const lower = v.toLowerCase();
+            return [
+              { wildcard: { "keywords": { value: `*${lower}*` } } },
+              { wildcard: { "keywords.keyword": { value: `*${v}*` } } }
+            ];
+          });
           companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
         }
 
@@ -1510,11 +1528,18 @@ const searchController = {
           ? { bool: { filter: companyFilterClauses } }
           : undefined;
 
+        if (companiesQuery && filters.organizationName) {
+          console.log("[Companies Count] organizationName filter:", JSON.stringify(filters.organizationName));
+          console.log("[Companies Count] should clauses:", JSON.stringify(companyFilterClauses[0]?.bool?.should?.length || 0));
+        }
         const companiesResult = await esClient.count({
           index: "companies",
           ...(companiesQuery ? { query: companiesQuery } : {})
         });
         companiesTotal = companiesResult?.count || 0;
+        if (filters.organizationName) {
+          console.log("[Companies Count] companies_total:", companiesTotal);
+        }
 
         // Also get the filtered saved count from the companies index (has is_saved field)
         const savedCompaniesQuery = companiesQuery

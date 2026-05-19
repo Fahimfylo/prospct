@@ -13,7 +13,7 @@ const generateCacheKey = (userId, filters, excludedFilters) => {
       })
       .join("|");
   };
-  return `search:v2:${userId}:${normalizeObj(filters)}:${normalizeObj(excludedFilters)}`;
+  return `search:v3:${userId}:${normalizeObj(filters)}:${normalizeObj(excludedFilters)}`;
 };
 
 const toProperCase = (v) => String(v).replace(/\b\w/g, (c) => c.toUpperCase());
@@ -69,7 +69,7 @@ const fieldConfig = {
 
   // ── Company classification ────────────────────────────────────────────────
   // industry is stored as a lowercase string (e.g. "consumer goods")
-  industry:     { type: "keyword",  esField: "industry",       transform: toLower, useKeywordSuffix: false },
+  industry:     { type: "wildcard", esField: "industry.keyword", useKeywordSuffix: false },
   // technologies is an array of lowercase slug strings (e.g. "gmail", "asp_net")
   technologies: { type: "keyword",  esField: "technologies",   transform: toLower, useKeywordSuffix: false },
   // keywords is the organization's keyword array
@@ -269,7 +269,8 @@ const buildBaseQuery = (filters = {}) => {
             {
               wildcard: {
                 [targetField]: {
-                  value: `*${v}*`
+                  value: `*${v}*`,
+                  case_insensitive: true
                 },
               },
             }
@@ -278,7 +279,8 @@ const buildBaseQuery = (filters = {}) => {
              queries.push({
                wildcard: {
                  [`${targetField}.keyword`]: {
-                   value: `*${v}*`
+                   value: `*${v}*`,
+                   case_insensitive: true
                  },
                },
              });

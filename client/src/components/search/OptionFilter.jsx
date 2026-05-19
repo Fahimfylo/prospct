@@ -86,7 +86,7 @@ const OptionFilter = ({
 
   const [nameSuggestions, setNameSuggestions] = useState([]);
 
-  const [industrySuggestions, setIndustrySuggestions] = useState([]);
+
 
   const [jobTitleSuggestions, setJobTitleSuggestions] = useState([]);
 
@@ -125,7 +125,10 @@ const OptionFilter = ({
 
     .filter((item) => {
       const q = searchInput.toLowerCase();
-      if (item.toLowerCase().includes(q)) return true;
+      // Show all items when search is empty
+      if (!q) return true;
+      // Substring match (min 3 chars to avoid overly broad results for short inputs)
+      if (q.length >= 3 && item.toLowerCase().includes(q)) return true;
       const abbrMatch =
         Object.entries(countryAbbreviations).find(
           ([code, name]) => name === item && code.startsWith(q)
@@ -219,9 +222,7 @@ const OptionFilter = ({
 
 
 
-  // Separate state for industry suggestions
-  const [showIndustrySuggestions, setShowIndustrySuggestions] = useState(false);
-  const [loadingIndustrySuggestions, setLoadingIndustrySuggestions] = useState(false);
+
 
   // Job title abbreviation suggestions state
   const [showJobTitleSuggestions, setShowJobTitleSuggestions] = useState(false);
@@ -247,6 +248,10 @@ const OptionFilter = ({
             if (optionType === "city") endpoint = "/api/search/city-suggestions";
 
             else if (optionType === "organizationName") endpoint = "/api/search/company-domain-suggestions";
+
+            else if (optionType === "personName") endpoint = "/api/search/name-suggestions";
+
+            else if (optionType === "keywords") endpoint = "/api/search/keywords-suggestions";
 
             const searchQuery = optionType === "organizationName" ? extractDomain(searchInput) : searchInput;
             const res = await axios.get(`${BASE_URL}${endpoint}?query=${searchQuery}`, {
@@ -309,10 +314,6 @@ const OptionFilter = ({
 
             setKeywordSuggestions([]);
 
-          } else if (optionType === "industry") {
-
-            setIndustrySuggestions([]);
-
           } else if (optionType === "personName") {
 
             setNameSuggestions([]);
@@ -331,33 +332,6 @@ const OptionFilter = ({
     }
 
   }, [searchInput, optionType, visibleSection]);
-
-  // Fetch industry suggestions separately
-  useEffect(() => {
-    if (optionType === "industry" && searchInput.length >= 2) {
-      const timer = setTimeout(async () => {
-        setLoadingIndustrySuggestions(true);
-        try {
-          const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-          const res = await axios.get(`${BASE_URL}/api/search/industry-suggestions?query=${searchInput}`, {
-            headers: { Authorization: `Bearer ${token}` },
-          });
-          setIndustrySuggestions(res.data.suggestions || []);
-          setShowIndustrySuggestions(true);
-
-        } catch (error) {
-          console.error("Failed to fetch industry suggestions:", error);
-          setIndustrySuggestions([]);
-        } finally {
-          setLoadingIndustrySuggestions(false);
-        }
-      }, 300);
-      return () => clearTimeout(timer);
-    } else {
-      setIndustrySuggestions([]);
-      setShowIndustrySuggestions(false);
-    }
-  }, [searchInput, optionType]);
 
   // Job title abbreviation suggestions
   useEffect(() => {
@@ -395,10 +369,6 @@ const OptionFilter = ({
 
     setShowSuggestions(false);
 
-    // Also close industry suggestions if industry type
-    if (optionType === "industry") {
-      setShowIndustrySuggestions(false);
-    }
     if (optionType === "jobTitle") {
       setShowJobTitleSuggestions(false);
       setJobTitleSuggestions([]);
@@ -412,15 +382,11 @@ const OptionFilter = ({
 
       setCompanyDomainSuggestions([]);
 
-    } else if (optionType === "keywords") {
+          } else if (optionType === "keywords") {
 
-      setKeywordSuggestions([]);
+            setKeywordSuggestions([]);
 
-    } else if (optionType === "industry") {
-
-      setIndustrySuggestions([]);
-
-    } else if (optionType === "personName") {
+          } else if (optionType === "personName") {
 
       setNameSuggestions([]);
 
@@ -792,28 +758,6 @@ const OptionFilter = ({
                   )}
 
                 </div>
-
-                {/* Sub-filter for Industry with Keywords */}
-                {/* Industry suggestions - show above keyword section */}
-                {optionType === "industry" && showIndustrySuggestions && (
-                  <div className="mt-1 mb-2 bg-white border border-gray-300 rounded shadow-sm max-h-32 overflow-y-auto">
-                    {loadingIndustrySuggestions ? (
-                      <div className="p-2 text-sm text-gray-500">Loading...</div>
-                    ) : industrySuggestions.length > 0 ? (
-                      industrySuggestions.map((item, index) => (
-                        <div
-                          key={index}
-                          className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
-                          onClick={() => handleSuggestionClick(item)}
-                        >
-                          <div className="font-medium">{item}</div>
-                        </div>
-                      ))
-                    ) : (
-                      <div className="p-2 text-sm text-gray-500">No suggestions found</div>
-                    )}
-                  </div>
-                )}
 
                 {/* Job Title abbreviation suggestions */}
                 {optionType === "jobTitle" && showJobTitleSuggestions && (

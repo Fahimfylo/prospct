@@ -975,9 +975,7 @@ function CompanySidebar() {
                                     : true
                                 )
                                 .map((option, index) => {
-                                  const isSelected = filter.value === "industry"
-                                    ? (companyActiveFilters[filter.value] || []).includes(option)
-                                    : companyActiveFilters[filter.value] === option;
+                                  const isSelected = (companyActiveFilters[filter.value] || []).includes(option);
                                   return (
                                     <li
                                       className="flex items-center py-2 pr-1 text-xs border-b cursor-pointer checkbox-container-div hover:bg-blue-50"
@@ -989,18 +987,8 @@ function CompanySidebar() {
                                           type="checkbox"
                                           checked={isSelected}
                                           onChange={() => {
-                                            if (filter.value === "industry") {
-                                              addCompanyActiveFilter(filter.value, option);
-                                              setActiveFilter(null);
-                                            } else {
-                                              if (isSelected) {
-                                                removeCompanyActiveFilter(filter.value);
-                                                setActiveFilter(null);
-                                              } else {
-                                                addCompanyActiveFilter(filter.value, option);
-                                                setActiveFilter(null);
-                                              }
-                                            }
+                                            addCompanyActiveFilter(filter.value, option);
+                                            setActiveFilter(null);
                                           }}
                                         />
                                         <span className={`font-semibold checkmark ${isSelected ? "text-blue-600" : "text-gray-700"}`}>

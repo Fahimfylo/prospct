@@ -379,22 +379,28 @@ function CompanyContainer() {
         for (const [field, value] of Object.entries(companyActiveFilters)) {
           if (!value) continue;
 
-          // Handle employees filter specially (returns boolean)
+          // Handle employees filter specially (supports multiple ranges)
           if (field?.toLowerCase() === "employees") {
             const employeeCount = parseInt(company.employees, 10) || 0;
-            const rangeStr = value?.toString().trim() || '';
+            const rangeList = Array.isArray(value) ? value : [value];
             let matches = false;
 
-            if (rangeStr.includes('and more')) {
-              const min = parseInt(rangeStr.replace(/\D/g, ''), 10);
-              matches = employeeCount >= min;
-            } else if (rangeStr.includes('-')) {
-              const [minStr, maxStr] = rangeStr.split('-').map(s => s.trim());
-              const min = parseInt(minStr, 10) || 0;
-              const max = parseInt(maxStr, 10) || Number.MAX_SAFE_INTEGER;
-              matches = employeeCount >= min && employeeCount <= max;
-            } else {
-              matches = String(company.employees).toLowerCase().includes(rangeStr.toLowerCase());
+            for (const rangeStr of rangeList) {
+              const trimmed = (rangeStr || '').toString().trim();
+              if (!trimmed) continue;
+
+              if (trimmed.includes('and more')) {
+                const min = parseInt(trimmed.replace(/\D/g, ''), 10);
+                matches = employeeCount >= min;
+              } else if (trimmed.includes('-')) {
+                const [minStr, maxStr] = trimmed.split('-').map(s => s.trim());
+                const min = parseInt(minStr, 10) || 0;
+                const max = parseInt(maxStr, 10) || Number.MAX_SAFE_INTEGER;
+                matches = employeeCount >= min && employeeCount <= max;
+              } else {
+                matches = String(company.employees).toLowerCase().includes(trimmed.toLowerCase());
+              }
+              if (matches) break; // OR logic: any matching range is sufficient
             }
 
             if (!matches) return false;
@@ -590,12 +596,16 @@ function CompanyContainer() {
   const totalItems = optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
-  // Compute counts — use the companies index total (actual unique companies)
-  // for the header count. The contacts_search total is a fallback when the
-  // companies index returns 0 (e.g. data misalignment between indices).
-  // Client-side deduplicated count is the last resort.
+  // Compute counts — use the companies index total (actual unique companies).
+  // Never use contacts_total (it counts individual people, not companies).
+  // Client-side deduplicated count is the fallback when the companies index
+  // returns 0 or a suspiciously low value (e.g. lower than what the client
+  // already found in its fetched sample).
   const computedCounts = useMemo(() => {
-    const total = countData?.companies_total || countData?.contacts_total || totalItems;
+    const serverTotal = countData?.companies_total;
+    const total = (serverTotal != null && serverTotal > 0)
+      ? Math.max(serverTotal, totalItems)
+      : totalItems;
     const clientSaved = optimizedCompanies.filter((c) => c.is_saved).length;
     const serverSaved = countData?.saved ?? 0;
     const saved = clientSaved > 0 ? clientSaved : Math.min(serverSaved, total);

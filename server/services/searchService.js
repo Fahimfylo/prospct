@@ -20,10 +20,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   const t_total = performance.now();
   const timings = {};
 
-  const limit = Math.min(
-    filters.viewType === "saved" ? 1000 : filters.limit || 25,
-    1000,
-  );
+  const limit = Math.min(filters.limit || 25, 1000);
   const page = parseInt(filters.currentPage) || parseInt(filters.page) || 1;
   const viewType = (filters.viewType || "total").toLowerCase();
 

@@ -97,15 +97,16 @@ const savedController = {
         }
       }
 
-      // Clear Redis cache
+      // Clear Redis caches
       try {
-        const pattern = `search:v2:${userId}:*`;
+        const pattern = `search:v3:${userId}:*`;
         const keys = await redisClient.keys(pattern);
         if (keys && keys.length > 0) {
           await redisClient.del(keys);
         }
+        await redisClient.del(`savedIds:${userId}`);
       } catch (cacheError) {
-        console.error("Failed to clear search cache after saving items:", cacheError);
+        console.error("Failed to clear Redis cache after saving items:", cacheError);
       }
 
       res.status(200).json({
@@ -170,11 +171,12 @@ const savedController = {
 
       console.log("[Delete Controller] Deleted from SavedContacts:", savedContactsResult.deletedCount);
 
-      // Clear Redis cache (non-critical, don't fail if this fails)
+      // Clear Redis caches (non-critical, don't fail if this fails)
       try {
-        const pattern = `search:v2:${userId}:*`;
+        const pattern = `search:v3:${userId}:*`;
         const keys = await redisClient.keys(pattern);
         if (keys && keys.length > 0) await redisClient.del(keys);
+        await redisClient.del(`savedIds:${userId}`);
       } catch (cacheError) {
         console.error("[Delete Controller] Failed to clear Redis cache:", cacheError);
         // Continue anyway - cache clearing is non-critical
@@ -202,11 +204,12 @@ const savedController = {
       // Delete all saved contacts for this user from SavedContacts only
       const savedContactsResult = await SavedContacts.deleteMany({ userId });
 
-      // Clear Redis cache (non-critical, don't fail if this fails)
+      // Clear Redis caches (non-critical, don't fail if this fails)
       try {
-        const pattern = `search:v2:${userId}:*`;
+        const pattern = `search:v3:${userId}:*`;
         const keys = await redisClient.keys(pattern);
         if (keys && keys.length > 0) await redisClient.del(keys);
+        await redisClient.del(`savedIds:${userId}`);
       } catch (cacheError) {
         console.error("[DeleteAll] Failed to clear Redis cache:", cacheError);
         // Continue anyway - cache clearing is non-critical

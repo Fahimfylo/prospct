@@ -35,6 +35,7 @@ function LeadRightTopbar({ data, isLoading }) {
     toggleAllCheckedItems,
     visibleColumns,
     savedCount: storeSavedCount,
+    setSavedCount,
   } = useStore();
 
   const queryClient = useQueryClient();
@@ -55,8 +56,15 @@ function LeadRightTopbar({ data, isLoading }) {
   const totalCount =
     data?.counts?.total ?? data?.counts?.onPage ?? data?.results?.length ?? 0;
 
-  const savedCountDisplay = data?.counts?.saved ?? storeSavedCount;
-  const newCount = data?.counts?.new ?? Math.max(0, totalCount - savedCountDisplay);
+  // Initialize savedCount from API on first data load
+  useEffect(() => {
+    if (data?.counts?.saved != null && storeSavedCount === 0) {
+      setSavedCount(data.counts.saved);
+    }
+  }, [data?.counts?.saved]);
+
+  const savedCountDisplay = storeSavedCount;
+  const newCount = Math.max(0, (data?.counts?.total ?? 0) - (data?.counts?.saved ?? 0));
   const totalCountFix = totalCount || (data?.counts?.total ?? 0);
 
   const handleSelectPage = () => {
