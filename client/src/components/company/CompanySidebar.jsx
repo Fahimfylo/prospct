@@ -102,10 +102,7 @@ function CompanySidebar() {
   const [showKeywordsSuggestions, setShowKeywordsSuggestions] = useState(false);
   const [loadingKeywordsSuggestions, setLoadingKeywordsSuggestions] = useState(false);
 
-  // Industry filter suggestions
-  const [industrySuggestions, setIndustrySuggestions] = useState([]);
-  const [showIndustrySuggestions, setShowIndustrySuggestions] = useState(false);
-  const [loadingIndustrySuggestions, setLoadingIndustrySuggestions] = useState(false);
+
 
   const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -165,8 +162,6 @@ function CompanySidebar() {
     setZipSuggestions([]);
     setShowKeywordsSuggestions(false);
     setKeywordsSuggestions([]);
-    setShowIndustrySuggestions(false);
-    setIndustrySuggestions([]);
   };
 
   const handleSaveSearch = async () => {
@@ -401,35 +396,7 @@ function CompanySidebar() {
     return () => clearTimeout(timer);
   }, [filterValue, activeFilter, BASE_URL]);
 
-  // Fetch industry suggestions with debounce
-  useEffect(() => {
-    if (activeFilter !== "industry") return;
 
-    const timer = setTimeout(async () => {
-      if (filterValue.trim().length >= 2) {
-        setLoadingIndustrySuggestions(true);
-        try {
-          const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-          const res = await axios.get(
-            `${BASE_URL}/api/search/industry-suggestions?query=${encodeURIComponent(filterValue.trim())}`,
-            { headers: { Authorization: `Bearer ${token}` } }
-          );
-          setIndustrySuggestions(res.data.suggestions || []);
-          setShowIndustrySuggestions(true);
-        } catch (err) {
-          console.error("Failed to fetch industry suggestions", err);
-          setIndustrySuggestions([]);
-        } finally {
-          setLoadingIndustrySuggestions(false);
-        }
-      } else {
-        setIndustrySuggestions([]);
-        setShowIndustrySuggestions(false);
-      }
-    }, 300);
-
-    return () => clearTimeout(timer);
-  }, [filterValue, activeFilter, BASE_URL]);
 
   const handleCreateList = async (listName) => {
     try {
@@ -939,32 +906,7 @@ function CompanySidebar() {
                                   onChange={(e) => setFilterValue(e.target.value)}
                                   className="w-full p-1 text-sm font-normal border border-gray-300 rounded shadow-sm search-bar-input focus:outline-1 focus:outline-blue-300"
                                 />
-                                {/* Industry suggestions dropdown */}
-                                {showIndustrySuggestions && (
-                                  <div className="mt-1 bg-white border border-gray-300 rounded shadow-sm max-h-32 overflow-y-auto">
-                                    {loadingIndustrySuggestions ? (
-                                      <div className="p-2 text-sm text-gray-500">Loading...</div>
-                                    ) : industrySuggestions.length > 0 ? (
-                                      industrySuggestions.map((item, index) => (
-                                        <div
-                                          key={index}
-                                          className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
-                                          onClick={() => {
-                                            addCompanyActiveFilter("industry", item);
-                                            setFilterValue("");
-                                            setShowIndustrySuggestions(false);
-                                            setIndustrySuggestions([]);
-                                            setActiveFilter(null);
-                                          }}
-                                        >
-                                          <div className="font-medium">{item}</div>
-                                        </div>
-                                      ))
-                                    ) : (
-                                      <div className="p-2 text-sm text-gray-500">No suggestions found</div>
-                                    )}
-                                  </div>
-                                )}
+
                               </div>
                             )}
                             <ul className="ml-1 overflow-y-scroll font-normal max-h-44">
@@ -972,7 +914,8 @@ function CompanySidebar() {
                                 .filter((option) => {
                                   if (filter.value !== "industry") return true;
                                   const q = filterValue.toLowerCase();
-                                  if (option.toLowerCase().includes(q)) return true;
+                                  if (!q) return true;
+                                  if (q.length >= 3 && option.toLowerCase().includes(q)) return true;
                                   const abbrEntry = Object.entries(industryAbbreviations).find(
                                     ([code, name]) => name === option && code.startsWith(q)
                                   );

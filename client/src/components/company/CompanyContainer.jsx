@@ -871,6 +871,12 @@ function CompanyContainer() {
       </div>
 
       <div className="overflow-x-auto border border-gray-300 relative h-[calc(100vh-210px)] overflow-y-auto bg-white shadow-sm no-y-scrollbar">
+        {isFetching ? (
+          <div className="flex flex-col items-center justify-center py-12">
+            <PulseLoader color="#123abc" size={12} />
+            <span className="mt-4 text-gray-500 font-medium">Loading companies...</span>
+          </div>
+        ) : (
         <table className="min-w-full text-left text-gray-800 table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
             className="text-xs bg-white border-b sticky top-0 z-30"
@@ -892,17 +898,6 @@ function CompanyContainer() {
           </thead>
 
           <tbody className="divide-y divide-gray-200">
-            {isFetching && (
-              <tr>
-                <td colSpan={visibleColumnDefs.length + 1} className="py-12 text-center">
-                  <div className="flex flex-col items-center justify-center space-y-4">
-                    <PulseLoader color="#123abc" size={12} />
-                    <span className="text-gray-500 font-medium">Loading companies...</span>
-                  </div>
-                </td>
-              </tr>
-            )}
-
             {error && (
               <tr>
                 <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-red-600 font-medium">
@@ -911,7 +906,7 @@ function CompanyContainer() {
               </tr>
             )}
 
-            {!isFetching && !error && paginatedCompanies.length === 0 && (
+            {!error && paginatedCompanies.length === 0 && (
               <tr>
                 <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-gray-500 font-medium">
                   No companies to display
@@ -1059,6 +1054,7 @@ function CompanyContainer() {
             })}
           </tbody>
         </table>
+        )}
       </div>
 
       {(computedCounts.total > 0) && (
