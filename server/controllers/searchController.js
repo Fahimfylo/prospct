@@ -1464,7 +1464,6 @@ const searchController = {
       // The "companies" ES index has ~2.2M unique company documents. Query
       // it with the same sidebar filters to get the true unique company total.
       let companiesTotal = 0;
-      let companiesSaved = 0;
       try {
         const companyFilterClauses = [];
         if (filters.organizationName || filters.company) {
@@ -1571,29 +1570,30 @@ const searchController = {
           console.log("[Companies Count] companies_total:", companiesTotal);
         }
 
-        // Also get the filtered saved count from the companies index (has is_saved field)
-        const savedCompaniesQuery = companiesQuery
-          ? { bool: { filter: [...companyFilterClauses, { term: { is_saved: true } }] } }
-          : { term: { is_saved: true } };
-        const savedCompaniesResult = await esClient.count({
-          index: "companies",
-          query: savedCompaniesQuery
-        });
-        companiesSaved = savedCompaniesResult?.count || 0;
       } catch (companiesErr) {
         console.error("[Companies Count] Error querying companies index:", companiesErr.message);
         companiesTotal = 0;
-        companiesSaved = 0;
       }
 
-      // Get saved companies count from MongoDB SavedCompanies collection
+      // Get saved count — cross-reference SavedCompanies IDs against contacts_search
+      // with the same active filters, so Saved only counts matching saved items.
+      // (companyId in SavedCompanies = contacts_search _id, not companies index _id)
       const userId = req.workspaceOwner;
       const SavedCompanies = require("../models/SavedCompanies");
-
-      const savedCount = await SavedCompanies.countDocuments({ userId });
-
-      // Use the actual per-user saved companies count
-      const bestSaved = savedCount;
+      const savedDocs = await SavedCompanies.find({ userId }).select("companyId").lean();
+      const savedIds = savedDocs.map(d => d.companyId).filter(Boolean);
+      let bestSaved = 0;
+      if (savedIds.length > 0) {
+        const savedQuery = {
+          bool: { filter: [...baseQuery.bool.filter, { terms: { _id: savedIds } }] },
+        };
+        try {
+          const result = await esClient.count({ index: "contacts_search", query: savedQuery });
+          bestSaved = result?.count || 0;
+        } catch {
+          bestSaved = 0;
+        }
+      }
 
       res.status(200).json({
         contacts_total: total,
