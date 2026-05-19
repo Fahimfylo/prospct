@@ -317,11 +317,11 @@ function CompanyContainer() {
       );
       return res.data;
     },
-    staleTime: 15 * 60 * 1000,
+    staleTime: 0,
     gcTime: 30 * 60 * 1000,
     keepPreviousData: true,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
+    refetchOnWindowFocus: true,
+    refetchOnMount: true,
   });
 
   
@@ -606,11 +606,12 @@ function CompanyContainer() {
     const total = (serverTotal != null && serverTotal > 0)
       ? Math.max(serverTotal, totalItems)
       : totalItems;
-    const clientSaved = optimizedCompanies.filter((c) => c.is_saved).length;
-    const serverSaved = countData?.saved ?? 0;
-    const saved = clientSaved > 0 ? clientSaved : Math.min(serverSaved, total);
+    const serverSaved = countData?.saved;
+    const saved = serverSaved != null
+      ? Math.min(serverSaved, total)
+      : 0;
     return { total, saved, new: Math.max(0, total - saved) };
-  }, [optimizedCompanies, totalItems, countData]);
+  }, [totalItems, countData]);
 
   const prevCountsRef = useRef({ total: 0, saved: 0, new: 0 });
 

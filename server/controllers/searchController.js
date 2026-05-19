@@ -1556,43 +1556,14 @@ const searchController = {
         companiesSaved = 0;
       }
 
-      // Get saved companies count from MongoDB (fallback / cross-reference)
+      // Get saved companies count from MongoDB SavedCompanies collection
       const userId = req.workspaceOwner;
-      const SavedContacts = require("../models/SavedContacts");
+      const SavedCompanies = require("../models/SavedCompanies");
 
-      const savedContacts = await SavedContacts.find({ userId }).select("contactData").lean();
-      const savedCompanyKeys = new Set();
+      const savedCount = await SavedCompanies.countDocuments({ userId });
 
-      savedContacts.forEach((sc) => {
-        const raw = sc.contactData || {};
-        const source = raw._source || raw;
-
-        // Use same deduplication priority
-        const domain = source.organization_domain;
-        const id = source.organization_id;
-        const name = source.company_name || source.organization_name;
-
-        let key = null;
-        if (domain && domain !== "[missing]") {
-          key = `domain:${domain.toLowerCase()}`;
-        } else if (id && id !== "[missing]") {
-          key = `id:${id}`;
-        } else if (name) {
-          const normalized = normalizeCompanyName(name);
-          if (normalized) {
-            key = `name:${normalized}`;
-          }
-        }
-
-        if (key) {
-          savedCompanyKeys.add(key);
-        }
-      });
-
-      const savedCount = savedCompanyKeys.size;
-
-      // Prefer companies-index saved count (filter-aware) over MongoDB count (unfiltered)
-      const bestSaved = companiesSaved > 0 ? companiesSaved : savedCount;
+      // Use the actual per-user saved companies count
+      const bestSaved = savedCount;
 
       res.status(200).json({
         contacts_total: total,
