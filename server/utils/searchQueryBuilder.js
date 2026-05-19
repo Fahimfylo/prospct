@@ -73,7 +73,7 @@ const fieldConfig = {
   // technologies is an array of lowercase slug strings (e.g. "gmail", "asp_net")
   technologies: { type: "keyword",  esField: "technologies",   transform: toLower, useKeywordSuffix: false },
   // keywords is the organization's keyword array
-  keywords:     { type: "keyword",  esField: "keywords",        transform: toLower, useKeywordSuffix: false },
+  keywords:     { type: "match",    esField: "keywords",        operator: "and", useKeywordSuffix: false },
 
   // ── Numeric ranges ────────────────────────────────────────────────────────
   // employee_count is the numeric headcount field confirmed in the ES index
@@ -153,6 +153,14 @@ const buildBaseQuery = (filters = {}) => {
         const targetField = config.esField || key;
         const fieldName = config.useKeywordSuffix !== false ? `${targetField}.keyword` : targetField;
         filter.push({ terms: { [fieldName]: processed } });
+        break;
+      }
+      case "match": {
+        const targetField = config.esField || key;
+        const should = validValues.map((v) => ({
+          match: { [targetField]: config.operator ? { query: v, operator: config.operator } : v },
+        }));
+        filter.push({ bool: { should, minimum_should_match: 1 } });
         break;
       }
       case "match_phrase": {
@@ -262,51 +270,16 @@ const buildBaseQuery = (filters = {}) => {
         break;
       }
       case "wildcard": {
-        const targetField = config.esField || key;
-        const isCompanyField = key === "organizationName" || key === "organization_name";
-        const wildcardQueries = validValues.flatMap((v) => {
-          const queries = [
-            {
-              wildcard: {
-                [targetField]: {
-                  value: `*${v}*`,
-                  case_insensitive: true
-                },
-              },
-            }
-          ];
-          if (config.useKeywordSuffix !== false) {
-             queries.push({
-               wildcard: {
-                 [`${targetField}.keyword`]: {
-                   value: `*${v}*`,
-                   case_insensitive: true
-                 },
-               },
-             });
-          }
-          // If searching company name and value looks like a domain, also search company_domain
-          if (isCompanyField && v.includes(".")) {
-            queries.push({
-              wildcard: {
-                "company_domain.keyword": {
-                  value: `*${v}*`
-                },
-              },
-            });
-            queries.push({
-              wildcard: {
-                "company_website": {
-                  value: `*${v}*`
-                },
-              },
-            });
-          }
-          return queries;
+        const should = validValues.flatMap((v) => {
+          const q = config.transform ? config.transform(v) : v;
+          const targetFields = config.esField ? [config.esField] : [key, `${key}.keyword`];
+          const wcQuery = { value: `*${q}*` };
+          if (config.caseInsensitive) wcQuery.case_insensitive = true;
+          return targetFields.map((field) => ({
+            wildcard: { [field]: wcQuery },
+          }));
         });
-        filter.push({
-          bool: { should: wildcardQueries, minimum_should_match: 1 },
-        });
+        filter.push({ bool: { should, minimum_should_match: 1 } });
         break;
       }
       case "domain_match": {

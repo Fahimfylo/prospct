@@ -1348,7 +1348,7 @@ const searchController = {
       if (filters.keywords) {
         const values = toArray(filters.keywords);
         const should = values.map(v => ({
-          match: { "keywords": v }
+          match: { "keywords": { query: v, operator: "and" } },
         }));
         baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
       }
@@ -1546,13 +1546,12 @@ const searchController = {
         if (filters.keywords) {
           const values = toArray(filters.keywords);
           const should = values.flatMap(v => {
-            const lower = v.toLowerCase();
-            return [
-              { wildcard: { "keywords": { value: `*${lower}*` } } },
-              { wildcard: { "keywords.keyword": { value: `*${v}*` } } }
-            ];
+            const words = v.toLowerCase().split(/\s+/).filter(Boolean);
+            return words.map(word => ({
+              wildcard: { "keywords": { value: `*${word}*`, case_insensitive: true } },
+            }));
           });
-          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
+          companyFilterClauses.push({ bool: { should: should.length > 0 ? should : [{ wildcard: { "keywords": { value: "*", case_insensitive: true } } }], minimum_should_match: should.length > 0 ? should.length : 1 } });
         }
 
         const companiesQuery = companyFilterClauses.length > 0
