@@ -7,6 +7,7 @@ import LeadTableSkeleton from "./LeadTableSkeleton";
 import { useState, memo } from "react";
 import { getCompanyLogo } from "../../utils/logoHelper";
 import EmptyState from "../admin/EmptyState";
+import SocialLink from "../common/SocialLink";
 
 // ─── Email Status Badge Helper ────────────────────────────────────────────────
 const EMAIL_STATUS_CONFIG = {
@@ -335,18 +336,12 @@ const LeadTable = memo(function LeadTable({
                                 >
                                   {item.name}
                                 </h2>
-                                <a
-                                  onClick={(e) => {
-                                    e.stopPropagation();
-                                  }}
-                                  href={item.linkedinUrl}
-                                  title={item.linkedinUrl}
-                                  target="_blank"
-                                  rel="noopener noreferrer"
+                                <SocialLink
+                                  url={item.linkedinUrl}
+                                  icon={FaLinkedin}
+                                  size={16}
                                   className="text-gray-600 transition-colors delay-75 hover:text-blue-700"
-                                >
-                                  <FaLinkedin size={16} />
-                                </a>
+                                />
                               </div>
 
                               <div
@@ -398,62 +393,30 @@ const LeadTable = memo(function LeadTable({
                             {item.company}
                           </div>
                           <div className="flex">
-                            <a
-                              href={item.organizationWebsite}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                              }}
-                              title={item.organizationWebsite}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <FaLink
-                                size={17}
-                                className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-                              />
-                            </a>
-                            <a
-                              href={item.organizationLinkedin}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                              }}
-                              title={item.organizationLinkedin}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <FaLinkedinIn
-                                size={19}
-                                className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-                              />
-                            </a>
-                            <a
-                              href={item.organizationFacebook}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                              }}
-                              title={item.organizationFacebook}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <FaFacebookF
-                                size={17}
-                                className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-                              />
-                            </a>
-                            <a
-                              href={item.organizationTwitter}
-                              onClick={(e) => {
-                                e.stopPropagation();
-                              }}
-                              title={item.organizationTwitter}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                            >
-                              <FaXTwitter
-                                size={17}
-                                className="pt-1 mr-1 text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-                              />
-                            </a>
+                            <SocialLink
+                              url={item.organizationWebsite}
+                              icon={FaLink}
+                              size={17}
+                              className="pt-1 mr-1"
+                            />
+                            <SocialLink
+                              url={item.organizationLinkedin}
+                              icon={FaLinkedinIn}
+                              size={19}
+                              className="pt-1 mr-1"
+                            />
+                            <SocialLink
+                              url={item.organizationFacebook}
+                              icon={FaFacebookF}
+                              size={17}
+                              className="pt-1 mr-1"
+                            />
+                            <SocialLink
+                              url={item.organizationTwitter}
+                              icon={FaXTwitter}
+                              size={17}
+                              className="pt-1 mr-1"
+                            />
                           </div>
                         </div>
                       </div>

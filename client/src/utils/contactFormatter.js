@@ -1,3 +1,13 @@
+export const isValidUrl = (url) => {
+  if (!url || url === '#' || url === '') return false;
+  try {
+    const parsed = new URL(url);
+    return !!parsed.hostname;
+  } catch {
+    return false;
+  }
+};
+
 /**
  * Format contact data from backend structure to frontend-friendly format
  * @param {Object} contact - Raw contact object from API
@@ -61,12 +71,12 @@ export const formatContact = (contact) => {
     phone: source.person_phone || null,
     
     // Social links
-    linkedinUrl: source.person_linkedin_url || '#',
-    organizationWebsite: source.organization_website_url || '#',
+    linkedinUrl: source.person_linkedin_url || null,
+    organizationWebsite: source.organization_website_url || null,
     organizationDomain: source.organization_domain || source.organization_website_url || null,
-    organizationLinkedin: source.organization_linkedin_numerical_urls?.[0] || '#',
-    organizationFacebook: source.organization_facebook_url || '#',
-    organizationTwitter: source.organization_twitter_url || '#',
+    organizationLinkedin: source.organization_linkedin_numerical_urls?.[0] || null,
+    organizationFacebook: source.organization_facebook_url || null,
+    organizationTwitter: source.organization_twitter_url || null,
   };
 };
 
@@ -128,12 +138,12 @@ export const formatCompany = (company) => {
     phone: null, // Companies don't have individual phones
     
     // Social links
-    linkedinUrl: source.organization_linkedin_url || '#',
-    organizationWebsite: source.organization_website_url || '#',
+    linkedinUrl: source.organization_linkedin_url || null,
+    organizationWebsite: source.organization_website_url || null,
     organizationDomain: source.organization_domain || source.organization_website_url || null,
-    organizationLinkedin: source.organization_linkedin_numerical_urls?.[0] || '#',
-    organizationFacebook: source.organization_facebook_url || '#',
-    organizationTwitter: source.organization_twitter_url || '#',
+    organizationLinkedin: source.organization_linkedin_numerical_urls?.[0] || null,
+    organizationFacebook: source.organization_facebook_url || null,
+    organizationTwitter: source.organization_twitter_url || null,
   };
 };
 

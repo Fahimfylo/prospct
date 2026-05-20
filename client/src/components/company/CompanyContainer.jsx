@@ -8,6 +8,7 @@ import { getCompanyLogo } from "../../utils/logoHelper";
 import { FaLinkedinIn, FaLink, FaFacebookF } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
 import { Save, Download, MoreVertical, Trash2, ChevronDown } from "lucide-react";
+import SocialLink from "../common/SocialLink";
 import { ImSpinner9 } from "react-icons/im";
 
 import SelectOptions from "../search/SelectOptions";
@@ -612,8 +613,8 @@ function CompanyContainer() {
       }
 
       // Score how complete this record is (higher = better)
-      const score = (company.organizationDomain && company.organizationDomain !== '#' ? 2 : 0) +
-                    (company.organizationWebsite && company.organizationWebsite !== '#' ? 1 : 0) +
+      const score = (company.organizationDomain ? 2 : 0) +
+                    (company.organizationWebsite ? 1 : 0) +
                     (parseInt(company.employees, 10) > 0 ? 1 : 0) +
                     (company.industry && company.industry !== 'Not Available' ? 1 : 0) +
                     (company.keywords && company.keywords !== 'Not Available' ? 1 : 0);
@@ -1133,62 +1134,26 @@ function CompanyContainer() {
                         </div>
                       ) : col.key === "links" ? (
                         <div className="flex items-center gap-2">
-                          {company.organizationWebsite && (
-                            <a
-                              href={company.organizationWebsite}
-                              onClick={(e) => e.stopPropagation()}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={company.organizationWebsite}
-                            >
-                              <FaLink
-                                size={17}
-                                className="text-gray-400 transition-colors hover:text-blue-500"
-                              />
-                            </a>
-                          )}
-                          {company.organizationLinkedin && (
-                            <a
-                              href={company.organizationLinkedin}
-                              onClick={(e) => e.stopPropagation()}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={company.organizationLinkedin}
-                            >
-                              <FaLinkedinIn
-                                size={19}
-                                className="text-gray-400 transition-colors hover:text-blue-500"
-                              />
-                            </a>
-                          )}
-                          {company.organizationFacebook && (
-                            <a
-                              href={company.organizationFacebook}
-                              onClick={(e) => e.stopPropagation()}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={company.organizationFacebook}
-                            >
-                              <FaFacebookF
-                                size={17}
-                                className="text-gray-400 transition-colors hover:text-blue-500"
-                              />
-                            </a>
-                          )}
-                          {company.organizationTwitter && (
-                            <a
-                              href={company.organizationTwitter}
-                              onClick={(e) => e.stopPropagation()}
-                              target="_blank"
-                              rel="noopener noreferrer"
-                              title={company.organizationTwitter}
-                            >
-                              <FaXTwitter
-                                size={17}
-                                className="text-gray-400 transition-colors hover:text-blue-500"
-                              />
-                            </a>
-                          )}
+                          <SocialLink
+                            url={company.organizationWebsite}
+                            icon={FaLink}
+                            size={17}
+                          />
+                          <SocialLink
+                            url={company.organizationLinkedin}
+                            icon={FaLinkedinIn}
+                            size={19}
+                          />
+                          <SocialLink
+                            url={company.organizationFacebook}
+                            icon={FaFacebookF}
+                            size={17}
+                          />
+                          <SocialLink
+                            url={company.organizationTwitter}
+                            icon={FaXTwitter}
+                            size={17}
+                          />
                         </div>
                       ) : col.key === "keywords" ? (
                         <span className="truncate">
