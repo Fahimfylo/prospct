@@ -7,8 +7,10 @@ import { toast } from "react-toastify";
 import { getCompanyLogo } from "../../utils/logoHelper";
 import { FaLinkedinIn, FaLink, FaFacebookF } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
-import { Save, Download, MoreVertical, Trash2 } from "lucide-react";
+import { Save, Download, MoreVertical, Trash2, ChevronDown } from "lucide-react";
+import { ImSpinner9 } from "react-icons/im";
 
+import SelectOptions from "../search/SelectOptions";
 import Pagination from "../search/Pagination";
 import EditCompanyColumns from "./EditCompanyColumns";
 import ExportContacts from "../contact/ExportContacts";
@@ -76,8 +78,10 @@ function CompanyContainer() {
     companyCounts,
     setCompanyCounts,
     setIsDataLoading,
+    isDataLoading,
     setSaveCompaniesVisible,
     setExportCompaniesVisible,
+    setCompanyFilter,
   } = useStore();
 
   const page = filters?.currentPage || 1;
@@ -105,6 +109,70 @@ function CompanyContainer() {
     document.addEventListener("mousedown", handleClickOutside);
     return () => document.removeEventListener("mousedown", handleClickOutside);
   }, [isSavedMenuVisible]);
+
+  const [isSelectVisible, setIsSelectVisible] = useState(false);
+  const [isAdvanceVisible, setIsAdvanceVisible] = useState(true);
+  const selectToggleRef = useRef(null);
+  const selectDropdownRef = useRef(null);
+  const [numberPeopleValue, setNumberPeopleValue] = useState(0);
+
+  const handleSelectClick = () => {
+    setIsSelectVisible((prev) => !prev);
+  };
+
+  const handleAdvanceClick = () => {
+    setIsAdvanceVisible(!isAdvanceVisible);
+  };
+
+  const handlePeopleChange = (e) => {
+    setNumberPeopleValue(e.target.value);
+  };
+
+  const handleApplySelection = () => {
+    const peopleCount = Number(numberPeopleValue);
+    if (!peopleCount || peopleCount <= 0) {
+      toast.info("Enter a number of people to select");
+      return;
+    }
+    const validResults = paginatedCompanies.filter(
+      (item) => item && item._id && typeof item._id === "string" && item._id.length > 0
+    );
+    const itemsToSelect = validResults.slice(0, peopleCount);
+    if (itemsToSelect.length === 0) {
+      toast.info("No items available to select");
+      return;
+    }
+    toggleAllCheckedItems(itemsToSelect);
+    setIsSelectVisible(false);
+  };
+
+  const handleSelectAllCheckBox = () => {
+    const allItems = paginatedCompanies.filter(
+      (item) => item && item._id && typeof item._id === "string" && item._id.length > 0
+    );
+    toggleAllCheckedItems(allItems);
+    setIsSelectVisible(false);
+  };
+
+  const handleClearAllCheckBox = () => {
+    clearCheckedItems();
+    setIsSelectVisible(false);
+  };
+
+  useEffect(() => {
+    const handleClickOutsideSelect = (e) => {
+      if (
+        selectDropdownRef.current &&
+        !selectDropdownRef.current.contains(e.target) &&
+        selectToggleRef.current &&
+        !selectToggleRef.current.contains(e.target)
+      ) {
+        setIsSelectVisible(false);
+      }
+    };
+    document.addEventListener("mousedown", handleClickOutsideSelect);
+    return () => document.removeEventListener("mousedown", handleClickOutsideSelect);
+  }, []);
 
   // Function to generate a deeper shade of a color
   const shadeColor = (color, percent) => {
@@ -712,7 +780,7 @@ function CompanyContainer() {
             } catch (err) {
               toast.error(err.response?.data?.message || "Failed to delete.");
             }
-          }} className="px-3 py-1.5 text-xs font-semibold text-white bg-red-500 hover:bg-red-600 rounded-md transition-all">Delete</button>
+          }} className="px-3 py-1.5 text-xs font-semibold text-white bg-red-500 hover:bg-red-600 transition-all">Delete</button>
         </div>
       </div>,
       { autoClose: false, closeButton: false, draggable: false },
@@ -748,7 +816,7 @@ function CompanyContainer() {
             } catch (err) {
               toast.error(err.response?.data?.message || "Failed to delete all.");
             }
-          }} className="px-3 py-1.5 text-xs font-semibold text-white bg-red-500 hover:bg-red-600 rounded-md transition-all">Delete</button>
+          }} className="px-3 py-1.5 text-xs font-semibold text-white bg-red-500 hover:bg-red-600 transition-all">Delete</button>
         </div>
       </div>,
       { autoClose: false, closeButton: false, draggable: false },
@@ -757,7 +825,7 @@ function CompanyContainer() {
 
   if (isCompanyEmpty) {
     return (
-      <div className="mx-4 w-full py-10 h-full overflow-y-hidden">
+      <div className="w-[94vw] mx-3 md:mx-4 mt-3 py-4 flex flex-col h-full">
         <EmptyPage
           title="No companies to display"
           description="No saved companies match your filter criteria. Please adjust filters or add new companies."
@@ -786,105 +854,156 @@ function CompanyContainer() {
   };
 
   return (
-    <><div className="mx-4 -translate-x-[5px] w-full pt-3 h-full flex flex-col overflow-hidden">
-      {/* Topbar with Select Page button */}
-      <div className="flex items-center justify-between mb-1">
-        <div className="flex items-center gap-3">
-          {/* Select Page Toggle Button */}
-          <button
-            onClick={handleSelectPage}
-            className={`cursor-pointer py-1.5 px-3 flex items-center border rounded-sm font-medium text-sm transition-colors
-              ${allChecked
-                ? "border-blue-500 text-blue-500 bg-blue-50"
-                : "border-gray-300 hover:border-blue-500 hover:text-blue-500 bg-white"
-              }`}
-          >
-            {allChecked ? "Deselect Page" : "Select Page"}
-          </button>
-
-          {/* Save Companies Button — hidden in saved view */}
-          {companyFilter !== "saved" && companyFilter !== "my" && (
-          <button
-            className="flex items-center ml-5 text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-            onClick={() => {
-              if (checkedItems.length === 0) {
-                toast.warn("Please select at least one item to save.");
-              } else {
-                setSaveCompaniesVisible(true);
-              }
-            }}
-          >
-            <span>
-              <Save size={17} className="mr-2" />
-            </span>
-            <span>
-              Save Companies{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
-            </span>
-          </button>
-          )}
-
-          {/* Export Companies Button */}
-          <button
-            className="flex items-center ml-5 text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-            onClick={() => {
-              if (checkedItems.length === 0) {
-                toast.warn("Please select at least one item to export.");
-              } else {
-                setExportCompaniesVisible(true);
-              }
-            }}
-          >
-            <span>
-              <Download size={17} className="mr-2" />
-            </span>
-            <span>
-              Export Companies{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
-            </span>
-          </button>
-
-          {/* Selected count display */}
-          {checkedItems.length > 0 && (
-            <span className="text-sm font-medium text-blue-600">
-              {checkedItems.length} Selected
-            </span>
-          )}
-
-          {(companyFilter === "saved" || companyFilter === "my") && (
-            <div className="relative ml-auto">
-              <button
-                ref={savedMenuToggleRef}
-                onClick={(e) => { e.stopPropagation(); setIsSavedMenuVisible(prev => !prev); }}
-                className="p-1 hover:bg-gray-100 rounded"
+    <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden flex flex-col h-full">
+      <div className="flex-1 flex flex-col border border-gray-300 bg-white shadow-sm min-h-0 overflow-hidden">
+      {/* Row 1: filter tabs + Select Page */}
+      <div className="flex items-center gap-4 px-4 py-2 border-b border-gray-200">
+        {/* New / Total / Saved filter tabs — inline flex row, no border */}
+        <div className="flex items-center gap-1">
+          {[
+            { label: "New", value: "new" },
+            { label: "Total", value: "total" },
+            { label: "Saved", value: "saved" },
+          ].map(({ label, value }) => {
+            const isActive = companyFilter === value;
+            return (
+              <span
+                key={value}
+                className={`text-xs font-medium cursor-pointer px-2 py-1 transition-colors ${
+                  isActive ? "text-blue-600" : "text-gray-600 hover:text-blue-500"
+                }`}
+                onClick={() => setCompanyFilter(value)}
               >
-                <MoreVertical size={16} />
-              </button>
-              {isSavedMenuVisible && (
-                <div
-                  ref={savedMenuRef}
-                  className="absolute right-0 top-full mt-2 bg-white border border-gray-200 rounded shadow-lg z-50 min-w-[150px]"
-                >
-                  <button
-                    onClick={handleDeleteSelectedSaved}
-                    className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
-                  >
-                    <Trash2 size={12} />
-                    Delete Selected
-                  </button>
-                  <button
-                    onClick={handleDeleteAllSaved}
-                    className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
-                  >
-                    <Trash2 size={12} />
-                    Delete All
-                  </button>
-                </div>
-              )}
+                {label} ({isDataLoading ? <ImSpinner9 className="inline animate-spin" /> : companyCounts?.[value] !== undefined ? companyCounts[value].toLocaleString() : "0"})
+              </span>
+            );
+          })}
+        </div>
+
+        {/* Select Page Toggle Button */}
+        <button
+          onClick={handleSelectPage}
+          className={`cursor-pointer py-1.5 px-3 flex items-center border font-medium text-sm transition-colors
+            ${allChecked
+              ? "border-blue-500 text-blue-500 bg-blue-50"
+              : "border-gray-300 hover:border-blue-500 hover:text-blue-500 bg-white"
+            }`}
+        >
+          {allChecked ? "Deselect Page" : "Select Page"}
+        </button>
+      </div>
+
+      {/* Row 2: Selection dropdown + Save + Export buttons */}
+      <div className="flex items-center gap-4 px-4 py-2">
+        {/* Selection dropdown trigger */}
+        <div
+          onClick={handleSelectClick}
+          ref={selectToggleRef}
+          className="relative flex cursor-pointer items-center gap-1 px-2 py-1 bg-gray-100 rounded-sm"
+        >
+          <input
+            type="checkbox"
+            className="lead-checkbox-all"
+            checked={allChecked}
+            readOnly
+          />
+          {checkedItems.length > 0 && (
+            <span className="text-sm font-medium text-blue-600">{checkedItems.length}</span>
+          )}
+          <ChevronDown size={16} className="text-gray-600" />
+
+          {isSelectVisible && (
+            <div className="absolute z-50 top-full left-0 mt-1">
+              <SelectOptions
+                dropdownRef={selectDropdownRef}
+                isAdvanceVisible={isAdvanceVisible}
+                handleAdvanceClick={handleAdvanceClick}
+                numberPeopleValue={numberPeopleValue}
+                handlePeopleChange={handlePeopleChange}
+                onSelectAllCheckBox={handleSelectAllCheckBox}
+                onApplySelection={handleApplySelection}
+                onClearCheckedItems={handleClearAllCheckBox}
+              />
             </div>
           )}
         </div>
+
+        {/* Save Companies Button — hidden in saved view */}
+        {companyFilter !== "saved" && companyFilter !== "my" && (
+        <button
+          className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
+          onClick={() => {
+            if (checkedItems.length === 0) {
+              toast.warn("Please select at least one item to save.");
+            } else {
+              setSaveCompaniesVisible(true);
+            }
+          }}
+        >
+          <span>
+            <Save size={17} className="mr-2" />
+          </span>
+          <span>
+            Save Companies{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+          </span>
+        </button>
+        )}
+
+        {/* Export Companies Button */}
+        <button
+          className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
+          onClick={() => {
+            if (checkedItems.length === 0) {
+              toast.warn("Please select at least one item to export.");
+            } else {
+              setExportCompaniesVisible(true);
+            }
+          }}
+        >
+          <span>
+            <Download size={17} className="mr-2" />
+          </span>
+          <span>
+            Export Companies{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+          </span>
+        </button>
+
+        {(companyFilter === "saved" || companyFilter === "my") && (
+          <div className="relative ml-auto">
+            <button
+              ref={savedMenuToggleRef}
+              onClick={(e) => { e.stopPropagation(); setIsSavedMenuVisible(prev => !prev); }}
+              className="p-1 hover:bg-gray-100 rounded"
+            >
+              <MoreVertical size={16} />
+            </button>
+            {isSavedMenuVisible && (
+              <div
+                ref={savedMenuRef}
+                className="absolute right-0 top-full mt-2 bg-white border border-gray-200 rounded shadow-lg z-50 min-w-[150px]"
+              >
+                <button
+                  onClick={handleDeleteSelectedSaved}
+                  className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+                >
+                  <Trash2 size={12} />
+                  Delete Selected
+                </button>
+                <button
+                  onClick={handleDeleteAllSaved}
+                  className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+                >
+                  <Trash2 size={12} />
+                  Delete All
+                </button>
+              </div>
+            )}
+          </div>
+        )}
       </div>
 
-      <div className="overflow-x-auto border border-gray-300 relative h-[calc(100vh-210px)] overflow-y-auto bg-white shadow-sm no-y-scrollbar">
+      {/* Table wrapper */}
+      <div className="flex-1 overflow-x-auto overflow-y-auto min-h-0 border-t border-gray-200">
         {isFetching ? (
           <div className="flex flex-col items-center justify-center py-12">
             <PulseLoader color="#123abc" size={12} />
@@ -1074,29 +1193,31 @@ function CompanyContainer() {
       </div>
 
       {(computedCounts.total > 0) && (
-        <Pagination
-          data={{
-            total: computedCounts.total,
-            saved: computedCounts.saved,
-            new: computedCounts.new,
-          }}
-          viewType={
-            companyFilter === "new"
-              ? "new"
-              : companyFilter === "saved" || companyFilter === "my"
-                ? "saved"
-                : "total"
-          }
-        />
+        <div className="border-t border-gray-200 flex-shrink-0">
+          <Pagination
+            data={{
+              total: computedCounts.total,
+              saved: computedCounts.saved,
+              new: computedCounts.new,
+            }}
+            viewType={
+              companyFilter === "new"
+                ? "new"
+                : companyFilter === "saved" || companyFilter === "my"
+                  ? "saved"
+                  : "total"
+            }
+          />
+        </div>
       )}
 
-    </div>
+      </div>
 
-    <EditCompanyColumns />
-    <ExportContacts />
-    <SaveCompanies />
-    <ExportCompanies />
-    </>
+      <EditCompanyColumns />
+      <ExportContacts />
+      <SaveCompanies />
+      <ExportCompanies />
+    </div>
   );
 }
 

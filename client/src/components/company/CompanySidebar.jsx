@@ -1,7 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
 import { ChevronDown, ChevronUp, Building2, ListTree, MapPin, Users, Factory, Tag, SortAsc, X } from "lucide-react";
-import { ImSpinner9 } from "react-icons/im";
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
 import CreateListModal from "../lists/CreateListModal";
@@ -10,12 +9,6 @@ import { getCompanyLogo } from "../../utils/logoHelper";
 import { saveSearch } from "../../services/searchServices";
 import { toast } from "react-toastify";
 import { showToastIfPopupDisabled, notifySearchSaved } from "../../utils/notificationHelper";
-
-const COMPANY_FILTERS = [
-  { label: "New", value: "new" },
-  { label: "Total", value: "total" },
-  { label: "Saved", value: "saved" },
-];
 
 const FILTER_OPTIONS = [
   { label: "Lists", value: "lists", icon: <ListTree size={17} /> },
@@ -476,24 +469,7 @@ function CompanySidebar() {
             </div>
           </div>
 
-          {/* Top Static Filters */}
-          <div className="p-4 bg-white border-b border-gray-100">
-            <div className="flex border border-gray-200 rounded overflow-hidden">
-              {COMPANY_FILTERS.map(({ label, value }) => {
-                const isActive = companyFilter === value;
-                return (
-                  <div
-                    key={value}
-                    className={`flex-1 text-center font-medium py-2 px-1 cursor-pointer text-xs transition-colors ${isActive ? "bg-blue-50 text-blue-600" : "text-gray-700 hover:bg-gray-50"
-                      }`}
-                    onClick={() => selectFilter(value)}
-                  >
-                    {label} ({isDataLoading ? <ImSpinner9 className="inline animate-spin" /> : companyCounts?.[value] !== undefined ? companyCounts[value].toLocaleString() : '0'})
-                  </div>
-                );
-              })}
-            </div>
-          </div>
+
 
           <div className="mb-5 font-medium filter-options">
             {FILTER_OPTIONS.map((filter) => {

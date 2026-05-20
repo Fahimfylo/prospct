@@ -15,7 +15,7 @@ export default function SelectOptions({
     <div
       ref={dropdownRef}
       onClick={(e) => e.stopPropagation()}
-      className="absolute z-30 text-sm font-semibold text-gray-800 bg-white border shadow-md select-options w-72 text-md"
+      className="absolute z-50 text-sm font-semibold text-gray-800 bg-white border shadow-md select-options w-72 text-md"
     >
       <div
         className="px-4 py-2 transition-colors delay-75 border-b rounded-t-sm cursor-pointer hover:bg-blue-500 hover:text-white"
