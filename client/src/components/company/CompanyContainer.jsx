@@ -825,7 +825,7 @@ function CompanyContainer() {
 
   if (isCompanyEmpty) {
     return (
-      <div className="w-[94vw] mx-3 md:mx-4 mt-3 py-4 flex flex-col h-full">
+      <div className="w-full min-w-0 px-3 md:px-4 mt-3 py-4 flex flex-col h-full">
         <EmptyPage
           title="No companies to display"
           description="No saved companies match your filter criteria. Please adjust filters or add new companies."
@@ -854,10 +854,9 @@ function CompanyContainer() {
   };
 
   return (
-    <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden flex flex-col h-full">
+    <div className="w-full min-w-0 px-3 md:px-4 mt-3 flex flex-col h-full">
       <div className="flex-1 flex flex-col border border-gray-300 bg-white shadow-sm min-h-0 overflow-hidden">
-      {/* Row 1: filter tabs + Select Page */}
-      <div className="flex items-center gap-4 px-4 py-2 border-b border-gray-200">
+        <div className="flex-shrink-0 flex items-center gap-4 px-4 py-2 border-b border-gray-200">
         {/* New / Total / Saved filter tabs — inline flex row, no border */}
         <div className="flex items-center gap-1">
           {[
@@ -894,7 +893,7 @@ function CompanyContainer() {
       </div>
 
       {/* Row 2: Selection dropdown + Save + Export buttons */}
-      <div className="flex items-center gap-4 px-4 py-2">
+      <div className="flex-shrink-0 flex items-center gap-4 px-4 py-2">
         {/* Selection dropdown trigger */}
         <div
           onClick={handleSelectClick}
@@ -1191,9 +1190,10 @@ function CompanyContainer() {
         </table>
         )}
       </div>
+      </div>
 
       {(computedCounts.total > 0) && (
-        <div className="border-t border-gray-200 flex-shrink-0">
+        <div className="flex-shrink-0 border-t border-gray-200">
           <Pagination
             data={{
               total: computedCounts.total,
@@ -1210,8 +1210,6 @@ function CompanyContainer() {
           />
         </div>
       )}
-
-      </div>
 
       <EditCompanyColumns />
       <ExportContacts />
