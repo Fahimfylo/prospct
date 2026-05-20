@@ -82,6 +82,9 @@ function CompanyContainer() {
     setSaveCompaniesVisible,
     setExportCompaniesVisible,
     setCompanyFilter,
+    selectAllMode,
+    setSelectAllMode,
+    selectAllFilters,
   } = useStore();
 
   const page = filters?.currentPage || 1;
@@ -154,8 +157,23 @@ function CompanyContainer() {
     setIsSelectVisible(false);
   };
 
+  const handleSelectAllPeople = () => {
+    const allItems = optimizedCompanies.filter(
+      (item) => item && item._id && typeof item._id === "string" && item._id.length > 0
+    );
+    toggleAllCheckedItems(allItems);
+    setSelectAllMode(true, {
+      companyFilter,
+      companySearchQuery,
+      companyListId,
+      companyActiveFilters,
+    });
+    setIsSelectVisible(false);
+  };
+
   const handleClearAllCheckBox = () => {
     clearCheckedItems();
+    setSelectAllMode(false);
     setIsSelectVisible(false);
   };
 
@@ -835,6 +853,11 @@ function CompanyContainer() {
   }
 
   const handleSelectPage = () => {
+    if (selectAllMode) {
+      setSelectAllMode(false);
+      clearCheckedItems();
+      return;
+    }
     const validResults = paginatedCompanies.filter(
       (item) => item && item._id && typeof item._id === "string" && item._id.length > 0
     );
@@ -906,8 +929,8 @@ function CompanyContainer() {
             checked={allChecked}
             readOnly
           />
-          {checkedItems.length > 0 && (
-            <span className="text-sm font-medium text-blue-600">{checkedItems.length}</span>
+          {(checkedItems.length > 0 || selectAllMode) && (
+            <span className="text-sm font-medium text-blue-600">{selectAllMode ? (companyCounts?.total || 0).toLocaleString() : checkedItems.length}</span>
           )}
           <ChevronDown size={16} className="text-gray-600" />
 
@@ -922,6 +945,9 @@ function CompanyContainer() {
                 onSelectAllCheckBox={handleSelectAllCheckBox}
                 onApplySelection={handleApplySelection}
                 onClearCheckedItems={handleClearAllCheckBox}
+                hideAdvanceOptions
+                totalCount={companyCounts?.total || 0}
+                onSelectAllPeople={handleSelectAllPeople}
               />
             </div>
           )}
@@ -932,7 +958,7 @@ function CompanyContainer() {
         <button
           className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
           onClick={() => {
-            if (checkedItems.length === 0) {
+            if (!selectAllMode && checkedItems.length === 0) {
               toast.warn("Please select at least one item to save.");
             } else {
               setSaveCompaniesVisible(true);
@@ -943,7 +969,7 @@ function CompanyContainer() {
             <Save size={17} className="mr-2" />
           </span>
           <span>
-            Save Companies{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+            Save Companies{selectAllMode ? ` (${(companyCounts?.total || 0).toLocaleString()})` : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
           </span>
         </button>
         )}
@@ -952,7 +978,7 @@ function CompanyContainer() {
         <button
           className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
           onClick={() => {
-            if (checkedItems.length === 0) {
+            if (!selectAllMode && checkedItems.length === 0) {
               toast.warn("Please select at least one item to export.");
             } else {
               setExportCompaniesVisible(true);
@@ -963,7 +989,7 @@ function CompanyContainer() {
             <Download size={17} className="mr-2" />
           </span>
           <span>
-            Export Companies{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+            Export Companies{selectAllMode ? ` (${(companyCounts?.total || 0).toLocaleString()})` : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
           </span>
         </button>
 
@@ -1002,7 +1028,7 @@ function CompanyContainer() {
       </div>
 
       {/* Table wrapper */}
-      <div className="flex-1 overflow-x-auto overflow-y-auto min-h-0 border-t border-gray-200">
+      <div className="flex-1 overflow-x-auto overflow-y-auto min-h-0 border-t border-gray-200 no-y-scrollbar">
         {isFetching ? (
           <div className="flex flex-col items-center justify-center py-12">
             <PulseLoader color="#123abc" size={12} />

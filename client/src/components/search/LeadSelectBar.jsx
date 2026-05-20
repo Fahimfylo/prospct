@@ -134,6 +134,14 @@ function LeadSelectBar({ data }) {
     setIsSelectVisible(false);
   };
 
+  const handleSelectAllPeople = () => {
+    const allItems = data?.results?.filter((item) =>
+      item && item._id && typeof item._id === "string" && item._id.length > 0
+    ) || [];
+    toggleAllCheckedItems(allItems);
+    setIsSelectVisible(false);
+  };
+
   const handleClearAllCheckBox = () => {
     clearCheckedItems();
     setSelectedEmployeeCount(null);
@@ -269,6 +277,8 @@ function LeadSelectBar({ data }) {
               onSelectAllCheckBox={handleSelectAllCheckBox}
               onApplySelection={handleApplySelection}
               onClearCheckedItems={handleClearAllCheckBox}
+              totalCount={data?.counts?.[viewType] || 0}
+              onSelectAllPeople={handleSelectAllPeople}
             />
           </div>
         )}

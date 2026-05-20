@@ -316,7 +316,14 @@ const useStore = create((set) => ({
   clearCheckedItems: () =>
     set({
       checkedItems: [],
+      selectAllMode: false,
+      selectAllFilters: {},
     }),
+
+  selectAllMode: false,
+  selectAllFilters: {},
+  setSelectAllMode: (mode, filters = {}) =>
+    set({ selectAllMode: mode, selectAllFilters: filters }),
 
   // Saved items count (for UI counts)
   savedCount: 0,

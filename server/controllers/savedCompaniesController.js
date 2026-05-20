@@ -4,37 +4,141 @@ const Contacts_V5 = require("../models/Contacts");
 const User = require("../models/User");
 const List = require("../models/List");
 const redisClient = require("../redisClient");
+const esClient = require("../config/elasticsearch");
+
+async function fetchCompaniesByFilters(esClient, filters) {
+  const baseQuery = {
+    bool: {
+      should: [
+        { exists: { field: "company_name" } },
+        { exists: { field: "organization_name" } }
+      ],
+      minimum_should_match: 1,
+      filter: []
+    }
+  };
+
+  const toArray = (v) => Array.isArray(v) ? v : (v != null ? [v] : []);
+
+  if (filters.organizationName || filters.company) {
+    const companyFilter = filters.organizationName || filters.company;
+    const values = toArray(companyFilter);
+    const should = values.flatMap(v => [
+      { wildcard: { "company_name": { value: `*${v}*` } } },
+      { wildcard: { "company_name.keyword": { value: `*${v}*` } } }
+    ]);
+    baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+  }
+
+  if (filters.organizationDomain) {
+    const values = toArray(filters.organizationDomain);
+    const should = values.flatMap(v => [
+      { wildcard: { "company_domain.keyword": { value: `*${v}*` } } },
+      { wildcard: { "company_website": { value: `*${v}*` } } }
+    ]);
+    baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+  }
+
+  if (filters.industry) {
+    const values = toArray(filters.industry);
+    const should = values.flatMap(v => [
+      { wildcard: { "industry.keyword": { value: `*${v}*`, case_insensitive: true } } }
+    ]);
+    baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+  }
+
+  if (filters.location) {
+    const values = toArray(filters.location);
+    const should = values.flatMap(v => [
+      { wildcard: { "company_city": { value: `*${v}*` } } },
+      { wildcard: { "company_state": { value: `*${v}*` } } },
+      { wildcard: { "company_country": { value: `*${v}*` } } },
+    ]);
+    baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+  }
+
+  if (filters.hasCompany === true || filters.hasCompany === "true") {
+    baseQuery.bool.filter.push({ exists: { field: "company_name" } });
+  }
+
+  const uniqueCompanies = new Map();
+  let afterKey = null;
+  let hasMore = true;
+  let iterations = 0;
+  const MAX_ITERATIONS = 200;
+
+  while (hasMore && iterations < MAX_ITERATIONS) {
+    iterations++;
+    const response = await esClient.search({
+      index: "contacts_search",
+      size: 0,
+      body: {
+        query: baseQuery,
+        aggs: {
+          companies: {
+            composite: {
+              size: 10000,
+              sources: [
+                { by_domain: { terms: { field: "company_domain.keyword", missing_bucket: true } } },
+                { by_id: { terms: { field: "organization_id.keyword", missing_bucket: true } } },
+                { by_name: { terms: { field: "company_name.keyword", missing_bucket: true } } }
+              ],
+              ...(afterKey ? { after: afterKey } : {})
+            }
+          }
+        }
+      }
+    });
+
+    const buckets = response.aggregations?.companies?.buckets || [];
+
+    buckets.forEach(bucket => {
+      const domain = bucket.key.by_domain;
+      const id = bucket.key.by_id;
+      const name = bucket.key.by_name;
+      const dedupKey = domain && domain !== "[missing]"
+        ? `domain:${domain.toLowerCase()}`
+        : id && id !== "[missing]"
+          ? `id:${id}`
+          : name && name !== "[missing]"
+            ? `name:${name.toLowerCase()}`
+            : null;
+
+      if (dedupKey && !uniqueCompanies.has(dedupKey)) {
+        uniqueCompanies.set(dedupKey, { _id: id || domain || name, companyId: id || domain || name });
+      }
+    });
+
+    afterKey = response.aggregations?.companies?.after_key;
+    hasMore = !!afterKey && buckets.length === 10000;
+  }
+
+  return Array.from(uniqueCompanies.values());
+}
 
 const savedCompaniesController = {
   // Save or update companies for a user
   addSavedCompanies: async (req, res) => {
-    console.log("[addSavedCompanies] === REQUEST RECEIVED ===");
-    console.log("[addSavedCompanies] Request body:", JSON.stringify(req.body, null, 2));
-    console.log("[addSavedCompanies] Request headers:", req.headers);
-    
-    const { savedItems, listNames = [] } = req.body;
-    // Multi-tenant: saved items belong to workspace owner
+    const { savedItems, listNames = [], filters } = req.body;
     const userId = req.workspaceOwner;
 
-    console.log(`[addSavedCompanies] User: ${userId}, received ${Array.isArray(savedItems) ? savedItems.length : 1} companies to save`);
-    console.log(`[addSavedCompanies] SavedItems:`, savedItems);
-    console.log(`[addSavedCompanies] ListNames:`, listNames);
-
-    if (!userId || !savedItems) {
-      console.log("[addSavedCompanies] MISSING USER ID OR SAVED ITEMS");
-      return res
-        .status(400)
-        .json({ error: "User ID and saved items are required" });
-    }
-
-    // Ensure savedItems is always an array
-    const itemsToSave = Array.isArray(savedItems) ? savedItems : [savedItems];
-
-    if (itemsToSave.length === 0) {
-      return res.status(400).json({ error: "No valid items to save" });
+    if (!userId) {
+      return res.status(400).json({ error: "User ID is required" });
     }
 
     try {
+      // If filters provided, fetch all matching companies from ES
+      let itemsToSave = [];
+      if (filters && Object.keys(filters).length > 0) {
+        const companies = await fetchCompaniesByFilters(esClient, filters);
+        itemsToSave = companies;
+      } else if (savedItems) {
+        itemsToSave = Array.isArray(savedItems) ? savedItems : [savedItems];
+      }
+
+      if (itemsToSave.length === 0) {
+        return res.status(400).json({ error: "No valid items to save" });
+      }
       // Step 1: If lists are provided, create or fetch them
       let listIds = [];
       if (listNames.length > 0) {

@@ -35,6 +35,8 @@ export default function SaveCompanies() {
     incrementSavedCount,
     toggleAllCheckedItems,
     getRevealedCounts,
+    selectAllMode,
+    selectAllFilters,
   } = useStore();
 
   const { deductCredit } = useCreditDeduction();
@@ -225,38 +227,27 @@ export default function SaveCompanies() {
         console.log("[SaveCompanies] Valid items to save:", validItems.length, "of", checkedItems.length);
         console.log("[SaveCompanies] Invalid items filtered:", checkedItems.length - validItems.length);
 
-        if (validItems.length > 0) {
-          // Only save to database if "list" tab is checked
+        if (validItems.length > 0 || selectAllMode) {
           if (checkedTabs.list) {
-            // Send full items so backend has data even if Contacts_V5 lookup fails
-            console.log("[SaveCompanies] About to save with data:", {
-              itemCount: validItems.length,
-              listNames: selectedList,
-            });
-            
-            const result = await saveItemsMutation.mutateAsync({
-              savedItems: validItems,
-              listNames: selectedList,
-            });
-            console.log("[SaveCompanies] Save completed successfully, result:", result);
-
-            incrementSavedCount(validItems.length);
+            const result = await saveItemsMutation.mutateAsync(
+              selectAllMode
+                ? { filters: selectAllFilters, listNames: selectedList }
+                : { savedItems: validItems, listNames: selectedList }
+            );
+            const savedCount = selectAllMode ? (result?.inserted || 0) + (result?.modified || 0) : validItems.length;
+            incrementSavedCount(savedCount);
             queryClient.invalidateQueries({ queryKey: ["companies"] });
             queryClient.refetchQueries({ queryKey: ["companies"] });
             queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
             queryClient.invalidateQueries({ queryKey: ["data"] });
             localStorage.removeItem("savedCompaniesCache");
             localStorage.removeItem("companiesCache");
-            
+
             notifySave(validItems.length, selectedList);
           }
 
           // Only export if "export" tab is checked
-          if (checkedTabs.export) {
-            console.log("[Export] Starting export with validItems:", validItems.length);
-            console.log("[Export] Sample item:", validItems[0]);
-
-            // Calculate and deduct credits for export (Total tab behavior)
+          if (checkedTabs.export && !selectAllMode) {
             const itemIds = validItems.map((item) => item._id);
             const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
 
