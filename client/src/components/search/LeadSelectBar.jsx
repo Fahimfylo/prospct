@@ -266,7 +266,7 @@ function LeadSelectBar({ data }) {
         />
 
         {/* Dropdown anchored to button */}
-        {isSelectVisible && (
+        {isSelectVisible && data?.results?.length > 0 && (
           <div className="absolute z-30 top-full left-0 mt-1">
             <SelectOptions
               dropdownRef={dropdownRef}
@@ -284,7 +284,7 @@ function LeadSelectBar({ data }) {
         )}
       </div>
 
-      {filters.viewType !== "saved" && (
+      {data?.results?.length > 0 && filters.viewType !== "saved" && (
         <button
           className="flex items-center ml-5 text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
           onClick={() => {
@@ -303,23 +303,25 @@ function LeadSelectBar({ data }) {
           </span>
         </button>
       )}
-      <button
-        className="flex items-center ml-5 text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-        onClick={() => {
-          if (checkedItems.length === 0) {
-            toast.warn("Please select at least one item to export.");
-          } else {
-            setExportLeadsVisible(true);
-          }
-        }}
-      >
-        <span>
-          <FolderUp size={17} className="mr-2" />
-        </span>
-        <span>
-          Export leads{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
-        </span>
-      </button>
+      {data?.results?.length > 0 && (
+        <button
+          className="flex items-center ml-5 text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+          onClick={() => {
+            if (checkedItems.length === 0) {
+              toast.warn("Please select at least one item to export.");
+            } else {
+              setExportLeadsVisible(true);
+            }
+          }}
+        >
+          <span>
+            <FolderUp size={17} className="mr-2" />
+          </span>
+          <span>
+            Export leads{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+          </span>
+        </button>
+      )}
     </div>
   );
 }

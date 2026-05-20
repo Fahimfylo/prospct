@@ -346,11 +346,11 @@ function LeadRightTopbar({ data, isLoading }) {
                       handleSavedMenuClick(e);
                     }}
                     className="ml-2 p-1 hover:bg-gray-100 rounded"
-                    style={{ display: viewType === "saved" ? "block" : "none" }}
+                    style={{ display: viewType === "saved" && data?.results?.length > 0 ? "block" : "none" }}
                   >
                     <MoreVertical size={16} />
                   </button>
-                  {isSavedMenuVisible && viewType === "saved" && (
+                  {isSavedMenuVisible && viewType === "saved" && data?.results?.length > 0 && (
                     <div
                       ref={savedMenuRef}
                       className="absolute top-full left-0 mt-2 bg-white border border-gray-200 rounded shadow-lg z-50 min-w-[150px]"
@@ -378,7 +378,8 @@ function LeadRightTopbar({ data, isLoading }) {
         </div>
 
         <div className="flex py-2 text-gray-800">
-          {/* Select Page Toggle Button */}
+          {/* Select Page Toggle Button — hidden when empty */}
+          {data?.results?.length > 0 && (
           <div className="flex mr-2 select-page">
             <span
               onClick={handleSelectPage}
@@ -394,6 +395,7 @@ function LeadRightTopbar({ data, isLoading }) {
               </span>
             </span>
           </div>
+          )}
 
           <div className="flex mr-2 share">
             <span

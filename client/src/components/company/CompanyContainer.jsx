@@ -842,17 +842,6 @@ function CompanyContainer() {
     );
   };
 
-  if (isCompanyEmpty) {
-    return (
-      <div className="w-full min-w-0 px-3 md:px-4 mt-3 py-4 flex flex-col h-full">
-        <EmptyPage
-          title="No companies to display"
-          description="No saved companies match your filter criteria. Please adjust filters or add new companies."
-        />
-      </div>
-    );
-  }
-
   const handleSelectPage = () => {
     if (selectAllMode) {
       setSelectAllMode(false);
@@ -903,7 +892,8 @@ function CompanyContainer() {
           })}
         </div>
 
-        {/* Select Page Toggle Button */}
+        {/* Select Page Toggle Button — hidden when empty */}
+        {!isCompanyEmpty && (
         <button
           onClick={handleSelectPage}
           className={`cursor-pointer py-1.5 px-3 flex items-center border font-medium text-sm transition-colors
@@ -914,6 +904,7 @@ function CompanyContainer() {
         >
           {allChecked ? "Deselect Page" : "Select Page"}
         </button>
+        )}
       </div>
 
       {/* Row 2: Selection dropdown + Save + Export buttons */}
@@ -935,7 +926,7 @@ function CompanyContainer() {
           )}
           <ChevronDown size={16} className="text-gray-600" />
 
-          {isSelectVisible && (
+          {isSelectVisible && !isCompanyEmpty && (
             <div className="absolute z-50 top-full left-0 mt-1">
               <SelectOptions
                 dropdownRef={selectDropdownRef}
@@ -954,8 +945,8 @@ function CompanyContainer() {
           )}
         </div>
 
-        {/* Save Companies Button — hidden in saved view */}
-        {companyFilter !== "saved" && companyFilter !== "my" && (
+        {/* Save Companies Button — hidden in saved view or when empty */}
+        {companyFilter !== "saved" && companyFilter !== "my" && !isCompanyEmpty && (
         <button
           className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
           onClick={() => {
@@ -975,7 +966,8 @@ function CompanyContainer() {
         </button>
         )}
 
-        {/* Export Companies Button */}
+        {/* Export Companies Button — hidden when empty */}
+        {!isCompanyEmpty && (
         <button
           className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
           onClick={() => {
@@ -993,8 +985,9 @@ function CompanyContainer() {
             Export Companies{selectAllMode ? ` (${(companyCounts?.total || 0).toLocaleString()})` : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
           </span>
         </button>
+        )}
 
-        {(companyFilter === "saved" || companyFilter === "my") && (
+        {!isCompanyEmpty && (companyFilter === "saved" || companyFilter === "my") && (
           <div className="relative ml-auto">
             <button
               ref={savedMenuToggleRef}
@@ -1035,6 +1028,13 @@ function CompanyContainer() {
             <PulseLoader color="#123abc" size={12} />
             <span className="mt-4 text-gray-500 font-medium">Loading companies...</span>
           </div>
+        ) : isCompanyEmpty ? (
+          <div className="flex items-center justify-center h-full">
+            <EmptyPage
+              title={companyFilter === "saved" ? "No saved companies yet" : "No companies to display"}
+              description={companyFilter === "saved" ? "Save companies from search results to see them here, or try adjusting your filters." : "No companies match your filter criteria. Please adjust filters or try a different search."}
+            />
+          </div>
         ) : (
         <table className="min-w-full text-left text-gray-800 table-fixed" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
@@ -1061,14 +1061,6 @@ function CompanyContainer() {
               <tr>
                 <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-red-600 font-medium">
                   Error loading companies
-                </td>
-              </tr>
-            )}
-
-            {!error && paginatedCompanies.length === 0 && (
-              <tr>
-                <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-gray-500 font-medium">
-                  No companies to display
                 </td>
               </tr>
             )}
