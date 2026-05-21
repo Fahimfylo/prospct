@@ -775,35 +775,47 @@ function CompanyContainer() {
     const toastId = toast.info(
       <div className="p-1">
         <p className="text-md font-semibold text-white tracking-tight">
-          Delete {checkedItems.length} saved company/companies?
+          Are you sure you want to delete {checkedItems.length} company/companies?
         </p>
+
         <div className="flex gap-2 justify-end mt-5">
-          <button onClick={() => toast.dismiss(toastId)} className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all">Cancel</button>
-          <button onClick={async () => {
-            try {
-              const ids = checkedItems.map(item => item._id);
-              const res = await axios.delete(`${BASE_URL}/api/saved-companies`, {
-                headers: { Authorization: `Bearer ${token}` },
-                data: { companyIds: ids },
-              });
-              const deleted = res.data?.deleted || 0;
-              showToastIfPopupDisabled(`${deleted} companies deleted.`);
-              setIsSavedMenuVisible(false);
+          <button
+            onClick={() => toast.dismiss(toastId)}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={async () => {
               toast.dismiss(toastId);
-              notifyContactDeleted(deleted);
-              decrementSavedCount(deleted);
-              clearCheckedItems();
-              queryClient.invalidateQueries({ queryKey: ["companies"] });
-              queryClient.refetchQueries({ queryKey: ["companies"] });
-              queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
-              queryClient.invalidateQueries({ queryKey: ["companies-count"] });
-            } catch (err) {
-              toast.error(err.response?.data?.message || "Failed to delete.");
-            }
-          }} className="px-3 py-1.5 text-xs font-semibold text-white bg-red-500 hover:bg-red-600 transition-all">Delete</button>
+              try {
+                const ids = checkedItems.map(item => item._id);
+                const res = await axios.delete(`${BASE_URL}/api/saved-companies`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                  data: { companyIds: ids },
+                });
+                const deleted = res.data?.deleted || 0;
+                showToastIfPopupDisabled(`${deleted} companies deleted.`);
+                setIsSavedMenuVisible(false);
+                notifyContactDeleted(deleted);
+                decrementSavedCount(deleted);
+                clearCheckedItems();
+                queryClient.invalidateQueries({ queryKey: ["companies"] });
+                queryClient.refetchQueries({ queryKey: ["companies"] });
+                queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
+                queryClient.invalidateQueries({ queryKey: ["companies-count"] });
+              } catch (err) {
+                toast.error(err.response?.data?.message || "Failed to delete.");
+              }
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
         </div>
       </div>,
-      { autoClose: false, closeButton: false, draggable: false },
+      { autoClose: false, closeOnClick: false }
     );
   };
 
@@ -814,33 +826,45 @@ function CompanyContainer() {
     const toastId = toast.info(
       <div className="p-1">
         <p className="text-md font-semibold text-white tracking-tight">
-          Delete ALL saved companies?
+          Are you sure you want to delete ALL saved companies? This action cannot be undone.
         </p>
+
         <div className="flex gap-2 justify-end mt-5">
-          <button onClick={() => toast.dismiss(toastId)} className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all">Cancel</button>
-          <button onClick={async () => {
-            try {
-              const res = await axios.delete(`${BASE_URL}/api/saved-companies/all`, {
-                headers: { Authorization: `Bearer ${token}` },
-              });
-              const deleted = res.data?.deleted || 0;
-              showToastIfPopupDisabled(`${deleted} companies deleted.`);
-              setIsSavedMenuVisible(false);
+          <button
+            onClick={() => toast.dismiss(toastId)}
+            className="px-3 py-1.5 text-xs font-semibold text-slate-700 hover:text-slate-600 bg-gray-200 hover:bg-slate-50 rounded-md transition-all"
+          >
+            Cancel
+          </button>
+
+          <button
+            onClick={async () => {
               toast.dismiss(toastId);
-              notifyContactDeleted(deleted);
-              decrementSavedCount(deleted);
-              clearCheckedItems();
-              queryClient.invalidateQueries({ queryKey: ["companies"] });
-              queryClient.refetchQueries({ queryKey: ["companies"] });
-              queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
-              queryClient.invalidateQueries({ queryKey: ["companies-count"] });
-            } catch (err) {
-              toast.error(err.response?.data?.message || "Failed to delete all.");
-            }
-          }} className="px-3 py-1.5 text-xs font-semibold text-white bg-red-500 hover:bg-red-600 transition-all">Delete</button>
+              try {
+                const res = await axios.delete(`${BASE_URL}/api/saved-companies/all`, {
+                  headers: { Authorization: `Bearer ${token}` },
+                });
+                const deleted = res.data?.deleted || 0;
+                showToastIfPopupDisabled(`${deleted} companies deleted.`);
+                setIsSavedMenuVisible(false);
+                notifyContactDeleted(deleted);
+                decrementSavedCount(deleted);
+                clearCheckedItems();
+                queryClient.invalidateQueries({ queryKey: ["companies"] });
+                queryClient.refetchQueries({ queryKey: ["companies"] });
+                queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
+                queryClient.invalidateQueries({ queryKey: ["companies-count"] });
+              } catch (err) {
+                toast.error(err.response?.data?.message || "Failed to delete all.");
+              }
+            }}
+            className="px-4 py-1.5 text-xs font-bold text-white bg-slate-900 hover:bg-slate-700 rounded-md shadow-sm transition-all active:scale-95"
+          >
+            Confirm
+          </button>
         </div>
       </div>,
-      { autoClose: false, closeButton: false, draggable: false },
+      { autoClose: false, closeOnClick: false }
     );
   };
 

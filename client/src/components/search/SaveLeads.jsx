@@ -132,7 +132,7 @@ export default function SaveLeads() {
     setIsDropdownOpen(false);
   };
 
-  const handleCreateList = (listName) => {
+  const handleCreateList = (listName, type = "contacts") => {
     const trimmed = listName?.trim();
     if (!trimmed) return;
 

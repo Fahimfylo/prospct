@@ -166,7 +166,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
     }
   };
 
-  const handleCreateList = async (listName) => {
+  const handleCreateList = async (listName, type = "contacts") => {
     const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
     if (!token) {
       toast.error("Please log in to create lists.");
@@ -183,7 +183,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
     try {
       await axios.post(
         `${BASE_URL}/api/list/add`,
-        { list: { name: listName, items: [contactId] } },
+        { list: { name: listName, items: [contactId], type } },
         { headers: { Authorization: `Bearer ${token}` } },
       );
       showToastIfPopupDisabled("List created and contact added!");

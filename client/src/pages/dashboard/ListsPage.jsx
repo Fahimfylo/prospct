@@ -167,14 +167,14 @@ function ListsPage() {
     setIsCreateListModalOpen(false);
   };
 
-  const handleCreateList = async (listName) => {
+  const handleCreateList = async (listName, type = "contacts") => {
     try {
-      await saveList(listName);
+      await saveList(listName, [], null, type);
       toast.success("List created");
       await fetchListsPageData(selectedFolderId);
       setIsCreateListModalOpen(false);
       
-      notifyListCreated(listName);
+      notifyListCreated(listName, type);
     } catch (err) {
       console.error("Failed to create list:", err);
       const message =
@@ -212,11 +212,11 @@ function ListsPage() {
   };
 
   // Create a new list and assign to current folder
-  const handleCreateListInFolder = async (listName) => {
+  const handleCreateListInFolder = async (listName, type = "contacts") => {
     if (!selectedFolderId) return;
 
     try {
-      await saveList(listName, [], selectedFolderId);
+      await saveList(listName, [], selectedFolderId, type);
       await fetchListsPageData(selectedFolderId);
       toast.success("List created in folder");
       setIsAddListModalOpen(false);

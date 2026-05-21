@@ -191,7 +191,7 @@ const listController = {
     // Multi-tenant: scope to workspace owner
     const userId = req.workspaceOwner;
     const { id } = req.params;
-    const { folderId } = req.body;
+    const { name, folderId } = req.body;
 
     try {
       const list = await List.findOne({ _id: id, userId });
@@ -199,6 +199,7 @@ const listController = {
         return res.status(404).json({ message: "List not found" });
       }
 
+      if (name !== undefined) list.name = name;
       // Allow unassigning folder by passing null/empty string
       list.folderId = folderId || null;
       await list.save();

@@ -391,12 +391,12 @@ function CompanySidebar() {
 
 
 
-  const handleCreateList = async (listName) => {
+  const handleCreateList = async (listName, type = "contacts") => {
     try {
       const token = localStorage.getItem("userAccessToken");
       const res = await axios.post(
         `${BASE_URL}/api/list/add`,
-        { name: listName },
+        { name: listName, type },
         {
           headers: { Authorization: `Bearer ${token}` },
         }

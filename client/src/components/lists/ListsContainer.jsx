@@ -1,11 +1,12 @@
 /* eslint-disable react/prop-types */
-import { useMemo, useState } from "react";
-import { Trash2 } from "lucide-react";
+import { useEffect, useMemo, useState } from "react";
+import { EllipsisVertical, Trash2 } from "lucide-react";
 import { useNavigate } from "react-router-dom";
 import ListsPagination from "./ListsPagination";
 import EditColumns from "../contact/EditColumns";
 import ExportContacts from "../contact/ExportContacts";
 import EmptyPage from "../common/EmptyPage";
+import EditListModal from "./EditListModal";
 import useStore from "../../store/store";
 
 function ListsContainer({
@@ -20,6 +21,7 @@ function ListsContainer({
   onOpenCreateFolder,
   onDelete,
   onDeleteAll,
+  onUpdate,
 }) {
   const navigate = useNavigate();
   const { user, setContactFilter, setContactListId, setCompanyFilter, setCompanyListId } = useStore();
@@ -78,6 +80,34 @@ function ListsContainer({
       onDeleteAll();
     }
   };
+
+  const [openMenuId, setOpenMenuId] = useState(null);
+  const [editingList, setEditingList] = useState(null);
+  const [isEditModalOpen, setIsEditModalOpen] = useState(false);
+
+  const handleOpenEditModal = (list) => {
+    setEditingList(list);
+    setIsEditModalOpen(true);
+    setOpenMenuId(null);
+  };
+
+  const handleCloseEditModal = () => {
+    setEditingList(null);
+    setIsEditModalOpen(false);
+  };
+
+  const handleSaveEdit = async (newName) => {
+    if (!editingList) return;
+    await onUpdate?.(editingList._id, { name: newName });
+    handleCloseEditModal();
+  };
+
+  useEffect(() => {
+    if (!openMenuId) return;
+    const handleClick = () => setOpenMenuId(null);
+    document.addEventListener("click", handleClick);
+    return () => document.removeEventListener("click", handleClick);
+  }, [openMenuId]);
 
   const [searchTerm, setSearchTerm] = useState("");
   const hasData = data.length > 0;
@@ -258,12 +288,39 @@ function ListsContainer({
                     </td>
 
                     <td className="px-4 py-3 border text-right">
-                      <button
-                        onClick={() => handleDeleteList(list._id)}
-                        className="text-red-500 hover:text-red-700 transition"
-                      >
-                        <Trash2 size={18} />
-                      </button>
+                      <div className="relative flex justify-end">
+                        <button
+                          onClick={(e) => {
+                            e.stopPropagation();
+                            setOpenMenuId(
+                              openMenuId === list._id ? null : list._id,
+                            );
+                          }}
+                          className="p-1 text-gray-400 hover:text-gray-600 transition rounded hover:bg-gray-100"
+                        >
+                          <EllipsisVertical size={18} />
+                        </button>
+                        {openMenuId === list._id && (
+                          <div className="absolute right-0 top-8 w-32 bg-white border border-gray-200 rounded shadow-lg z-[210]">
+                            <button
+                              onClick={() => handleOpenEditModal(list)}
+                              className="flex items-center w-full px-4 py-2 text-sm text-gray-700 font-semibold hover:bg-gray-50 gap-2"
+                            >
+                              <svg xmlns="http://www.w3.org/2000/svg" width="14" height="14" viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round"><path d="M17 3a2.85 2.83 0 1 1 4 4L7.5 20.5 2 22l1.5-5.5Z"/><path d="m15 5 4 4"/></svg>
+                              Edit
+                            </button>
+                            <button
+                              onClick={() => {
+                                setOpenMenuId(null);
+                                handleDeleteList(list._id);
+                              }}
+                              className="flex items-center w-full px-4 py-2 text-sm text-red-600 font-semibold hover:bg-red-50 gap-2"
+                            >
+                              <Trash2 size={14} /> Delete
+                            </button>
+                          </div>
+                        )}
+                      </div>
                     </td>
                   </tr>
                 ))
@@ -276,6 +333,13 @@ function ListsContainer({
       {hasData && <ListsPagination />}
       <EditColumns />
       <ExportContacts />
+
+      <EditListModal
+        isOpen={isEditModalOpen}
+        onClose={handleCloseEditModal}
+        onSave={handleSaveEdit}
+        initialName={editingList?.name || ""}
+      />
         </>
       )}
     </div>

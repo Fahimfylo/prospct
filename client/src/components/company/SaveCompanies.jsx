@@ -128,7 +128,7 @@ export default function SaveCompanies() {
     setIsDropdownOpen(false);
   };
 
-  const handleCreateList = (listName) => {
+  const handleCreateList = (listName, type = "contacts") => {
     const trimmed = listName?.trim();
     if (!trimmed) return;
 
