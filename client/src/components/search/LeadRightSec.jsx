@@ -85,14 +85,15 @@ const LeadRightSec = ({
     queryKey: ["data", filters, excludedFilters],
     queryFn: () => fetchData(filters, excludedFilters, filters.viewType),
     keepPreviousData: true,
-    staleTime: 0,
-    gcTime: 5 * 60 * 1000,
+    staleTime: 5 * 60 * 1000,
+    gcTime: 10 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
 
   const recentSearchKeyRef = useRef(null);
   const currentShareIdRef = useRef(null);
-  const hasClearedCache = useRef(false);
+  const shareStateTimerRef = useRef(null);
+  const recentSearchTimerRef = useRef(null);
 
   const getFiltersKey = (filtersObj, excludedObj) => {
     const stableStringify = (obj) => {
@@ -119,18 +120,6 @@ const LeadRightSec = ({
   useEffect(() => {
     setIsDataLoading(isLoading);
   }, [isLoading, setIsDataLoading]);
-
-  // Clear stale cache on mount only if no share link
-  useEffect(() => {
-    const shareId = searchParams.get("s");
-    if (shareId) return;
-    
-    queryClient.invalidateQueries({ queryKey: ["data"] });
-    localStorage.removeItem("prospectSearchFilters");
-    localStorage.removeItem("prospectExcludedFilters");
-    hasClearedCache.current = true;
-  // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, []);
 
   const LOCAL_STORAGE_FILTERS_KEY = "prospectSearchFilters";
   const LOCAL_STORAGE_EXCLUDED_KEY = "prospectExcludedFilters";
@@ -178,12 +167,16 @@ const LeadRightSec = ({
         // Prevent saving duplicates from rapid filter changes (e.g., when navigating from dashboard)
         if (currentKey !== recentSearchKeyRef.current) {
           recentSearchKeyRef.current = currentKey;
-          saveRecentSearch(filters, excludedFilters).catch((error) => {
-            console.error("Failed to save recent search:", error);
-          });
+          if (recentSearchTimerRef.current) clearTimeout(recentSearchTimerRef.current);
+          recentSearchTimerRef.current = setTimeout(() => {
+            saveRecentSearch(filters, excludedFilters).catch((error) => {
+              console.error("Failed to save recent search:", error);
+            });
+          }, 1500);
 
-          // Update browser URL with short link
-          (async () => {
+          // Debounce URL share state save (only after user stops changing filters)
+          if (shareStateTimerRef.current) clearTimeout(shareStateTimerRef.current);
+          shareStateTimerRef.current = setTimeout(async () => {
             try {
               const result = await saveSearchShareState(filters, excludedFilters, visibleColumns);
               if (result.url) {
@@ -193,7 +186,7 @@ const LeadRightSec = ({
             } catch (error) {
               console.warn("Failed to update URL with short link:", error);
             }
-          })();
+          }, 2000);
         } else {
           // No filters applied, clear URL
           window.history.replaceState(null, '', '/search');
@@ -242,9 +235,6 @@ const LeadRightSec = ({
   useEffect(() => {
     const shareId = searchParams.get("s");
     if (shareId) return; // share link already handles state restore
-    
-    // Skip if we just cleared cache (fresh load)
-    if (hasClearedCache.current) return;
 
     const savedFilters = localStorage.getItem("prospectSearchFilters");
     const savedExcluded = localStorage.getItem("prospectExcludedFilters");

@@ -10,13 +10,12 @@ const createRedisClient = () => {
             host: process.env.REDIS_HOST,
             port: parseInt(process.env.REDIS_PORT),
             reconnectStrategy: (retries) => {
-                if (hasGivenUp) {
-                    return new Error('Redis reconnection disabled');
-                }
                 if (retries > 5) {
-                    console.error('Redis: Too many reconnection attempts, giving up');
+                    console.error(`Redis: Too many reconnection attempts (${retries}), extending delay`);
                     hasGivenUp = true;
-                    return new Error('Too many reconnection attempts');
+                    // Reset hasGivenUp after a long cooldown so it can try again later
+                    setTimeout(() => { hasGivenUp = false; }, 60000);
+                    return Math.min(retries * 200, 10000);
                 }
                 const delay = Math.min(retries * 100, 2000);
                 console.log(`Redis: Reconnecting in ${delay}ms... (attempt ${retries})`);
