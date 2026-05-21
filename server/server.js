@@ -94,9 +94,10 @@ app.use(helmet({
 /* -------------------- Global Rate Limiting (general) -------------------- */
 const generalLimiter = rateLimit({
   windowMs: 15 * 60 * 1000, // 15 minutes
-  max: 200, // Limit each IP to 200 requests per windowMs
+  max: 400, // Limit each IP to 400 requests per windowMs
   standardHeaders: true,
   legacyHeaders: false,
+  skip: (req) => req.method === "OPTIONS", // Don't count CORS preflight requests
   message: { error: "Too many requests from this IP, please try again later." },
 });
 app.use(generalLimiter);

@@ -1,12 +1,12 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import axios from "axios";
-import { useQuery, useMutation, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import LeadTable from "./LeadTable";
 import Pagination from "./Pagination";
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
-import { saveItemToDatabase, saveSearchShareState } from "../../api/mutation";
+import { saveSearchShareState } from "../../api/mutation";
 import LeadRightTopbar from "./LeadRightTopbar";
 import LeadSelectBar from "./LeadSelectBar";
 import { toast } from "react-toastify";
@@ -66,7 +66,6 @@ const LeadRightSec = ({
     setInitialFilters,
     setVisibleColumns,
     visibleColumns,
-    incrementSavedCount,
   } = useStore();
 
   const [visibleEmails, setVisibleEmails] = useState({});
@@ -339,16 +338,6 @@ const LeadRightSec = ({
     });
   }, [formattedContacts, appliedRelevances, appliedSortOrder]);
 
-  const saveMutation = useMutation({
-    mutationFn: saveItemToDatabase,
-    onSuccess: () => {
-      // Refetch search results so saved flags and counts can update
-      queryClient.invalidateQueries({ queryKey: ["data"] });
-      queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
-      localStorage.removeItem("savedContactsCache");
-    },
-  });
-
   /* ===============================
      ACTION HANDLERS
   =============================== */
@@ -356,18 +345,11 @@ const LeadRightSec = ({
   const handleEmailClick = async (id) => {
     setLoadingItemId(id);
 
-    // Avoid double-counting saved items
     const existingItem = data?.results?.find((item) => item._id === id);
-    const wasAlreadySaved = existingItem?.is_saved;
     const hasEmail = existingItem?._source?.person_email || existingItem?.person_email;
 
     try {
-      await saveMutation.mutateAsync({ savedItems: id });
-      if (!wasAlreadySaved) {
-        incrementSavedCount(1);
-      }
-
-      // Only deduct email credit if not already revealed
+      // Only deduct email credit if not already revealed (no auto-save)
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
       if (!isCreditRevealed(id, "email") && hasEmail) {
         await deductCredit({ type: "email", quantity: 1 });
@@ -388,18 +370,11 @@ const LeadRightSec = ({
   const handlePhoneClick = async (id) => {
     setLoadingItemId(id);
 
-    // Avoid double-counting saved items
     const existingItem = data?.results?.find((item) => item._id === id);
-    const wasAlreadySaved = existingItem?.is_saved;
     const hasPhone = existingItem?._source?.person_phone || existingItem?.person_phone;
 
     try {
-      await saveMutation.mutateAsync({ savedItems: id });
-      if (!wasAlreadySaved) {
-        incrementSavedCount(1);
-      }
-
-      // Only deduct phone credit if not already revealed
+      // Only deduct phone credit if not already revealed (no auto-save)
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
       if (!isCreditRevealed(id, "phone") && hasPhone) {
         await deductCredit({ type: "phone", quantity: 1 });
