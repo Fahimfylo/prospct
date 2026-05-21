@@ -227,7 +227,7 @@ export default function SaveCompanies() {
         console.log("[SaveCompanies] Valid items to save:", validItems.length, "of", checkedItems.length);
         console.log("[SaveCompanies] Invalid items filtered:", checkedItems.length - validItems.length);
 
-        if (validItems.length > 0 || selectAllMode) {
+          if (validItems.length > 0 || selectAllMode) {
           if (checkedTabs.list) {
             const result = await saveItemsMutation.mutateAsync(
               selectAllMode
@@ -244,33 +244,32 @@ export default function SaveCompanies() {
             localStorage.removeItem("companiesCache");
 
             notifySave(validItems.length, selectedList);
+
+            // Deduct email/phone credits for saved items (not already revealed)
+            if (!selectAllMode) {
+              const itemIds = validItems.map((item) => item._id);
+              const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
+              const emailCreditsNeeded = validItems.length - alreadyRevealedEmail;
+              const phoneCreditsNeeded = validItems.length - alreadyRevealedPhone;
+
+              if (emailCreditsNeeded > 0) {
+                await deductCredit({ type: "email", quantity: emailCreditsNeeded });
+              }
+              if (phoneCreditsNeeded > 0) {
+                await deductCredit({ type: "phone", quantity: phoneCreditsNeeded });
+              }
+            }
           }
 
           // Only export if "export" tab is checked
           if (checkedTabs.export && !selectAllMode) {
-            const itemIds = validItems.map((item) => item._id);
-            const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
-
             const quantity = validItems.length;
-            const emailCreditsNeeded = quantity - alreadyRevealedEmail;
-            const phoneCreditsNeeded = quantity - alreadyRevealedPhone;
 
             // Deduct export credit for all items
             await deductCredit({ type: "export", quantity: quantity });
 
-            // Only deduct email/phone credits for items that haven't been revealed yet
-            if (emailCreditsNeeded > 0) {
-              await deductCredit({ type: "email", quantity: emailCreditsNeeded });
-            }
-            if (phoneCreditsNeeded > 0) {
-              await deductCredit({ type: "phone", quantity: phoneCreditsNeeded });
-            }
-
             console.log("[Export] Credits deducted:", {
               export: quantity,
-              email: emailCreditsNeeded,
-              phone: phoneCreditsNeeded,
-              alreadyRevealed: { email: alreadyRevealedEmail, phone: alreadyRevealedPhone }
             });
 
             const mappedExportData = validItems.map((item) => {
@@ -350,8 +349,8 @@ export default function SaveCompanies() {
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
               Saving new companies{" "}
-              <span className="font-bold">costs 1 email credit</span> per
-              company with email. No credits are charged for adding previously
+              <span className="font-bold">costs 1 email and 1 phone credit</span> per
+              company with email/phone. No credits are charged for adding previously
               saved companies.
             </p>
             <div className="py-2 border-b border-gray-200 flex items-center justify-between">
@@ -413,8 +412,8 @@ export default function SaveCompanies() {
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
               Saving new companies{" "}
-              <span className="font-bold">costs 1 email credit</span> per
-              company with email. No credits are charged for adding previously
+              <span className="font-bold">costs 1 email and 1 phone credit</span> per
+              company with email/phone. No credits are charged for adding previously
               saved companies.
             </p>
             <div className="flex items-center justify-between w-full px-3 py-2 border rounded-md bg-white text-sm">
@@ -443,8 +442,8 @@ export default function SaveCompanies() {
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
               Saving new companies{" "}
-              <span className="font-bold">costs 1 email credit</span> per
-              company with email. No credits are charged for adding previously
+              <span className="font-bold">costs 1 email and 1 phone credit</span> per
+              company with email/phone. No credits are charged for adding previously
               saved companies.
             </p>
             <div>

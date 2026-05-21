@@ -10,8 +10,7 @@ import {
 } from "lucide-react";
 import { toast } from "react-toastify";
 import useStore from "../../store/store";
-import { saveList, deductCredits } from "../../api/mutation";
-import useCreditDeduction from "../../hooks/useCreditDeduction";
+import { saveList } from "../../api/mutation";
 import { notifyListCreated, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
 const exportFields = [
@@ -52,7 +51,6 @@ export default function ExportLeads() {
     checkedItems,
   } = useStore();
 
-  const { deductCredit } = useCreditDeduction();
   const checkedItemsCount = checkedItems?.length || 0;
 
   const phoneCreditCostPerPhoneNumber = 1;
@@ -114,19 +112,6 @@ export default function ExportLeads() {
       return;
     }
 
-    if (selections.phone) {
-      if (phoneNumbersCount === 0) {
-        toast.error("No phone-number contacts selected for phone lookup.");
-        return;
-      }
-      if (requiredPhoneCredits > phoneCredits) {
-        toast.error(
-          `Not enough phone credits (${phoneCredits} available, ${requiredPhoneCredits} required). Please buy more credits.`,
-        );
-        return;
-      }
-    }
-
     try {
       if (selections.list) {
         await saveList(createList.trim());
@@ -134,15 +119,7 @@ export default function ExportLeads() {
         notifyListCreated(createList.trim());
       }
 
-      // Export from Saved tab: only deduct export credit (email/phone already revealed)
-      if (selections.export && checkedItemsCount > 0) {
-        await deductCredit({ type: "export", quantity: checkedItemsCount });
-      }
-
-      // Phone lookup from Saved tab: deduct phone credits if selected
-      if (selections.phone && phoneNumbersCount > 0) {
-        await deductCredit({ type: "phone", quantity: phoneNumbersCount });
-      }
+      // Credits already deducted when saving from Total tab - no re-deduction needed
 
       setExportLeadsVisible(false);
     } catch (error) {

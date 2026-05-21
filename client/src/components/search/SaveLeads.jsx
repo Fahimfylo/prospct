@@ -202,22 +202,22 @@ export default function SaveLeads() {
 
           notifySave(validItems.length, selectedList);
 
-          // Always deduct 1 export credit per saved item
+          // Always deduct export, email, and phone credits per saved item
           await deductCredit({ type: "export", quantity: validItems.length });
 
-          // Only export + deduct email/phone if "export" tab is checked
+          const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
+          const emailCreditsNeeded = validItems.length - alreadyRevealedEmail;
+          const phoneCreditsNeeded = validItems.length - alreadyRevealedPhone;
+
+          if (emailCreditsNeeded > 0) {
+            await deductCredit({ type: "email", quantity: emailCreditsNeeded });
+          }
+          if (phoneCreditsNeeded > 0) {
+            await deductCredit({ type: "phone", quantity: phoneCreditsNeeded });
+          }
+
+          // Only export to CSV file if "export" tab is checked
           if (checkedTabs.export) {
-            const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
-            const emailCreditsNeeded = validItems.length - alreadyRevealedEmail;
-            const phoneCreditsNeeded = validItems.length - alreadyRevealedPhone;
-
-            if (emailCreditsNeeded > 0) {
-              await deductCredit({ type: "email", quantity: emailCreditsNeeded });
-            }
-            if (phoneCreditsNeeded > 0) {
-              await deductCredit({ type: "phone", quantity: phoneCreditsNeeded });
-            }
-
             const mappedExportData = validItems.map((item) => {
               const src = item._source || item || {};
               return {
