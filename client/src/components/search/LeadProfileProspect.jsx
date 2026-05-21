@@ -19,7 +19,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function LeadProfileProspect({ item, queryClient, viewType }) {
   const { deductCredit } = useCreditDeduction();
-  const { incrementSavedCount, isCreditRevealed } = useStore();
+  const { isCreditRevealed, incrementSavedCount } = useStore();
 
   // Get contact ID for credit tracking
   const contactId = item?._id || item?._source?._id || item?._source?.person_email;
@@ -43,7 +43,6 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
   const [saving, setSaving] = useState(false);
   const [savingAndShowingEmail, setSavingAndShowingEmail] = useState(false);
   const [isCreateListModalOpen, setIsCreateListModalOpen] = useState(false);
-  const [isAlreadySavedWithEmail, setIsAlreadySavedWithEmail] = useState(false);
   const [savedContactData, setSavedContactData] = useState(null);
 
   const { lists, isLoading: listsLoading, error: listsError, refetch } = useLists();
@@ -53,7 +52,6 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
     setShowEmail(false); // Reset email visibility
     setShowPhone(false); // Reset phone visibility
     setSelectedList(null); // reset list selection on item change
-    setIsAlreadySavedWithEmail(false); // Reset saved status
     setSavedContactData(null); // Reset saved contact data
 
     // Check if contact is already saved and has email/phone data
@@ -129,20 +127,35 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
     const selectedListObj = lists.find(list => list.name === selectedList);
     if (selectedListObj && selectedListObj.items && selectedListObj.items.includes(contactId)) {
       toast.info("Contact is already in this list.");
-      setDropdownOpen(false); // Auto close when already in list
+      setDropdownOpen(false);
       setSelectedList(null);
       return;
     }
 
     setSaving(true);
     try {
+      const hasEmail = item._source?.person_email || item.person_email;
+      const hasPhone = item._source?.person_phone || item.person_phone;
+      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+
+      await deductCredit({ type: "export", quantity: 1 });
+
+      if (hasEmail && !isCreditRevealed(contactId, "email")) {
+        await deductCredit({ type: "email", quantity: 1 });
+        markCreditRevealed(contactId, "email");
+      }
+      if (hasPhone && !isCreditRevealed(contactId, "phone")) {
+        await deductCredit({ type: "phone", quantity: 1 });
+        markCreditRevealed(contactId, "phone");
+      }
+
       await axios.post(
         `${BASE_URL}/api/saved/add`,
         { savedItems: [contactId], listNames: [selectedList] },
         { headers: { Authorization: `Bearer ${token}` } },
       );
       showToastIfPopupDisabled("Contact added to list successfully.");
-      setDropdownOpen(false); // Auto close after adding to list
+      setDropdownOpen(false);
       setSelectedList(null);
       refetch();
     } catch (err) {
@@ -202,28 +215,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
     setLoadingEmail(true);
     try {
-      // Check if contact is already saved
-      if (!item.is_saved) {
-        // Save the contact (without specifying a list)
-        const saveResponse = await axios.post(
-          `${BASE_URL}/api/saved/add`,
-          { savedItems: [contactId], listNames: [] },
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-
-        // Only increment count if the contact was newly saved (inserted)
-        if (saveResponse.data?.inserted > 0) {
-          incrementSavedCount(1);
-        }
-
-        // Invalidate query cache to refresh counts
-        if (queryClient) {
-          queryClient.invalidateQueries({ queryKey: ["data"] });
-        }
-      }
-
-      // Only deduct credits if email is not already visible
-      const contactId = item._id || item._source?._id || item._source?.person_email;
+      // Deduct email credit only (no auto-save)
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
       if (!showEmail && hasEmail && !isCreditRevealed(contactId, "email")) {
         await deductCredit({ type: "email", quantity: 1 });
@@ -257,28 +249,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
     setLoadingPhone(true);
     try {
-      // Check if contact is already saved
-      if (!item.is_saved) {
-        // Save the contact (without specifying a list)
-        const saveResponse = await axios.post(
-          `${BASE_URL}/api/saved/add`,
-          { savedItems: [contactId], listNames: [] },
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-
-        // Only increment count if the contact was newly saved (inserted)
-        if (saveResponse.data?.inserted > 0) {
-          incrementSavedCount(1);
-        }
-
-        // Invalidate query cache to refresh counts
-        if (queryClient) {
-          queryClient.invalidateQueries({ queryKey: ["data"] });
-        }
-      }
-
-      // Only deduct credits if phone is not already visible
-      const contactId = item._id || item._source?._id || item._source?.person_email;
+      // Deduct phone credit only (no auto-save)
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
       if (!showPhone && hasPhone && !isCreditRevealed(contactId, "phone")) {
         await deductCredit({ type: "phone", quantity: 1 });
@@ -299,8 +270,8 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
     setShowFullDescription((prevState) => !prevState);
   };
 
-  // Handler to Save and Show Email
-  const handleSaveAndShowEmail = async () => {
+  // Handler to Save and Show (deducts all credits, saves to Saved, reveals email/phone)
+  const handleShowAndSave = async () => {
     const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
     if (!token) {
       toast.error("Please log in to save contacts.");
@@ -316,18 +287,13 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
     setSavingAndShowingEmail(true);
     try {
-      // Save the contact (without specifying a list)
-      await axios.post(
-        `${BASE_URL}/api/saved/add`,
-        { savedItems: [contactId], listNames: [] },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-
-      // Deduct email and phone credits (no export credit per rules)
+      const hasEmail = item._source?.person_email || item.person_email;
       const hasPhone = item._source?.person_phone || item.person_phone;
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
 
-      if (!isCreditRevealed(contactId, "email")) {
+      await deductCredit({ type: "export", quantity: 1 });
+
+      if (hasEmail && !isCreditRevealed(contactId, "email")) {
         await deductCredit({ type: "email", quantity: 1 });
         markCreditRevealed(contactId, "email");
       }
@@ -336,12 +302,26 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         markCreditRevealed(contactId, "phone");
       }
 
+      const saveResponse = await axios.post(
+        `${BASE_URL}/api/saved/add`,
+        { savedItems: [contactId], listNames: [] },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      if (saveResponse.data?.inserted > 0) {
+        incrementSavedCount(1);
+      }
+      localStorage.removeItem("savedContactsCache");
+      if (queryClient) {
+        queryClient.invalidateQueries({ queryKey: ["data"] });
+        queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
+      }
+
       setShowEmail(true);
       setShowPhone(true);
-      showToastIfPopupDisabled("Contact saved and email revealed!");
     } catch (err) {
       console.error(err);
-      const errorMessage = err.response?.data?.message || err.response?.data?.error || "Failed to save and show email";
+      const errorMessage = err.response?.data?.message || err.response?.data?.error || "Failed to save and show";
       toast.error(errorMessage);
     } finally {
       setSavingAndShowingEmail(false);
@@ -403,10 +383,10 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
             United States
           </div>
 
-          {/* Save and Show Email Button */}
+          {/* Show and Save Button */}
           <button
-            onClick={handleSaveAndShowEmail}
-            disabled={savingAndShowingEmail || showEmail || viewType === "saved"}
+            onClick={handleShowAndSave}
+            disabled={savingAndShowingEmail || (showEmail && showPhone) || viewType === "saved"}
             className="py-1.5 px-2 mb-5 w-full bg-blue-500 text-white text-sm rounded-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
           >
             {savingAndShowingEmail ? (
@@ -416,12 +396,10 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
               </>
             ) : viewType === "saved" ? (
               "Revealed"
-            ) : isAlreadySavedWithEmail ? (
-              "Already revealed"
-            ) : showEmail ? (
-              "Email revealed"
+            ) : showEmail && showPhone ? (
+              "Revealed"
             ) : (
-              "Save and show email"
+              "Show and Save"
             )}
           </button>
 
@@ -523,42 +501,49 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
                     <div className="text-sm text-red-500">Failed to load lists.</div>
                   )}
 
-                  {!listsLoading && !listsError && lists.length === 0 && (
-                    <button
-                      onClick={() => setIsCreateListModalOpen(true)}
-                      className="w-full px-2 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600 transition-colors"
-                    >
-                      Create list
-                    </button>
-                  )}
+                  {(() => {
+                    const contactLists = lists.filter(list => list.type === "contacts" || !list.type);
+                    return (
+                      <>
+                        {!listsLoading && !listsError && contactLists.length === 0 && (
+                          <button
+                            onClick={() => setIsCreateListModalOpen(true)}
+                            className="w-full px-2 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600 transition-colors"
+                          >
+                            Create list
+                          </button>
+                        )}
 
-                  {!listsLoading && !listsError && lists.length > 0 && (
-                    <>
-                      <select
-                        value={selectedList || ""}
-                        onChange={handleListChange}
-                        className="w-full px-2 py-1 border border-gray-300 rounded"
-                      >
-                        <option value="" disabled>
-                          Select a list
-                        </option>
-                        {lists.map((list) => (
-                          <option key={list._id} value={list.name}>
-                            {list.name}
-                          </option>
-                        ))}
-                      </select>
+                        {!listsLoading && !listsError && contactLists.length > 0 && (
+                          <>
+                            <select
+                              value={selectedList || ""}
+                              onChange={handleListChange}
+                              className="w-full px-2 py-1 border border-gray-300 rounded"
+                            >
+                              <option value="" disabled>
+                                Select a list
+                              </option>
+                              {contactLists.map((list) => (
+                                <option key={list._id} value={list.name}>
+                                  {list.name}
+                                </option>
+                              ))}
+                            </select>
 
-                      <button
-                        type="button"
-                        onClick={handleAddToList}
-                        disabled={saving || !selectedList}
-                        className="w-full px-2 py-1 bg-blue-500 text-white rounded disabled:opacity-50"
-                      >
-                        {saving ? "Saving..." : "Save to list"}
-                      </button>
-                    </>
-                  )}
+                            <button
+                              type="button"
+                              onClick={handleAddToList}
+                              disabled={saving || !selectedList}
+                              className="w-full px-2 py-1 bg-blue-500 text-white rounded disabled:opacity-50"
+                            >
+                              {saving ? "Saving..." : "Save to list"}
+                            </button>
+                          </>
+                        )}
+                      </>
+                    );
+                  })()}
                 </div>
               )}
             </div>

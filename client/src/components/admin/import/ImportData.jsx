@@ -132,7 +132,6 @@ export default function ImportData() {
         {
           headers: {
             Authorization: `Bearer ${token}`,
-            "Content-Type": "multipart/form-data"
           },
           onUploadProgress: (progressEvent) => {
             const progress = Math.round(

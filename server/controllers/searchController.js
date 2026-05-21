@@ -1573,25 +1573,12 @@ const searchController = {
         companiesTotal = 0;
       }
 
-      // Get saved count — cross-reference SavedCompanies IDs against contacts_search
-      // with the same active filters, so Saved only counts matching saved items.
-      // (companyId in SavedCompanies = contacts_search _id, not companies index _id)
+      // Get real saved count directly from MongoDB (no ES cross-reference — avoids
+      // mismatches when companyId doesn't exist in contacts_search or was saved
+      // from the companies index)
       const userId = req.workspaceOwner;
       const SavedCompanies = require("../models/SavedCompanies");
-      const savedDocs = await SavedCompanies.find({ userId }).select("companyId").lean();
-      const savedIds = savedDocs.map(d => d.companyId).filter(Boolean);
-      let bestSaved = 0;
-      if (savedIds.length > 0) {
-        const savedQuery = {
-          bool: { filter: [...baseQuery.bool.filter, { terms: { _id: savedIds } }] },
-        };
-        try {
-          const result = await esClient.count({ index: "contacts_search", query: savedQuery });
-          bestSaved = result?.count || 0;
-        } catch {
-          bestSaved = 0;
-        }
-      }
+      const bestSaved = await SavedCompanies.countDocuments({ userId });
 
       res.status(200).json({
         contacts_total: total,
@@ -1600,7 +1587,7 @@ const searchController = {
         exact,
         _debug: exact ? null : {
           method: "companies_index_count",
-          note: `contacts_total=${total} (contacts_search), companies_total=${companiesTotal} (companies index), saved=${bestSaved} (companies index)`
+          note: `contacts_total=${total} (contacts_search), companies_total=${companiesTotal} (companies index), saved=${bestSaved} (MongoDB SavedCompanies)`
         }
       });
 

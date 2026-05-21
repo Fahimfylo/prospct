@@ -15,7 +15,7 @@ import {
 } from "lucide-react";
 import useStore from "../../store/store";
 import { useMutation } from "@tanstack/react-query";
-import { saveList, saveCompaniesToDatabase, deductCredits } from "../../api/mutation";
+import { saveList, saveCompaniesToDatabase } from "../../api/mutation";
 import useCreditDeduction from "../../hooks/useCreditDeduction";
 import { toast } from "react-toastify";
 import DropdownList from "../search/DropdownList";
@@ -34,7 +34,6 @@ export default function SaveCompanies() {
     clearCheckedItems,
     incrementSavedCount,
     toggleAllCheckedItems,
-    getRevealedCounts,
     selectAllMode,
     selectAllFilters,
   } = useStore();
@@ -240,37 +239,22 @@ export default function SaveCompanies() {
             queryClient.refetchQueries({ queryKey: ["companies"] });
             queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
             queryClient.invalidateQueries({ queryKey: ["data"] });
+            queryClient.invalidateQueries({ queryKey: ["companies-count"] });
             localStorage.removeItem("savedCompaniesCache");
             localStorage.removeItem("companiesCache");
 
             notifySave(validItems.length, selectedList);
 
-            // Deduct email/phone credits for saved items (not already revealed)
-            if (!selectAllMode) {
-              const itemIds = validItems.map((item) => item._id);
-              const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
-              const emailCreditsNeeded = validItems.length - alreadyRevealedEmail;
-              const phoneCreditsNeeded = validItems.length - alreadyRevealedPhone;
+            // No email/phone credit deduction for companies — export credits only
 
-              if (emailCreditsNeeded > 0) {
-                await deductCredit({ type: "email", quantity: emailCreditsNeeded });
-              }
-              if (phoneCreditsNeeded > 0) {
-                await deductCredit({ type: "phone", quantity: phoneCreditsNeeded });
-              }
+            // Always deduct export credits when saving from Total tab
+            if (!selectAllMode) {
+              await deductCredit({ type: "export", quantity: validItems.length });
             }
           }
 
-          // Only export if "export" tab is checked
+          // Only download export file if "export" tab is checked
           if (checkedTabs.export && !selectAllMode) {
-            const quantity = validItems.length;
-
-            // Deduct export credit for all items
-            await deductCredit({ type: "export", quantity: quantity });
-
-            console.log("[Export] Credits deducted:", {
-              export: quantity,
-            });
 
             const mappedExportData = validItems.map((item) => {
               const src = item._source || item || {};
@@ -349,9 +333,9 @@ export default function SaveCompanies() {
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
               Saving new companies{" "}
-              <span className="font-bold">costs 1 email and 1 phone credit</span> per
-              company with email/phone. No credits are charged for adding previously
-              saved companies.
+              <span className="font-bold">costs 1 export credit</span> per
+              company when Export is checked. No export credits are charged for items
+              exported from the Saved tab.
             </p>
             <div className="py-2 border-b border-gray-200 flex items-center justify-between">
               <div className="text-sm font-semibold">My lists</div>
@@ -412,9 +396,9 @@ export default function SaveCompanies() {
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
               Saving new companies{" "}
-              <span className="font-bold">costs 1 email and 1 phone credit</span> per
-              company with email/phone. No credits are charged for adding previously
-              saved companies.
+              <span className="font-bold">costs 1 export credit</span> per
+              company when Export is checked. No export credits are charged for items
+              exported from the Saved tab.
             </p>
             <div className="flex items-center justify-between w-full px-3 py-2 border rounded-md bg-white text-sm">
               <span>{ownerName}</span>
@@ -442,9 +426,9 @@ export default function SaveCompanies() {
           <div className="space-y-4">
             <p className="text-sm text-gray-600">
               Saving new companies{" "}
-              <span className="font-bold">costs 1 email and 1 phone credit</span> per
-              company with email/phone. No credits are charged for adding previously
-              saved companies.
+              <span className="font-bold">costs 1 export credit</span> per
+              company when Export is checked. No export credits are charged for items
+              exported from the Saved tab.
             </p>
             <div>
               <label className="text-sm font-bold block mb-1">

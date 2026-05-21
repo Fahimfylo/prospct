@@ -174,6 +174,14 @@ export default function AdminSettings() {
         payload[editableField] = tempValue;
       }
 
+      // If saving UI & Branding and there's pending slide data, save it first
+      if (category === "UI & Branding" && newSlide.quote.trim()) {
+        const updatedSlides = editingIndex !== null
+          ? slides.map((s, i) => (i === editingIndex ? newSlide : s))
+          : [...(payload.loginSwiperSlides || []), newSlide];
+        payload.loginSwiperSlides = updatedSlides;
+      }
+
       if (Object.keys(payload).length === 0) {
         toast.warn("No fields to save");
         return;
@@ -189,6 +197,13 @@ export default function AdminSettings() {
       if (editableField && fields.includes(editableField)) {
         setEditableField("");
         setTempValue("");
+      }
+
+      // Reset slide form if UI & Branding was saved with pending slide data
+      if (category === "UI & Branding" && newSlide.quote.trim()) {
+        setSlides(payload.loginSwiperSlides);
+        setEditingIndex(null);
+        setNewSlide({ quote: "", name: "", title: "", image: "" });
       }
 
       toast.success(`${category} settings saved successfully`);
@@ -279,14 +294,15 @@ export default function AdminSettings() {
         {
           headers: {
             Authorization: `Bearer ${token}`,
-            "Content-Type": "multipart/form-data",
           },
         },
       );
       setNewSlide((prev) => ({ ...prev, image: res.data.url }));
       toast.success("Image uploaded");
     } catch (err) {
-      toast.error("Upload failed");
+      const msg = err.response?.data?.message || err.message || "Upload failed";
+      toast.error(msg);
+      console.error("[uploadSlideImage]", err);
     } finally {
       setUploadingImage(false);
     }

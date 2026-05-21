@@ -389,7 +389,6 @@ export const uploadProfilePicture = async (file) => {
 
     const response = await axios.post(`${BASE_URL}/api/users/upload-profile-picture`, formData, {
       headers: {
-        "Content-Type": "multipart/form-data",
         Authorization: `Bearer ${localStorage.getItem("userAccessToken")}`,
       },
     });

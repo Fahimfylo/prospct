@@ -796,6 +796,7 @@ function CompanyContainer() {
               queryClient.invalidateQueries({ queryKey: ["companies"] });
               queryClient.refetchQueries({ queryKey: ["companies"] });
               queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
+              queryClient.invalidateQueries({ queryKey: ["companies-count"] });
             } catch (err) {
               toast.error(err.response?.data?.message || "Failed to delete.");
             }
@@ -832,6 +833,7 @@ function CompanyContainer() {
               queryClient.invalidateQueries({ queryKey: ["companies"] });
               queryClient.refetchQueries({ queryKey: ["companies"] });
               queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
+              queryClient.invalidateQueries({ queryKey: ["companies-count"] });
             } catch (err) {
               toast.error(err.response?.data?.message || "Failed to delete all.");
             }
@@ -881,12 +883,44 @@ function CompanyContainer() {
             return (
               <span
                 key={value}
-                className={`text-xs font-medium cursor-pointer px-2 py-1 transition-colors ${
+                className={`text-xs font-medium cursor-pointer px-2 py-1 transition-colors inline-flex items-center gap-1 ${
                   isActive ? "text-blue-600" : "text-gray-600 hover:text-blue-500"
                 }`}
                 onClick={() => setCompanyFilter(value)}
               >
                 {label} ({isDataLoading ? <ImSpinner9 className="inline animate-spin" /> : companyCounts?.[value] !== undefined ? companyCounts[value].toLocaleString() : "0"})
+                {(companyFilter === "saved" || companyFilter === "my") && value === "saved" && (
+                  <div className="relative inline-flex">
+                    <button
+                      ref={savedMenuToggleRef}
+                      onClick={(e) => { e.stopPropagation(); setIsSavedMenuVisible(prev => !prev); }}
+                      className="p-0.5 hover:bg-gray-200 rounded transition-colors"
+                    >
+                      <MoreVertical size={12} />
+                    </button>
+                    {isSavedMenuVisible && (
+                      <div
+                        ref={savedMenuRef}
+                        className="absolute left-0 top-full mt-1 bg-white border border-gray-200 rounded shadow-lg z-50 min-w-[150px]"
+                      >
+                        <button
+                          onClick={handleDeleteSelectedSaved}
+                          className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+                        >
+                          <Trash2 size={12} />
+                          Delete Selected
+                        </button>
+                        <button
+                          onClick={handleDeleteAllSaved}
+                          className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
+                        >
+                          <Trash2 size={12} />
+                          Delete All
+                        </button>
+                      </div>
+                    )}
+                  </div>
+                )}
               </span>
             );
           })}
@@ -987,38 +1021,7 @@ function CompanyContainer() {
         </button>
         )}
 
-        {!isCompanyEmpty && (companyFilter === "saved" || companyFilter === "my") && (
-          <div className="relative ml-auto">
-            <button
-              ref={savedMenuToggleRef}
-              onClick={(e) => { e.stopPropagation(); setIsSavedMenuVisible(prev => !prev); }}
-              className="p-1 hover:bg-gray-100 rounded"
-            >
-              <MoreVertical size={16} />
-            </button>
-            {isSavedMenuVisible && (
-              <div
-                ref={savedMenuRef}
-                className="absolute right-0 top-full mt-2 bg-white border border-gray-200 rounded shadow-lg z-50 min-w-[150px]"
-              >
-                <button
-                  onClick={handleDeleteSelectedSaved}
-                  className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
-                >
-                  <Trash2 size={12} />
-                  Delete Selected
-                </button>
-                <button
-                  onClick={handleDeleteAllSaved}
-                  className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
-                >
-                  <Trash2 size={12} />
-                  Delete All
-                </button>
-              </div>
-            )}
-          </div>
-        )}
+
       </div>
 
       {/* Table wrapper */}

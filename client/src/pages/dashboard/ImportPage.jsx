@@ -51,7 +51,6 @@ export default function ImportPage() {
         form,
         {
           headers: {
-            "Content-Type": "multipart/form-data",
             Authorization: `Bearer ${token}`,
           },
         },

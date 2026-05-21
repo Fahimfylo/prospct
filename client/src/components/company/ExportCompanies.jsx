@@ -44,7 +44,7 @@ const ExportCompanies = () => {
   const containerRef = useRef(null);
   const abortRef = useRef(null);
   const queryClient = useQueryClient();
-  const { isExportCompaniesVisible, setExportCompaniesVisible, checkedItems, getRevealedCounts } =
+  const { isExportCompaniesVisible, setExportCompaniesVisible, checkedItems, companyFilter } =
     useStore();
 
   const deductCreditMutation = useMutation({
@@ -87,41 +87,18 @@ const ExportCompanies = () => {
         typeof item === "object" ? item._id : item,
       );
 
-      // Step 1: Calculate credits needed based on revealed state
-      // Get counts of already revealed credits to avoid double deduction
-      const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(ids);
-
-      const emailCreditsNeeded = quantity - alreadyRevealedEmail;
-      const phoneCreditsNeeded = quantity - alreadyRevealedPhone;
-
-      // Always deduct export credit for all items
-      await deductCreditMutation.mutateAsync({
-        type: "export",
-        quantity: quantity,
-      });
-
-      // Only deduct email credits for items that haven't been revealed yet
-      if (emailCreditsNeeded > 0) {
+      // Skip credit deduction when in Saved tab (already deducted during save)
+      const isSavedTab = companyFilter === "saved" || companyFilter === "my";
+      if (!isSavedTab) {
         await deductCreditMutation.mutateAsync({
-          type: "email",
-          quantity: emailCreditsNeeded,
+          type: "export",
+          quantity: quantity,
         });
-      }
 
-      // Only deduct phone credits for items that haven't been revealed yet
-      if (phoneCreditsNeeded > 0) {
-        await deductCreditMutation.mutateAsync({
-          type: "phone",
-          quantity: phoneCreditsNeeded,
-        });
+        console.log("[ExportCompanies] Deducted export credits:", { export: quantity });
+      } else {
+        console.log("[ExportCompanies] Skipping credit deduction (Saved tab)");
       }
-
-      console.log("[ExportCompanies] Deducted credits:", {
-        export: quantity,
-        email: emailCreditsNeeded,
-        phone: phoneCreditsNeeded,
-        alreadyRevealed: { email: alreadyRevealedEmail, phone: alreadyRevealedPhone }
-      });
 
       // Step 2: Proceed with export
       const response = await fetch(`${BASE_URL}/api/search/export`, {
@@ -193,7 +170,7 @@ const ExportCompanies = () => {
         <div className="p-6 space-y-6">
           <p className="text-[#374151] text-[14px]">
             Saving new companies{" "}
-            <span className="font-bold">costs 1 email credit</span> per company.
+            <span className="font-bold">costs 1 export credit</span> per company. No export credits are charged for items exported from the Saved tab.
           </p>
 
           {/* File Name */}
