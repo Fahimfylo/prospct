@@ -26,6 +26,20 @@ const InputWrapper = ({ label, children }) => (
   </div>
 );
 
+const resourceLimitOptions = [
+  { label: "CSV Enrichment", key: "csvEnrichment" },
+  { label: "Technology Filter", key: "technologyFilter" },
+  { label: "Job Posting Filter", key: "jobPostingFilter" },
+  { label: "Revenue Filter", key: "revenueFilter" },
+  { label: "Funding Filter", key: "fundingFilter" },
+  { label: "Basic Integrations", key: "basicIntegrations" },
+  { label: "Job Change Filter", key: "jobChangeFilter" },
+  { label: "Duplicate Control", key: "duplicateControl" },
+  { label: "HubSpot Integration", key: "hubspotIntegration" },
+  { label: "Salesforce Integration", key: "salesforceIntegration" },
+  { label: "Job Change Tracking", key: "jobChangeTracking" },
+];
+
 export default function UpdateCustomPlans() {
   const { planId } = useParams();
   const navigate = useNavigate();
@@ -46,7 +60,19 @@ export default function UpdateCustomPlans() {
       exportCredits: { max: 0 },
       apiAccess: false,
       prioritySupport: false,
-      customFeatures: [],
+      limits: {
+        csvEnrichment: false,
+        technologyFilter: false,
+        jobPostingFilter: false,
+        revenueFilter: false,
+        fundingFilter: false,
+        basicIntegrations: false,
+        jobChangeFilter: false,
+        duplicateControl: false,
+        hubspotIntegration: false,
+        salesforceIntegration: false,
+        jobChangeTracking: false,
+      },
     },
     recommended: false,
     duration: "yearly",
@@ -83,9 +109,6 @@ export default function UpdateCustomPlans() {
           }),
         ]);
         const plan = planRes.data.plan;
-        if (plan.features && !plan.features.customFeatures) {
-          plan.features.customFeatures = [];
-        }
         if (!plan.assigned) {
           plan.assigned = [];
         }
@@ -384,36 +407,17 @@ export default function UpdateCustomPlans() {
     );
   };
 
-  const handleCustomFeatureChange = (index, value) => {
-    setFormData((prevData) => {
-      const updated = [...prevData.features.customFeatures];
-      updated[index] = value;
-      return {
-        ...prevData,
-        features: { ...prevData.features, customFeatures: updated },
-      };
-    });
-  };
-
-  const addCustomFeature = () => {
+  const handleLimitToggle = (key) => {
     setFormData((prevData) => ({
       ...prevData,
       features: {
         ...prevData.features,
-        customFeatures: [...(prevData.features.customFeatures || []), ""],
+        limits: {
+          ...prevData.features.limits,
+          [key]: !prevData.features.limits[key],
+        },
       },
     }));
-  };
-
-  const removeCustomFeature = (index) => {
-    setFormData((prevData) => {
-      const updated = [...prevData.features.customFeatures];
-      updated.splice(index, 1);
-      return {
-        ...prevData,
-        features: { ...prevData.features, customFeatures: updated },
-      };
-    });
   };
 
   const calculateDiscountedPrice = (basePrice, discount) => {
@@ -610,48 +614,51 @@ export default function UpdateCustomPlans() {
               </InputWrapper>
             </div>
 
-            <div className="mt-8 border-t border-gray-50 dark:border-gray-700 pt-6">
-              <div className="flex items-center justify-between mb-4">
-                <h3 className="text-sm font-semibold text-gray-700 dark:text-gray-300">Custom Features</h3>
-                <button
-                  type="button"
-                  onClick={addCustomFeature}
-                  className="text-xs font-bold text-sky-600 dark:text-sky-400 bg-sky-50 dark:bg-sky-900/30 hover:bg-sky-100 dark:hover:bg-sky-900/50 px-3 py-1.5 rounded-md transition-colors"
-                >
-                  + Add Feature
-                </button>
-              </div>
-              <div className="space-y-3">
-                {formData.features.customFeatures?.map((feature, index) => (
-                  <div key={index} className="flex items-center gap-3">
-                    <input
-                      type="text"
-                      value={feature}
-                      onChange={(e) => handleCustomFeatureChange(index, e.target.value)}
-                      placeholder={`Feature requirement ${index + 1}`}
-                      className="flex-1 px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all text-sm"
-                    />
+            {/* Feature Toggles Section */}
+            <div className="mt-8 border-t border-gray-100 dark:border-gray-800 pt-6">
+              <h3 className="text-sm font-semibold text-gray-900 dark:text-gray-100 mb-4">
+                Feature Toggles
+              </h3>
+              <div className="grid grid-cols-2 md:grid-cols-3 lg:grid-cols-4 gap-3">
+                {resourceLimitOptions.map(({ label, key }) => {
+                  const isEnabled = formData.features.limits?.[key];
+                  return (
                     <button
                       type="button"
-                      onClick={() => removeCustomFeature(index)}
-                      className="text-sm text-red-500 dark:text-red-400 hover:text-red-700 dark:hover:text-red-300 font-medium px-2 py-2"
+                      key={key}
+                      onClick={() => handleLimitToggle(key)}
+                      className={`flex items-center justify-between px-4 py-2.5 rounded-lg border text-left transition-all duration-150 outline-none focus:ring-2 focus:ring-blue-500/10 ${
+                        isEnabled
+                          ? "border-blue-500 bg-white dark:bg-gray-800 shadow-sm ring-1 ring-blue-500/10"
+                          : "border-gray-200 bg-white dark:bg-gray-800 hover:border-gray-300 dark:border-gray-700 dark:hover:border-gray-600"
+                      }`}
                     >
-                      Remove
+                      <span className="text-sm font-medium text-gray-700 dark:text-gray-300">
+                        {label}
+                      </span>
+                      <span
+                        className={`ml-2 text-sm font-semibold flex items-center justify-center w-5 h-5 rounded-full ${
+                          isEnabled
+                            ? "text-blue-600 dark:text-blue-400 bg-blue-50 dark:bg-blue-900/30"
+                            : "text-gray-400 dark:text-gray-500 bg-gray-50 dark:bg-gray-800/50"
+                        }`}
+                      >
+                        {isEnabled ? "✓" : "✗"}
+                      </span>
                     </button>
-                  </div>
-                ))}
-                {(!formData.features.customFeatures || formData.features.customFeatures.length === 0) && (
-                  <p className="text-xs text-gray-400 dark:text-gray-500 italic">No custom features added.</p>
-                )}
+                  );
+                })}
               </div>
             </div>
           </div>
 
           {/* Configuration & Toggles */}
-          <div className="bg-white dark:bg-gray-800 rounded-xl shadow-sm border border-gray-100 dark:border-gray-700 p-6">
-            <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
-              <RiSettings4Line className="text-gray-400 dark:text-gray-500" />
-              <h2 className="font-semibold text-gray-700 dark:text-gray-300">Configuration & Scope</h2>
+          <div className="bg-white dark:bg-gray-800 rounded-xl border border-gray-200 dark:border-gray-700 p-6 shadow-sm">
+            <div className="flex items-center gap-2 mb-6 pb-3 border-b border-gray-100 dark:border-gray-700">
+              <RiSettings4Line className="text-gray-400 dark:text-gray-500 text-lg" />
+              <h2 className="font-semibold text-gray-900 dark:text-gray-100">
+                Configuration & Scope
+              </h2>
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-2 gap-5 mb-8">
@@ -660,23 +667,27 @@ export default function UpdateCustomPlans() {
                   name="duration"
                   value={formData.duration}
                   onChange={handleChange}
-                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none cursor-pointer"
+                  className="w-full px-3 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-blue-500/10 focus:border-blue-500 outline-none cursor-pointer text-sm transition-all"
                 >
                   <option value="monthly">Monthly</option>
                   <option value="yearly">Yearly</option>
                   <option value="lifetime">Lifetime</option>
                 </select>
               </InputWrapper>
+
               <InputWrapper label="Plan Publication Status">
                 <button
                   type="button"
                   onClick={() =>
-                    setFormData((p) => ({ ...p, status: p.status === "active" ? "inactive" : "active" }))
+                    setFormData((p) => ({
+                      ...p,
+                      status: p.status === "active" ? "inactive" : "active",
+                    }))
                   }
-                  className={`py-2 px-4 rounded-lg font-medium border transition-all ${
+                  className={`w-full py-2 px-4 rounded-lg text-sm font-medium border transition-all duration-150 outline-none focus:ring-2 focus:ring-blue-500/10 ${
                     formData.status === "inactive"
-                      ? "bg-red-50 dark:bg-red-900/30 border-red-200 dark:border-red-800 text-red-600 dark:text-red-400 hover:bg-red-100 dark:hover:bg-red-900/50"
-                      : "bg-green-50 dark:bg-green-900/30 border-green-200 dark:border-green-800 text-green-600 dark:text-green-400 hover:bg-green-100 dark:hover:bg-green-900/50"
+                      ? "border-gray-200 bg-white text-gray-500 hover:text-gray-700 hover:border-gray-300 dark:border-gray-700 dark:bg-gray-900 dark:text-gray-400 dark:hover:text-gray-200"
+                      : "border-blue-500 bg-white text-blue-600 dark:bg-gray-900 dark:text-blue-400 shadow-sm"
                   }`}
                 >
                   {formData.status === "active" ? "Active" : "Inactive"}
@@ -684,16 +695,16 @@ export default function UpdateCustomPlans() {
               </InputWrapper>
             </div>
 
-            <div className="bg-gray-50/50 dark:bg-gray-900/50 p-6 flex flex-wrap gap-8 rounded-xl border border-gray-100 dark:border-gray-700">
+            <div className="bg-gray-50 dark:bg-gray-900/40 p-5 flex flex-wrap gap-x-8 gap-y-4 rounded-lg border border-gray-100 dark:border-gray-800">
               <label className="flex items-center space-x-3 cursor-pointer group">
                 <input
                   type="checkbox"
                   name="features.apiAccess"
                   checked={formData.features.apiAccess || false}
                   onChange={handleChange}
-                  className="w-4 h-4 text-sky-600 rounded border-gray-300 dark:border-gray-600 focus:ring-sky-500"
+                  className="w-4 h-4 text-blue-600 rounded border-gray-300 dark:border-gray-600 focus:ring-blue-500/20 focus:ring-offset-0 transition-all cursor-pointer"
                 />
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                   Enable API Access
                 </span>
               </label>
@@ -704,9 +715,9 @@ export default function UpdateCustomPlans() {
                   name="features.prioritySupport"
                   checked={formData.features.prioritySupport || false}
                   onChange={handleChange}
-                  className="w-4 h-4 text-sky-600 rounded border-gray-300 dark:border-gray-600 focus:ring-sky-500"
+                  className="w-4 h-4 text-blue-600 rounded border-gray-300 dark:border-gray-600 focus:ring-blue-500/20 focus:ring-offset-0 transition-all cursor-pointer"
                 />
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                   Priority Support
                 </span>
               </label>
@@ -717,9 +728,9 @@ export default function UpdateCustomPlans() {
                   name="recommended"
                   checked={formData.recommended || false}
                   onChange={handleChange}
-                  className="w-4 h-4 text-sky-600 rounded border-gray-300 dark:border-gray-600 focus:ring-sky-500"
+                  className="w-4 h-4 text-blue-600 rounded border-gray-300 dark:border-gray-600 focus:ring-blue-500/20 focus:ring-offset-0 transition-all cursor-pointer"
                 />
-                <span className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-sky-600 dark:group-hover:text-sky-400 transition-colors">
+                <span className="text-sm font-medium text-gray-700 dark:text-gray-300 group-hover:text-blue-600 dark:group-hover:text-blue-400 transition-colors">
                   Mark as Recommended Tag
                 </span>
               </label>

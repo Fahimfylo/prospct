@@ -1,4 +1,19 @@
 import { IoCheckmark } from "react-icons/io5";
+import { IoClose } from "react-icons/io5";
+
+const resourceLimitOptions = [
+  { label: "CSV Enrichment", key: "csvEnrichment" },
+  { label: "Technology Filter", key: "technologyFilter" },
+  { label: "Job Posting Filter", key: "jobPostingFilter" },
+  { label: "Revenue Filter", key: "revenueFilter" },
+  { label: "Funding Filter", key: "fundingFilter" },
+  { label: "Basic Integrations", key: "basicIntegrations" },
+  { label: "Job Change Filter", key: "jobChangeFilter" },
+  { label: "Duplicate Control", key: "duplicateControl" },
+  { label: "HubSpot Integration", key: "hubspotIntegration" },
+  { label: "Salesforce Integration", key: "salesforceIntegration" },
+  { label: "Job Change Tracking", key: "jobChangeTracking" },
+];
 
 export default function PackageSection({
   packageData,
@@ -41,14 +56,11 @@ export default function PackageSection({
     if (features.apiAccess) featureList.push("Full API Access");
     if (features.prioritySupport) featureList.push("Priority Support");
 
-    // 3. Add Custom Features from the Array (This solves your specific requirement)
-    if (Array.isArray(features.customFeatures)) {
-      features.customFeatures.forEach((item) => {
-        if (item && item.trim() !== "") {
-          featureList.push(item);
-        }
-      });
-    }
+    // 3. Add Resource Limit Toggles (show all with ✓ or ✗)
+    const limits = features.limits || {};
+    resourceLimitOptions.forEach(({ label, key }) => {
+      featureList.push({ label, enabled: !!limits[key] });
+    });
   }
 
   const rawMinPrice = Math.min(
@@ -109,8 +121,14 @@ export default function PackageSection({
               key={index}
               className="flex items-start text-gray-700 font-medium"
             >
-              <IoCheckmark className="w-4 h-4 mr-3 text-blue-600 flex-shrink-0 mt-0.5" />
-              <span className="text-sm leading-tight">{feature}</span>
+              {typeof feature === 'string' ? (
+                <IoCheckmark className="w-4 h-4 mr-3 text-blue-600 flex-shrink-0 mt-0.5" />
+              ) : feature.enabled ? (
+                <IoCheckmark className="w-4 h-4 mr-3 text-blue-600 flex-shrink-0 mt-0.5" />
+              ) : (
+                <IoClose className="w-4 h-4 mr-3 text-red-500 flex-shrink-0 mt-0.5" />
+              )}
+              <span className="text-sm leading-tight">{typeof feature === 'string' ? feature : feature.label}</span>
             </li>
           ))}
         </ul>

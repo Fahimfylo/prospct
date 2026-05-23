@@ -121,10 +121,7 @@ const customPlanControllers = {
         name,
         description,
         pricing: pricingWithFinal,
-        features: {
-          ...features,
-          customFeatures: features.customFeatures || [],
-        },
+        features,
         status: status || "active",
         type: "custom",
         recommended: recommended || false,

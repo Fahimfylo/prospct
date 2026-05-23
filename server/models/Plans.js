@@ -120,13 +120,20 @@ const planSchema = new mongoose.Schema(
         default: false,
       },
 
-      // Dynamic Features
-      customFeatures: [
-        {
-          type: String,
-          trim: true,
-        },
-      ],
+      // Resource Limit Toggles
+      limits: {
+        csvEnrichment: { type: Boolean, default: false },
+        technologyFilter: { type: Boolean, default: false },
+        jobPostingFilter: { type: Boolean, default: false },
+        revenueFilter: { type: Boolean, default: false },
+        fundingFilter: { type: Boolean, default: false },
+        basicIntegrations: { type: Boolean, default: false },
+        jobChangeFilter: { type: Boolean, default: false },
+        duplicateControl: { type: Boolean, default: false },
+        hubspotIntegration: { type: Boolean, default: false },
+        salesforceIntegration: { type: Boolean, default: false },
+        jobChangeTracking: { type: Boolean, default: false },
+      },
     },
 
     // ===============================
