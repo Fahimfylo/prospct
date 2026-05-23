@@ -1,5 +1,5 @@
-import { IoCheckmark } from "react-icons/io5";
-import { IoClose } from "react-icons/io5";
+import { IoCheckmark, IoClose, IoChevronDown } from "react-icons/io5";
+import { useState } from "react";
 
 const resourceLimitOptions = [
   { label: "CSV Enrichment", key: "csvEnrichment" },
@@ -30,36 +30,43 @@ export default function PackageSection({
     : pricing?.monthly?.price || 0;
 
   const billingCycle = annually ? "/year" : "/month";
+  const [showAdvanced, setShowAdvanced] = useState(false);
 
   // Build a clean, formatted feature list based on your DB structure
-  const featureList = [];
+  const coreFeatures = [];
+  const advancedFeatures = [];
 
   if (features) {
     // 1. Add formatted Core Credits
+    if (features.exportCredits?.max > 0) {
+      coreFeatures.push(
+        `${features.exportCredits.max.toLocaleString()} Export Credits`,
+      );
+    }
     if (features.emailCredits?.max > 0) {
-      featureList.push(
+      coreFeatures.push(
         `${features.emailCredits.max.toLocaleString()} Valid Emails`,
       );
     }
     if (features.verificationCredits?.max > 0) {
-      featureList.push(
+      coreFeatures.push(
         `${features.verificationCredits.max.toLocaleString()} Verifications`,
       );
     }
     if (features.phoneCredits?.max > 0) {
-      featureList.push(
+      coreFeatures.push(
         `${features.phoneCredits.max.toLocaleString()} Phone Credits`,
       );
     }
 
     // 2. Add Boolean features with clean labels
-    if (features.apiAccess) featureList.push("Full API Access");
-    if (features.prioritySupport) featureList.push("Priority Support");
+    if (features.apiAccess) coreFeatures.push("Full API Access");
+    if (features.prioritySupport) coreFeatures.push("Priority Support");
 
     // 3. Add Resource Limit Toggles (show all with ✓ or ✗)
     const limits = features.limits || {};
     resourceLimitOptions.forEach(({ label, key }) => {
-      featureList.push({ label, enabled: !!limits[key] });
+      advancedFeatures.push({ label, enabled: !!limits[key] });
     });
   }
 
@@ -108,30 +115,73 @@ export default function PackageSection({
         </div>
       </div>
 
-      {/* 2. FEATURE LIST: 
-          Added 'flex-grow' here. This container will expand to fill 
-          all available space, pushing the button to the bottom. */}
+      {/* 2. FEATURE LIST */}
       <div className="flex-grow space-y-4 text-left mb-8">
         <p className="text-[10px] font-bold uppercase tracking-widest text-gray-400">
           What's included:
         </p>
         <ul className="space-y-3">
-          {featureList.map((feature, index) => (
+          {coreFeatures.map((feature, index) => (
             <li
               key={index}
               className="flex items-start text-gray-700 font-medium"
             >
-              {typeof feature === 'string' ? (
-                <IoCheckmark className="w-4 h-4 mr-3 text-blue-600 flex-shrink-0 mt-0.5" />
-              ) : feature.enabled ? (
+              <IoCheckmark className="w-4 h-4 mr-3 text-blue-600 flex-shrink-0 mt-0.5" />
+              <span className="text-sm leading-tight">{feature}</span>
+            </li>
+          ))}
+          {advancedFeatures.length > 0 && (
+            <li className="flex items-start text-gray-700 font-medium">
+              {advancedFeatures[0].enabled ? (
                 <IoCheckmark className="w-4 h-4 mr-3 text-blue-600 flex-shrink-0 mt-0.5" />
               ) : (
                 <IoClose className="w-4 h-4 mr-3 text-red-500 flex-shrink-0 mt-0.5" />
               )}
-              <span className="text-sm leading-tight">{typeof feature === 'string' ? feature : feature.label}</span>
+              <span className="text-sm leading-tight">{advancedFeatures[0].label}</span>
             </li>
-          ))}
+          )}
         </ul>
+
+        {!showAdvanced && advancedFeatures.length > 1 && (
+          <div className="flex justify-center">
+            <button
+              type="button"
+              onClick={(e) => { e.stopPropagation(); setShowAdvanced(true); }}
+              className="flex items-center justify-center w-6 h-6 rounded-full border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:border-gray-400 dark:hover:border-gray-500 transition-all duration-200"
+            >
+              <IoChevronDown className="w-3.5 h-3.5" />
+            </button>
+          </div>
+        )}
+
+        {showAdvanced && advancedFeatures.length > 1 && (
+          <>
+            <ul className="space-y-3">
+              {advancedFeatures.slice(1).map((feature, index) => (
+                <li
+                  key={index}
+                  className="flex items-start text-gray-700 font-medium"
+                >
+                  {feature.enabled ? (
+                    <IoCheckmark className="w-4 h-4 mr-3 text-blue-600 flex-shrink-0 mt-0.5" />
+                  ) : (
+                    <IoClose className="w-4 h-4 mr-3 text-red-500 flex-shrink-0 mt-0.5" />
+                  )}
+                  <span className="text-sm leading-tight">{feature.label}</span>
+                </li>
+              ))}
+            </ul>
+            <div className="flex justify-center pt-1">
+              <button
+                type="button"
+                onClick={(e) => { e.stopPropagation(); setShowAdvanced(false); }}
+                className="flex items-center justify-center w-6 h-6 rounded-full border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:border-gray-400 dark:hover:border-gray-500 transition-all duration-200"
+              >
+                <IoChevronDown className="w-3.5 h-3.5 rotate-180" />
+              </button>
+            </div>
+          </>
+        )}
       </div>
 
       {/* 3. BUTTON: Now anchored to the bottom because of the flex-grow above */}

@@ -508,27 +508,19 @@ export default function UpdateCustomPlans() {
                     className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                   />
                 </InputWrapper>
-              </div>
-              <div className="grid grid-cols-2 gap-4">
-                <InputWrapper label="Yearly Base ($)">
-                  <input
-                    type="number"
-                    name="pricing.yearly.price"
-                    value={formData.pricing.yearly.price}
-                    onChange={handleChange}
-                    className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
-                  />
-                </InputWrapper>
-                <InputWrapper label="Yearly Discount (%)">
-                  <input
-                    type="number"
-                    name="pricing.yearly.discount"
-                    value={formData.pricing.yearly.discount}
-                    onChange={handleChange}
-                    className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
-                  />
-                </InputWrapper>
-              </div>
+            </div>
+            <div className="mt-4">
+              <InputWrapper label="Max Users (seats)">
+                <input
+                  type="number"
+                  min={1}
+                  name="maxUsers"
+                  value={formData.maxUsers || 1}
+                  onChange={handleChange}
+                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
+                />
+              </InputWrapper>
+            </div>
             </div>
 
             {/* Discounted Prices Display */}
@@ -602,6 +594,8 @@ export default function UpdateCustomPlans() {
                   className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>
+            </div>
+            <div className="mt-4">
               <InputWrapper label="Max Users (seats)">
                 <input
                   type="number"

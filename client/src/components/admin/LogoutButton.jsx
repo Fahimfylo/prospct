@@ -38,7 +38,7 @@ const LogoutButton = () => {
     return (
         <button
             onClick={handleLogout}
-            className="sm:inline-flex text-white bg-gradient-to-br from-sky-500 to-blue-800 font-medium rounded-md text-sm px-6 py-2 h-9 w-full text-center inline-flex justify-center items-center shadow-md shadow-gray-300 dark:shadow-gray-800 hover:scale-[1.02] transition-transform z-20"
+            className="sm:inline-flex text-white bg-gradient-to-br from-sky-500 to-blue-500 font-medium rounded-md text-sm px-6 py-2 h-9 w-full text-center inline-flex justify-center items-center shadow-md shadow-gray-300 dark:shadow-gray-800 hover:scale-[1.02] transition-transform z-20"
         >
             Logout
         </button>
