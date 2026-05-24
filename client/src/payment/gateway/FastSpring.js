@@ -46,7 +46,7 @@ const useFastSpringGateway = () => {
    * Atomic push to FastSpring - Single call with reset + secure + checkout
    * This ensures the session is valid before the popup opens.
    */
-  const pushToFastSpring = async (email, firstName, lastName, items) => {
+  const pushToFastSpring = async (email, firstName, lastName, items, productData = []) => {
     if (!items?.length) {
       throw new Error("No items provided for FastSpring checkout.");
     }
@@ -67,7 +67,7 @@ const useFastSpringGateway = () => {
     // Get server-signed secure payload
     const { data } = await axios.post(
       `${BASE_URL}/api/payment/fastspring/secure-payload`,
-      { items: formattedItems },
+      { items: formattedItems, productData },
       {
         headers: {
           "Content-Type": "application/json",

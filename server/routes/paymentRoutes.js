@@ -65,6 +65,7 @@ router.post(
   requireTeamOwner, // Billing: team owner only (admins and members blocked)
   asyncHandler(paymentController.perfectMoneyCheckout),
 );
+router.post("/perfectmoney/ipn", asyncHandler(paymentController.perfectMoneyIPN));
 
 // ── PAYPROGLOBAL ──────────────────────────────────────────────────────────────
 router.post(

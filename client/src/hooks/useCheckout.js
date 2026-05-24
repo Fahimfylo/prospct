@@ -117,7 +117,7 @@ const useCheckout = ({
     setIsLoading(true);
     toast.info("Preparing secure checkout...");
     try {
-      await pushToFastSpring(user?.email, user?.firstName, user?.lastName, items);
+      await pushToFastSpring(user?.email, user?.firstName, user?.lastName, items, productData);
     } catch (err) {
       console.error("[FastSpring] Secure checkout failed:", err);
       const msg = err?.response?.data?.message || err.message || "FastSpring checkout failed";
@@ -183,7 +183,7 @@ const useCheckout = ({
 
       const { data } = await axios.post(
         `${BASE_URL}/api/payment/perfectmoney/checkout`,
-        { amount: finalAmount, date: Date.now() },
+        { amount: finalAmount, productData },
         {
           headers: { Authorization: `Bearer ${Cookies.get("userAccessToken")}` },
         },

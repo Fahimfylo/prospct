@@ -14,6 +14,19 @@ const paymentController = {
   stripeCreateCheckoutSession: async (req, res) => {
     try {
       const productData = req.body;
+      const userId = req.user.userId;
+
+      const totalAmount = productData.reduce(
+        (acc, item) => acc + Number(item.price),
+        0,
+      );
+
+      const transaction = await transactionService.createTransaction({
+        userId,
+        totalAmount,
+        paymentGateway: "Stripe",
+        items: productData,
+      });
 
       const items = productData.map((item) => ({
         name: item.name,
@@ -21,7 +34,14 @@ const paymentController = {
         quantity: 1,
       }));
 
-      const session = await stripeService.createCheckoutSession(items);
+      const session = await stripeService.createCheckoutSession(items, {
+        transactionId: transaction._id.toString(),
+      });
+
+      await Transaction.findByIdAndUpdate(transaction._id, {
+        "paymentGateway.transactionId": session.id,
+      });
+
       res.json({ id: session.id });
     } catch (error) {
       console.error("Stripe Checkout Error:", error);
@@ -83,77 +103,81 @@ const paymentController = {
       const signature = req.headers["x-fs-signature"] || req.headers["x-fastspring-signature"];
       const rawBody = req.rawBody;
 
-      // Validate webhook signature
-      const isValid = fastSpringService.validateWebhookSignature(
-        signature,
-        rawBody
-      );
+      const isValid = fastSpringService.validateWebhookSignature(signature, rawBody);
 
       if (!isValid) {
         console.warn("[SECURITY] FastSpring: Invalid webhook signature detected");
         return res.status(400).json({ error: "Invalid signature" });
       }
 
-      // ── Acknowledge FastSpring immediately (prevents retries) ──
       res.json({ received: true });
 
-      // ── Process events asynchronously by adding them to the queue ──
       const events = req.body.events || [];
       const fastSpringQueue = require('../queues/fastSpringQueue');
 
       for (const event of events) {
-        // ── Idempotency: Record immediately to prevent race conditions ──
         if (event.id) {
           try {
             await FastSpringEvent.create({
               eventId: event.id,
               eventType: event.type,
             });
-            //console.log(`[FastSpring] Recorded new event: ${event.id}`);
           } catch (dbError) {
             if (dbError.code === 11000) {
-              //console.log(`[FastSpring] Skipping duplicate event: ${event.id}`);
               continue;
             }
             throw dbError;
           }
         }
 
-        // Add to the queue with default retry options
-        await fastSpringQueue.add({ event }, {
-          attempts: 3,
-          backoff: {
-            type: 'exponential',
-            delay: 1000 * 60 // 1 minute delay before first retry
-          }
-        });
-        //console.log(`[FastSpring Queue] Added event ${event.id} to queue.`);
+        try {
+          await fastSpringQueue.add({ event });
+        } catch (queueError) {
+          console.error(`[FastSpring] Inline processing failed for event ${event.id}:`, queueError.message);
+        }
       }
     } catch (error) {
-      console.error("FastSpring Webhook Queueing Error:", error);
-      // Response already sent — log only, don't crash
+      console.error("FastSpring Webhook Error:", error);
     }
   },
 
   // ---------------------- FASTSPRING SECURE PAYLOAD ----------------------
   fastSpringSecurePayload: async (req, res) => {
     try {
-      const { items } = req.body;
+      const { items, productData } = req.body;
       const userId = req.user.userId;
 
       if (!items || !Array.isArray(items) || items.length === 0) {
         return res.status(400).json({ error: "items array is required" });
       }
 
-      // ── Fetch user from DB ──
-      // The JWT middleware only decodes userId/role. email, firstName, lastName
-      // are NOT in the token, so we must fetch from the DB to build the
-      // contact block in the encrypted payload. Without this, FastSpring gets
-      // an empty contact and rejects the session with variation-not-found / empty-session.
       const user = await User.findById(userId).select("email firstName lastName");
       if (!user) {
         return res.status(404).json({ error: "User not found" });
       }
+
+      // Create a pending transaction BEFORE generating the secure payload
+      // so the webhook can match and fulfill it when payment succeeds.
+      const data = productData && productData.length > 0
+        ? productData
+        : items.map((item) => ({
+            name: item.product,
+            price: item.price,
+            type: "Plan",
+            quantity: item.quantity || 1,
+          }));
+
+      const totalAmount = data.reduce(
+        (acc, item) => acc + Number(item.price),
+        0,
+      );
+
+      const transaction = await transactionService.createTransaction({
+        userId,
+        totalAmount,
+        paymentGateway: "FastSpring",
+        items: data,
+      });
 
       const { securePayload, secureKey } = fastSpringService.generateSecurePayload(
         items,
@@ -162,7 +186,11 @@ const paymentController = {
         user.lastName
       );
 
-      res.json({ securePayload, secureKey });
+      res.json({
+        securePayload,
+        secureKey,
+        transactionId: transaction._id,
+      });
     } catch (error) {
       console.error("FastSpring Secure Payload Error:", error.message);
       res.status(500).json({ error: "Failed to generate secure payload" });
@@ -172,17 +200,73 @@ const paymentController = {
   // ---------------------- PERFECT MONEY ----------------------
   perfectMoneyCheckout: async (req, res) => {
     try {
-      const { amount, paymentId } = req.body;
+      const { amount, productData } = req.body;
+      const userId = req.user.userId;
+
+      const items = productData || [{
+        name: "Prospct Purchase",
+        price: Number(amount),
+        type: "Credit",
+        quantity: 1,
+      }];
+
+      const totalAmount = Number(amount);
+
+      const transaction = await transactionService.createTransaction({
+        userId,
+        totalAmount,
+        paymentGateway: "PerfectMoney",
+        items,
+      });
 
       const formHTML = perfectMoneyService.generatePerfectMoneyForm({
         amount,
-        paymentId,
+        paymentId: transaction._id.toString(),
       });
 
       res.send(formHTML);
     } catch (error) {
       console.error("PerfectMoney Error:", error);
       res.status(500).json({ error: "PerfectMoney checkout failed" });
+    }
+  },
+
+  perfectMoneyIPN: async (req, res) => {
+    try {
+      const bodyData = req.body;
+      const { PAYMENT_ID, PAYMENT_AMOUNT, PAYMENT_UNITS, PAYEE_ACCOUNT } = bodyData;
+
+      if (!PAYMENT_ID || !PAYMENT_AMOUNT) {
+        return res.status(400).send("Invalid IPN");
+      }
+
+      const transaction = await Transaction.findById(PAYMENT_ID);
+      if (!transaction) {
+        console.error(`PerfectMoney IPN: Transaction ${PAYMENT_ID} not found`);
+        return res.status(404).send("Transaction not found");
+      }
+
+      if (transaction.status === "COMPLETED") {
+        return res.status(200).send("OK");
+      }
+
+      const updatedTransaction = await transactionService.updateTransactionStatus(
+        PAYMENT_ID,
+        "COMPLETED",
+        bodyData
+      );
+
+      if (updatedTransaction) {
+        await transactionService.applyTransactionBenefits(
+          updatedTransaction.userId,
+          updatedTransaction
+        );
+      }
+
+      res.status(200).send("OK");
+    } catch (error) {
+      console.error("PerfectMoney IPN Error:", error);
+      res.status(500).send("Internal Server Error");
     }
   },
 
