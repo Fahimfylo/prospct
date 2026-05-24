@@ -276,6 +276,7 @@ const authController = {
       const newSubscription = new Subscription({
         user: savedUser._id,
         plan: freePlan._id,
+        planModel: 'Plan',
         startDate,
         endDate,
         status: "active",
@@ -1170,9 +1171,10 @@ const authController = {
         const endDate = new Date(startDate);
         endDate.setFullYear(endDate.getFullYear() + 100); // Lifetime subscription
 
-        const newSubscription = new Subscription({
+         const newSubscription = new Subscription({
           user: user._id,
           plan: freePlan._id,
+          planModel: 'Plan',
           startDate,
           endDate,
           status: "active",
@@ -1355,9 +1357,10 @@ const authController = {
         const endDate = new Date(startDate);
         endDate.setFullYear(endDate.getFullYear() + 100); // Lifetime subscription
 
-        const newSubscription = new Subscription({
+         const newSubscription = new Subscription({
           user: user._id,
           plan: freePlan._id,
+          planModel: 'Plan',
           startDate,
           endDate,
           status: "active",
@@ -1595,9 +1598,10 @@ const authController = {
         const endDate = new Date(startDate);
         endDate.setFullYear(endDate.getFullYear() + 100); // Lifetime subscription
 
-        const newSubscription = new Subscription({
+         const newSubscription = new Subscription({
           user: user._id,
           plan: freePlan._id,
+          planModel: 'Plan',
           startDate,
           endDate,
           status: "active",

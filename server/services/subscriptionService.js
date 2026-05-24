@@ -1,31 +1,43 @@
 const Subscription = require("../models/Subscription");
-const Plan = require("../models/Plans");
+const User = require("../models/User");
 const moment = require("moment");
 
-async function manageUserSubscription(userId, planId, startDate, billingCycle) {
-  // Set up end date based on plan duration
-  const plan = await Plan.findById(planId);
-  let endDate;
-  if (billingCycle === "monthly") {
-    endDate = moment(startDate).add(1, "month").toDate();
-  } else if (billingCycle === "anually") {
-    endDate = moment(startDate).add(1, "year").toDate();
-  } else if (billingCycle === "lifetime") {
-    endDate = null; // Lifetime plan, no end date
-  } else {
-    throw new Error("Invalid billing cycle. Choose 'monthly' or 'yearly'.");
+const calculateEndDate = (billingCycle, startDate = new Date()) => {
+  const start = moment(startDate);
+  if (billingCycle === "monthly") return start.add(1, "month").toDate();
+  if (billingCycle === "yearly" || billingCycle === "anually") return start.add(1, "year").toDate();
+  if (billingCycle === "lifetime") return start.add(100, "years").toDate();
+  return start.add(1, "month").toDate();
+};
+
+const mapBillingCycleForSubscription = (duration) => {
+  if (duration === "yearly") return "anually";
+  return duration;
+};
+
+const expireUserSubscriptions = async (userId, exceptSubscriptionId = null) => {
+  const filter = { user: userId, status: "active" };
+  if (exceptSubscriptionId) {
+    filter._id = { $ne: exceptSubscriptionId };
   }
+  await Subscription.updateMany(filter, { status: "expired", endDate: new Date() });
+};
 
-  // Mark existing active subscriptions as expired
-  await Subscription.updateMany(
-    { user: userId, status: "active" },
-    { status: "expired", endDate: new Date() }
-  );
+const clearUserSubscriptionRef = async (userId) => {
+  await User.findByIdAndUpdate(userId, { $unset: { subscription: 1 } }, { new: true });
+};
 
-  // Create a new subscription record for the new plan
+async function manageUserSubscription(userId, planId, startDate, billingCycle, options = {}) {
+  const { planModel = "Plan" } = options;
+
+  const endDate = calculateEndDate(billingCycle, startDate);
+
+  await expireUserSubscriptions(userId);
+
   const newSubscription = new Subscription({
     user: userId,
     plan: planId,
+    planModel,
     startDate,
     endDate,
     status: "active",
@@ -36,4 +48,10 @@ async function manageUserSubscription(userId, planId, startDate, billingCycle) {
   return newSubscription;
 }
 
-module.exports = { manageUserSubscription };
+module.exports = {
+  calculateEndDate,
+  mapBillingCycleForSubscription,
+  expireUserSubscriptions,
+  clearUserSubscriptionRef,
+  manageUserSubscription,
+};

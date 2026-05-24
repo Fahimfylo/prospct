@@ -1,6 +1,10 @@
 const Subscription = require("../models/Subscription");
 const User = require("../models/User");
 const Plan = require("../models/Plans");
+const CustomPlan = require("../models/CustomPlan");
+const Team = require("../models/Team");
+const { applyPlanToUser, removePlanFromUser } = require('../services/planService');
+const { expireUserSubscriptions, clearUserSubscriptionRef } = require('../services/subscriptionService');
 
 const subscriptionController = {
   // Get all subscriptions with pagination
@@ -65,26 +69,89 @@ const subscriptionController = {
 
     try {
       const user = await User.findById(userId);
-      const plan = await Plan.findById(planId);
-
       if (!user) {
         return res.status(404).json({ success: false, message: "User not found" });
       }
 
+      let plan = await Plan.findById(planId);
+      let planModel = 'Plan';
+      let planType = 'official';
+
       if (!plan) {
-        return res.status(404).json({ success: false, message: "Plan not found" });
+        plan = await CustomPlan.findById(planId);
+        if (!plan) {
+          return res.status(404).json({ success: false, message: "Plan not found" });
+        }
+        planModel = 'CustomPlan';
+        planType = 'custom';
+      }
+
+      if (plan.status !== 'active') {
+        return res.status(400).json({ success: false, message: "Only active plans can be assigned to users" });
+      }
+
+      if (plan.assigned.length >= plan.maxUsers) {
+        return res.status(400).json({ 
+          success: false, 
+          message: `No seats available. Plan limit is ${plan.maxUsers} user(s).` 
+        });
+      }
+
+      const now = new Date();
+
+      if (status === 'active') {
+        await expireUserSubscriptions(userId);
       }
 
       const newSubscription = new Subscription({
         user: userId,
         plan: planId,
-        startDate: startDate || Date.now(),
+        planModel: planModel,
+        startDate: startDate || now,
         endDate,
         status: status || "active",
         billingCycle: billingCycle || "monthly",
       });
 
       const savedSubscription = await newSubscription.save();
+
+      if (status === 'active' || !status) {
+        await applyPlanToUser(userId, plan, planType);
+
+        if (planModel === 'Plan') {
+          await Plan.findByIdAndUpdate(
+            planId,
+            { $addToSet: { assigned: user.email }, updatedAt: now },
+            { new: true }
+          );
+          await CustomPlan.updateMany(
+            { assigned: user.email },
+            { $pull: { assigned: user.email } }
+          );
+        } else {
+          await CustomPlan.findByIdAndUpdate(
+            planId,
+            { $addToSet: { assigned: user.email }, updatedAt: now },
+            { new: true }
+          );
+          await Plan.updateMany(
+            { assigned: user.email },
+            { $pull: { assigned: user.email } }
+          );
+        }
+
+        const team = await Team.findOne({ owner: userId });
+        if (team) {
+          team.purchasedPlan = planId;
+          await team.save();
+        }
+
+        await User.findByIdAndUpdate(
+          userId,
+          { subscription: savedSubscription._id },
+          { new: true }
+        );
+      }
 
       res.status(201).json({ success: true, message: "Subscription created successfully", subscription: savedSubscription });
     } catch (error) {
@@ -105,11 +172,96 @@ const subscriptionController = {
         return res.status(404).json({ success: false, message: "Subscription not found" });
       }
 
+      const wasActive = subscription.status === 'active';
+      const willBeActive = updates.status === 'active';
+      const userId = subscription.user;
+      const now = new Date();
+
       Object.keys(updates).forEach((key) => {
-        subscription[key] = updates[key];
+        if (key !== 'user' && key !== 'plan' && key !== 'planModel') {
+          subscription[key] = updates[key];
+        }
       });
 
       const updatedSubscription = await subscription.save();
+
+      if (!wasActive && willBeActive) {
+        await expireUserSubscriptions(userId, subscriptionId);
+
+        let plan = null;
+        let planType = 'official';
+        
+        if (subscription.planModel === 'Plan') {
+          plan = await Plan.findById(subscription.plan);
+        } else {
+          plan = await CustomPlan.findById(subscription.plan);
+          planType = 'custom';
+        }
+
+        if (plan) {
+          const user = await User.findById(userId);
+          await applyPlanToUser(userId, plan, planType);
+          
+          if (user && user.email) {
+            if (subscription.planModel === 'Plan') {
+              await Plan.findByIdAndUpdate(
+                subscription.plan,
+                { $addToSet: { assigned: user.email }, updatedAt: now },
+                { new: true }
+              );
+              await CustomPlan.updateMany(
+                { assigned: user.email },
+                { $pull: { assigned: user.email } }
+              );
+            } else {
+              await CustomPlan.findByIdAndUpdate(
+                subscription.plan,
+                { $addToSet: { assigned: user.email }, updatedAt: now },
+                { new: true }
+              );
+              await Plan.updateMany(
+                { assigned: user.email },
+                { $pull: { assigned: user.email } }
+              );
+            }
+          }
+
+          const team = await Team.findOne({ owner: userId });
+          if (team) {
+            team.purchasedPlan = subscription.plan;
+            await team.save();
+          }
+        }
+
+        await User.findByIdAndUpdate(
+          userId,
+          { subscription: subscriptionId },
+          { new: true }
+        );
+      } else if (wasActive && !willBeActive && updates.status) {
+        const user = await User.findById(userId);
+        if (user && user.subscription && user.subscription.toString() === subscriptionId) {
+          await removePlanFromUser(userId);
+          await clearUserSubscriptionRef(userId);
+
+          if (user.email) {
+            await Plan.updateMany(
+              { assigned: user.email },
+              { $pull: { assigned: user.email } }
+            );
+            await CustomPlan.updateMany(
+              { assigned: user.email },
+              { $pull: { assigned: user.email } }
+            );
+          }
+
+          const team = await Team.findOne({ owner: userId });
+          if (team) {
+            team.purchasedPlan = null;
+            await team.save();
+          }
+        }
+      }
 
       res.status(200).json({ success: true, message: "Subscription updated successfully", subscription: updatedSubscription });
     } catch (error) {
@@ -123,13 +275,40 @@ const subscriptionController = {
     const { subscriptionId } = req.params;
 
     try {
-      const deletedSubscription = await Subscription.findByIdAndDelete(subscriptionId);
+      const subscription = await Subscription.findById(subscriptionId);
 
-      if (!deletedSubscription) {
+      if (!subscription) {
         return res.status(404).json({ success: false, message: "Subscription not found" });
       }
 
-      res.status(200).json({ success: true, message: "Subscription deleted successfully", subscription: deletedSubscription });
+      const userId = subscription.user;
+      const user = await User.findById(userId);
+
+      await Subscription.findByIdAndDelete(subscriptionId);
+
+      if (user && user.subscription && user.subscription.toString() === subscriptionId) {
+        await removePlanFromUser(userId);
+        await clearUserSubscriptionRef(userId);
+
+        if (user.email) {
+          await Plan.updateMany(
+            { assigned: user.email },
+            { $pull: { assigned: user.email } }
+          );
+          await CustomPlan.updateMany(
+            { assigned: user.email },
+            { $pull: { assigned: user.email } }
+          );
+        }
+
+        const team = await Team.findOne({ owner: userId });
+        if (team) {
+          team.purchasedPlan = null;
+          await team.save();
+        }
+      }
+
+      res.status(200).json({ success: true, message: "Subscription deleted successfully", subscription });
     } catch (error) {
       console.error("Error deleting subscription:", error);
       res.status(500).json({ success: false, message: "Error deleting subscription", error: error.message });

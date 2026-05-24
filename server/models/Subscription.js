@@ -7,9 +7,15 @@ const subscriptionSchema = new mongoose.Schema(
       ref: "User",
       required: true,
     },
+    planModel: {
+      type: String,
+      enum: ["Plan", "CustomPlan"],
+      default: "Plan",
+      required: true,
+    },
     plan: {
       type: mongoose.Schema.Types.ObjectId,
-      ref: "Plan",
+      refPath: "planModel",
       required: true,
     },
     startDate: {
@@ -22,7 +28,7 @@ const subscriptionSchema = new mongoose.Schema(
     },
     status: {
       type: String,
-      enum: ["active", "inactive", "expired"],
+      enum: ["active", "inactive", "expired", "cancelled"],
       default: "active",
     },
     billingCycle: {

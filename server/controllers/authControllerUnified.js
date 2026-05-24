@@ -115,6 +115,7 @@ const authController = {
       const newSubscription = new Subscription({
         user: savedAccount._id,
         plan: freePlan._id,
+        planModel: 'Plan',
         startDate,
         endDate,
         status: "active",
@@ -565,6 +566,7 @@ const authController = {
         const subscription = new Subscription({
           user: savedAccount._id,
           plan: freePlan._id,
+          planModel: 'Plan',
           startDate,
           endDate,
           status: "active",
@@ -728,6 +730,7 @@ const authController = {
         const subscription = new Subscription({
           user: savedAccount._id,
           plan: freePlan._id,
+          planModel: 'Plan',
           startDate,
           endDate,
           status: "active",

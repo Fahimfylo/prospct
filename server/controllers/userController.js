@@ -10,6 +10,7 @@ const Subscription = require("../models/Subscription");
 const axios = require("axios");
 const logger = require("../utils/logger");
 const { applyPlanToUser } = require("../services/planService");
+const { expireUserSubscriptions, calculateEndDate, mapBillingCycleForSubscription } = require("../services/subscriptionService");
 
 const userController = {
   getAllUsers: async (req, res) => {
@@ -225,6 +226,7 @@ const userController = {
       const newSubscription = new Subscription({
         user: savedUser._id,
         plan: plan._id,
+        planModel: 'Plan',
         startDate,
         endDate,
         status: selectedStatus,
@@ -369,6 +371,22 @@ const userController = {
                 $addToSet: { assigned: newEmail },
                 updatedAt: new Date(),
               });
+              // Create subscription for the user
+              const now = new Date();
+              const billingCycle = mapBillingCycleForSubscription(planObj.duration || 'yearly');
+              const endDate = calculateEndDate(billingCycle, now);
+              await expireUserSubscriptions(userId);
+              const newSubscription = new Subscription({
+                user: userId,
+                plan: planObj._id,
+                planModel: 'Plan',
+                startDate: now,
+                endDate,
+                status: 'active',
+                billingCycle,
+              });
+              const savedSubscription = await newSubscription.save();
+              await User.findByIdAndUpdate(userId, { subscription: savedSubscription._id });
             }
           } else {
             // "custom" or empty — remove plan assignment
@@ -383,8 +401,9 @@ const userController = {
               });
             }
             await User.findByIdAndUpdate(userId, {
-              $unset: { plan: 1, planType: 1 },
+              $unset: { plan: 1, planType: 1, subscription: 1 },
             });
+            await expireUserSubscriptions(userId);
           }
         }
       }

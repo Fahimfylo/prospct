@@ -4,6 +4,7 @@ const Subscription = require("../models/Subscription");
 const AddOn = require("../models/AddOn");
 const CustomPlan = require("../models/CustomPlan");
 const { applyPlanToUser } = require("../services/planService");
+const { expireUserSubscriptions, calculateEndDate, mapBillingCycleForSubscription } = require("../services/subscriptionService");
 
 const planControllers = {
   /**
@@ -375,6 +376,10 @@ const planControllers = {
 
       // Process assigned users: remove from old plans and assign to this plan
       if (assigned && assigned.length > 0) {
+        const now = new Date();
+        const billingCycle = mapBillingCycleForSubscription(newPlan.duration || 'yearly');
+        const endDate = calculateEndDate(billingCycle, now);
+
         for (const email of assigned) {
           const user = await User.findOne({ email });
           if (!user) continue;
@@ -383,16 +388,31 @@ const planControllers = {
           if (user.plan) {
             await Plans.findByIdAndUpdate(user.plan, {
               $pull: { assigned: email },
-              updatedAt: new Date(),
+              updatedAt: now,
             });
             await CustomPlan.findByIdAndUpdate(user.plan, {
               $pull: { assigned: email },
-              updatedAt: new Date(),
+              updatedAt: now,
             });
           }
 
           // Assign to this plan
           await applyPlanToUser(user._id, newPlan, "official");
+
+          // Create subscription
+          await expireUserSubscriptions(user._id);
+          const newSubscription = new Subscription({
+            user: user._id,
+            plan: newPlan._id,
+            planModel: 'Plan',
+            startDate: now,
+            endDate,
+            status: 'active',
+            billingCycle,
+          });
+          const savedSubscription = await newSubscription.save();
+          await User.findByIdAndUpdate(user._id, { subscription: savedSubscription._id });
+
           newPlan.assigned.push(email);
         }
         await newPlan.save();
@@ -445,7 +465,7 @@ const planControllers = {
         const user = await User.findOne({ email });
         if (user && user.plan && user.plan.toString() === id) {
           await User.findByIdAndUpdate(user._id, {
-            $unset: { plan: 1, planType: 1 },
+            $unset: { plan: 1, planType: 1, subscription: 1 },
             $set: {
               credits: {
                 emailCredits: { current: 0, max: 0 },
@@ -456,11 +476,16 @@ const planControllers = {
               updatedAt: new Date(),
             },
           });
+          await expireUserSubscriptions(user._id);
         }
       }
 
       // Users newly added to this plan
       const addedUsers = newAssigned.filter((email) => !oldAssigned.includes(email));
+      const now = new Date();
+      const billingCycle = mapBillingCycleForSubscription(currentPlan.duration || 'yearly');
+      const endDate = calculateEndDate(billingCycle, now);
+
       for (const email of addedUsers) {
         const user = await User.findOne({ email });
         if (!user) continue;
@@ -469,11 +494,11 @@ const planControllers = {
         if (user.plan && user.plan.toString() !== id) {
           await Plans.findByIdAndUpdate(user.plan, {
             $pull: { assigned: email },
-            updatedAt: new Date(),
+            updatedAt: now,
           });
           await CustomPlan.findByIdAndUpdate(user.plan, {
             $pull: { assigned: email },
-            updatedAt: new Date(),
+            updatedAt: now,
           });
         }
 
@@ -484,6 +509,20 @@ const planControllers = {
           features: planData.features || currentPlan.features,
         };
         await applyPlanToUser(user._id, planForUser, "official");
+
+        // Create subscription
+        await expireUserSubscriptions(user._id);
+        const newSubscription = new Subscription({
+          user: user._id,
+          plan: id,
+          planModel: 'Plan',
+          startDate: now,
+          endDate,
+          status: 'active',
+          billingCycle,
+        });
+        const savedSubscription = await newSubscription.save();
+        await User.findByIdAndUpdate(user._id, { subscription: savedSubscription._id });
       }
 
       // Build update data
@@ -583,6 +622,27 @@ const planControllers = {
         return res
           .status(404)
           .json({ success: false, message: "Plan not found" });
+
+      // Expire subscriptions for all users assigned to this plan
+      const assignedEmails = deletedPlan.assigned || [];
+      for (const email of assignedEmails) {
+        const user = await User.findOne({ email });
+        if (user) {
+          await expireUserSubscriptions(user._id);
+          await User.findByIdAndUpdate(user._id, {
+            $unset: { plan: 1, planType: 1, subscription: 1 },
+            $set: {
+              credits: {
+                emailCredits: { current: 0, max: 0 },
+                phoneCredits: { current: 0, max: 0 },
+                verificationCredits: { current: 0, max: 0 },
+                exportCredits: { current: 0, max: 0 },
+              },
+              updatedAt: new Date(),
+            },
+          });
+        }
+      }
 
       res.json({
         success: true,

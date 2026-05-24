@@ -2,7 +2,9 @@ const Plan = require('../models/Plans');
 const CustomPlan = require('../models/CustomPlan');
 const User = require('../models/User');
 const Team = require('../models/Team');
+const Subscription = require('../models/Subscription');
 const { applyPlanToUser, removePlanFromUser } = require('../services/planService');
+const { calculateEndDate, mapBillingCycleForSubscription, expireUserSubscriptions, clearUserSubscriptionRef } = require('../services/subscriptionService');
 
 /**
  * Assign custom plan to user
@@ -101,12 +103,45 @@ const assignCustomPlan = async (req, res) => {
       await team.save();
     }
 
+    // Create or update subscription for the user
+    const now = new Date();
+    const billingCycle = mapBillingCycleForSubscription(customPlan.duration || 'yearly');
+    const endDate = calculateEndDate(billingCycle, now);
+
+    // Mark existing active subscriptions as expired
+    await expireUserSubscriptions(userId);
+
+    // Create new subscription
+    const newSubscription = new Subscription({
+      user: userId,
+      plan: planId,
+      planModel: 'CustomPlan',
+      startDate: now,
+      endDate: endDate,
+      status: 'active',
+      billingCycle: billingCycle,
+    });
+    const savedSubscription = await newSubscription.save();
+
+    // Update user's subscription reference and fetch updated user
+    await User.findByIdAndUpdate(
+      userId,
+      { subscription: savedSubscription._id },
+      { new: true }
+    );
+
+    const populatedUser = await User.findById(userId)
+      .populate('plan')
+      .populate('subscription')
+      .select('-password');
+
     res.status(200).json({
       success: true,
       message: 'Custom plan assigned successfully',
       data: {
-        user: updatedUser,
-        plan: customPlan
+        user: populatedUser,
+        plan: customPlan,
+        subscription: savedSubscription
       }
     });
 
@@ -169,6 +204,12 @@ const removeCustomPlanAssignment = async (req, res) => {
       team.purchasedPlan = null;
       await team.save();
     }
+
+    // Mark user's active subscriptions as expired
+    await expireUserSubscriptions(userId);
+
+    // Clear user's subscription reference
+    await clearUserSubscriptionRef(userId);
 
     res.status(200).json({
       success: true,
