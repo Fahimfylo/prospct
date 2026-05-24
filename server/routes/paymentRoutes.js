@@ -2,7 +2,7 @@ const express = require("express");
 const paymentController = require("../controllers/paymentController");
 const authMiddleware = require("../middleware/authMiddleware");
 const workspaceContextMiddleware = require("../middleware/workspaceContextMiddleware");
-const { requireTeamOwner } = require("../middleware/rbacMiddleware");
+const { requireOwnerOnly } = require("../middleware/permissionMiddleware");
 const asyncHandler = require("../utils/asyncHandler");
 
 const router = express.Router();
@@ -12,7 +12,7 @@ router.post(
   "/stripe/create-checkout-session",
   authMiddleware,
   workspaceContextMiddleware,
-  requireTeamOwner, // Billing: team owner only (admins and members blocked)
+  requireOwnerOnly, // Billing: workspace owner only (team members blocked)
   asyncHandler(paymentController.stripeCreateCheckoutSession),
 );
 
@@ -28,7 +28,7 @@ router.post(
   "/fastspring/checkout",
   authMiddleware,
   workspaceContextMiddleware,
-  requireTeamOwner, // Billing: team owner only (admins and members blocked)
+  requireOwnerOnly, // Billing: team owner only (admins and members blocked)
   asyncHandler(paymentController.fastSpringCheckout),
 );
 
@@ -49,12 +49,12 @@ router.post(
   "/fastspring/secure-payload",
   authMiddleware,
   workspaceContextMiddleware,
-  requireTeamOwner, // Billing: team owner only
+  requireOwnerOnly, // Billing: team owner only
   asyncHandler(paymentController.fastSpringSecurePayload),
 );
 
 // ── COINPAYMENTS ──────────────────────────────────────────────────────────────
-router.post("/coinpayments", authMiddleware, workspaceContextMiddleware, requireTeamOwner, asyncHandler(paymentController.createCoinPaymentsPayment));
+router.post("/coinpayments", authMiddleware, workspaceContextMiddleware, requireOwnerOnly, asyncHandler(paymentController.createCoinPaymentsPayment));
 router.post("/coinpayments/ipn", asyncHandler(paymentController.coinpaymentsIPN));
 
 // ── PERFECTMONEY ──────────────────────────────────────────────────────────────
@@ -62,7 +62,7 @@ router.post(
   "/perfectmoney/checkout",
   authMiddleware,
   workspaceContextMiddleware,
-  requireTeamOwner, // Billing: team owner only (admins and members blocked)
+  requireOwnerOnly, // Billing: team owner only (admins and members blocked)
   asyncHandler(paymentController.perfectMoneyCheckout),
 );
 router.post("/perfectmoney/ipn", asyncHandler(paymentController.perfectMoneyIPN));
@@ -72,7 +72,7 @@ router.post(
   "/payproglobal/checkout",
   authMiddleware,
   workspaceContextMiddleware,
-  requireTeamOwner, // Billing: team owner only (admins and members blocked)
+  requireOwnerOnly, // Billing: team owner only (admins and members blocked)
   asyncHandler(paymentController.payProGlobalCheckout),
 );
 router.post("/payproglobal/ipn", asyncHandler(paymentController.PayProGlobalIPN));
@@ -82,7 +82,7 @@ router.post(
   "/heleket/checkout",
   authMiddleware,
   workspaceContextMiddleware,
-  requireTeamOwner, // Billing: team owner only (admins and members blocked)
+  requireOwnerOnly, // Billing: team owner only (admins and members blocked)
   asyncHandler(paymentController.heleketCheckout),
 );
 // heleket IPN — uses req.rawBody from global express.json verify hook

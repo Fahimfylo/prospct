@@ -38,9 +38,8 @@ const createHeleketPayment = async ({
       callback_url: callbackUrl,
     };
 
-    // 2. Generate the JSON string
-    // Heleket expects forward slashes to be escaped: / becomes \/
-    const jsonString = JSON.stringify(payload).replace(/\//g, "\\/");
+    // 2. Serialize to JSON (must match what axios sends over the wire)
+    const jsonString = JSON.stringify(payload);
 
     // 3. Base64 Encode
     const base64Data = Buffer.from(jsonString).toString("base64");
@@ -50,6 +49,8 @@ const createHeleketPayment = async ({
       .createHash("md5")
       .update(base64Data + API_KEY)
       .digest("hex");
+
+    console.log(`[Heleket] checkout sign | payload: ${jsonString} | base64: ${base64Data.substring(0, 20)}... | sign: ${sign}`);
 
     // 5. Send the request with headers
     const response = await axios.post(
@@ -64,18 +65,22 @@ const createHeleketPayment = async ({
       }
     );
 
-    return response.data.url || response.data;
+    const result = response.data?.result || response.data;
+    const urlField = result?.url || result?.redirect_url || result?.checkout_url || result?.payment_url || result?.link;
+    console.log(`[Heleket] API response | url: ${urlField ? 'found' : 'missing'}`);
+    return typeof result === 'string' ? result : urlField;
   } catch (err) {
+    const detail = err.response?.data || err.message;
     console.error(JSON.stringify({
       tag: "[PAYMENT_ERROR]",
       provider: "Heleket",
       reason: "Checkout creation failed",
-      detail: err.response?.data || err.message,
+      detail,
       timestamp: new Date().toISOString(),
     }));
-    throw new Error(
-      err.response?.data?.message || "Heleket payment creation failed",
-    );
+
+    const errorMsg = typeof detail === 'object' ? (detail.error || detail.message || JSON.stringify(detail)) : detail;
+    throw new Error(errorMsg || "Heleket payment creation failed");
   }
 };
 

@@ -107,7 +107,7 @@ const CheckoutModal = ({
     try {
       if (method === "Heleket") {
         const url = await onCheckOut("Heleket");
-        if (url) setHeleketUrl(url);
+        if (url) window.location.href = url;
       } else {
         await onCheckOut(method);
       }

@@ -299,6 +299,7 @@ const paymentController = {
     try {
       const { productData } = req.body;
       const userId = req.user.userId;
+      const frontendUrl = process.env.FRONTEND_URL || "http://localhost:5173";
 
       const totalAmount = productData.reduce(
         (acc, item) => acc + Number(item.price),
@@ -317,8 +318,8 @@ const paymentController = {
         amount: totalAmount,
         orderId: transaction._id.toString(),
         email: req.user.email,
-        successUrl: `${process.env.FRONTEND_URL}/billing/success`,
-        failUrl: `${process.env.FRONTEND_URL}/billing/cancel`,
+        successUrl: `${frontendUrl}/billing/success`,
+        failUrl: `${frontendUrl}/billing/cancel`,
         callbackUrl: `${process.env.BACKEND_URL}/api/payment/heleket/ipn`,
       });
 

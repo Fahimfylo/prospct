@@ -277,10 +277,11 @@ const useCheckout = ({
         { headers: { Authorization: `Bearer ${Cookies.get("userAccessToken")}` } },
       );
 
-      setHeleketUrl(data.url); // ✅ open modal with iframe
+      setHeleketUrl(data.url);
+      return data.url;
     } catch (err) {
-      //console.log("Heleket error:", err?.response?.data || err.message);
-      const msg = "Heleket checkout failed";
+      const serverMsg = err?.response?.data?.error || err.message;
+      const msg = serverMsg || "Heleket checkout failed";
       toast.error(msg);
       addNotification({
         title: "Checkout failed",

@@ -203,7 +203,7 @@ export default function BillingPage() {
     coupon,
   });
 
-  const handleCheckout = (method) => {
+  const handleCheckout = async (method) => {
     const fastSpringMethods = [
       "Paypal",
       "Amazon Pay",
@@ -213,16 +213,20 @@ export default function BillingPage() {
     ];
     if (fastSpringMethods.includes(method)) {
       handleFastSpringCheckout();
+      setIsModalOpen(false);
     } else if (method === "Perfect Money") {
       handlePerfectMoneyCheckout();
+      setIsModalOpen(false);
     } else if (method === "Credit/Debit Card (alternative)") {
       handleStripeCheckout();
+      setIsModalOpen(false);
     } else if (method === "Pay Pro Global") {
       handlePayProGlobal();
+      setIsModalOpen(false);
     } else if (method === "Heleket") {
-      handleHeleketCheckout();
+      const url = await handleHeleketCheckout();
+      return url;
     }
-    setIsModalOpen(false);
   };
 
   return (
