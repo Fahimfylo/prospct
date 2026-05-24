@@ -3,12 +3,11 @@ const Coupon = require("../models/Coupon");
 const couponController = {
   // Create a new coupon
   createCoupon: async (req, res) => {
-    const { code, discountAmount, discountPercentage, isActive, validUntil, usageLimit } = req.body;
+    const { code, discountPercentage, isActive, validUntil, usageLimit } = req.body;
 
     try {
       const newCoupon = new Coupon({
         code,
-        discountAmount,
         discountPercentage,
         isActive,
         validUntil,
@@ -71,11 +70,7 @@ const couponController = {
       }
 
       const searchConditions = {
-        $or: [
-          { code: { $regex: searchQuery, $options: "i" } },
-          { discountAmount: { $regex: searchQuery, $options: "i" } },
-          { discountPercentage: { $regex: searchQuery, $options: "i" } },
-        ],
+        code: { $regex: searchQuery, $options: "i" },
       };
 
       const skip = (pageNumber - 1) * limitNumber;
@@ -156,12 +151,12 @@ const couponController = {
   // Update a coupon
   updateCoupon: async (req, res) => {
     const { id } = req.params;
-    const { code, discountAmount, discountPercentage, isActive, validUntil, usageLimit } = req.body;
-console.log(req.body);
+    const { code, discountPercentage, isActive, validUntil, usageLimit } = req.body;
+
     try {
       const coupon = await Coupon.findByIdAndUpdate(
         id,
-        { code, discountAmount, discountPercentage, isActive, validUntil, usageLimit },
+        { code, discountPercentage, isActive, validUntil, usageLimit },
         { new: true } // Return the updated document
       );
 
@@ -194,16 +189,29 @@ console.log(req.body);
     }
   },
 
-  // Get a coupon by its code
+  // Validate and get a coupon by its code (user-facing)
   getCouponWithCode: async (req, res) => {
-    const { couponCode } = req.params; // Match "couponCode" from the route
+    const { couponCode } = req.params;
 
     try {
-      // Find the coupon with the given code
-      const coupon = await Coupon.findOne({ code: couponCode });
+      const coupon = await Coupon.findOne({
+        code: { $regex: `^${couponCode}$`, $options: "i" },
+      });
 
       if (!coupon) {
         return res.status(404).json({ success: false, message: "Coupon not found" });
+      }
+
+      if (!coupon.isActive) {
+        return res.status(400).json({ success: false, message: "This coupon is no longer active" });
+      }
+
+      if (coupon.validUntil && new Date(coupon.validUntil) < new Date()) {
+        return res.status(400).json({ success: false, message: "This coupon has expired" });
+      }
+
+      if (coupon.usageLimit > 0 && coupon.timesUsed >= coupon.usageLimit) {
+        return res.status(400).json({ success: false, message: "This coupon has reached its usage limit" });
       }
 
       return res.status(200).json({ success: true, coupon });

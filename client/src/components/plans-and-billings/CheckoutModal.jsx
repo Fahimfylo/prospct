@@ -33,6 +33,7 @@ const CheckoutModal = ({
   error,
   handleInputChange,
   selectCoupon,
+  removeCoupon,
   couponCode,
   coupon,
 }) => {
@@ -132,6 +133,7 @@ const CheckoutModal = ({
             error={error}
             handleInputChange={handleInputChange}
             selectCoupon={selectCoupon}
+            removeCoupon={removeCoupon}
             couponCode={couponCode}
             coupon={coupon}
           />

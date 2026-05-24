@@ -30,12 +30,10 @@ export default function AddCoupon() {
   const [error, setError] = useState("");
   const [formData, setFormData] = useState({
     code: "",
-    discountAmount: 0,
     discountPercentage: 0,
     isActive: true,
     validUntil: "",
     usageLimit: 0,
-    timesUsed: 0,
   });
 
   const handleInputChange = (e) => {
@@ -51,8 +49,8 @@ export default function AddCoupon() {
     setSubmitting(true);
     const token = Cookies.get("adminAccessToken");
 
-    if (!formData.code || (!formData.discountAmount && !formData.discountPercentage)) {
-      toast.error("Coupon code and either discount amount or percentage are required.");
+    if (!formData.code || !formData.discountPercentage) {
+      toast.error("Coupon code and discount percentage are required.");
       setSubmitting(false);
       return;
     }
@@ -126,19 +124,6 @@ export default function AddCoupon() {
                   value={formData.validUntil}
                   onChange={handleInputChange}
                   required
-                  className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
-                />
-              </InputWrapper>
-
-              <InputWrapper label="Discount Amount ($)">
-                <input
-                  type="number"
-                  name="discountAmount"
-                  value={formData.discountAmount}
-                  onChange={handleInputChange}
-                  placeholder="0.00"
-                  step="0.01"
-                  min="0"
                   className="px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all"
                 />
               </InputWrapper>

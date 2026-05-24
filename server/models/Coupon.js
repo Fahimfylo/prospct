@@ -7,13 +7,11 @@ const couponSchema = new mongoose.Schema(
       required: true,
       unique: true,
     },
-    discountAmount: {
-      type: Number, // Fixed discount amount
-      default: 0,
-    },
     discountPercentage: {
-      type: Number, // Percentage discount
-      default: 0,
+      type: Number,
+      required: true,
+      min: 0,
+      max: 100,
     },
     isActive: {
       type: Boolean,

@@ -201,7 +201,7 @@ export default function ViewCoupons() {
                 <thead>
                   <tr className="bg-gray-50/50 dark:bg-gray-900/50 border-b border-gray-100 dark:border-gray-700">
                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Code</th>
-                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Discount</th>
+                    <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Discount %</th>
                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Valid Until</th>
                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Usage Limit</th>
                     <th className="px-6 py-4 text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase">Times Used</th>
@@ -212,7 +212,7 @@ export default function ViewCoupons() {
                   {coupons.map((coupon) => (
                     <tr key={coupon._id} onClick={() => setSelectedcoupon(coupon)} className="hover:bg-sky-50/30 dark:hover:bg-sky-900/20 transition-colors cursor-pointer">
                       <td className="px-6 py-4 text-sm font-medium text-gray-900 dark:text-gray-100">{coupon.code}</td>
-                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">${coupon.discountAmount}</td>
+                      <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{coupon.discountPercentage}%</td>
                       <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{new Date(coupon.validUntil).toLocaleDateString()}</td>
                       <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{coupon.usageLimit}</td>
                       <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">{coupon.timesUsed}</td>
@@ -269,8 +269,8 @@ export default function ViewCoupons() {
                   <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedcoupon.code}</p>
                 </div>
                 <div>
-                  <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Discount Amount</label>
-                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">${selectedcoupon.discountAmount}</p>
+                  <label className="text-[10px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-widest block mb-1">Discount</label>
+                  <p className="text-sm font-medium text-gray-900 dark:text-gray-100">{selectedcoupon.discountPercentage}%</p>
                 </div>
               </div>
               <div className="space-y-6">

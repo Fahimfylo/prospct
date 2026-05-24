@@ -68,7 +68,7 @@ const transactionSchema = new mongoose.Schema(
       code: {
         type: String,
       },
-      discountAmount: {
+      discountPercentage: {
         type: Number,
         default: 0,
       },

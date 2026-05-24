@@ -48,7 +48,7 @@ const transactionService = {
         name: paymentGateway,
       },
       status: "PENDING",
-      coupon: coupon ? { code: coupon.code, discountAmount: coupon.discountAmount } : null, // Store coupon details if available
+      coupon: coupon ? { code: coupon.code, discountPercentage: coupon.discountPercentage } : null,
     });
   
     // Save the transaction to the database

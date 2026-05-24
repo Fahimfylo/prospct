@@ -135,12 +135,12 @@ const useCheckout = ({
   // ---------------------- Stripe ----------------------
   const handleStripeCheckout = async () => {
     try {
-      const discountPercentage = coupon?.discountAmount
-        ? coupon.discountAmount / 100
+      const discountDecimal = coupon?.discountPercentage
+        ? coupon.discountPercentage / 100
         : 0;
 
       const discountedProductData = productData.map((item) => {
-        const discount = item.price * discountPercentage;
+        const discount = item.price * discountDecimal;
         const discountedPrice = Math.max(0, item.price - discount);
         return { ...item, price: discountedPrice.toFixed(2) };
       });
@@ -172,13 +172,13 @@ const useCheckout = ({
   // ---------------------- PerfectMoney ----------------------
   const handlePerfectMoneyCheckout = async () => {
     try {
-      const discountPercentage = coupon?.discountAmount
-        ? coupon.discountAmount / 100
+      const discountDecimal = coupon?.discountPercentage
+        ? coupon.discountPercentage / 100
         : 0;
 
       const finalAmount = Math.max(
         0,
-        (payableAmount - payableAmount * discountPercentage).toFixed(2),
+        (payableAmount - payableAmount * discountDecimal).toFixed(2),
       );
 
       const { data } = await axios.post(

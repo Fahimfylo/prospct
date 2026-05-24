@@ -352,7 +352,7 @@ const paymentController = {
         Name: product.name,
         "Price[USD][amount]": product.price,
         "x-transaction-id": transaction._id,
-        discountpercentage: coupon?.discountAmount || 0,
+        discountpercentage: coupon?.discountPercentage || 0,
       }));
 
       const dynamicProductUrl = payProGlobalService.createDynamicProductUrl(

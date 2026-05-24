@@ -147,20 +147,20 @@ export default function BillingPage() {
     }
 
     try {
-      const token = Cookies.get("accessToken");
+      const token = Cookies.get("userAccessToken");
       const response = await axios.get(
         `${BASE_URL}/api/coupons/code/${couponCode}`,
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
       const fetchedCoupon = response.data.coupon;
-      if (fetchedCoupon && fetchedCoupon.discountAmount) {
+      if (fetchedCoupon && fetchedCoupon.discountPercentage) {
         const currentBasePrice = isAnnually
           ? selectedPlan.pricing.yearly.price
           : selectedPlan.pricing.monthly.price;
 
         const discountedPrice =
-          currentBasePrice * ((100 - fetchedCoupon.discountAmount) / 100);
+          currentBasePrice * ((100 - fetchedCoupon.discountPercentage) / 100);
 
         setPayableAmount(parseFloat(Math.max(0, discountedPrice).toFixed(2)));
         setCoupon(fetchedCoupon);
@@ -172,6 +172,17 @@ export default function BillingPage() {
       setCoupon(null);
       setError(err.response?.data?.message || "Error fetching coupon");
     }
+  };
+
+  const removeCoupon = () => {
+    setCoupon(null);
+    setCouponCode("");
+    setIsDiscountApplied(false);
+    setError(null);
+    const originalPrice = isAnnually
+      ? selectedPlan.pricing.yearly.price
+      : selectedPlan.pricing.monthly.price;
+    setPayableAmount(originalPrice);
   };
 
   const {
@@ -309,6 +320,7 @@ export default function BillingPage() {
           error={error}
           handleInputChange={handleInputChange}
           selectCoupon={selectCoupon}
+          removeCoupon={removeCoupon}
           couponCode={couponCode}
           coupon={coupon}
         />
