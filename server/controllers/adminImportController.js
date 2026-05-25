@@ -4,6 +4,7 @@ const fs = require('fs');
 const XLSX = require('xlsx');
 const crypto = require('crypto');
 const Contacts_V5 = require('../models/Contacts');
+const { ImportedContact, ImportBatch } = require('../models/ImportedContact');
 const esClient = require('../config/elasticsearch');
 const redisClient = require('../redisClient');
 
@@ -109,6 +110,9 @@ const esFieldMappings = {
 const adminImportController = {
   // Upload and process file
   importContacts: async (req, res) => {
+    const importBatchId = crypto.randomUUID();
+    let importBatch = null;
+    
     try {
       if (!req.file) {
         return res.status(400).json({
@@ -117,7 +121,17 @@ const adminImportController = {
         });
       }
 
-      console.log(`[Import] Processing file: ${req.file.filename}`);
+      const adminId = req.admin?._id || req.admin?.userId;
+      console.log(`[Import] Processing file: ${req.file.filename} | Batch: ${importBatchId} | Admin: ${adminId}`);
+      
+      // Create import batch record
+      importBatch = await ImportBatch.create({
+        _id: importBatchId,
+        adminId: adminId,
+        fileName: req.file.originalname || req.file.filename,
+        fileSize: req.file.size,
+        status: 'parsing',
+      });
       
       // Parse the file
       let data;
@@ -125,46 +139,128 @@ const adminImportController = {
         data = parseFile(req.file.path);
       } catch (parseError) {
         console.error('[Import] File parsing error:', parseError);
-        // Clean up uploaded file
+        if (importBatch) {
+          importBatch.status = 'failed';
+          importBatch.error = parseError.message;
+          await importBatch.save();
+        }
         fs.unlinkSync(req.file.path);
         return res.status(400).json({
           success: false,
           message: 'Failed to parse file. Please check the file format.',
-          error: parseError.message
+          error: parseError.message,
+          importBatchId,
         });
       }
 
       if (!data || data.length === 0) {
-        // Clean up uploaded file
+        if (importBatch) {
+          importBatch.status = 'failed';
+          importBatch.error = 'No data found in the file';
+          await importBatch.save();
+        }
         fs.unlinkSync(req.file.path);
         return res.status(400).json({
           success: false,
-          message: 'No data found in the file'
+          message: 'No data found in the file',
+          importBatchId,
         });
       }
 
       console.log(`[Import] Parsed ${data.length} rows from file`);
+      
+      if (importBatch) {
+        importBatch.status = 'validating';
+        importBatch.totalRows = data.length;
+        await importBatch.save();
+      }
 
       // Validate and process data
       const validationResult = validateData(data);
       
-      if (!validationResult.isValid) {
-        // Clean up uploaded file
+      if (!validationResult.isValid && validationResult.validData.length === 0) {
+        if (importBatch) {
+          importBatch.status = 'failed';
+          importBatch.error = 'Data validation failed for all rows';
+          importBatch.rowErrors = validationResult.errors.slice(0, 100);
+          importBatch.failedRows = validationResult.failedRecords;
+          await importBatch.save();
+        }
+        
+        // Also save failed rows to contacts_imported
+        try {
+          await saveRowsToImportedCollection(
+            validationResult.allData,
+            importBatchId,
+            adminId,
+            req.file.originalname || req.file.filename
+          );
+        } catch (saveErr) {
+          console.error('[Import] Failed to save to imported collection:', saveErr);
+        }
+        
         fs.unlinkSync(req.file.path);
         return res.status(400).json({
           success: false,
           message: 'Data validation failed',
-          errors: validationResult.errors
+          errors: validationResult.errors,
+          importBatchId,
         });
       }
 
-      // Insert into database + index into Elasticsearch
-      const insertResult = await insertContacts(validationResult.validData);
+      if (importBatch) {
+        importBatch.status = 'importing';
+        importBatch.validRows = validationResult.validData.length;
+        importBatch.failedRows = validationResult.failedRecords;
+        importBatch.rowErrors = validationResult.errors.slice(0, 100);
+        await importBatch.save();
+      }
+
+      // Save ALL rows (valid and invalid) to contacts_imported collection first
+      console.log(`[Import] Saving ${data.length} rows to contacts_imported...`);
+      try {
+        await saveRowsToImportedCollection(
+          validationResult.allData,
+          importBatchId,
+          adminId,
+          req.file.originalname || req.file.filename
+        );
+      } catch (saveErr) {
+        console.error('[Import] Failed to save to imported collection:', saveErr);
+      }
+
+      // Insert valid contacts into contacts_v5 + index into Elasticsearch (existing behavior)
+      const insertResult = await insertContacts(validationResult.validData, importBatchId);
       
       // Clean up uploaded file
       fs.unlinkSync(req.file.path);
 
       console.log(`[Import] Successfully processed ${insertResult.insertedCount} contacts (ES indexed: ${insertResult.esIndexed})`);
+
+      // Update import batch
+      if (importBatch) {
+        importBatch.status = 'completed';
+        importBatch.processedToContactsV5 = insertResult.insertedCount;
+        await importBatch.save();
+      }
+
+      // Mark the successfully inserted records as processed in contacts_imported
+      if (insertResult.insertedIds && insertResult.insertedIds.length > 0) {
+        try {
+          await ImportedContact.updateMany(
+            { _id: { $in: insertResult.insertedIds } },
+            { 
+              $set: { 
+                status: 'processed',
+                processedToContactsV5: true,
+                processedAt: new Date()
+              }
+            }
+          );
+        } catch (updateErr) {
+          console.error('[Import] Failed to mark imported contacts as processed:', updateErr);
+        }
+      }
 
       // Clear Redis search cache so next /search returns fresh totals
       if (insertResult.esIndexed > 0) {
@@ -187,6 +283,7 @@ const adminImportController = {
       res.json({
         success: true,
         message: 'Contacts imported successfully',
+        importBatchId,
         data: {
           totalRecords: data.length,
           importedRecords: insertResult.insertedCount,
@@ -199,6 +296,12 @@ const adminImportController = {
     } catch (error) {
       console.error('[Import] Error:', error);
       
+      if (importBatch) {
+        importBatch.status = 'failed';
+        importBatch.error = error.message;
+        await importBatch.save().catch(saveErr => console.error('[Import] Failed to update batch:', saveErr));
+      }
+      
       // Clean up uploaded file if it exists
       if (req.file && fs.existsSync(req.file.path)) {
         fs.unlinkSync(req.file.path);
@@ -207,11 +310,51 @@ const adminImportController = {
       res.status(500).json({
         success: false,
         message: 'Internal server error',
-        error: error.message
+        error: error.message,
+        importBatchId,
       });
     }
   }
 };
+
+// Save rows to contacts_imported collection
+async function saveRowsToImportedCollection(allData, importBatchId, adminId, fileName) {
+  const importedDocs = allData.map((item, index) => {
+    const { row, isValid, validationErrors } = item;
+    
+    // Build contactData from the row
+    const contactData = {};
+    Object.keys(fieldMappings).forEach(header => {
+      const value = row[header] ? row[header].toString().trim() : '';
+      if (value) {
+        contactData[fieldMappings[header]] = value;
+      }
+    });
+
+    const email = row['Email'] ? row['Email'].toString().trim() : '';
+
+    return {
+      _id: crypto.randomUUID(),
+      importBatchId,
+      adminId,
+      fileName,
+      originalRowIndex: index,
+      originalRowData: row,
+      contactData,
+      email: email || undefined,
+      status: isValid ? 'pending' : 'failed',
+      error: validationErrors ? validationErrors.join(', ') : undefined,
+      processedToContactsV5: false,
+      _index: 'contacts_imported',
+      _type: '_doc',
+      _score: 1.0,
+    };
+  });
+
+  // Bulk insert
+  await ImportedContact.insertMany(importedDocs, { ordered: false });
+  console.log(`[Import] Saved ${importedDocs.length} rows to contacts_imported collection`);
+}
 
 // Parse Excel or CSV file
 function parseFile(filePath) {
@@ -251,6 +394,7 @@ function parseFile(filePath) {
 function validateData(data) {
   const errors = [];
   const validData = [];
+  const allData = [];
   let failedRecords = 0;
 
   // Check required fields in headers
@@ -259,11 +403,12 @@ function validateData(data) {
   
   if (missingFields.length > 0) {
     errors.push(`Missing required fields: ${missingFields.join(', ')}`);
-    return { isValid: false, errors, validData: [], failedRecords };
+    return { isValid: false, errors, validData: [], failedRecords: data.length, allData: [] };
   }
 
   data.forEach((row, index) => {
     const rowErrors = [];
+    const rowNum = index + 2;
     
     // Validate required fields
     requiredFields.forEach(field => {
@@ -280,10 +425,20 @@ function validateData(data) {
     }
 
     if (rowErrors.length > 0) {
-      errors.push(`Row ${index + 2}: ${rowErrors.join(', ')}`);
+      errors.push(`Row ${rowNum}: ${rowErrors.join(', ')}`);
       failedRecords++;
+      allData.push({
+        row,
+        isValid: false,
+        validationErrors: rowErrors,
+      });
     } else {
       validData.push(row);
+      allData.push({
+        row,
+        isValid: true,
+        validationErrors: [],
+      });
     }
   });
 
@@ -291,7 +446,8 @@ function validateData(data) {
     isValid: validData.length > 0,
     errors,
     validData,
-    failedRecords
+    failedRecords,
+    allData,
   };
 }
 
@@ -349,7 +505,7 @@ async function indexContactsToES(contacts) {
 }
 
 // Insert contacts into database
-async function insertContacts(validData) {
+async function insertContacts(validData, importBatchId) {
   const contacts = validData.map(row => {
     const contactData = {};
     
@@ -370,16 +526,21 @@ async function insertContacts(validData) {
       _source: {
         ...contactData,
         importedAt: new Date().toISOString(),
-        importSource: 'admin_bulk_import'
+        importSource: 'admin_bulk_import',
+        importBatchId: importBatchId,
       }
     };
   });
+
+  // Track the IDs for later update of contacts_imported
+  const insertedIds = [];
 
   // Bulk insert into contacts_v5
   let insertedContacts = [];
   try {
     const result = await Contacts_V5.insertMany(contacts, { ordered: false });
     insertedContacts = contacts.slice(0, result.length);
+    insertedIds.push(...insertedContacts.map(c => c._id));
   } catch (error) {
     console.error('[Import] Database insertion error:', error);
     
@@ -387,6 +548,7 @@ async function insertContacts(validData) {
     if (error.code === 11000) {
       const failedIndices = new Set((error.writeErrors || []).map(e => e.index));
       insertedContacts = contacts.filter((_, i) => !failedIndices.has(i));
+      insertedIds.push(...insertedContacts.map(c => c._id));
     } else {
       throw error;
     }
@@ -402,7 +564,11 @@ async function insertContacts(validData) {
     }
   }
 
-  return { insertedCount: insertedContacts.length, esIndexed };
+  return { 
+    insertedCount: insertedContacts.length, 
+    esIndexed,
+    insertedIds,
+  };
 }
 
 // Export the upload middleware and controller
