@@ -113,7 +113,11 @@ export default function LayoutSettings() {
       // Update existing method
       const updatedMethods = order.map((m) =>
         m.title === originalMethod.title
-          ? { title: formData.title, src: formData.src }
+          ? { 
+              title: formData.title, 
+              src: formData.src,
+              disabled: formData.disabled || false,
+            }
           : m
       );
 
@@ -127,7 +131,7 @@ export default function LayoutSettings() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      toast.success("Payment method updated successfully");
+      toast.success(`Payment method ${formData.disabled ? "disabled" : "updated"} successfully`);
     } catch (err) {
       console.error("Failed to save method:", err);
       toast.error("Could not update payment method");
@@ -198,38 +202,59 @@ export default function LayoutSettings() {
         </p>
 
         {/* CARD GRID — like checkout modal */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
-          {order.map((method, idx) => (
-            <div
-              key={method.title}
-              draggable
-              onDragStart={(e) => onDragStart(e, idx)}
-              onDragOver={onDragOver}
-              onDrop={(e) => onDrop(e, idx)}
-              className={`
-              group flex items-center gap-4
-              p-5 rounded-xl border
-              bg-white dark:bg-gray-800
-              cursor-grab active:cursor-grabbing
-              transition-all duration-200
-              hover:shadow-md hover:border-blue-400 dark:hover:border-blue-500
-            `}
-            >
-              {/* Logo */}
-              <div className="flex items-center justify-center w-14 h-14 bg-gray-50 dark:bg-gray-900/50 rounded-lg border dark:border-gray-700">
-                <img
-                  src={method.src}
-                  alt={method.title}
-                  className="max-h-8 object-contain"
-                />
-              </div>
+         <div className="grid grid-cols-1 sm:grid-cols-2 gap-5">
+           {order.map((method, idx) => (
+             <div
+               key={method.title}
+               draggable
+               onDragStart={(e) => onDragStart(e, idx)}
+               onDragOver={onDragOver}
+               onDrop={(e) => onDrop(e, idx)}
+               className={`
+               group flex items-center gap-4
+               p-5 rounded-xl border
+               bg-white dark:bg-gray-800
+               cursor-grab active:cursor-grabbing
+               transition-all duration-200
+               hover:shadow-md hover:border-blue-400 dark:hover:border-blue-500
+               relative
+               ${method.disabled ? "opacity-60 grayscale-[30%]" : ""}
+             `}
+             >
+               {/* Disabled Badge */}
+               {method.disabled && (
+                 <div className="absolute top-2 right-2">
+                   <span className="inline-flex items-center gap-1 px-2 py-0.5 text-xs font-medium rounded-full bg-gray-200 dark:bg-gray-700 text-gray-600 dark:text-gray-300">
+                     <svg className="w-3 h-3" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                       <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M18.364 18.364A9 9 0 005.636 5.636m12.728 12.728A9 9 0 015.636 5.636m12.728 12.728L5.636 5.636" />
+                     </svg>
+                     Disabled
+                   </span>
+                 </div>
+               )}
 
-              {/* Title */}
-              <p className="font-medium text-gray-700 dark:text-gray-300 leading-snug">
-                {method.title}
-              </p>
+               {/* Logo */}
+               <div className={`flex items-center justify-center w-14 h-14 bg-gray-50 dark:bg-gray-900/50 rounded-lg border dark:border-gray-700 ${method.disabled ? "opacity-50" : ""}`}>
+                 <img
+                   src={method.src}
+                   alt={method.title}
+                   className="max-h-8 object-contain"
+                 />
+               </div>
 
-              {/* drag hint + actions menu */}
+               {/* Title + Status */}
+               <div className="flex flex-col">
+                 <p className={`font-medium leading-snug ${method.disabled ? "text-gray-400 dark:text-gray-500 line-through" : "text-gray-700 dark:text-gray-300"}`}>
+                   {method.title}
+                 </p>
+                 {method.disabled && (
+                   <p className="text-xs text-gray-400 dark:text-gray-500 mt-0.5">
+                     Hidden from users
+                   </p>
+                 )}
+               </div>
+
+               {/* drag hint + actions menu */}
               <div className="ml-auto relative">
                 <button
                   onClick={() =>

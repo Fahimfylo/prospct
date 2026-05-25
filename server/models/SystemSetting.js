@@ -54,24 +54,29 @@ const SystemSettingSchema = new mongoose.Schema(
         {
           title: { type: String, required: true },
           src: { type: String, required: true },
+          disabled: { type: Boolean, default: false },
         },
       ],
       default: [
         {
           title: "Credit/Debit Card (alternative)",
           src: "/images/payment-method/Visa-Mastercard.webp",
+          disabled: false,
         },
         {
           title: "Pay Pro Global",
           src: "/images/payment-method/payproglobal.jfif",
+          disabled: false,
         },
         {
           title: "Heleket",
           src: "/images/payment-method/heleket.png",
+          disabled: false,
         },
         {
           title: "Fast Spring",
           src: "/images/payment-method/fast-spring.png",
+          disabled: false,
         },
       ],
     },

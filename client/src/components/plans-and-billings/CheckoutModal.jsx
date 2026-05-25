@@ -62,42 +62,44 @@ const CheckoutModal = ({
     return "";
   };
 
-  useEffect(() => {
-    const loadOrder = async () => {
-      try {
-        const res = await axios.get(
-          `${BASE_URL}/api/admin/settings/layout-order`,
-        );
-        const methods =
-          res.data.paymentMethods || res.data.paymentCardOrder || [];
-        
-         const redirectMode = res.data.paymentRedirectMode || "same-tab";
-        setPaymentRedirectMode(redirectMode);
+   useEffect(() => {
+     const loadOrder = async () => {
+       try {
+         const res = await axios.get(
+           `${BASE_URL}/api/admin/settings/layout-order`,
+         );
+         const methods =
+           res.data.paymentMethods || res.data.paymentCardOrder || [];
+         
+          const redirectMode = res.data.paymentRedirectMode || "same-tab";
+         setPaymentRedirectMode(redirectMode);
 
-        if (Array.isArray(methods) && methods.length > 0) {
-          setPaymentMethods(methods);
-          if (methods[0]?.src) {
-            setOrderedMethods(methods);
-          } else {
-            const sorted = methods
-              .map((t) => DEFAULT_PAYMENT_METHODS.find((m) => m.title === t))
-              .filter(Boolean);
-            const rest = DEFAULT_PAYMENT_METHODS.filter(
-              (m) => !methods.includes(m.title),
-            );
-            setOrderedMethods([...sorted, ...rest]);
-          }
-        }
-      } catch (err) {
-        console.error("Method Load Error:", err.message);
-      }
-    };
+         if (Array.isArray(methods) && methods.length > 0) {
+           setPaymentMethods(methods);
+           if (methods[0]?.src) {
+             // Filter out disabled methods for users - only show enabled ones
+             const enabledMethods = methods.filter(m => !m.disabled);
+             setOrderedMethods(enabledMethods.length > 0 ? enabledMethods : methods);
+           } else {
+             const sorted = methods
+               .map((t) => DEFAULT_PAYMENT_METHODS.find((m) => m.title === t))
+               .filter(Boolean);
+             const rest = DEFAULT_PAYMENT_METHODS.filter(
+               (m) => !methods.includes(m.title),
+             );
+             setOrderedMethods([...sorted, ...rest]);
+           }
+         }
+       } catch (err) {
+         console.error("Method Load Error:", err.message);
+       }
+     };
 
-    if (isModalOpen) {
-      loadOrder();
-      setCurrentStep(1);
-    }
-  }, [isModalOpen, setPaymentRedirectMode, setPaymentMethods]);
+     if (isModalOpen) {
+       loadOrder();
+       setCurrentStep(1);
+     }
+   }, [isModalOpen, setPaymentRedirectMode, setPaymentMethods]);
 
   const handleSelectMethod = (methodTitle) => {
     setSelectedMethod(methodTitle);

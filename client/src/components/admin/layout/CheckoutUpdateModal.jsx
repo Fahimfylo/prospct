@@ -15,7 +15,7 @@ export default function CheckoutUpdateModal({
   method,
   mode = "edit",
 }) {
-  const [formData, setFormData] = useState({ title: "", src: "" });
+  const [formData, setFormData] = useState({ title: "", src: "", disabled: false });
   const [imageError, setImageError] = useState(false);
   const [isSaving, setIsSaving] = useState(false);
   const [errors, setErrors] = useState({});
@@ -25,6 +25,7 @@ export default function CheckoutUpdateModal({
       setFormData({
         title: mode === "edit" ? method?.title || "" : "",
         src: mode === "edit" ? method?.src || "" : "",
+        disabled: mode === "edit" ? method?.disabled || false : false,
       });
       setImageError(false);
       setErrors({});
@@ -145,7 +146,49 @@ export default function CheckoutUpdateModal({
                 </div>
               </div>
 
-              {/* Enhanced Image Preview */}
+              {/* Enable/Disable Toggle */}
+              <div className="flex items-center justify-between p-4 rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950">
+                <div>
+                  <label className="text-sm font-medium text-slate-700 dark:text-slate-300">
+                    Payment Method Status
+                  </label>
+                  <p className="text-xs text-slate-500 dark:text-slate-400 mt-0.5">
+                    {formData.disabled 
+                      ? "Disabled methods are blurred for admins and hidden from users"
+                      : "Enabled methods are visible to users during checkout"
+                    }
+                  </p>
+                </div>
+                <button
+                  type="button"
+                  onClick={() => setFormData({ ...formData, disabled: !formData.disabled })}
+                  className={`relative inline-flex h-7 w-12 items-center rounded-full transition-colors focus:outline-none focus:ring-2 focus:ring-blue-500 focus:ring-offset-2 ${
+                    formData.disabled
+                      ? "bg-gray-300 dark:bg-gray-600"
+                      : "bg-green-500"
+                  }`}
+                >
+                  <span
+                    className={`inline-block h-5 w-5 transform rounded-full bg-white shadow transition-transform ${
+                      formData.disabled ? "translate-x-1" : "translate-x-6"
+                    }`}
+                  />
+                </button>
+              </div>
+
+              {/* Method Status Badge Preview */}
+              {formData.disabled && (
+                <div className="flex items-center gap-2 p-3 rounded-lg bg-amber-50 dark:bg-amber-900/20 border border-amber-200 dark:border-amber-800/30">
+                  <svg className="w-4 h-4 text-amber-600 dark:text-amber-400" fill="none" viewBox="0 0 24 24" stroke="currentColor">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 9v2m0 4h.01m-6.938 4h13.856c1.54 0 2.502-1.667 1.732-3L13.732 4c-.77-1.333-2.694-1.333-3.464 0L3.34 16c-.77 1.333.192 3 1.732 3z" />
+                  </svg>
+                  <p className="text-xs font-medium text-amber-700 dark:text-amber-400">
+                    This payment method will be <strong>hidden from users</strong> and appear blurred in the admin layout.
+                  </p>
+                </div>
+              )}
+
+               {/* Enhanced Image Preview */}
               <div className="relative group overflow-hidden rounded-xl border border-slate-200 dark:border-slate-800 bg-slate-50 dark:bg-slate-950 p-8 flex flex-col items-center justify-center min-h-[120px]">
                 <span className="absolute top-2 left-3 text-[10px] font-bold uppercase tracking-widest text-slate-400">
                   Preview
