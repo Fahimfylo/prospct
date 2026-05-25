@@ -188,7 +188,6 @@ export default function BillingPage() {
   const {
     handleFastSpringCheckout,
     handleStripeCheckout,
-    handlePerfectMoneyCheckout,
     handlePayProGlobal,
     handleHeleketCheckout,
     isPayProModalOpen,
@@ -213,9 +212,6 @@ export default function BillingPage() {
     ];
     if (fastSpringMethods.includes(method)) {
       handleFastSpringCheckout();
-      setIsModalOpen(false);
-    } else if (method === "Perfect Money") {
-      handlePerfectMoneyCheckout();
       setIsModalOpen(false);
     } else if (method === "Credit/Debit Card (alternative)") {
       handleStripeCheckout();

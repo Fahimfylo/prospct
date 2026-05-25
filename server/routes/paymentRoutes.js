@@ -57,16 +57,6 @@ router.post(
 router.post("/coinpayments", authMiddleware, workspaceContextMiddleware, requireOwnerOnly, asyncHandler(paymentController.createCoinPaymentsPayment));
 router.post("/coinpayments/ipn", asyncHandler(paymentController.coinpaymentsIPN));
 
-// ── PERFECTMONEY ──────────────────────────────────────────────────────────────
-router.post(
-  "/perfectmoney/checkout",
-  authMiddleware,
-  workspaceContextMiddleware,
-  requireOwnerOnly, // Billing: team owner only (admins and members blocked)
-  asyncHandler(paymentController.perfectMoneyCheckout),
-);
-router.post("/perfectmoney/ipn", asyncHandler(paymentController.perfectMoneyIPN));
-
 // ── PAYPROGLOBAL ──────────────────────────────────────────────────────────────
 router.post(
   "/payproglobal/checkout",

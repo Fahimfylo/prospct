@@ -62,10 +62,6 @@ const SystemSettingSchema = new mongoose.Schema(
           src: "/images/payment-method/Visa-Mastercard.webp",
         },
         {
-          title: "Perfect Money",
-          src: "/images/payment-method/perfect-money.png",
-        },
-        {
           title: "Pay Pro Global",
           src: "/images/payment-method/payproglobal.jfif",
         },

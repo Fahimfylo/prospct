@@ -2,7 +2,6 @@ const stripeService = require("../services/stripeService");
 const payProGlobalService = require("../services/payProGlobalService");
 const coinPaymentService = require("../services/coinPaymentService");
 const heleketService = require("../services/heleketService");
-const perfectMoneyService = require("../services/perfectMoneyService");
 const fastSpringService = require("../services/fastSpringService");
 const transactionService = require("../services/transactionService");
 const Transaction = require("../models/Transaction");
@@ -194,79 +193,6 @@ const paymentController = {
     } catch (error) {
       console.error("FastSpring Secure Payload Error:", error.message);
       res.status(500).json({ error: "Failed to generate secure payload" });
-    }
-  },
-
-  // ---------------------- PERFECT MONEY ----------------------
-  perfectMoneyCheckout: async (req, res) => {
-    try {
-      const { amount, productData } = req.body;
-      const userId = req.user.userId;
-
-      const items = productData || [{
-        name: "Prospct Purchase",
-        price: Number(amount),
-        type: "Credit",
-        quantity: 1,
-      }];
-
-      const totalAmount = Number(amount);
-
-      const transaction = await transactionService.createTransaction({
-        userId,
-        totalAmount,
-        paymentGateway: "PerfectMoney",
-        items,
-      });
-
-      const formHTML = perfectMoneyService.generatePerfectMoneyForm({
-        amount,
-        paymentId: transaction._id.toString(),
-      });
-
-      res.send(formHTML);
-    } catch (error) {
-      console.error("PerfectMoney Error:", error);
-      res.status(500).json({ error: "PerfectMoney checkout failed" });
-    }
-  },
-
-  perfectMoneyIPN: async (req, res) => {
-    try {
-      const bodyData = req.body;
-      const { PAYMENT_ID, PAYMENT_AMOUNT, PAYMENT_UNITS, PAYEE_ACCOUNT } = bodyData;
-
-      if (!PAYMENT_ID || !PAYMENT_AMOUNT) {
-        return res.status(400).send("Invalid IPN");
-      }
-
-      const transaction = await Transaction.findById(PAYMENT_ID);
-      if (!transaction) {
-        console.error(`PerfectMoney IPN: Transaction ${PAYMENT_ID} not found`);
-        return res.status(404).send("Transaction not found");
-      }
-
-      if (transaction.status === "COMPLETED") {
-        return res.status(200).send("OK");
-      }
-
-      const updatedTransaction = await transactionService.updateTransactionStatus(
-        PAYMENT_ID,
-        "COMPLETED",
-        bodyData
-      );
-
-      if (updatedTransaction) {
-        await transactionService.applyTransactionBenefits(
-          updatedTransaction.userId,
-          updatedTransaction
-        );
-      }
-
-      res.status(200).send("OK");
-    } catch (error) {
-      console.error("PerfectMoney IPN Error:", error);
-      res.status(500).send("Internal Server Error");
     }
   },
 

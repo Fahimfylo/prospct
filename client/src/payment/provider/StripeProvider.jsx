@@ -4,7 +4,7 @@ import { loadStripe } from "@stripe/stripe-js";
 // Make sure to call `loadStripe` outside of a component’s render to avoid
 // recreating the `Stripe` object on every render.
 const stripePromise = loadStripe(
-  "pk_test_51HOJOjBYfN8vip1nyFNwhRKXQoxpaYDjBvB9t3BaJWK5f9ja0ftFK2npOWQoGToTf2veCwyfVSxOkE7rHaay6g9Y00iuIGhcUj"
+  "pk_test_51SjDdt3lTY6UaKaEmxyTOWTiNa7hw6MRaKKkWeH6o5dhAwExDhxyqHzmQsWCxf9VVD5B5C8n9U2PUZ9kKukCDTuC0031l8tqrM"
 );
 
 function StripeProvider({ children }) {

@@ -14,7 +14,6 @@ const DEFAULT_PAYMENT_METHODS = [
     title: "Credit/Debit Card (alternative)",
     src: "/images/payment-method/Visa-Mastercard.webp",
   },
-  { title: "Perfect Money", src: "/images/payment-method/perfect-money.png" },
   { title: "Pay Pro Global", src: "/images/payment-method/payproglobal.jfif" },
   { title: "Heleket", src: "/images/payment-method/heleket.png" },
   { title: "Fast Spring", src: "/images/payment-method/fast-spring.png" },
@@ -52,8 +51,6 @@ const CheckoutModal = ({
       return "Ensure your credit or debit card is enabled for international transactions.";
     if (name.includes("paypal"))
       return "This transaction will appear on your statement as FS*Prospect.";
-    if (name.includes("perfect money"))
-      return "Please ensure you have sufficient balance in your Perfect Money USD wallet.";
     if (name.includes("pay pro") || name.includes("paypro"))
       return "Securely processed via PayPro Global encryption.";
     if (name.includes("heleket"))

@@ -162,6 +162,8 @@ function App() {
                 <Route path="/verify" element={<VerifyPage />} />
                 <Route path="/settings/*" element={<SettingsPage />} />
                 <Route path="/plans-and-billings" element={<BillingPage />} />
+                <Route path="/billing/success" element={<Navigate to="/dashboard" replace />} />
+                <Route path="/billing/cancel" element={<Navigate to="/plans-and-billings" replace />} />
               </Route>
 
               <Route element={<AdminAuth />}>

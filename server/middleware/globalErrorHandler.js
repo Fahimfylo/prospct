@@ -47,7 +47,6 @@ function extractProvider(url) {
   if (lower.includes("heleket"))    return "Heleket";
   if (lower.includes("stripe"))     return "Stripe";
   if (lower.includes("coinpayments")) return "CoinPayments";
-  if (lower.includes("perfectmoney")) return "PerfectMoney";
   if (lower.includes("payproglobal")) return "PayProGlobal";
   return "General";
 }

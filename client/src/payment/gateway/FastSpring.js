@@ -55,11 +55,12 @@ const useFastSpringGateway = () => {
       throw new Error("FastSpring SBL not loaded. Check index.html script tag.");
     }
 
-    // Format items for secure payload (backend expects product + price)
+    // Format items for secure payload (backend expects product + price + label)
     const formattedItems = items.map((item) => ({
       product: item.product,  // Must match FastSpring Dashboard Path exactly
       quantity: item.quantity || 1,
       price: item.price,
+      label: item.label,
     }));
 
     console.log("[FastSpring] Requesting secure payload for:", formattedItems);
@@ -81,24 +82,12 @@ const useFastSpringGateway = () => {
       throw new Error("Server returned empty securePayload or secureKey.");
     }
 
-    // Apply security signature
+    // Apply security signature — this sets the cart with signed prices
     window.fastspring.builder.secure(securePayload, secureKey);
 
-    // ATOMIC PUSH: reset + products + checkout in ONE call
-    // This ensures FastSpring validates everything together
-    const sessionData = {
-      reset: true,  // Clear any existing session
-      products: items.map(item => ({
-        path: item.product,      // MUST match FastSpring Dashboard Path
-        quantity: item.quantity || 1
-      })),
-      checkout: true  // Trigger popup immediately after push
-    };
-
-    console.log("[FastSpring] Atomic push:", JSON.stringify(sessionData, null, 2));
-    
-    // Single atomic call - this is the key to avoiding empty-session errors
-    window.fastspring.builder.push(sessionData);
+    // Open the popup — NO push() needed; the secure payload already has the cart
+    // Small delay ensures secure() is processed before checkout() opens
+    setTimeout(() => window.fastspring.builder.checkout(), 150);
   };
 
   return { pushToFastSpring };

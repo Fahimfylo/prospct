@@ -246,22 +246,23 @@ const fastSpringService = {
         product: item.product,
         quantity: item.quantity || 1,
         pricing: { price: { USD: Number(item.price) } },
+        display: { en: item.label || item.product },
       })),
     };
 
     //console.log("[FastSpring] generateSecurePayload | items:", items.length, "| contact email:", email);
     //console.log("[FastSpring] Payload preview:", JSON.stringify(payload));
 
-    // 2. Encrypt payload with AES-256-CBC (FastSpring RSA-AES secure session requirement)
-    const aesKey = crypto.randomBytes(32); // 256-bit key
-    const iv     = crypto.randomBytes(16); // 128-bit IV
-    const cipher = crypto.createCipheriv("aes-256-cbc", aesKey, iv);
+    // 2. Encrypt payload with AES-128-ECB (FastSpring requires ECB mode, not CBC)
+    //    AES key -> RSA-encrypted with private key (PKCS#1 v1.5 bt=0x01)
+    const aesKey = crypto.randomBytes(16); // 128-bit key (ECB)
+    const cipher = crypto.createCipheriv("aes-128-ecb", aesKey, null);
     const encrypted = Buffer.concat([
       cipher.update(JSON.stringify(payload), "utf8"),
       cipher.final(),
     ]);
-    // FastSpring expects: base64( iv || ciphertext )
-    const securePayload = Buffer.concat([iv, encrypted]).toString("base64");
+    // FastSpring expects: base64( ciphertext ) — NO IV for ECB
+    const securePayload = encrypted.toString("base64");
 
     // 3. Sign/wrap the AES key with the RSA private key (PKCS1 v1.5)
     //    FastSpring decrypts this on their end using your registered public key.

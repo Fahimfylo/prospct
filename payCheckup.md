@@ -4,7 +4,7 @@ Audit date: 2026-05-24
 
 ## Scope
 
-All 5 payment checkout flows: **Heleket**, **Credit/Debit Card (Stripe)**, **Perfect Money**, **Pay Pro Global**, **Fast Spring**.
+All 4 payment checkout flows: **Heleket**, **Credit/Debit Card (Stripe)**, **Pay Pro Global**, **Fast Spring**. (Perfect Money removed — market discontinued)
 
 ## Gateway Status Summary
 
@@ -14,7 +14,6 @@ All 5 payment checkout flows: **Heleket**, **Credit/Debit Card (Stripe)**, **Per
 | **Pay Pro Global** | ✅ Functional | ✅ Functional |
 | **Fast Spring** | ❌ Queue disabled, no transaction created, benefits never applied | ✅ Inline processing, transaction created before SBL popup, webhook fulfills |
 | **Credit/Debit Card (Stripe)** | ❌ No transaction created, webhook only logged | ✅ Transaction created, `transactionId` passed via metadata, webhook fulfills |
-| **Perfect Money** | ❌ Hardcoded STATUS_URL, no IPN handler, no transaction | ✅ Env-based URLs, IPN handler with fulfillment, transaction created |
 
 ---
 
@@ -64,36 +63,7 @@ All 5 payment checkout flows: **Heleket**, **Credit/Debit Card (Stripe)**, **Per
 
 ---
 
-### 4. Perfect Money — Configuration & Missing Pipeline
-
-**File:** `server/services/perfectMoneyService.js`
-
-**Root cause:** `STATUS_URL` was hardcoded to `"https://yourbackend.com/payment/status"` — a placeholder. Same for `PAYMENT_URL` and `NOPAYMENT_URL`. No IPN route existed on the server.
-
-**Fix:**
-- `STATUS_URL` now reads from `process.env.BACKEND_URL`
-- `PAYMENT_URL`/`NOPAYMENT_URL` now read from `process.env.FRONTEND_URL`
-- `PAYEE_ACCOUNT` now reads from `process.env.PERFECTMONEY_PAYEE_ACCOUNT`
-
-**File:** `server/controllers/paymentController.js`
-
-**Root cause:** `perfectMoneyCheckout` didn't create a Transaction. No `perfectMoneyIPN` handler existed.
-
-**Fix:**
-- `perfectMoneyCheckout` now creates a `PENDING` Transaction and passes `transaction._id` as `PAYMENT_ID`
-- New `perfectMoneyIPN` handler: validates required fields, finds Transaction by `PAYMENT_ID`, checks idempotency, updates to `COMPLETED`, calls `applyTransactionBenefits`
-
-**File:** `server/routes/paymentRoutes.js`
-
-Added route: `POST /api/payment/perfectmoney/ipn`
-
-**File:** `client/src/hooks/useCheckout.js`
-
-Now sends `productData` alongside `amount` so the transaction records the purchased items.
-
----
-
-### 5. Heleket — Already Functional
+### 4. Heleket — Already Functional
 
 - Creates Transaction in `heleketCheckout`
 - Validates MD5 signature in `heleketIPN`
@@ -106,7 +76,7 @@ No changes needed.
 
 ---
 
-### 6. Pay Pro Global — Already Functional
+### 5. Pay Pro Global — Already Functional
 
 - Creates Transaction in `payProGlobalCheckout`
 - Passes `x-transaction-id` in encrypted product data
@@ -123,12 +93,9 @@ No changes needed.
 | # | File | Change |
 |---|------|--------|
 | 1 | `server/queues/fastSpringQueue.js` | Replaced Bull queue with inline processor + email fallback |
-| 2 | `server/controllers/paymentController.js` | Fixed `stripeCreateCheckoutSession` (add txn), `fastSpringSecurePayload` (add txn), `perfectMoneyCheckout` (add txn), added `perfectMoneyIPN` |
+| 2 | `server/controllers/paymentController.js` | Fixed `stripeCreateCheckoutSession` (add txn), `fastSpringSecurePayload` (add txn) |
 | 3 | `server/services/stripeService.js` | Added metadata support to `createCheckoutSession` + fulfillment in `handleWebhook` |
-| 4 | `server/services/perfectMoneyService.js` | Replaced hardcoded URLs with env vars |
-| 5 | `server/routes/paymentRoutes.js` | Added `POST /api/payment/perfectmoney/ipn` |
-| 6 | `client/src/hooks/useCheckout.js` | Sends `productData` to PerfectMoney and FastSpring endpoints |
-| 7 | `client/src/payment/gateway/FastSpring.js` | Forwards `productData` to `secure-payload` |
+| 4 | `client/src/payment/gateway/FastSpring.js` | Forwards `productData` to `secure-payload` |
 
 ## Architecture Pattern (applied consistently)
 

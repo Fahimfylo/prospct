@@ -1,6 +1,13 @@
 const SystemSetting = require("../models/SystemSetting");
 const { refreshSettingsCache } = require("../utils/systemSettings");
 
+const PERFECT_MONEY_TITLES = ["Perfect Money"];
+
+const stripRemovedMethods = (methods) => {
+  if (!Array.isArray(methods)) return methods;
+  return methods.filter((m) => !PERFECT_MONEY_TITLES.includes(m.title));
+};
+
 // GET settings
 // GET settings
 exports.getSettings = async (req, res) => {
@@ -14,10 +21,6 @@ exports.getSettings = async (req, res) => {
           {
             title: "Credit/Debit Card (alternative)",
             src: "/images/payment-method/Visa-Mastercard.webp",
-          },
-          {
-            title: "Perfect Money",
-            src: "/images/payment-method/perfect-money.png",
           },
           {
             title: "Pay Pro Global",
@@ -45,10 +48,6 @@ exports.getSettings = async (req, res) => {
           src: "/images/payment-method/Visa-Mastercard.webp",
         },
         {
-          title: "Perfect Money",
-          src: "/images/payment-method/perfect-money.png",
-        },
-        {
           title: "Pay Pro Global",
           src: "/images/payment-method/payproglobal.jfif",
         },
@@ -64,6 +63,9 @@ exports.getSettings = async (req, res) => {
       await settings.save();
     }
 
+    if (Array.isArray(settings.paymentMethods)) {
+      settings.paymentMethods = stripRemovedMethods(settings.paymentMethods);
+    }
     console.log("[getSettings] Returning paymentMethods:", settings.paymentMethods);
     // send the document as JSON
     res.json(settings);
@@ -82,7 +84,6 @@ exports.getPublicSettings = async (req, res) => {
       settings = new SystemSetting({
         paymentCardOrder: [
           "Credit/Debit Card (alternative)",
-          "Perfect Money",
           "Pay Pro Global",
           "Heleket",
           "Fast Spring"
@@ -120,10 +121,6 @@ exports.getLayoutOrder = async (req, res) => {
             src: "/images/payment-method/Visa-Mastercard.webp",
           },
           {
-            title: "Perfect Money",
-            src: "/images/payment-method/perfect-money.png",
-          },
-          {
             title: "Pay Pro Global",
             src: "/images/payment-method/payproglobal.jfif",
           },
@@ -149,10 +146,6 @@ exports.getLayoutOrder = async (req, res) => {
           src: "/images/payment-method/Visa-Mastercard.webp",
         },
         {
-          title: "Perfect Money",
-          src: "/images/payment-method/perfect-money.png",
-        },
-        {
           title: "Pay Pro Global",
           src: "/images/payment-method/payproglobal.jfif",
         },
@@ -168,8 +161,9 @@ exports.getLayoutOrder = async (req, res) => {
       await settings.save();
     }
 
-    console.log("[getLayoutOrder] Returning methods:", settings.paymentMethods);
-    return res.json({ paymentMethods: settings.paymentMethods });
+    const cleanMethods = stripRemovedMethods(settings.paymentMethods);
+    console.log("[getLayoutOrder] Returning methods:", cleanMethods);
+    return res.json({ paymentMethods: cleanMethods });
   } catch (err) {
     console.error("[getLayoutOrder] Error:", err);
     res.status(500).json({ message: "Failed to fetch layout order" });
@@ -243,10 +237,6 @@ exports.updateSettings = async (req, res) => {
             src: "/images/payment-method/Visa-Mastercard.webp",
           },
           {
-            title: "Perfect Money",
-            src: "/images/payment-method/perfect-money.png",
-          },
-          {
             title: "Pay Pro Global",
             src: "/images/payment-method/payproglobal.jfif",
           },
@@ -270,10 +260,6 @@ exports.updateSettings = async (req, res) => {
           {
             title: "Credit/Debit Card (alternative)",
             src: "/images/payment-method/Visa-Mastercard.webp",
-          },
-          {
-            title: "Perfect Money",
-            src: "/images/payment-method/perfect-money.png",
           },
           {
             title: "Pay Pro Global",
@@ -303,6 +289,9 @@ exports.updateSettings = async (req, res) => {
 
     console.log("[updateSettings] Before save, paymentMethods:", settings.paymentMethods);
     await settings.save();
+    if (Array.isArray(settings.paymentMethods)) {
+      settings.paymentMethods = stripRemovedMethods(settings.paymentMethods);
+    }
     console.log("[updateSettings] After save, paymentMethods:", settings.paymentMethods);
     await refreshSettingsCache();
 

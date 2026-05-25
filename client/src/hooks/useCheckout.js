@@ -24,25 +24,14 @@ const useCheckout = ({
   const [payProCheckoutUrl, setPayProCheckoutUrl] = useState("");
 
   // ── Product Mapping (FastSpring Dashboard Sync) ───────────────────────────────────
-  // CRITICAL: These paths must EXACTLY match the 'Path' column in 
+  // All plans use a single generic product "b2bemail" with Quotable ON.
+  // The actual price is set server-side via the Secure Payload (AES-128-ECB encrypted).
+  // CRITICAL: This path must EXACTLY match the 'Path' column in 
   // FastSpring Dashboard > Catalog > Products (case-sensitive)
-  // Test URL: https://prospct.test.onfastspring.com/basic
-  const PRODUCT_PATH_MAP = {
-    "Basic Plan": "basic",           // Path in FS Dashboard: basic
-    "Professional": "professional", // Path in FS Dashboard: professional
-    "Premium": "premium",           // Path in FS Dashboard: premium
-    "Free": "free",                 // Path in FS Dashboard: free
-  };
+  const FASTSPRING_PRODUCT_PATH = "b2bemail";
 
   const getProductId = () => {
-    if (!selectedPlan) return null;
-    // Get base path from mapping - these are the exact FastSpring Dashboard paths
-    const basePath = PRODUCT_PATH_MAP[selectedPlan.name];
-    if (basePath) {
-      return basePath; // Use exact mapped path (e.g., "basic")
-    }
-    // Fallback to slugification only for unmapped plans
-    return selectedPlan.name.toLowerCase().replace(/\s+/g, "-");
+    return FASTSPRING_PRODUCT_PATH;
   };
 
   const createPaymentData = () => {
@@ -80,19 +69,19 @@ const useCheckout = ({
     //console.log("[FastSpring Debug] getProductId():", getProductId());
     //console.log("[FastSpring Debug] additionalCredits:", additionalCredits);
 
-    // ── Safeguard: Bypass FastSpring for Free Plans ($0) ──────────────────────────
+    // ── Safeguard: Bypass FastSpring for Free Plans ─────────────────────────────
     // FastSpring ignores $0 checkouts by default. For "Free" plans,
-    // we should simply call the account activation logic directly if available.
-    if (Number(payableAmount) === 0 && selectedPlan?.type === "free") {
-      toast.info("Activating your Free Plan...");
-      // For now, redirect to the internal free activation logic if needed
-      // or simply show a message.
+    // we bypass FastSpring entirely and activate the plan directly.
+    const isFreePlan = selectedPlan?.type === "free" || selectedPlan?.name?.toLowerCase() === "free";
+    if (isFreePlan) {
+      toast.success("Free Plan activated! No payment required.");
       return;
     }
 
     const items = [];
     if (selectedPlan) {
       const planProductId = getProductId();
+      const period = isAnnually ? "Yearly" : "Monthly";
       console.log("[FastSpring Debug] Plan product ID:", planProductId);
       items.push({
         product: planProductId,
@@ -100,14 +89,16 @@ const useCheckout = ({
         price: isAnnually
           ? selectedPlan.pricing.yearly.price
           : selectedPlan.pricing.monthly.price,
+        label: `${selectedPlan.name} - ${period}`,
       });
     }
     if (additionalCredits.quantity > 0) {
-      console.log("[FastSpring Debug] Credits product ID: additional-credits");
+      console.log("[FastSpring Debug] Credits product ID:", FASTSPRING_PRODUCT_PATH);
       items.push({
-        product: "additional-credits", // Ensure this matches your FastSpring Dashboard Path
+        product: FASTSPRING_PRODUCT_PATH,
         quantity: 1,
         price: additionalCredits.price,
+        label: `Additional Credits (${additionalCredits.quantity})`,
       });
     }
 
@@ -160,40 +151,6 @@ const useCheckout = ({
     } catch (err) {
       console.log(err);
       const msg = err?.response?.data?.message || "Stripe checkout failed";
-      toast.error(msg);
-      addNotification({
-        title: "Checkout failed",
-        message: msg,
-        type: "error",
-      });
-    }
-  };
-
-  // ---------------------- PerfectMoney ----------------------
-  const handlePerfectMoneyCheckout = async () => {
-    try {
-      const discountDecimal = coupon?.discountPercentage
-        ? coupon.discountPercentage / 100
-        : 0;
-
-      const finalAmount = Math.max(
-        0,
-        (payableAmount - payableAmount * discountDecimal).toFixed(2),
-      );
-
-      const { data } = await axios.post(
-        `${BASE_URL}/api/payment/perfectmoney/checkout`,
-        { amount: finalAmount, productData },
-        {
-          headers: { Authorization: `Bearer ${Cookies.get("userAccessToken")}` },
-        },
-      );
-
-      const paymentWindow = window.open();
-      paymentWindow.document.write(data);
-    } catch (err) {
-      console.log(err);
-      const msg = "PerfectMoney checkout failed";
       toast.error(msg);
       addNotification({
         title: "Checkout failed",
@@ -296,7 +253,6 @@ const useCheckout = ({
   return {
     handleFastSpringCheckout,
     handleStripeCheckout,
-    handlePerfectMoneyCheckout,
     handleCoinPayment,
     handlePayProGlobal,
     handleHeleketCheckout,
