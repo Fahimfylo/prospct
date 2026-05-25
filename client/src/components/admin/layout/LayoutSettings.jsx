@@ -27,10 +27,17 @@ export default function LayoutSettings() {
   const [loading, setLoading] = useState(true);
   const [order, setOrder] = useState([]);
   const [openMenuIdx, setOpenMenuIdx] = useState(null);
+  const [paymentRedirectMode, setPaymentRedirectMode] = useState("same-tab");
   
   // Modal state
   const [isModalOpen, setIsModalOpen] = useState(false);
   const [editingMethod, setEditingMethod] = useState(null);
+
+  const REDIRECT_MODES = [
+    { value: "same-tab", label: "Open In Same Tab", description: "Payment opens in the current browser tab" },
+    { value: "new-tab", label: "Open In Another Tab", description: "Payment opens in a new browser tab" },
+    { value: "popup", label: "Open POP UP", description: "Payment opens in a centered popup window" },
+  ];
 
   const fetchCurrentOrder = async () => {
     setLoading(true);
@@ -48,7 +55,11 @@ export default function LayoutSettings() {
       const methods = res.data.paymentMethods || [];
       setOrder(Array.isArray(methods) && methods.length > 0 ? methods : DEFAULT_METHODS);
       
-      console.log("[fetchCurrentOrder] Loaded methods:", order);
+      // Load payment redirect mode
+      const mode = res.data.paymentRedirectMode || "same-tab";
+      setPaymentRedirectMode(mode);
+      
+      console.log("[fetchCurrentOrder] Loaded methods:", order, "redirectMode:", mode);
     } catch (err) {
       console.error("[fetchCurrentOrder] Error:", err);
       toast.error("Could not load payment layout");
@@ -145,7 +156,10 @@ export default function LayoutSettings() {
       return;
     }
     try {
-      const payload = { paymentMethods: order };
+      const payload = { 
+        paymentMethods: order,
+        paymentRedirectMode: paymentRedirectMode,
+      };
       console.log("[handleSave] Saving payload:", payload);
 
       const response = await axios.put(
@@ -157,7 +171,7 @@ export default function LayoutSettings() {
       );
 
       console.log("[handleSave] Server response:", response.data);
-      toast.success("Checkout layout saved successfully");
+      toast.success("Checkout layout & redirect settings saved successfully");
     } catch (err) {
       console.error("Failed to save layout:", err.message, err.response?.data);
       toast.error("Could not save layout order");
@@ -242,6 +256,60 @@ export default function LayoutSettings() {
               </div>
             </div>
           ))}
+         </div>
+
+        {/* PAYMENT REDIRECT MODE TOGGLES */}
+        <div className="mt-10 p-6 bg-gray-50 dark:bg-gray-800/50 rounded-xl border border-gray-200 dark:border-gray-700">
+          <h2 className="text-lg font-semibold mb-1 text-gray-800 dark:text-gray-100">
+            Payment Window Behavior
+          </h2>
+          <p className="text-sm text-gray-500 dark:text-gray-400 mb-5">
+            Choose how payment gateways will open when users checkout.
+          </p>
+
+          <div className="grid grid-cols-1 sm:grid-cols-3 gap-4">
+            {REDIRECT_MODES.map((mode) => (
+              <button
+                key={mode.value}
+                onClick={() => setPaymentRedirectMode(mode.value)}
+                className={`
+                  relative p-5 rounded-xl border-2 transition-all duration-200 text-left
+                  ${paymentRedirectMode === mode.value
+                    ? "border-blue-500 bg-blue-50 dark:bg-blue-900/30 shadow-md"
+                    : "border-gray-200 dark:border-gray-700 bg-white dark:bg-gray-800 hover:border-gray-300 dark:hover:border-gray-600"
+                  }
+                `}
+              >
+                {/* Radio indicator */}
+                <div className="flex items-center gap-3 mb-2">
+                  <div
+                    className={`
+                      w-5 h-5 rounded-full border-2 flex items-center justify-center transition-all
+                      ${paymentRedirectMode === mode.value
+                        ? "border-blue-500"
+                        : "border-gray-300 dark:border-gray-600"
+                      }
+                    `}
+                  >
+                    {paymentRedirectMode === mode.value && (
+                      <div className="w-2.5 h-2.5 rounded-full bg-blue-500" />
+                    )}
+                  </div>
+                  <span
+                    className={`font-semibold text-sm ${paymentRedirectMode === mode.value
+                        ? "text-blue-700 dark:text-blue-400"
+                        : "text-gray-700 dark:text-gray-300"
+                      }`}
+                  >
+                    {mode.label}
+                  </span>
+                </div>
+                <p className="text-xs text-gray-500 dark:text-gray-400 ml-8">
+                  {mode.description}
+                </p>
+              </button>
+            ))}
+          </div>
         </div>
 
         {/* ACTION BUTTONS */}
@@ -250,7 +318,7 @@ export default function LayoutSettings() {
             className="flex items-center gap-2 px-5 py-2.5 bg-gradient-to-r from-blue-500 to-purple-600 text-white rounded-lg hover:opacity-90 transition font-semibold"
             onClick={handleSave}
           >
-            Save order
+            Save Order
           </button>
         </div>
 

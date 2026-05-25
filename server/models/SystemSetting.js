@@ -78,6 +78,14 @@ const SystemSettingSchema = new mongoose.Schema(
 
     // Keep this for backward compatibility
     paymentCardOrder: { type: [String], default: [] },
+
+    // Payment redirect mode: controls how payment gateways open
+    // Values: "same-tab" (default), "new-tab", "popup"
+    paymentRedirectMode: {
+      type: String,
+      enum: ["same-tab", "new-tab", "popup"],
+      default: "same-tab",
+    },
   },
   { timestamps: true },
 );

@@ -6,6 +6,7 @@ import ModalStepOne from "./ModalStepOne";
 import ModalStepTwo from "./ModalStepTwo";
 import HeleketCard from "./HeleketCard";
 import API_CONFIG from "../../utils/apiConstant";
+import useStore from "../../store/store";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -36,6 +37,7 @@ const CheckoutModal = ({
   couponCode,
   coupon,
 }) => {
+  const { setPaymentRedirectMode, setPaymentMethods } = useStore();
   const [currentStep, setCurrentStep] = useState(1);
   const [selectedMethod, setSelectedMethod] = useState("");
   const [isProcessing, setIsProcessing] = useState(false);
@@ -68,8 +70,12 @@ const CheckoutModal = ({
         );
         const methods =
           res.data.paymentMethods || res.data.paymentCardOrder || [];
+        
+         const redirectMode = res.data.paymentRedirectMode || "same-tab";
+        setPaymentRedirectMode(redirectMode);
 
         if (Array.isArray(methods) && methods.length > 0) {
+          setPaymentMethods(methods);
           if (methods[0]?.src) {
             setOrderedMethods(methods);
           } else {
@@ -89,9 +95,9 @@ const CheckoutModal = ({
 
     if (isModalOpen) {
       loadOrder();
-      setCurrentStep(1); // Reset to step 1 on open
+      setCurrentStep(1);
     }
-  }, [isModalOpen]);
+  }, [isModalOpen, setPaymentRedirectMode, setPaymentMethods]);
 
   const handleSelectMethod = (methodTitle) => {
     setSelectedMethod(methodTitle);

@@ -1,6 +1,6 @@
 import axios from "axios";
 import Cookies from "js-cookie";
-import API_CONFIG from "../../utils/apiConstant";
+import API_CONFIG from "../utils/apiConstant";
 
 const fastSpringService = {
   /**

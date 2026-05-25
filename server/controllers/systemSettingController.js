@@ -133,6 +133,7 @@ exports.getLayoutOrder = async (req, res) => {
             src: "/images/payment-method/fast-spring.png",
           },
         ],
+        paymentRedirectMode: "same-tab",
       });
       await settings.save();
     }
@@ -162,8 +163,12 @@ exports.getLayoutOrder = async (req, res) => {
     }
 
     const cleanMethods = stripRemovedMethods(settings.paymentMethods);
-    console.log("[getLayoutOrder] Returning methods:", cleanMethods);
-    return res.json({ paymentMethods: cleanMethods });
+    const redirectMode = settings.paymentRedirectMode || "same-tab";
+    console.log("[getLayoutOrder] Returning methods:", cleanMethods, "redirectMode:", redirectMode);
+    return res.json({ 
+      paymentMethods: cleanMethods,
+      paymentRedirectMode: redirectMode,
+    });
   } catch (err) {
     console.error("[getLayoutOrder] Error:", err);
     res.status(500).json({ message: "Failed to fetch layout order" });
@@ -184,6 +189,7 @@ exports.updateSettings = async (req, res) => {
       "loginSwiperSlides",
       "paymentMethods",
       "paymentCardOrder",
+      "paymentRedirectMode",
       // API keys & credentials
       "stripeSecretKey",
       "stripePublishableKey",

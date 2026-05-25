@@ -614,11 +614,33 @@ const useStore = create((set) => ({
   appliedRelevances: defaultAppliedRelevances,
   appliedSortOrder: "descending",
 
-  applyRelevanceSelections: () =>
+   applyRelevanceSelections: () =>
     set((state) => ({
       appliedRelevances: [...state.selectedRelevances],
       appliedSortOrder: state.filters.sortOrder || "descending",
     })),
+
+  // Payment settings (for redirect mode control)
+  paymentRedirectMode: "same-tab",
+  paymentMethods: [],
+  
+  setPaymentRedirectMode: (mode) => set({ paymentRedirectMode: mode }),
+  setPaymentMethods: (methods) => set({ paymentMethods: methods }),
+  
+  fetchPaymentSettings: async () => {
+    try {
+      const response = await fetch(`${API_CONFIG.API_ENDPOINT}/api/admin/settings/layout-order`);
+      if (response.ok) {
+        const data = await response.json();
+        set({
+          paymentRedirectMode: data.paymentRedirectMode || "same-tab",
+          paymentMethods: data.paymentMethods || [],
+        });
+      }
+    } catch (error) {
+      console.error("Failed to fetch payment settings:", error);
+    }
+  },
 }));
 
 export default useStore;

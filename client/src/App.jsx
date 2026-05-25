@@ -36,6 +36,7 @@ import CompanyPage from "./pages/dashboard/CompanyPage";
 import EnrichPage from "./pages/dashboard/EnrichPage";
 import VerifyPage from "./pages/dashboard/VerifyPage";
 import BillingPage from "./pages/dashboard/BillingPage";
+import FastSpringCheckoutPage from "./pages/payment/FastSpringCheckoutPage";
 import StripeProvider from "./payment/provider/StripeProvider";
 import AdminAuth from "./components/layout/AdminAuth";
 import AdminDashboard from "./components/admin/dashboard/AdminDashboard";
@@ -162,9 +163,10 @@ function App() {
                 <Route path="/verify" element={<VerifyPage />} />
                 <Route path="/settings/*" element={<SettingsPage />} />
                 <Route path="/plans-and-billings" element={<BillingPage />} />
-                <Route path="/billing/success" element={<Navigate to="/dashboard" replace />} />
-                <Route path="/billing/cancel" element={<Navigate to="/plans-and-billings" replace />} />
-              </Route>
+               <Route path="/billing/success" element={<Navigate to="/dashboard" replace />} />
+                 <Route path="/billing/cancel" element={<Navigate to="/plans-and-billings" replace />} />
+                 <Route path="/fastspring-checkout" element={<FastSpringCheckoutPage />} />
+               </Route>
 
               <Route element={<AdminAuth />}>
                 <Route path="/admin/dashboard" element={<AdminDashboard />} />
