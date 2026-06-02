@@ -2,10 +2,13 @@ import SelectOptions from "./SelectOptions";
 import { useState, useRef, useEffect } from "react";
 import useStore from "../../store/store.js";
 
-import { FolderUp, ChevronDown, Save } from "lucide-react";
+import { FolderUp, ChevronDown, Save, Download } from "lucide-react";
+import axios from "axios";
 import { toast } from "react-toastify";
+import API_CONFIG from "../../utils/apiConstant";
 
 function LeadSelectBar({ data }) {
+  const BASE_URL = API_CONFIG.API_ENDPOINT;
   const {
     checkedItems,
     toggleAllCheckedItems,
@@ -313,6 +316,37 @@ function LeadSelectBar({ data }) {
           </span>
           <span>
             Export leads{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+          </span>
+        </button>
+      )}
+      {data?.results?.length > 0 && filters.viewType !== "total" && (
+        <button
+          className="flex items-center ml-5 text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+          onClick={async () => {
+            try {
+              const token = localStorage.getItem("userAccessToken");
+              const res = await axios.get(`${BASE_URL}/api/saved/list`, {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              let savedItems = [];
+              if (Array.isArray(res.data)) savedItems = res.data;
+              else if (Array.isArray(res.data?.data)) savedItems = res.data.data;
+              if (savedItems.length > 0) {
+                toggleAllCheckedItems(savedItems.map((item) => ({ _id: item.contactId })));
+                setExportLeadsVisible(true);
+              } else {
+                toast.warn("No saved contacts to export.");
+              }
+            } catch {
+              toast.error("Failed to load saved contacts.");
+            }
+          }}
+        >
+          <span>
+            <Download size={17} className="mr-2" />
+          </span>
+          <span>
+            Export All ({data?.counts?.saved ?? 0})
           </span>
         </button>
       )}

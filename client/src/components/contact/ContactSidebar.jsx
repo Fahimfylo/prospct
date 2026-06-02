@@ -37,7 +37,7 @@ function ContactSidebar() {
         });
 
         if (res.status === 200) {
-          setLists(res.data);
+          setLists(res.data.filter((list) => list.type === "contacts"));
         }
       } catch (err) {
         console.error("Failed to load lists", err);
@@ -204,7 +204,7 @@ function ContactSidebar() {
               {lists.length === 0 ? (
                 <div className="p-2 text-sm text-gray-500">No lists found.</div>
               ) : (
-                lists.map((list) => {
+                lists.filter((list) => list.type === "contacts").map((list) => {
                   const isActive =
                     contactFilter === "list" && list._id === contactListId;
                   return (

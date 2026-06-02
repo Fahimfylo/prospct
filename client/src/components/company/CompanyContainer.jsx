@@ -1045,6 +1045,39 @@ function CompanyContainer() {
         </button>
         )}
 
+        {/* Export All Button — hidden when empty or on Total tab */}
+        {!isCompanyEmpty && companyFilter !== "total" && (
+        <button
+          className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
+          onClick={async () => {
+            try {
+              const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+              const res = await axios.get(`${BASE_URL}/api/saved-companies/list`, {
+                headers: { Authorization: `Bearer ${token}` },
+              });
+              let savedItems = [];
+              if (Array.isArray(res.data)) savedItems = res.data;
+              else if (Array.isArray(res.data?.data)) savedItems = res.data.data;
+              if (savedItems.length > 0) {
+                toggleAllCheckedItems(savedItems.map((item) => ({ _id: item.companyId })));
+                setExportCompaniesVisible(true);
+              } else {
+                toast.warn("No saved companies to export.");
+              }
+            } catch {
+              toast.error("Failed to load saved companies.");
+            }
+          }}
+        >
+          <span>
+            <Download size={17} className="mr-2" />
+          </span>
+          <span>
+            Export All ({companyCounts?.saved?.toLocaleString() ?? 0})
+          </span>
+        </button>
+        )}
+
 
       </div>
 
