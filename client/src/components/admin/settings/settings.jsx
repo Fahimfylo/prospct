@@ -93,7 +93,6 @@ export default function AdminSettings() {
     }
 
     try {
-      console.log("[AdminSettings] Fetching settings from:", `${BASE_URL}/api/admin/settings`);
       const res = await axios.get(`${BASE_URL}/api/admin/settings`, {
         headers: { Authorization: `Bearer ${token}` },
       });

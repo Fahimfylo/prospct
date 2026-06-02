@@ -95,9 +95,7 @@ const ExportCompanies = () => {
           quantity: quantity,
         });
 
-        console.log("[ExportCompanies] Deducted export credits:", { export: quantity });
       } else {
-        console.log("[ExportCompanies] Skipping credit deduction (Saved tab)");
       }
 
       // Step 2: Proceed with export
@@ -132,7 +130,6 @@ const ExportCompanies = () => {
         ? `${customFilename.trim()}.${exportFormat.toLowerCase()}`
         : `Prospct Companies Export_${Date.now()}.${exportFormat.toLowerCase()}`;
       anchor.download = filename;
-      console.log("[ExportCompanies] Downloading file:", filename);
       anchor.click();
       setExportCompaniesVisible(false);
       

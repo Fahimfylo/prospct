@@ -51,7 +51,6 @@ const handleWebhook = async (signature, body) => {
       break;
 
     default:
-      console.log(`Unhandled event type ${event.type}`);
   }
 
   return event;

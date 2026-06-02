@@ -8,7 +8,6 @@ const isDev = import.meta.env.MODE === 'development' || import.meta.env.DEV;
 export const logger = {
   info: (message, data = {}) => {
     if (isDev) {
-      console.log(`[INFO] ${message}`, Object.keys(data).length ? data : '');
     }
   },
   

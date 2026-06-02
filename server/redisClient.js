@@ -18,7 +18,6 @@ const createRedisClient = () => {
                     return Math.min(retries * 200, 10000);
                 }
                 const delay = Math.min(retries * 100, 2000);
-                console.log(`Redis: Reconnecting in ${delay}ms... (attempt ${retries})`);
                 return delay;
             }
         }
@@ -31,16 +30,13 @@ const createRedisClient = () => {
     });
 
     newClient.on('connect', () => {
-        console.log('Redis Cloud Connected! 🚀');
         hasGivenUp = false;
     });
 
     newClient.on('reconnecting', () => {
-        console.log('Redis: Reconnecting...');
     });
 
     newClient.on('disconnect', () => {
-        console.log('Redis: Disconnected');
     });
 
     return newClient;
@@ -59,10 +55,8 @@ const connectWithRetry = async () => {
     isConnecting = true;
     try {
         await client.connect();
-        console.log('Redis: Connection successful');
     } catch (err) {
         console.error('Redis: Initial connection failed:', err.message);
-        console.log('Redis: Server will continue running, but caching and queues will not work');
         // Don't throw - let server continue
     } finally {
         isConnecting = false;

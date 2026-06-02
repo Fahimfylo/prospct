@@ -20,7 +20,6 @@ const useFetchPackages = (isAnnually, setIsLoading) => {
           },
         });
         const fetchedPlans = response.data.plans;
-        console.log(fetchedPlans);
         // Sort plans by price in ascending order
         const sortedPlans = fetchedPlans.sort(
           (a, b) => a.pricing.monthly.price - b.pricing.monthly.price

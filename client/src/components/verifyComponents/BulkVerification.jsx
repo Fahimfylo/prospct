@@ -32,7 +32,6 @@ function BulkVerification() {
     });
 
     socketRef.current.on("connect", () => {
-      //console.log("Socket connected:", socketRef.current.id);
     });
 
     // Clean up socket on unmount

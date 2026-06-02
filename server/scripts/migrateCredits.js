@@ -19,10 +19,8 @@ async function migrateCredits() {
   try {
     // Connect to MongoDB
     await mongoose.connect(process.env.MONGODB_URI);
-    console.log("Connected to MongoDB");
 
     const users = await User.find({});
-    console.log(`Found ${users.length} users to migrate`);
 
     let migratedCount = 0;
     let errorCount = 0;
@@ -37,7 +35,6 @@ async function migrateCredits() {
           user.credits?.exportCredits?.current !== undefined;
 
         if (!hasOldSchema) {
-          console.log(`Skipping user ${user._id} - already migrated or new schema`);
           continue;
         }
 
@@ -77,7 +74,6 @@ async function migrateCredits() {
         await User.findByIdAndUpdate(user._id, { $set: updateFields });
         
         migratedCount++;
-        console.log(`✓ Migrated user ${user._id} (${user.email})`);
 
       } catch (userError) {
         errorCount++;
@@ -85,17 +81,11 @@ async function migrateCredits() {
       }
     }
 
-    console.log("\n=== Migration Complete ===");
-    console.log(`Total users: ${users.length}`);
-    console.log(`Migrated: ${migratedCount}`);
-    console.log(`Errors: ${errorCount}`);
-    console.log(`Skipped (already migrated): ${users.length - migratedCount - errorCount}`);
 
   } catch (error) {
     console.error("Migration failed:", error);
   } finally {
     await mongoose.disconnect();
-    console.log("Disconnected from MongoDB");
   }
 }
 

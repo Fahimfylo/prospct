@@ -23,10 +23,6 @@ const simulateIPN = async (orderId, amount) => {
     .update(base64Data + HELEKET_API_KEY)
     .digest("hex");
 
-  console.log("--- Simulating Heleket IPN ---");
-  console.log("Target URL:", `${BACKEND_URL}/api/payment/heleket/ipn`);
-  console.log("Payload:", payload);
-  console.log("Generated Signature:", sign);
 
   try {
     const response = await axios.post(
@@ -40,7 +36,6 @@ const simulateIPN = async (orderId, amount) => {
       }
     );
 
-    console.log("Server Response:", response.status, response.data);
   } catch (err) {
     console.error("IPN Simulation Failed:", err.response?.status, err.response?.data || err.message);
   }

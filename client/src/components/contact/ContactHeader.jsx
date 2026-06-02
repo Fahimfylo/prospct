@@ -33,7 +33,6 @@ function ContactHeader() {
   };
 
   const handleDeleteContacts = async () => {
-    console.log("[Delete] checkedItems:", checkedItems);
     if (checkedItems.length === 0) {
       toast.warning("No contacts selected");
       return;
@@ -60,7 +59,6 @@ function ContactHeader() {
               try {
                 const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
                 const contactIds = checkedItems.map((item) => item.savedContactId || item._id);
-                console.log("[Delete] Sending contactIds:", contactIds);
 
                 const response = await axios({
                   method: "DELETE",
@@ -69,7 +67,6 @@ function ContactHeader() {
                   data: { contactIds },
                 });
 
-                console.log("[Delete] Response:", response.data);
                 showToastIfPopupDisabled(`${contactIds.length} contact(s) deleted`);
                 clearCheckedItems();
                 // Clear cache first, then refetch
@@ -129,7 +126,6 @@ function ContactHeader() {
                   headers: { Authorization: `Bearer ${token}` },
                 });
 
-                console.log("[DeleteAll] Response:", response.data);
                 showToastIfPopupDisabled(`All ${response.data.deletedFromSavedContacts} contact(s) deleted`);
                 clearCheckedItems();
                 // Clear cache first, then refetch
@@ -167,7 +163,6 @@ function ContactHeader() {
         headers: { Authorization: `Bearer ${token}` },
       });
 
-      console.log("[Cleanup] Response:", response.data);
       toast.success(`Cleaned up ${response.data.deleted} duplicate contacts, kept ${response.data.merged} unique`);
 
       // Refresh the contacts list

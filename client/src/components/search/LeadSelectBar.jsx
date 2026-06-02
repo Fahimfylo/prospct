@@ -50,8 +50,6 @@ function LeadSelectBar({ data }) {
     const peopleCount = Number(numberPeopleValue);
     const pagesCount = Number(numberPagesValue);
 
-    console.log("[handleApplySelection] peopleCount:", peopleCount, "pagesCount:", pagesCount);
-    console.log("[handleApplySelection] data:", data);
 
     if (!data?.results?.length) return;
 
@@ -67,14 +65,12 @@ function LeadSelectBar({ data }) {
       return;
     }
 
-    console.log("[handleApplySelection] selectCount:", selectCount);
 
     // Filter only valid items with _id
     const validResults = data.results.filter((item) =>
       item && item._id && typeof item._id === "string" && item._id.length > 0
     );
 
-    console.log("[handleApplySelection] validResults count:", validResults.length);
 
     // Group results by company (organization_name)
     const groupedByCompany = validResults.reduce((acc, item) => {
@@ -86,7 +82,6 @@ function LeadSelectBar({ data }) {
       return acc;
     }, {});
 
-    console.log("[handleApplySelection] groupedByCompany:", Object.keys(groupedByCompany).map(key => ({ company: key, count: groupedByCompany[key].length })));
 
     // Select up to selectCount employees per company
     const itemsToSelect = [];
@@ -99,7 +94,6 @@ function LeadSelectBar({ data }) {
       }
     });
 
-    console.log("[handleApplySelection] itemsToSelect count:", itemsToSelect.length);
 
     if (itemsToSelect.length === 0) {
       toast.info("No items available to select");

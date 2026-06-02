@@ -50,8 +50,6 @@ export const exportToCSV = (
     "initials"
   ];
 
-  console.log("[exportToCSV] DEBUG - Raw data sample:", sample);
-  console.log("[exportToCSV] DEBUG - Fields requested:", fields);
 
   // Field mapping for export to handle different field name variations
   const fieldMapping = {
@@ -94,13 +92,11 @@ export const exportToCSV = (
     if (fieldMapping[field]) {
       for (const key of fieldMapping[field]) {
         if (source[key] !== undefined && source[key] !== null && source[key] !== "") {
-          console.log(`[exportToCSV] DEBUG - Field "${field}" found as "${key}":`, source[key]);
           return source[key];
         }
       }
     }
     const value = source[field];
-    console.log(`[exportToCSV] DEBUG - Field "${field}" direct lookup:`, value);
     return value;
   };
 
@@ -118,7 +114,6 @@ export const exportToCSV = (
     fieldsToUse = fieldsToUse.filter(field => !excludedCompanyFields.includes(field));
   }
 
-  console.log("[exportToCSV] DEBUG - Fields to use:", fieldsToUse);
 
   try {
     // Select only the fields you want from each data item
@@ -132,7 +127,6 @@ export const exportToCSV = (
       return filteredItem;
     });
 
-    console.log("[exportToCSV] DEBUG - Filtered data sample:", filteredData[0]);
 
     // Convert the filtered data to CSV
     const parser = new Parser();

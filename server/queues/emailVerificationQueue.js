@@ -37,7 +37,6 @@ const pollVerificationStatus = async (
         },
       });
 
-      console.log(`Polling attempt ${attempt + 1}:`, statusResponse.data);
 
       // Check if the API returned an error
       if (statusResponse.data.success === "0" || statusResponse.data.success === 0) {
@@ -52,14 +51,12 @@ const pollVerificationStatus = async (
       }
 
       if (statusResponse.data.debounce.status === "completed") {
-        console.log("Verification completed");
         return statusResponse.data.debounce;
       } else if (
         ["preparing", "queued", "validating", "processing"].includes(
           statusResponse.data.debounce.status
         )
       ) {
-        console.log(`Current status: ${statusResponse.data.debounce.status}`);
       } else {
         console.error(
           "Unexpected status:",
@@ -84,12 +81,10 @@ emailVerificationQueue.process(1, async (job, done) => {
   const { listId, apiKey, fileId, filePath } = job.data;
   const debounce_bulk_api_url = "https://bulk.debounce.io/v1/upload/";
 
-  console.log("[Queue] Processing job with filePath:", filePath);
 
   try {
     // Step 1: Send the file link to Debounce API
     const requestUrl = `${debounce_bulk_api_url}?url=${encodeURIComponent(filePath)}&api=${apiKey}`;
-    console.log("[Queue] Debounce request URL:", requestUrl);
 
     const uploadResponse = await axios.get(requestUrl,
       {
@@ -99,7 +94,6 @@ emailVerificationQueue.process(1, async (job, done) => {
       }
     );
 
-    console.log("uploadresponse", uploadResponse.data);
 
     // Check for Debounce API errors
     if (uploadResponse.data.success === "0" || uploadResponse.data.success === 0) {
@@ -113,7 +107,6 @@ emailVerificationQueue.process(1, async (job, done) => {
     }
 
     const debounceListId = uploadResponse.data.debounce.list_id;
-    console.log(`List ID received: ${debounceListId}`);
 
     // Update the status of the existing file to "processing"
     await BulkEmailFile.findByIdAndUpdate(fileId, {
@@ -152,11 +145,9 @@ emailVerificationQueue.process(1, async (job, done) => {
 
 // Optional: Listen to job events for logging or notifications
 emailVerificationQueue.on("completed", (job, result) => {
-  console.log(`Job completed`);
 });
 
 emailVerificationQueue.on("failed", (job, err) => {
-  console.log(`Job failed with error: ${err.message}`);
 });
 
 module.exports = emailVerificationQueue;

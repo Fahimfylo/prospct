@@ -36,7 +36,6 @@ async function sendWebhook(label, payload) {
         "x-fs-signature": signature,
       },
     });
-    console.log(`✅  [${label}] ${response.status} →`, response.data);
     return response;
   } catch (err) {
     const status = err.response?.status || "ERR";
@@ -116,9 +115,6 @@ const invalidSignaturePayload = {
 // ── Run Tests ──────────────────────────────────────────────────────────────
 
 (async () => {
-  console.log("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-  console.log(" FastSpring Webhook Integration Tests");
-  console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
 
   // 1. Valid order.completed event
   await sendWebhook("order.completed", orderCompletedPayload);
@@ -139,17 +135,12 @@ const invalidSignaturePayload = {
     const r = await axios.post(ENDPOINT, invalidSignaturePayload, {
       headers: { "Content-Type": "application/json", "x-fs-signature": badSig },
     });
-    console.log(`⚠️  [invalid signature] Unexpected 2xx:`, r.status);
   } catch (err) {
     const status = err.response?.status;
     if (status === 400) {
-      console.log(`✅  [invalid signature] Correctly rejected → 400`);
     } else {
       console.error(`❌  [invalid signature] Unexpected status: ${status}`, err.response?.data);
     }
   }
 
-  console.log("\n━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━");
-  console.log(" Tests complete. Check server logs for async processing output.");
-  console.log("━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━━\n");
 })();

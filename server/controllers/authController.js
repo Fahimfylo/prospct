@@ -67,16 +67,12 @@ const authController = {
       let targetTeamId = null;
       let isTeamInvite = false;
 
-      console.log("🔍 Registration - token received:", token ? "YES" : "NO");
-      console.log("🔍 Registration - email:", email);
 
       if (token) {
         let inviteEmail;
         try {
           inviteEmail = extractInviteId(token);
-          console.log("🔍 Extracted inviteEmail from token:", inviteEmail);
         } catch (decryptErr) {
-          console.log("⚠️ Invalid relation token:", decryptErr.message);
         }
 
         if (inviteEmail) {
@@ -85,37 +81,28 @@ const authController = {
             "members.status": "pending",
           }).populate("owner", "_id firstName lastName email");
 
-          console.log("🔍 Team found:", team ? "YES" : "NO");
 
           if (team) {
             const member = team.members.find(
               (m) => m.email === inviteEmail.toLowerCase() && m.status === "pending",
             );
 
-            console.log("🔍 Pending member found:", member ? "YES" : "NO");
-            console.log("🔍 Member email:", member?.email);
-            console.log("🔍 Registration email:", email.toLowerCase());
-            console.log("🔍 Emails match:", member?.email?.toLowerCase() === email.toLowerCase());
 
             if (member && member.email.toLowerCase() === email.toLowerCase()) {
               invitedBy = team.owner._id;
               targetTeamId = team._id;
               isTeamInvite = true;
-              console.log("✅ Invite processed successfully for:", inviteEmail, "Team:", targetTeamId);
             } else {
-              console.log("❌ Email mismatch or member not found");
             }
           }
         }
       } else {
-        console.log("ℹ️ No invite token provided - will create standalone user");
       }
 
       // Team invite registration - create User with team context
       if (isTeamInvite) {
         const team = await Team.findById(targetTeamId);
         if (!team) {
-          console.log("⚠️ Team not found for invite:", targetTeamId);
           return res.status(400).json({ message: "Invalid invite - team not found" });
         }
 
@@ -168,7 +155,6 @@ const authController = {
         // Update team member status to joined (link to User and copy name)
         team.markMemberJoined(email.toLowerCase(), savedUser._id, firstName, lastName);
         await team.save();
-        console.log("✅ User created for team:", targetTeamId);
 
         // Issue minimal JWT - contains ONLY userId
         // All role/team data is resolved from DB on each request via authMiddleware
@@ -213,18 +199,11 @@ const authController = {
 
       // Validate countryCode format if provided
       if (countryCode && !/^\+\d{1,3}$/.test(countryCode)) {
-        console.log("❌ Invalid country code format:", countryCode);
         return res.status(400).json({
           message: "Invalid country code format. Please use format like +1, +880, etc."
         });
       }
 
-      console.log("📝 Registration attempt with:", {
-        email,
-        firstName,
-        lastName,
-        countryCode: countryCode || "Not provided",
-      });
 
       // Create a new user
       const newUser = new User({
@@ -316,7 +295,6 @@ const authController = {
         }
       });
     } catch (error) {
-      console.log(error);
       res.status(500).json({ error: "Something went wrong" });
     }
   },
@@ -399,7 +377,6 @@ const authController = {
         },
       });
     } catch (error) {
-      console.log(error);
       res.status(500).json({ error: "Something went wrong during verification" });
     }
   },
@@ -558,7 +535,6 @@ const authController = {
 
         if (!team) {
           // Team was deleted but user still references it - treat as standalone user
-          console.log(`Team ${existingUser.teamId} deleted, clearing team reference for user ${existingUser._id}`);
           await User.findByIdAndUpdate(existingUser._id, {
             $unset: { teamId: "", invitedBy: "" }
           });
@@ -626,7 +602,6 @@ const authController = {
         user: userData,
       });
     } catch (error) {
-      console.log(error);
       res.status(500).json({ error: "Something went wrong" });
     }
   },
@@ -719,7 +694,6 @@ const authController = {
         if (!team) {
           // Team was deleted - treat user as standalone
           // Clear team reference so they can log in as regular user
-          console.log(`Team ${user.teamId} deleted, clearing team reference for user ${user._id}`);
           await User.findByIdAndUpdate(user._id, {
             $unset: { teamId: "", invitedBy: "" }
           });
@@ -731,7 +705,6 @@ const authController = {
           );
           if (!membership || membership.status !== "joined") {
             // Membership revoked - clear team reference
-            console.log(`Membership revoked for user ${user._id}, clearing team reference`);
             await User.findByIdAndUpdate(user._id, {
               $unset: { teamId: "", invitedBy: "" }
             });
@@ -774,7 +747,6 @@ const authController = {
 
       res.status(200).json({ user: userData });
     } catch (error) {
-      console.log(error);
       res.status(401).json({ message: "Invalid or expired token" });
     }
   },
@@ -815,7 +787,6 @@ const authController = {
 
       res.status(200).json({ admin });
     } catch (error) {
-      console.log(error);
       res.status(401).json({ message: "Invalid or expired token" });
     }
   },
@@ -835,7 +806,6 @@ const authController = {
 
       res.status(200).json({ message: "Logout successful" });
     } catch (error) {
-      console.log(error);
       res.status(500).json({ error: "Something went wrong" });
     }
   },
@@ -857,7 +827,6 @@ const authController = {
 
       res.status(200).json({ message: "Logout successful" });
     } catch (error) {
-      console.log(error);
       res.status(500).json({ error: "Something went wrong" });
     }
   },
@@ -1081,7 +1050,6 @@ const authController = {
         },
       });
     } catch (error) {
-      console.log(error);
       res
         .status(500)
         .json({ error: "Something went wrong during Google authentication" });
@@ -1108,7 +1076,6 @@ const authController = {
 
       // Ensure this is a temp verification token
       if (!decoded.needsVerification) {
-        console.log("⚠️ verifyOtp: Token missing needsVerification flag. Decoded:", JSON.stringify(decoded));
         return res.status(403).json({ message: "Token is not a verification token" });
       }
 
@@ -1267,7 +1234,6 @@ const authController = {
         },
       });
     } catch (error) {
-      console.log(error);
       res.status(500).json({ error: "Something went wrong during OTP verification" });
     }
   },
@@ -1301,7 +1267,6 @@ const authController = {
 
     // Verify hash
     if (hash !== hashCheck) {
-      console.log("Invalid hash");
       return res.status(403).json({ message: "Invalid hash" });
     }
 
@@ -1398,7 +1363,6 @@ const authController = {
         },
       });
     } catch (error) {
-      console.log(error);
       res
         .status(500)
         .json({ error: "Something went wrong during Telegram authentication" });
@@ -1792,15 +1756,11 @@ const authController = {
 
       // Generate secure reset token
       const { rawToken, hashedToken } = generateResetToken();
-      console.log("🔑 Token generated for:", normalizedEmail);
-      console.log("   Raw token (first 20):", rawToken.substring(0, 20) + "...");
-      console.log("   Hashed token (first 20):", hashedToken.substring(0, 20) + "...");
 
       // Store hashed token and expiration
       user.resetPasswordToken = hashedToken;
       user.resetPasswordExpires = new Date(Date.now() + 15 * 60 * 1000); // 15 minutes
       await user.save();
-      console.log("   Token saved to user document");
 
       // Send reset email to the email that was requested (work or alternative)
       try {
@@ -1823,9 +1783,6 @@ const authController = {
     try {
       const { token, newPassword } = req.body;
 
-      console.log("🔐 Reset Password Request Received");
-      console.log("   Token (first 20 chars):", token ? token.substring(0, 20) + "..." : "MISSING");
-      console.log("   Token length:", token ? token.length : 0);
 
       // Validate inputs
       if (!token || !newPassword) {
@@ -1842,14 +1799,12 @@ const authController = {
       // Hash the token to compare with stored token
       const crypto = require("crypto");
       const hashedToken = crypto.createHash("sha256").update(token).digest("hex");
-      console.log("   Hashed token (first 20):", hashedToken.substring(0, 20) + "...");
 
       // Try to find user in User collection first
       let user = await User.findOne({
         resetPasswordToken: hashedToken,
         resetPasswordExpires: { $gt: new Date() }, // Token still valid
       });
-      console.log("   User found with token:", user ? "YES" : "NO");
 
       // If not found in User, try Admin collection
       if (!user) {
@@ -1857,7 +1812,6 @@ const authController = {
           resetPasswordToken: hashedToken,
           resetPasswordExpires: { $gt: new Date() },
         });
-        console.log("   Admin found with token:", user ? "YES" : "NO");
       }
 
       if (!user) {
@@ -1865,9 +1819,7 @@ const authController = {
         const usersWithTokens = await User.find({ 
           resetPasswordToken: { $exists: true, $ne: null } 
         }).select("email resetPasswordExpires");
-        console.log("   Users with reset tokens in DB:", usersWithTokens.length);
         usersWithTokens.forEach(u => {
-          console.log(`      - ${u.email}, expires: ${u.resetPasswordExpires}`);
         });
 
         return res.status(400).json({
@@ -1885,7 +1837,6 @@ const authController = {
       user.resetPasswordExpires = null;
       await user.save();
 
-      console.log(`✅ Password reset successful for: ${user.email}`);
 
       res.status(200).json({
         message: "Password reset successful. You can now log in with your new password.",

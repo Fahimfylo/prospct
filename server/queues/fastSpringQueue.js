@@ -10,7 +10,6 @@ const fastSpringQueue = {
       const processedEvent = await fastSpringService.processWebhookEvent(event);
 
       if (!processedEvent) {
-        console.log(`[FastSpring] Unhandled event type for ${event.id}`);
         return { success: false, reason: 'unhandled_event' };
       }
 

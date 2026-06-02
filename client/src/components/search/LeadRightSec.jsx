@@ -211,7 +211,6 @@ const LeadRightSec = ({
     axios
       .get(`${BASE_URL}/api/search/share-state/${shareId}`)
       .then((res) => {
-        //console.log("Shared state received:", res.data);
         if (res.data.filters || res.data.excludedFilters) {
           setInitialFilters(
             res.data.filters || {},
@@ -220,7 +219,6 @@ const LeadRightSec = ({
         }
         // Restore layout (visibleColumns)
         if (res.data.visibleColumns) {
-         // console.log("Restoring layout:", res.data.visibleColumns);
           setVisibleColumns(res.data.visibleColumns);
         }
       })

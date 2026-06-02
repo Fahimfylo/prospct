@@ -33,12 +33,6 @@ const createTestTransaction = async () => {
 
         await newTx.save();
 
-        console.log("\n==============================================");
-        console.log("✅ Successfully created a FRESH Pending Transaction!");
-        console.log("==============================================");
-        console.log("Use this ID to test your Heleket Webhook:");
-        console.log(`\nnode scripts/simulateHeleketIPN.js ${newTx._id} 15.00`);
-        console.log("\n==============================================\n");
 
         await mongoose.connection.close();
     } catch (err) {

@@ -99,7 +99,6 @@ router.get(
     // req.user is now safe to use
     // { id, role, email, isVerified }
     // Controller can assume role === "USER"
-    console.log(`Fetching profile for user: ${req.user.id}`);
     res.json({
       message: "User profile",
       userId: req.user.id,
@@ -119,7 +118,6 @@ router.put(
   requireUser,
   sanitizeNoSqlInjection, // Validate body again before update
   (req, res) => {
-    console.log(`Updating profile for user: ${req.user.id}`);
     // Controller receives validated req.user
     res.json({
       message: "Profile updated",
@@ -141,7 +139,6 @@ router.get(
   requireUser,
   validateOwnResource({ paramName: "userId", allowAdmin: false }), // Users can ONLY access own
   (req, res) => {
-    console.log(`Fetching profile for user: ${req.user.id}`);
     res.json({
       message: "User profile",
       userId: req.params.userId,
@@ -159,7 +156,6 @@ router.get(
   verifyToken,
   requireUser,
   (req, res) => {
-    console.log(`Fetching credits for user: ${req.user.id}`);
     res.json({
       message: "User credits",
       emailCredits: 100,
@@ -180,7 +176,6 @@ router.post(
   rateLimit({ maxRequests: 5, windowMs: 60 * 1000 }), // 5 per minute (prevent OTP spam)
   sanitizeNoSqlInjection,
   (req, res) => {
-    console.log(`Verifying email for user: ${req.user.id}`);
     res.json({
       message: "Email verified",
       isVerified: true,
@@ -206,7 +201,6 @@ router.get(
     // req.user is safe to use
     // { id, role, email, isVerified }
     // Controller can assume role === "ADMIN"
-    console.log(`Admin ${req.user.id} fetching all users`);
     res.json({
       message: "All users",
       users: [],
@@ -226,9 +220,6 @@ router.get(
   requireAdmin,
   validateOwnResource({ paramName: "userId", allowAdmin: true }), // Admins can access all
   (req, res) => {
-    console.log(
-      `Admin ${req.user.id} viewing user ${req.params.userId} details`
-    );
     res.json({
       message: "User details",
       userId: req.params.userId,
@@ -248,7 +239,6 @@ router.put(
   requireAdmin,
   sanitizeNoSqlInjection,
   (req, res) => {
-    console.log(`Admin ${req.user.id} blocking user ${req.params.userId}`);
     res.json({
       message: "User blocked",
       userId: req.params.userId,
@@ -269,7 +259,6 @@ router.delete(
   requireAdmin,
   rateLimit({ maxRequests: 10, windowMs: 60 * 60 * 1000 }), // 10 per hour
   (req, res) => {
-    console.log(`Admin ${req.user.id} deleting user ${req.params.userId}`);
     res.json({
       message: "User deleted",
       userId: req.params.userId,
@@ -288,7 +277,6 @@ router.get(
   verifyToken,
   requireAdmin,
   (req, res) => {
-    console.log(`Admin ${req.user.id} viewing audit logs`);
     res.json({
       message: "Audit logs",
       logs: [],
@@ -308,7 +296,6 @@ router.post(
   requireAdmin,
   sanitizeNoSqlInjection,
   (req, res) => {
-    console.log(`Admin ${req.user.id} updating system settings`);
     res.json({
       message: "Settings updated",
       setting: req.body,
@@ -331,10 +318,8 @@ router.get(
   optionalAuth, // Token verified IF provided, but not required
   (req, res) => {
     if (req.user) {
-      console.log(`Authenticated user ${req.user.id} viewing posts`);
       // Can personalize for logged-in user
     } else {
-      console.log("Anonymous user viewing posts");
       // Generic content for anonymous user
     }
 
@@ -365,9 +350,6 @@ router.get(
     allowAdmin: false, // Users stay in /user/* endpoints
   }),
   (req, res) => {
-    console.log(
-      `User ${req.user.id} fetching searches (verified own resource)`
-    );
     res.json({
       message: "Saved searches",
       searches: [],
@@ -388,9 +370,6 @@ router.post(
   validateOwnResource({ paramName: "userId", allowAdmin: false }),
   sanitizeNoSqlInjection,
   (req, res) => {
-    console.log(
-      `User ${req.user.id} creating search (verified own resource)`
-    );
     res.json({
       message: "Search created",
       userId: req.params.userId,
@@ -417,9 +396,6 @@ router.put(
   sanitizeNoSqlInjection,
   (req, res) => {
     // Controller MUST also verify searchId belongs to userId
-    console.log(
-      `User ${req.user.id} updating search ${req.params.searchId}`
-    );
     res.json({
       message: "Search updated",
       userId: req.params.userId,
@@ -447,7 +423,6 @@ router.post(
   }),
   sanitizeNoSqlInjection,
   (req, res) => {
-    console.log(`Admin ${req.user.id} importing data`);
     res.json({
       message: "Data import started",
       jobId: "job_123",
@@ -465,7 +440,6 @@ router.get(
   verifyToken,
   requireAdmin,
   (req, res) => {
-    console.log(`Admin ${req.user.id} listing exports`);
     res.json({
       message: "Exports",
       exports: [],
@@ -487,7 +461,6 @@ router.get(
   verifyToken,
   requireUser,
   (req, res) => {
-    console.log(`User ${req.user.id} checking subscription`);
     res.json({
       message: "Subscription",
       planId: "plan_123",
@@ -508,7 +481,6 @@ router.post(
   rateLimit({ maxRequests: 10, windowMs: 60 * 60 * 1000 }), // 10 per hour
   sanitizeNoSqlInjection,
   (req, res) => {
-    console.log(`User ${req.user.id} upgrading subscription`);
     res.json({
       message: "Upgrade initiated",
       planId: req.body.planId,
@@ -526,7 +498,6 @@ router.get(
   verifyToken,
   requireAdmin,
   (req, res) => {
-    console.log(`Admin ${req.user.id} viewing all payments`);
     res.json({
       message: "All payments",
       payments: [],

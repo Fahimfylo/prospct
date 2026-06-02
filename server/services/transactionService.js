@@ -76,7 +76,6 @@ const transactionService = {
   applyTransactionBenefits: async (userId, transaction) => {
     // Check if transaction has already been processed
     if (transaction.status !== "COMPLETED") {
-      console.log("Transaction is not completed yet.");
       return;
     }
 
@@ -238,9 +237,6 @@ const transactionService = {
         { new: true }
       );
 
-      console.log(
-        `[syncSubscriptionState] User ${userId} | sub ${subscriptionId} → ${status}`
-      );
     } catch (error) {
       console.error("[syncSubscriptionState] Error:", error.message);
       throw error;

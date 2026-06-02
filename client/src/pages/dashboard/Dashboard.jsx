@@ -232,11 +232,9 @@ const Dashboard = () => {
     });
 
     socket.on("connect", () => {
-      console.log(`[Socket] Connected for real-time updates: ${socket.id}`);
     });
 
     socket.on("creditsUpdated", (newCredits) => {
-      console.log("[Socket] Received real-time credit update:", newCredits);
       updateCredits(newCredits);
       // Optional: use toast to notify user of credit change
       // toast.info("Credits updated");

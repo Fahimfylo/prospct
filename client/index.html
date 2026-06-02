@@ -17,9 +17,7 @@
   <!-- FastSpring Global Callbacks (must be defined before React mounts) -->
   <script>
     window.dataCallback = function (data) {
-      console.log("[FastSpring] totalValue:", data.totalValue, "| currency:", data.currency);
       if (data.totalValue > 0) {
-        console.log("[FastSpring] ✓ Session valid with value:", data.totalValue);
       } else {
         console.warn("[FastSpring] ✗ Session empty - check product paths");
       }

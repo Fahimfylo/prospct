@@ -164,12 +164,6 @@ async function getExactUniqueCompaniesCount(esClient, baseQuery) {
     hasMore = !!afterKey && buckets.length === 10000;
   }
 
-  console.log("[Exact Count] Results:", {
-    uniqueDomains: uniqueDomains.size,
-    uniqueIds: uniqueIds.size,
-    uniqueNames: uniqueNames.size,
-    total: uniqueDomains.size + uniqueIds.size + uniqueNames.size
-  });
 
   return uniqueDomains.size + uniqueIds.size + uniqueNames.size;
 }
@@ -290,7 +284,6 @@ const searchController = {
 
       const { name, company, linkedin, email } = req.query;
 
-      console.log("[findLeads] Incoming query:", { name, company, linkedin, email });
 
 
 
@@ -750,7 +743,6 @@ const searchController = {
 
       const duration = Date.now() - startTime;
 
-      console.log(`[City Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${suggestions.length}`);
 
 
 
@@ -949,7 +941,6 @@ const searchController = {
 
       const duration = Date.now() - startTime;
 
-      console.log(`[Company Domain Suggestions] Query: "${cleanQuery}" | Duration: ${duration}ms | Results: ${suggestions.length}`);
 
       res.status(200).json({ suggestions });
 
@@ -1015,7 +1006,6 @@ const searchController = {
 
       const duration = Date.now() - startTime;
 
-      console.log(`[Keywords Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${keywords.length}`);
 
       res.status(200).json({ suggestions: keywords });
 
@@ -1107,7 +1097,6 @@ const searchController = {
 
       const duration = Date.now() - startTime;
 
-      console.log(`[Industry Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${suggestions.length}`);
 
 
 
@@ -1152,7 +1141,6 @@ const searchController = {
         .slice(0, 10);
 
       const duration = Date.now() - startTime;
-      console.log(`[Name Suggestions] Query: "${query}" | Duration: ${duration}ms | Results: ${names.length}`);
 
       res.status(200).json({ suggestions: names });
     } catch (error) {
@@ -1556,8 +1544,6 @@ const searchController = {
           : undefined;
 
         if (companiesQuery && filters.organizationName) {
-          console.log("[Companies Count] organizationName filter:", JSON.stringify(filters.organizationName));
-          console.log("[Companies Count] should clauses:", JSON.stringify(companyFilterClauses[0]?.bool?.should?.length || 0));
         }
         const companiesResult = await esClient.count({
           index: "companies",
@@ -1565,7 +1551,6 @@ const searchController = {
         });
         companiesTotal = companiesResult?.count || 0;
         if (filters.organizationName) {
-          console.log("[Companies Count] companies_total:", companiesTotal);
         }
 
       } catch (companiesErr) {

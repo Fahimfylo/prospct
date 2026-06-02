@@ -46,7 +46,6 @@ function HeaderProfile({ setProfileVisible }) {
       setUser(null);
       navigate("/login");
     } catch (error) {
-      console.log(error);
     }
   };
 

@@ -57,7 +57,6 @@ const applyPlanToUser = async (userId, plan, planType) => {
       { new: true, runValidators: false }
     );
 
-    console.log(`Applied ${planType} plan '${plan.name}' to user ${userId}`);
 
     return updatedUser;
   } catch (error) {

@@ -282,7 +282,6 @@ const teamController = {
       // Also delete the user from Users table if they exist
       if (memberUserId) {
         await User.findByIdAndDelete(memberUserId);
-        console.log(`User ${memberUserId} deleted after being removed from team`);
       }
 
       res.status(200).json({ message: "Member removed and user account deleted successfully" });
@@ -375,7 +374,6 @@ const teamController = {
       // Delete all member users from Users table
       if (memberUserIds.length > 0) {
         await User.deleteMany({ _id: { $in: memberUserIds } });
-        console.log(`Deleted ${memberUserIds.length} users after removing all members from team`);
       }
 
       team.removeAllMembers();

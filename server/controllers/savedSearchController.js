@@ -17,7 +17,6 @@ const savedSearchController = {
   addSaveSearch: async (req, res) => {
     try {
       const { searchName, filters, excludedFilters } = req.body;
-      console.log("saving search body", req.body);
       // Multi-tenant: scope saved search to workspace owner
       const userId = req.workspaceOwner;
       // sanitize filters before writing
@@ -32,7 +31,6 @@ const savedSearchController = {
       await savedSearch.save();
       res.status(200).json({ message: "Search saved successfully" });
     } catch (error) {
-      console.log("addSaveSearch error", error);
       res.status(500).json({ error: "Something went wrong" });
     }
   },
@@ -44,10 +42,8 @@ const savedSearchController = {
 
       // Multi-tenant: verify saved search belongs to workspace
       const savedSearch = await SavedSearch.findOne({ _id: searchId, userId: req.workspaceOwner });
-      console.log(savedSearch);
       res.status(200).json({ savedSearch });
     } catch (error) {
-      console.log(error);
       res.status(500).json({ error: "Something went wrong" });
     }
   },
@@ -62,7 +58,6 @@ const savedSearchController = {
 
       res.status(200).json(savedSearches);
     } catch (error) {
-      console.log(error);
       res.status(500).json({ error: "Failed to fetch saved searches" });
     }
   },
@@ -74,7 +69,6 @@ const savedSearchController = {
       await SavedSearch.deleteOne({ _id: id, userId: req.workspaceOwner });
       res.status(200).json({ message: "Saved search deleted" });
     } catch (error) {
-      console.log(error);
       res.status(500).json({ error: "Failed to delete saved search" });
     }
   },

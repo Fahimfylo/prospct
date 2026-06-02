@@ -309,7 +309,6 @@ async function getUniqueCompaniesES(esClient, index = "contacts_search", filters
 
     // Log progress every 10 iterations
     if (iterations % 10 === 0) {
-      console.log(`  Processed ${iterations * 10000} buckets, ${uniqueKeys.size} unique companies found...`);
     }
   }
 

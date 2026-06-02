@@ -89,9 +89,6 @@ const emailVerificationController = {
       const publicFileUrl = `${serverBaseUrl}/${file.filePath}`;
 
       // Debug: Log the URL being sent to Debounce
-      console.log("[Bulk Verify] Server Base URL:", serverBaseUrl);
-      console.log("[Bulk Verify] File path from DB:", file.filePath);
-      console.log("[Bulk Verify] Full public URL:", publicFileUrl);
 
       // Queue the email verification job
       emailVerificationQueue
@@ -101,7 +98,6 @@ const emailVerificationController = {
           filePath: publicFileUrl,
         })
         .then((job) => {
-          console.log(`Job successfully added with ID: ${job.id}`);
         })
         .catch((err) => {
           console.error(`Failed to add job: ${err.message}`);

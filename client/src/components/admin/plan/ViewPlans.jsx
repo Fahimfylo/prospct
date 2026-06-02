@@ -53,7 +53,6 @@ const sortPlansByType = (plansArray) => {
     const orderA = getPlanOrder(nameA);
     const orderB = getPlanOrder(nameB);
     
-    console.log(`Sorting: ${nameA} (order: ${orderA}) vs ${nameB} (order: ${orderB})`);
     
     return orderA - orderB;
   });
@@ -93,9 +92,7 @@ export default function ViewPlans() {
         }),
       ]);
 
-      console.log("Fetched plans:", plansRes.data.plans);
       const sortedPlans = sortPlansByType(plansRes.data.plans || []);
-      console.log("Sorted plans:", sortedPlans);
       setPlans(sortedPlans);
       setTotalCount(plansRes.data.totalCount || 0);
       const allUsers = usersRes.data?.users || usersRes.data?.data || [];

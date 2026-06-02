@@ -43,7 +43,6 @@ const FILTER_LABELS = {
 };
 
 const SavedSearches = ({ searches = [], onDelete }) => {
-  //console.log(searches);
   const [openMenuId, setOpenMenuId] = useState(null);
   const setLastSavedUpdate = useStore((state) => state.setLastSavedUpdate);
 

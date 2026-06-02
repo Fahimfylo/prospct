@@ -50,7 +50,6 @@ const createHeleketPayment = async ({
       .update(base64Data + API_KEY)
       .digest("hex");
 
-    console.log(`[Heleket] checkout sign | payload: ${jsonString} | base64: ${base64Data.substring(0, 20)}... | sign: ${sign}`);
 
     // 5. Send the request with headers
     const response = await axios.post(
@@ -67,7 +66,6 @@ const createHeleketPayment = async ({
 
     const result = response.data?.result || response.data;
     const urlField = result?.url || result?.redirect_url || result?.checkout_url || result?.payment_url || result?.link;
-    console.log(`[Heleket] API response | url: ${urlField ? 'found' : 'missing'}`);
     return typeof result === 'string' ? result : urlField;
   } catch (err) {
     const detail = err.response?.data || err.message;

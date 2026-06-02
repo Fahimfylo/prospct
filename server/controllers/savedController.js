@@ -13,7 +13,6 @@ const savedController = {
     // Multi-tenant: saved items belong to workspace owner
     const userId = req.workspaceOwner;
 
-    console.log(`[addSavedItems] User: ${userId}, received ${Array.isArray(savedItems) ? savedItems.length : 1} items to save`);
 
     if (!userId || !savedItems) {
       return res
@@ -42,17 +41,14 @@ const savedController = {
       );
 
       // Step 3: Fetch full data from Contacts_V5
-      console.log(`[addSavedItems] Fetching ${contactIds.length} contacts from Contacts_V5`);
       const contactsData = await Contacts_V5.find({ _id: { $in: contactIds } }).lean();
       const contactsMap = new Map(contactsData.map(c => [c._id, c]));
-      console.log(`[addSavedItems] Fetched ${contactsData.length} contacts from Contacts_V5`);
 
       // Step 4: Prepare bulk operation for saving items with full data from Contacts_V5
       const bulkOps = itemsToSave.map((item) => {
         const contactId = typeof item === "object" && item._id ? item._id : String(item);
         const contactData = contactsMap.get(contactId);
 
-        console.log(`[addSavedItems] Processing item - contactId: ${contactId}, hasData: !!contactData`);
 
         if (!contactData) {
           console.warn(`[addSavedItems] Contact not found in Contacts_V5: ${contactId}`);
@@ -75,7 +71,6 @@ const savedController = {
         };
       }).filter(op => op !== null);
 
-      console.log(`[addSavedItems] Prepared ${bulkOps.length} bulk operations`);
 
       // Step 5: Execute bulk operation on SavedContacts
       const result = await SavedContacts.bulkWrite(bulkOps);
@@ -88,12 +83,10 @@ const savedController = {
       ]);
 
       if (duplicates.length > 0) {
-        console.log(`[addSavedItems] Found ${duplicates.length} duplicate contactIds, cleaning up...`);
         for (const dup of duplicates) {
           // Keep the first one, delete the rest
           const [keep, ...remove] = dup.docs;
           await SavedContacts.deleteMany({ _id: { $in: remove } });
-          console.log(`[addSavedItems] Deleted ${remove.length} duplicates for contactId: ${dup._id}`);
         }
       }
 
@@ -115,7 +108,6 @@ const savedController = {
         modified: result.modifiedCount,
       });
     } catch (error) {
-      console.log("Error saving data:", error);
       res.status(500).json({ error: "Failed to save items" });
     }
   },
@@ -142,7 +134,6 @@ const savedController = {
         totalSavedItems,
       });
     } catch (error) {
-      console.log("Error getting data:", error);
       res.status(500).json({ error: "Failed to get saved items" });
     }
   },
@@ -161,7 +152,6 @@ const savedController = {
         return res.status(400).json({ error: "Contact IDs are required" });
       }
 
-      console.log("[Delete Controller] Deleting SavedContacts documents by contactId:", contactIds);
 
       // Delete from SavedContacts by contactId (Elasticsearch ID)
       const savedContactsResult = await SavedContacts.deleteMany({
@@ -169,7 +159,6 @@ const savedController = {
         contactId: { $in: contactIds },
       });
 
-      console.log("[Delete Controller] Deleted from SavedContacts:", savedContactsResult.deletedCount);
 
       // Clear Redis caches (non-critical, don't fail if this fails)
       try {
@@ -215,7 +204,6 @@ const savedController = {
         // Continue anyway - cache clearing is non-critical
       }
 
-      console.log(`[DeleteAll] Deleted ${savedContactsResult.deletedCount} from SavedContacts`);
 
       res.status(200).json({
         message: "All saved items removed successfully",
@@ -236,11 +224,9 @@ const savedController = {
         return res.status(400).json({ error: "User ID is required" });
       }
 
-      console.log(`[Cleanup] Starting duplicate cleanup for user ${userId}`);
 
       // Find all saved contacts for this user
       const allContacts = await SavedContacts.find({ userId }).lean();
-      console.log(`[Cleanup] Found ${allContacts.length} total contacts`);
 
       // Group by contactId
       const groupedByContactId = {};
@@ -254,7 +240,6 @@ const savedController = {
 
       // Find duplicates (contactIds with more than 1 entry)
       const duplicates = Object.entries(groupedByContactId).filter(([_, items]) => items.length > 1);
-      console.log(`[Cleanup] Found ${duplicates.length} duplicate contactIds`);
 
       if (duplicates.length === 0) {
         return res.status(200).json({
@@ -270,44 +255,37 @@ const savedController = {
       let mergedCount = 0;
 
       for (const [contactId, items] of duplicates) {
-        console.log(`[Cleanup] Processing ${contactId}: ${items.length} duplicates`);
 
         // Keep the oldest one (by createdAt), or first if no date
         items.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
         const keep = items[0];
         const remove = items.slice(1);
 
-        console.log(`[Cleanup] Keeping: ${keep._id}, Deleting ${remove.length} duplicates`);
 
         // Merge all listIds from all items (including the one we keep)
         const allListIds = items.flatMap(item => item.listIds || []);
         const uniqueListIds = [...new Set(allListIds.map(String))];
-        console.log(`[Cleanup] Merged listIds: ${uniqueListIds.length} unique lists`);
 
         // Update the kept record with merged listIds
         const updateResult = await SavedContacts.updateOne(
           { _id: keep._id },
           { $set: { listIds: uniqueListIds } }
         );
-        console.log(`[Cleanup] Updated keep record: ${updateResult.modifiedCount} modified`);
 
         // Delete the duplicates - use String comparison for _id
         const idsToDelete = remove.map(item => String(item._id));
-        console.log(`[Cleanup] Deleting IDs:`, idsToDelete);
 
         if (idsToDelete.length > 0) {
           const result = await SavedContacts.deleteMany({
             userId,
             _id: { $in: idsToDelete.map(id => new mongoose.Types.ObjectId(id)) }
           });
-          console.log(`[Cleanup] Deleted from SavedContacts: ${result.deletedCount}`);
           deletedCount += result.deletedCount;
         }
 
         mergedCount++;
       }
 
-      console.log(`[Cleanup] Merged ${mergedCount} contacts, deleted ${deletedCount} duplicates`);
 
       res.status(200).json({
         message: "Duplicate contacts cleaned up successfully",

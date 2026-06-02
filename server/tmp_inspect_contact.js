@@ -7,20 +7,15 @@ const Contacts = require('./models/Contacts');
     await mongoose.connect(process.env.MONGODB_URI, { useNewUrlParser: true, useUnifiedTopology: true });
     const doc = await Contacts.findOne().lean();
     if (!doc) {
-      console.log('No doc found');
       process.exit(0);
     }
 
-    console.log('Document _id:', doc._id);
     const src = doc._source || doc;
 
     const printKeys = (obj, max = 80) => {
       const keys = Object.keys(obj);
-      console.log('  keys count:', keys.length);
-      console.log('  first keys:', keys.slice(0, max).join(', '));
     };
 
-    console.log('--- _source sample keys ---');
     printKeys(src, 80);
 
     const fieldsToCheck = [
@@ -63,16 +58,13 @@ const Contacts = require('./models/Contacts');
       'company_zip',
     ];
 
-    console.log('\n--- field values ---');
     fieldsToCheck.forEach((f) => {
-      console.log(`${f}:`, JSON.stringify(src[f]));
     });
 
     // Also show nested objects if any
     const nestedKeys = ['organization_location', 'company_location', 'location'];
     nestedKeys.forEach((nk) => {
       if (src[nk]) {
-        console.log(`\nNested ${nk}:`, JSON.stringify(src[nk], null, 2));
       }
     });
 

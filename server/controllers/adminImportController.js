@@ -122,7 +122,6 @@ const adminImportController = {
       }
 
       const adminId = req.admin?._id || req.admin?.userId;
-      console.log(`[Import] Processing file: ${req.file.filename} | Batch: ${importBatchId} | Admin: ${adminId}`);
       
       // Create import batch record
       importBatch = await ImportBatch.create({
@@ -167,7 +166,6 @@ const adminImportController = {
         });
       }
 
-      console.log(`[Import] Parsed ${data.length} rows from file`);
       
       if (importBatch) {
         importBatch.status = 'validating';
@@ -217,7 +215,6 @@ const adminImportController = {
       }
 
       // Save ALL rows (valid and invalid) to contacts_imported collection first
-      console.log(`[Import] Saving ${data.length} rows to contacts_imported...`);
       try {
         await saveRowsToImportedCollection(
           validationResult.allData,
@@ -235,7 +232,6 @@ const adminImportController = {
       // Clean up uploaded file
       fs.unlinkSync(req.file.path);
 
-      console.log(`[Import] Successfully processed ${insertResult.insertedCount} contacts (ES indexed: ${insertResult.esIndexed})`);
 
       // Update import batch
       if (importBatch) {
@@ -274,7 +270,6 @@ const adminImportController = {
               await redisClient.del(reply.keys);
             }
           } while (cursor !== 0);
-          console.log(`[Import] Cleared Redis search cache`);
         } catch (cacheError) {
           console.error('[Import] Failed to clear Redis cache:', cacheError.message);
         }
@@ -353,7 +348,6 @@ async function saveRowsToImportedCollection(allData, importBatchId, adminId, fil
 
   // Bulk insert
   await ImportedContact.insertMany(importedDocs, { ordered: false });
-  console.log(`[Import] Saved ${importedDocs.length} rows to contacts_imported collection`);
 }
 
 // Parse Excel or CSV file
@@ -496,11 +490,9 @@ async function indexContactsToES(contacts) {
   if (response.errors) {
     const errorItems = response.items.filter(i => i.index?.error);
     errorItems.forEach(i => console.error(`[Import] ES index error for ${i.index._id}:`, i.index.error));
-    console.log(`[Import] Indexed ${response.items.length / 2 - errorItems.length} / ${response.items.length / 2} contacts into Elasticsearch`);
     return response.items.length / 2 - errorItems.length;
   }
   const count = response.items.length / 2;
-  console.log(`[Import] Indexed ${count} contacts into Elasticsearch`);
   return count;
 }
 

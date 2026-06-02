@@ -69,7 +69,6 @@ const useCheckout = ({
       label: item.label,
     }));
 
-    console.log("[FastSpring] Requesting secure payload for:", formattedItems);
 
     const { data } = await axios.post(
       `${BASE_URL}/api/payment/fastspring/secure-payload`,
@@ -98,7 +97,6 @@ const useCheckout = ({
     }
 
     const currentRedirectMode = useStore.getState().paymentRedirectMode || PAYMENT_REDIRECT_MODES.SAME_TAB;
-    console.log("[FastSpring Checkout] redirectMode:", currentRedirectMode, "| POPUP constant:", PAYMENT_REDIRECT_MODES.POPUP, "| match:", currentRedirectMode === PAYMENT_REDIRECT_MODES.POPUP);
 
     const items = [];
     if (selectedPlan) {
@@ -127,10 +125,8 @@ const useCheckout = ({
 
     try {
       if (currentRedirectMode === PAYMENT_REDIRECT_MODES.POPUP) {
-        console.log("[FastSpring] Using native SBL popup mode");
         await pushToFastSpring(user?.email, user?.firstName, user?.lastName, items, productData);
       } else {
-        console.log("[FastSpring] Using intermediate page mode:", currentRedirectMode);
         const { securePayload, secureKey } = await getFastSpringSecurePayload(items);
 
         const checkoutData = {
@@ -165,7 +161,6 @@ const useCheckout = ({
   // ---------------------- Stripe ----------------------
   const handleStripeCheckout = async () => {
     const currentRedirectMode = useStore.getState().paymentRedirectMode || PAYMENT_REDIRECT_MODES.SAME_TAB;
-    console.log("[Stripe Checkout] redirectMode:", currentRedirectMode);
 
     try {
       const discountDecimal = coupon?.discountPercentage
@@ -200,7 +195,6 @@ const useCheckout = ({
         }
       }
     } catch (err) {
-      console.log(err);
       const msg = err?.response?.data?.message || "Stripe checkout failed";
       toast.error(msg);
       addNotification({
@@ -225,7 +219,6 @@ const useCheckout = ({
         openPaymentUrl(data.url, currentRedirectMode, { windowName: "CoinPayments" });
       }
     } catch (err) {
-      console.log(err);
       const msg = err?.response?.data?.message || "CoinPayment failed";
       toast.error(msg);
       addNotification({
@@ -239,7 +232,6 @@ const useCheckout = ({
   // ---------------------- PayProGlobal ----------------------
   const handlePayProGlobal = async () => {
     const currentRedirectMode = useStore.getState().paymentRedirectMode || PAYMENT_REDIRECT_MODES.SAME_TAB;
-    console.log("[PayPro Checkout] redirectMode:", currentRedirectMode);
 
     setIsLoading(true);
     try {
@@ -265,7 +257,6 @@ const useCheckout = ({
         openPaymentUrl(data.url, currentRedirectMode, { windowName: "PayProGlobal" });
       }
     } catch (err) {
-      console.log(err);
       const msg = "PayProGlobal checkout failed";
       toast.error(msg);
       addNotification({

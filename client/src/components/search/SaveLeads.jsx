@@ -49,7 +49,6 @@ export default function SaveLeads() {
         return hasId && hasData;
       });
       if (validItems.length !== checkedItems.length) {
-        console.log(`[SaveLeads] Cleaned up ${checkedItems.length - validItems.length} invalid items`);
         toggleAllCheckedItems(validItems);
       }
     }

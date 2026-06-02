@@ -47,7 +47,6 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
         { headers: { Authorization: `Bearer ${token}`, "Content-Type": "application/json" } }
       );
       const rawItems = res.data?.results || [];
-      console.log("[fetchAllContacts] Fetched", rawItems.length, "contacts");
 
       const normalized = rawItems.map((item) => {
         const source = item._source || item;
@@ -77,13 +76,10 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
         headers: { Authorization: `Bearer ${token}` },
       });
       const rawItems = res.data?.data || [];
-      console.log("[fetchSavedContacts] Fetched", rawItems.length, "saved contacts");
-      console.log("[fetchSavedContacts] Sample item:", rawItems[0]);
 
       const normalized = rawItems.map((item) => {
         const source = item.contactData?._source || item.contactData;
         const contactId = item.contactId;
-        console.log("[fetchSavedContacts] Processing item - contactId:", contactId, "hasSource:", !!source);
         return {
           id: contactId || Math.random().toString(36).slice(2),
           _id: contactId,
@@ -97,8 +93,6 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
         };
       });
 
-      console.log("[fetchSavedContacts] Normalized sample:", normalized[0]);
-      console.log("[fetchSavedContacts] Normalized count:", normalized.length);
       setSavedContacts(normalized);
     } catch (err) {
       console.error("Failed to fetch saved contacts", err);
@@ -176,7 +170,6 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
       return;
     }
 
-    console.log("[handleDeleteContact] Attempting to delete contact:", contactId);
     setDeletingContactId(contactId);
     try {
       const response = await axios.delete(`${BASE_URL}/api/saved`, {
@@ -184,7 +177,6 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
         data: { contactIds: [contactId] },
       });
       
-      console.log("[handleDeleteContact] Delete response:", response.data);
       const deletedCount = response.data?.deleted || 1;
       showToastIfPopupDisabled(`${deletedCount} contact deleted successfully.`);
       setMenuOpenId(null);
@@ -327,8 +319,6 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
                       <div className="absolute right-0 top-8 bg-white border border-gray-200 rounded shadow-lg z-10 w-32">
                         <button
                           onClick={() => {
-                            console.log("[Delete Button Clicked] Contact object:", contact);
-                            console.log("[Delete Button Clicked] Contact.contactId:", contact.contactId);
                             handleDeleteContact(contact.contactId);
                           }}
                           disabled={deletingContactId === contact.contactId}

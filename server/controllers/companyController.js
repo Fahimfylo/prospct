@@ -248,7 +248,6 @@ const companyController = {
     try {
       const { company, location, industry, employees, keywords } = req.query;
 
-      console.log("[CompanyController] getCompanyCounts — filters:", { company, location, industry, employees, keywords });
 
       const ES_COMPANIES_INDEX = "companies";
 
@@ -324,7 +323,6 @@ const companyController = {
         }
       }
 
-      console.log("[CompanyController] FINAL counts — total:", total, "saved:", saved, "new:", total - saved);
 
       res.status(200).json({
         success: true,

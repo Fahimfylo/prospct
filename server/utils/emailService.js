@@ -6,8 +6,6 @@ const { getSetting } = require("./systemSettings");
  * Reads credentials from system settings if available, falling back to env vars.
  */
 const createTransporter = async () => {
-  console.log("\n🔧 SMTP Configuration Debug:");
-  console.log("   ├─ Checking system settings for smtpHost...");
   
   const host = (await getSetting("smtpHost")) || process.env.SMTP_HOST || "smtp.gmail.com";
   const port = Number((await getSetting("smtpPort")) || process.env.SMTP_PORT) || 587;
@@ -20,11 +18,6 @@ const createTransporter = async () => {
   const user = (await getSetting("smtpUser")) || process.env.SMTP_USER;
   const pass = (await getSetting("smtpPass")) || process.env.SMTP_PASS;
 
-  console.log("   ├─ Host:", host);
-  console.log("   ├─ Port:", port);
-  console.log("   ├─ Secure:", secure);
-  console.log("   ├─ User:", user);
-  console.log("   └─ Pass:", pass ? "***" + pass.slice(-4) : "NOT SET");
 
   const transporter = nodemailer.createTransport({
     host,
@@ -36,7 +29,6 @@ const createTransporter = async () => {
     },
   });
 
-  console.log("   └─ Transporter object created");
   return transporter;
 };
 
@@ -47,18 +39,14 @@ const createTransporter = async () => {
  * @param {string} firstName - Recipient's first name for personalization
  */
 const sendOtpEmail = async (to, otp, firstName) => {
-  console.log(`[SMTP Debug] Initiating sendOtpEmail to: ${to}`);
   try {
-    console.log(`[SMTP Debug] Creating transporter...`);
     const transporter = await createTransporter();
-    console.log(`[SMTP Debug] Transporter created successfully.`);
 
     const fromAddress =
       (await getSetting("smtpFrom")) ||
       (process.env.SMTP_FROM ||
         (process.env.SMTP_USER ? `"Prospct" <${process.env.SMTP_USER}>` : ""));
     
-    console.log(`[SMTP Debug] Resolved from address: ${fromAddress}`);
 
     const mailOptions = {
       from: fromAddress,
@@ -108,9 +96,7 @@ const sendOtpEmail = async (to, otp, firstName) => {
     `,
     };
 
-    console.log(`[SMTP Debug] Calling sendMail...`);
     const info = await transporter.sendMail(mailOptions);
-    console.log(`[SMTP Debug] Email sent successfully! Message ID: ${info.messageId}`);
   } catch (error) {
     console.error(`[SMTP Debug Error] Failed to send OTP email:`, error);
     throw error;

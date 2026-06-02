@@ -158,11 +158,6 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
         };
 
         // Debug log for social media fields
-        console.log({
-          linkedin: src.organization_linkedin_numerical_urls,
-          facebook: src.organization_facebook_url,
-          twitter: src.organization_twitter_url
-        });
 
         const fullName = src.full_name || src.person_name || "";
         const locationString = [

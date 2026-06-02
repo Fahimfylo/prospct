@@ -22,7 +22,6 @@ async function resetCredits() {
       await user.save();
     }
 
-    console.log(`${users.length} users had their credits reset to plan defaults.`);
   } catch (error) {
     console.error("Error resetting credits:", error);
   } finally {

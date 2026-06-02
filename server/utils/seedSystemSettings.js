@@ -7,11 +7,9 @@ const MONGODB_URI = process.env.MONGODB_URI;
 mongoose
   .connect(MONGODB_URI)
   .then(async () => {
-    console.log("MongoDB connected");
 
     let settings = await SystemSetting.findOne({});
     if (settings) {
-      console.log("System settings already exist");
     } else {
       settings = new SystemSetting({
         stripeSecretKey: "",
@@ -43,7 +41,6 @@ mongoose
         loginSwiperSlides: [],
       });
       await settings.save();
-      console.log("System settings seeded ✅");
     }
     process.exit(0);
   })

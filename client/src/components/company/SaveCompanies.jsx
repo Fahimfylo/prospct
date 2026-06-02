@@ -43,8 +43,6 @@ export default function SaveCompanies() {
   // Clean up invalid items from checkedItems when modal opens
   useEffect(() => {
     if (isSaveCompaniesVisible && checkedItems.length > 0) {
-      console.log(`[SaveCompanies] Checking ${checkedItems.length} items, first item:`, JSON.stringify(Object.keys(checkedItems[0])));
-      console.log(`[SaveCompanies] First item _id type:`, typeof checkedItems[0]?._id, checkedItems[0]?._id);
       const validItems = checkedItems.filter((item) => {
         const hasId = item && item._id && typeof item._id === "string" && item._id.length > 0;
         const src = item?._source || item || {};
@@ -54,7 +52,6 @@ export default function SaveCompanies() {
         return hasId && hasData;
       });
       if (validItems.length !== checkedItems.length) {
-        console.log(`[SaveCompanies] Cleaned up ${checkedItems.length - validItems.length} invalid items`);
         toggleAllCheckedItems(validItems);
       }
     }
@@ -144,7 +141,6 @@ export default function SaveCompanies() {
   const saveItemsMutation = useMutation({
     mutationFn: saveCompaniesToDatabase,
     onSuccess: (data) => {
-      console.log("[SaveCompanies] Mutation SUCCESS:", data);
     },
     onError: (error) => {
       console.error("Save companies to database failed:", error);
@@ -194,17 +190,9 @@ export default function SaveCompanies() {
       showToastIfPopupDisabled("Save companies confirmed.");
 
       // 2. Save selected companies to SavedContacts DB (if checkedItems exist)
-      console.log("[SaveCompanies] checkedItems before save:", checkedItems);
-      console.log("[SaveCompanies] checkedItems count:", checkedItems.length);
 
       if (checkedItems && checkedItems.length > 0) {
         // Log first few items to debug
-        console.log("[SaveCompanies] Sample checkedItems:", checkedItems.slice(0, 3).map(item => ({
-          _id: item._id,
-          hasSource: !!item._source,
-          sourceKeys: item._source ? Object.keys(item._source) : [],
-          hasCompany: item._source?.organization_name || item.company || item.company_name,
-        })));
 
         // Filter only valid items with actual company data - skip empty/invalid entries
         const validItems = checkedItems.filter((item) => {
@@ -223,8 +211,6 @@ export default function SaveCompanies() {
 
           return hasId && hasData;
         });
-        console.log("[SaveCompanies] Valid items to save:", validItems.length, "of", checkedItems.length);
-        console.log("[SaveCompanies] Invalid items filtered:", checkedItems.length - validItems.length);
 
           if (validItems.length > 0 || selectAllMode) {
           if (checkedTabs.list) {
@@ -290,8 +276,6 @@ export default function SaveCompanies() {
               return mapped;
             });
 
-            console.log("[Export] Mapped data:", mappedExportData.length);
-            console.log("[Export] Sample mapped data:", mappedExportData[0]);
 
             const fileName = customFilename.trim()
               ? `${customFilename.trim()}.${exportFormat.toLowerCase()}`
@@ -299,9 +283,7 @@ export default function SaveCompanies() {
             const fieldsToExport =
               exportPropertyType === "all" ? [] : exportColumns;
 
-            console.log("[Export] Calling exportToCSV with:", { fileName, fieldsToExport, dataLength: mappedExportData.length });
             exportToCSV(mappedExportData, fileName, fieldsToExport);
-            console.log("[Export] Export completed");
             
             notifyExport(validItems.length, exportFormat);
           }

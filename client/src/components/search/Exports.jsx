@@ -125,12 +125,6 @@ const Exports = () => {
           });
         }
 
-        console.log("[Exports] Deducted credits:", {
-          export: quantity,
-          email: emailCreditsNeeded,
-          phone: phoneCreditsNeeded,
-          alreadyRevealed: { email: alreadyRevealedEmail, phone: alreadyRevealedPhone }
-        });
       }
 
       // Step 2: Proceed with export
@@ -167,7 +161,6 @@ const Exports = () => {
         ? `${customFilename.trim()}.${exportFormat.toLowerCase()}`
         : `Prospct Export_${Date.now()}.${exportFormat.toLowerCase()}`;
       anchor.download = filename;
-      console.log("[Exports] Downloading file:", filename);
       anchor.click();
       setExportLeadsVisible(false);
     } catch (error) {

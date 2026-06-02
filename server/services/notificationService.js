@@ -32,7 +32,6 @@ const pushNotification = async ({ userId, title, message, type = "info", categor
 
       if (emailEnabled) {
         // Queue email to be sent asynchronously
-        console.log(`📧 Email notification queued for user ${userId}: ${title}`);
         // TODO: Integrate with your email service here
         // await sendEmailNotification(userEmail, category, data);
       }

@@ -144,13 +144,10 @@ const savedCompaniesController = {
       if (listNames.length > 0) {
         const lists = await createOrFetchLists(userId, listNames, "companies");
         listIds = lists.map((list) => list._id);
-        console.log(`[addSavedCompanies] Lists created/fetched: ${lists.length}, listIds: ${listIds.map(id => String(id)).join(", ")}`);
       }
 
       // Step 2: Prepare bulk operations from frontend items directly
-      console.log(`[addSavedCompanies] itemsToSave count: ${itemsToSave.length}`);
       if (itemsToSave.length > 0) {
-        console.log(`[addSavedCompanies] First item keys: ${Object.keys(itemsToSave[0]).join(", ")}`);
       }
 
       const bulkOps = itemsToSave.map((item) => {
@@ -178,12 +175,9 @@ const savedCompaniesController = {
         };
       });
 
-      console.log(`[addSavedCompanies] Prepared ${bulkOps.length} bulk operations`);
 
       // Step 5: Execute bulk operation on SavedCompanies
-      console.log(`[addSavedCompanies] About to execute bulkWrite...`);
       const result = await SavedCompanies.bulkWrite(bulkOps);
-      console.log(`[addSavedCompanies] bulkWrite result: upserted=${result.upsertedCount}, modified=${result.modifiedCount}, matched=${result.matchedCount}`);
 
       // Step 6: Automatically remove duplicates by companyId
       const duplicates = await SavedCompanies.aggregate([
@@ -193,12 +187,10 @@ const savedCompaniesController = {
       ]);
 
       if (duplicates.length > 0) {
-        console.log(`[addSavedCompanies] Found ${duplicates.length} duplicate companyIds, cleaning up...`);
         for (const dup of duplicates) {
           // Keep first one, delete the rest
           const [keep, ...remove] = dup.docs;
           await SavedCompanies.deleteMany({ _id: { $in: remove } });
-          console.log(`[addSavedCompanies] Deleted ${remove.length} duplicates for companyId: ${dup._id}`);
         }
       }
 
@@ -213,14 +205,12 @@ const savedCompaniesController = {
         console.error("Failed to clear companies cache after saving items:", cacheError);
       }
 
-      console.log(`[addSavedCompanies] Responding with success: inserted=${result.upsertedCount}, modified=${result.modifiedCount}`);
       res.status(200).json({
         message: "Companies saved successfully",
         inserted: result.upsertedCount,
         modified: result.modifiedCount,
       });
     } catch (error) {
-      console.log("Error saving companies:", error.message, error.stack);
       res.status(500).json({ error: error.message || "Failed to save companies", details: error.message });
     }
   },
@@ -247,7 +237,6 @@ const savedCompaniesController = {
         totalSavedCompanies,
       });
     } catch (error) {
-      console.log("Error getting saved companies:", error);
       res.status(500).json({ error: "Failed to get saved companies" });
     }
   },
@@ -266,7 +255,6 @@ const savedCompaniesController = {
         return res.status(400).json({ error: "Company IDs are required" });
       }
 
-      console.log("[Delete Companies Controller] Deleting SavedCompanies documents by companyId:", companyIds);
 
       // Delete from SavedCompanies by companyId (Elasticsearch ID)
       const savedCompaniesResult = await SavedCompanies.deleteMany({
@@ -274,7 +262,6 @@ const savedCompaniesController = {
         companyId: { $in: companyIds },
       });
 
-      console.log("[Delete Companies Controller] Deleted from SavedCompanies:", savedCompaniesResult.deletedCount);
 
       // Clear Redis cache (non-critical, don't fail if this fails)
       try {
@@ -318,7 +305,6 @@ const savedCompaniesController = {
         // Continue anyway - cache clearing is non-critical
       }
 
-      console.log(`[DeleteAll Companies] Deleted ${savedCompaniesResult.deletedCount} from SavedCompanies`);
 
       res.status(200).json({
         message: "All saved companies removed successfully",
@@ -339,11 +325,9 @@ const savedCompaniesController = {
         return res.status(400).json({ error: "User ID is required" });
       }
 
-      console.log(`[Cleanup Companies] Starting duplicate cleanup for user ${userId}`);
 
       // Find all saved companies for this user
       const allCompanies = await SavedCompanies.find({ userId }).lean();
-      console.log(`[Cleanup Companies] Found ${allCompanies.length} total companies`);
 
       // Group by companyId
       const groupedByCompanyId = {};
@@ -357,7 +341,6 @@ const savedCompaniesController = {
 
       // Find duplicates (companyIds with more than 1 entry)
       const duplicates = Object.entries(groupedByCompanyId).filter(([_, items]) => items.length > 1);
-      console.log(`[Cleanup Companies] Found ${duplicates.length} duplicate companyIds`);
 
       if (duplicates.length === 0) {
         return res.status(200).json({
@@ -373,44 +356,37 @@ const savedCompaniesController = {
       let mergedCount = 0;
 
       for (const [companyId, items] of duplicates) {
-        console.log(`[Cleanup Companies] Processing ${companyId}: ${items.length} duplicates`);
 
         // Keep oldest one (by createdAt), or first if no date
         items.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
         const keep = items[0];
         const remove = items.slice(1);
 
-        console.log(`[Cleanup Companies] Keeping: ${keep._id}, Deleting ${remove.length} duplicates`);
 
         // Merge all listIds from all items (including one we keep)
         const allListIds = items.flatMap(item => item.listIds || []);
         const uniqueListIds = [...new Set(allListIds.map(String))];
-        console.log(`[Cleanup Companies] Merged listIds: ${uniqueListIds.length} unique lists`);
 
         // Update kept record with merged listIds
         const updateResult = await SavedCompanies.updateOne(
           { _id: keep._id },
           { $set: { listIds: uniqueListIds } }
         );
-        console.log(`[Cleanup Companies] Updated keep record: ${updateResult.modifiedCount} modified`);
 
         // Delete duplicates - use String comparison for _id
         const idsToDelete = remove.map(item => String(item._id));
-        console.log(`[Cleanup Companies] Deleting IDs:`, idsToDelete);
 
         if (idsToDelete.length > 0) {
           const result = await SavedCompanies.deleteMany({
             userId,
             _id: { $in: idsToDelete.map(id => new mongoose.Types.ObjectId(id)) }
           });
-          console.log(`[Cleanup Companies] Deleted from SavedCompanies: ${result.deletedCount}`);
           deletedCount += result.deletedCount;
         }
 
         mergedCount++;
       }
 
-      console.log(`[Cleanup Companies] Merged ${mergedCount} companies, deleted ${deletedCount} duplicates`);
 
       res.status(200).json({
         message: "Duplicate companies cleaned up successfully",
@@ -430,11 +406,9 @@ module.exports = savedCompaniesController;
 
 // function to save or fetch list
 async function createOrFetchLists(userId, listNames, type = "contacts") {
-  console.log(`[createOrFetchLists] Looking for lists: userId=${userId}, names=${listNames.join(", ")}, type=${type}`);
 
   // Fetch existing lists that match list names for given user
   const existingLists = await List.find({ userId, name: { $in: listNames }, type });
-  console.log(`[createOrFetchLists] Found ${existingLists.length} existing lists of type "${type}": ${existingLists.map(l => l.name).join(", ")}`);
 
   // Get names of existing lists
   const existingListNames = existingLists.map((list) => list.name);
@@ -452,14 +426,11 @@ async function createOrFetchLists(userId, listNames, type = "contacts") {
   // Insert new lists into database
   let insertedLists = [];
   if (newLists.length > 0) {
-    console.log(`[createOrFetchLists] Creating ${newLists.length} new lists: ${newLists.map(l => l.name).join(", ")}`);
     insertedLists = await List.insertMany(newLists);
-    console.log(`[createOrFetchLists] Created ${insertedLists.length} lists`);
   }
 
   // Combine existing and newly created lists
   const allLists = [...existingLists, ...insertedLists];
-  console.log(`[createOrFetchLists] Returning ${allLists.length} lists total`);
 
   // Return both existing and newly created lists
   return allLists;

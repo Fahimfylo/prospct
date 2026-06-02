@@ -78,13 +78,10 @@ const EnrichPage = () => {
   }, []);
 
   const performEnrichSearch = async (params) => {
-    console.log("[performEnrichSearch] Starting search with params:", params);
     setError("");
     setIsLoading(true);
     try {
       const token = localStorage.getItem("userAccessToken");
-      console.log("[performEnrichSearch] Token exists:", !!token);
-      console.log("[performEnrichSearch] Making request to:", `${BASE_URL}/api/search/find-leads`);
       const response = await axios.post(`${BASE_URL}/api/search/find-leads`, {}, {
         params,
         timeout: 60000, // allow up to 60s for the request (database queries can be slow)
@@ -92,7 +89,6 @@ const EnrichPage = () => {
           Authorization: token ? `Bearer ${token}` : "",
         },
       });
-      console.log("[performEnrichSearch] Response received:", response.status);
 
       if (!response.data || !Array.isArray(response.data.results)) {
         setError("Unexpected response from server");
@@ -153,12 +149,10 @@ const EnrichPage = () => {
   };
 
   const handleFindCompany = async () => {
-    console.log("[handleFindCompany] companyName:", companyName);
     if (!companyName) {
       setError("Please provide a company name.");
       return;
     }
-    console.log("[handleFindCompany] Calling performEnrichSearch with:", { company: companyName });
     await performEnrichSearch({ company: companyName });
   };
 

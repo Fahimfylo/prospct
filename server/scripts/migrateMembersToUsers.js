@@ -31,18 +31,14 @@ const User = require("../models/User");
 const Team = require("../models/Team");
 
 async function migrate() {
-  console.log("=== Member -> User Migration Started ===\n");
 
   // Connect to MongoDB
   const mongoUri = process.env.MONGO_URI || "mongodb://localhost:27017/prospct";
   await mongoose.connect(mongoUri);
-  console.log("MongoDB connected\n");
 
   const members = await Member.find({}).populate("team owner");
-  console.log(`Found ${members.length} Member documents to migrate\n`);
 
   if (members.length === 0) {
-    console.log("No members to migrate. Exiting.");
     await mongoose.disconnect();
     return;
   }
@@ -61,7 +57,6 @@ async function migrate() {
       if (existingUser) {
         // Check if already migrated (has teamId)
         if (existingUser.teamId) {
-          console.log(`[SKIP] User already exists with team: ${email}`);
           skipped++;
           continue;
         }
@@ -88,7 +83,6 @@ async function migrate() {
           { $set: { "members.$.user": existingUser._id } }
         );
 
-        console.log(`[UPDATED] Existing user linked to team: ${email}`);
         migrated++;
         continue;
       }
@@ -123,7 +117,6 @@ async function migrate() {
         { $set: { "members.$.user": newUser._id } }
       );
 
-      console.log(`[MIGRATED] ${email} -> User(${newUser._id})`);
       migrated++;
     } catch (err) {
       console.error(`[ERROR] Failed to migrate ${member.email}: ${err.message}`);
@@ -131,23 +124,12 @@ async function migrate() {
     }
   }
 
-  console.log("\n=== Migration Summary ===");
-  console.log(`Total members found: ${members.length}`);
-  console.log(`Migrated: ${migrated}`);
-  console.log(`Skipped (already migrated): ${skipped}`);
-  console.log(`Errors: ${errors}`);
 
   if (errors === 0 && migrated > 0) {
-    console.log("\nMigration completed successfully.");
-    console.log("You can now safely remove Member collection usage from the codebase.");
-    console.log("To delete the Member collection, run in MongoDB shell:");
-    console.log("  db.members.drop()");
   } else if (errors > 0) {
-    console.log("\nMigration completed with errors. Review errors above before proceeding.");
   }
 
   await mongoose.disconnect();
-  console.log("\nDisconnected from MongoDB");
 }
 
 migrate().catch((err) => {

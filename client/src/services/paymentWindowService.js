@@ -31,7 +31,6 @@ export const openPaymentUrl = (url, mode = PAYMENT_REDIRECT_MODES.SAME_TAB, opti
     height = 700,
   } = options;
 
-  console.log(`[paymentWindowService] Opening URL in ${mode} mode:`, url);
 
   switch (mode) {
     case PAYMENT_REDIRECT_MODES.SAME_TAB:

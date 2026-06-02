@@ -80,12 +80,6 @@ const inviteController = {
       // Only check User collection if NOT already a pending team member
       const existingUser = await User.findOne({ email: email.toLowerCase() }).select("_id email firstName lastName isVerified teamId");
       if (existingUser) {
-        console.log("⚠️ Invite blocked - email exists in User collection:", {
-          email: existingUser.email,
-          userId: existingUser._id,
-          name: `${existingUser.firstName} ${existingUser.lastName}`,
-          isVerified: existingUser.isVerified,
-        });
         return res.status(400).json({ error: "This email is already registered" });
       }
 

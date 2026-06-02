@@ -29,12 +29,6 @@ const listController = {
         type: list.type || "contacts",
       });
       await newList.save();
-      console.log("[listControllers.addList] created list", {
-        userId,
-        listName: list.name,
-        listId: newList._id,
-        slug,
-      });
       res.status(200).json({ message: "List added successfully", list: newList });
     } catch (err) {
       res.status(500).json(err);

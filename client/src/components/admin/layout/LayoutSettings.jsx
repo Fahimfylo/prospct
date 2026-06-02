@@ -59,7 +59,6 @@ export default function LayoutSettings() {
       const mode = res.data.paymentRedirectMode || "same-tab";
       setPaymentRedirectMode(mode);
       
-      console.log("[fetchCurrentOrder] Loaded methods:", order, "redirectMode:", mode);
     } catch (err) {
       console.error("[fetchCurrentOrder] Error:", err);
       toast.error("Could not load payment layout");
@@ -164,7 +163,6 @@ export default function LayoutSettings() {
         paymentMethods: order,
         paymentRedirectMode: paymentRedirectMode,
       };
-      console.log("[handleSave] Saving payload:", payload);
 
       const response = await axios.put(
         `${BASE_URL}/api/admin/settings`,
@@ -174,7 +172,6 @@ export default function LayoutSettings() {
         },
       );
 
-      console.log("[handleSave] Server response:", response.data);
       toast.success("Checkout layout & redirect settings saved successfully");
     } catch (err) {
       console.error("Failed to save layout:", err.message, err.response?.data);

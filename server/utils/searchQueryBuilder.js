@@ -250,7 +250,6 @@ const buildBaseQuery = (filters = {}) => {
 
               if (Object.keys(rParams).length > 0) {
                 if (key === "employeeRange") {
-                  // console.log(`[Range Parse] ${key}: "${range}" → ${JSON.stringify(rParams)}`);
                 }
                 return { range: { [esFieldName]: rParams } };
               }
@@ -261,7 +260,6 @@ const buildBaseQuery = (filters = {}) => {
 
         if (rangeQueries.length > 0) {
           if (key === "employeeRange") {
-            // console.log(`[Range Query] ${key} - Combined ${rangeQueries.length} ranges with OR logic`);
           }
           filter.push({
             bool: { should: rangeQueries, minimum_should_match: 1 },

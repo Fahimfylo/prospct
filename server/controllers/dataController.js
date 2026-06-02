@@ -42,7 +42,6 @@ const dataController = {
         .exec();
   
       // Log the active subscriptions to check the result
-      // console.log("Active Subscriptions:", activeSubscriptions);
   
       // Initialize counts for different plan types (default to 0)
       const subscriptionCounts = {

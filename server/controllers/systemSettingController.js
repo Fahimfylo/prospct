@@ -15,7 +15,6 @@ exports.getSettings = async (req, res) => {
     let settings = await SystemSetting.findOne({}); // get the only document
     if (!settings) {
       // create a default settings document if it doesn't exist
-      console.log("[getSettings] Creating new settings document");
       settings = new SystemSetting({
         paymentMethods: [
           {
@@ -41,7 +40,6 @@ exports.getSettings = async (req, res) => {
 
     // ensure paymentMethods is always set
     if (!settings.paymentMethods || !Array.isArray(settings.paymentMethods)) {
-      console.log("[getSettings] Initializing default paymentMethods");
       settings.paymentMethods = [
         {
           title: "Credit/Debit Card (alternative)",
@@ -66,7 +64,6 @@ exports.getSettings = async (req, res) => {
     if (Array.isArray(settings.paymentMethods)) {
       settings.paymentMethods = stripRemovedMethods(settings.paymentMethods);
     }
-    console.log("[getSettings] Returning paymentMethods:", settings.paymentMethods);
     // send the document as JSON
     res.json(settings);
   } catch (err) {
@@ -80,7 +77,6 @@ exports.getPublicSettings = async (req, res) => {
   try {
     let settings = await SystemSetting.findOne({});
     if (!settings) {
-      console.log("[getPublicSettings] No settings found, creating default");
       settings = new SystemSetting({
         paymentCardOrder: [
           "Credit/Debit Card (alternative)",
@@ -110,10 +106,8 @@ exports.getPublicSettings = async (req, res) => {
 // GET layout order (public)
 exports.getLayoutOrder = async (req, res) => {
   try {
-    console.log("[getLayoutOrder] Fetching layout order...");
     let settings = await SystemSetting.findOne({});
     if (!settings) {
-      console.log("[getLayoutOrder] No settings found, creating default");
       settings = new SystemSetting({
         paymentMethods: [
           {
@@ -140,7 +134,6 @@ exports.getLayoutOrder = async (req, res) => {
 
     // ensure paymentMethods is always set and non-empty
     if (!settings.paymentMethods || !Array.isArray(settings.paymentMethods) || settings.paymentMethods.length === 0) {
-      console.log("[getLayoutOrder] paymentMethods missing or empty, setting defaults");
       settings.paymentMethods = [
         {
           title: "Credit/Debit Card (alternative)",
@@ -164,7 +157,6 @@ exports.getLayoutOrder = async (req, res) => {
 
     const cleanMethods = stripRemovedMethods(settings.paymentMethods);
     const redirectMode = settings.paymentRedirectMode || "same-tab";
-    console.log("[getLayoutOrder] Returning methods:", cleanMethods, "redirectMode:", redirectMode);
     return res.json({ 
       paymentMethods: cleanMethods,
       paymentRedirectMode: redirectMode,
@@ -179,7 +171,6 @@ exports.getLayoutOrder = async (req, res) => {
 exports.updateSettings = async (req, res) => {
   try {
     const updates = req.body;
-    console.log("[updateSettings] Received updates:", Object.keys(updates));
 
     // WHITELIST: Only allow specific fields to be updated (prevent mass assignment)
     const ALLOWED_FIELDS = [
@@ -230,12 +221,10 @@ exports.updateSettings = async (req, res) => {
       return res.status(400).json({ message: "No valid settings to update" });
     }
 
-    console.log("[updateSettings] Allowed fields to update:", Object.keys(filteredUpdates));
 
     // Update the only document
     let settings = await SystemSetting.findOne({});
     if (!settings) {
-      console.log("[updateSettings] No settings found, creating new one");
       settings = new SystemSetting({
         paymentMethods: [
           {
@@ -261,7 +250,6 @@ exports.updateSettings = async (req, res) => {
     for (const key in filteredUpdates) {
       if (key === "paymentCardOrder") {
         // Backward compatibility: convert old format to new format
-        console.log(`[updateSettings] Updating via old paymentCardOrder format`);
         const defaultMethods = [
           {
             title: "Credit/Debit Card (alternative)",
@@ -288,17 +276,14 @@ exports.updateSettings = async (req, res) => {
 
         settings.paymentMethods = orderedMethods;
       } else {
-        console.log(`[updateSettings] Setting ${key} to:`, filteredUpdates[key]);
         settings[key] = filteredUpdates[key];
       }
     }
 
-    console.log("[updateSettings] Before save, paymentMethods:", settings.paymentMethods);
     await settings.save();
     if (Array.isArray(settings.paymentMethods)) {
       settings.paymentMethods = stripRemovedMethods(settings.paymentMethods);
     }
-    console.log("[updateSettings] After save, paymentMethods:", settings.paymentMethods);
     await refreshSettingsCache();
 
     res.json({ message: "Settings updated successfully", settings });

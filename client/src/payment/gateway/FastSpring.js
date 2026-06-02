@@ -24,9 +24,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
  * 2. Global callbacks must be defined BEFORE React mounts (add to index.html <script>):
  *    <script>
  *      window.dataCallback = function(data) {
- *        console.log("[FastSpring] totalValue:", data.totalValue, "| currency:", data.currency);
  *        if (data.totalValue > 0) {
- *          console.log("[FastSpring] ✓ Session valid with value:", data.totalValue);
  *        } else {
  *          console.warn("[FastSpring] ✗ Session empty - check product paths");
  *        }
@@ -63,7 +61,6 @@ const useFastSpringGateway = () => {
       label: item.label,
     }));
 
-    console.log("[FastSpring] Requesting secure payload for:", formattedItems);
 
     // Get server-signed secure payload
     const { data } = await axios.post(

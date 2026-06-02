@@ -63,24 +63,14 @@ const isRateLimited = (email) => {
  * @param {string} userType - 'user' or 'admin' (default: 'user')
  */
 const sendPasswordResetEmail = async (to, rawToken, firstName, userType = "user") => {
-  console.log("=".repeat(70));
-  console.log("🔐 PASSWORD RESET EMAIL DEBUG START");
-  console.log("=".repeat(70));
-  console.log("📧 Recipient (to):", to);
-  console.log("👤 First Name:", firstName);
-  console.log("🔑 Raw Token (first 20 chars):", rawToken.substring(0, 20) + "...");
 
   const { createTransporter } = require("../utils/emailService");
 
-  console.log("\n📡 Creating transporter...");
   const transporter = await createTransporter();
-  console.log("✅ Transporter created successfully");
 
   const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
   const resetUrl = `${clientUrl}/reset-password?token=${rawToken}&type=${userType}`;
 
-  console.log("🌐 CLIENT_URL:", clientUrl);
-  console.log("🔗 Full Reset URL:", resetUrl);
 
   // Warn if using default localhost in production
   if (!process.env.CLIENT_URL && process.env.NODE_ENV === "production") {
@@ -94,15 +84,8 @@ const sendPasswordResetEmail = async (to, rawToken, firstName, userType = "user"
       ? `"Prospct" <${process.env.SMTP_USER}>`
       : "noreply@prospct.com");
 
-  console.log("\n📤 FROM Address:", fromAddress);
-  console.log("📤 FROM (JSON):", JSON.stringify(fromAddress));
 
   // Verify token is in URL before embedding
-  console.log("\n🔎 URL Verification:");
-  console.log("   Contains 'token=':", resetUrl.includes("token="));
-  console.log("   Contains 'type=':", resetUrl.includes("type="));
-  console.log("   Token value length:", rawToken.length);
-  console.log("   URL length:", resetUrl.length);
 
   const htmlContent = `
     <!DOCTYPE html>
@@ -189,35 +172,17 @@ const sendPasswordResetEmail = async (to, rawToken, firstName, userType = "user"
     html: htmlContent,
   };
 
-  console.log("\n📦 Mail Options:");
-  console.log("   ├─ From:", mailOptions.from);
-  console.log("   ├─ To:", mailOptions.to);
-  console.log("   ├─ Subject:", mailOptions.subject);
-  console.log("   └─ HTML Length:", mailOptions.html.length, "characters");
 
   // Extract and verify URLs in final HTML
   const hrefMatches = htmlContent.match(/href="([^"]+)"/g);
-  console.log("\n🔗 URLs found in email HTML:");
   hrefMatches?.forEach((match, i) => {
     const fullUrl = match.replace('href="', '').replace('"', '');
-    console.log(`   [${i}] FULL URL: ${fullUrl}`);
-    console.log(`   [${i}] Has token?: ${fullUrl.includes('token=')}`);
   });
 
-  console.log("\n🚀 Attempting to send email via Nodemailer...");
 
   try {
     const info = await transporter.sendMail(mailOptions);
     
-    console.log("\n✅ EMAIL SENT SUCCESSFULLY!");
-    console.log("   ├─ Message ID:", info.messageId);
-    console.log("   ├─ Envelope:", JSON.stringify(info.envelope));
-    console.log("   ├─ Accepted Recipients:", info.accepted);
-    console.log("   ├─ Rejected Recipients:", info.rejected);
-    console.log("   └─ Pending Recipients:", info.pending);
-    console.log("=".repeat(70));
-    console.log("🔐 PASSWORD RESET EMAIL DEBUG END");
-    console.log("=".repeat(70));
     
     return info;
   } catch (error) {
@@ -228,9 +193,6 @@ const sendPasswordResetEmail = async (to, rawToken, firstName, userType = "user"
     if (error.responseCode) {
       console.error("   └─ SMTP Response Code:", error.responseCode);
     }
-    console.log("=".repeat(70));
-    console.log("🔐 PASSWORD RESET EMAIL DEBUG END");
-    console.log("=".repeat(70));
     throw error;
   }
 };

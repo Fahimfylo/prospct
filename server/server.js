@@ -51,10 +51,8 @@ const PORT = 4000;
 app.set('trust proxy', 1);
 /* -------------------- DB & System Settings -------------------- */
 connectDB().then(() => {
-  console.log("MongoDB connected ✅");
   // observeUserCredits(); // Start observing user credit changes
   loadSettingsToCache()
-    .then(() => console.log("System settings loaded into cache ✅"))
     .catch((err) => console.error("Failed to load system settings:", err));
 });
 
@@ -62,7 +60,6 @@ connectDB().then(() => {
 const { getKey } = require("./utils/encryption");
 try {
   getKey(); // Validates INVITE_TOKEN_SECRET at startup
-  console.log("INVITE_TOKEN_SECRET validated ✅");
 } catch (err) {
   console.error("⚠️  INVITE_TOKEN_SECRET validation failed:", err.message);
   console.error("Set INVITE_TOKEN_SECRET in your .env file (min 16 characters)");
@@ -175,7 +172,6 @@ app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 /* -------------------- Start Server -------------------- */
 server.listen(PORT, () => {
-  console.log(`Server running on port ${PORT}`);
 });
 
 /* -------------------- Global Error Handler (Zero-Crash) -------------------- */

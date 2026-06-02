@@ -8,11 +8,9 @@ mongoose.connect("00", {
 
 const loadTestData = async () => {
   try {
-    console.log("--- Fetching first 100 records from 61M total ---");
 
     const results = await Contacts_V5.find({}).limit(100).lean().exec();
 
-    console.log(`Successfully loaded ${results.length} records.`);
     console.dir(results.slice(0, 5), { depth: null, colors: true });
 
     const tableData = results.map((item) => ({

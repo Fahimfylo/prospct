@@ -7,7 +7,6 @@ const FASTSPRING_API_URL = "https://api.fastspring.com";
 const FASTSPRING_STOREFRONT = process.env.FASTSPRING_STOREFRONT;
 
 // ── Startup config validation ──
-//console.log(`[FastSpring Config] ACCESS_KEY: ${FASTSPRING_ACCESS_KEY ? "LOADED" : "NOT_LOADED"} | API_USER: ${FASTSPRING_API_USER ? "LOADED" : "NOT_LOADED"} | STOREFRONT: ${FASTSPRING_STOREFRONT ? "LOADED" : "NOT_LOADED"} | WEBHOOK_SECRET: ${process.env.FASTSPRING_WEBHOOK_SECRET ? "LOADED" : "NOT_LOADED"}`);
 
 
 const fastSpringService = {
@@ -126,7 +125,6 @@ const fastSpringService = {
       const eventType = event.type;
       const eventData = event.data;
 
-      console.log(`[FastSpring Service] Processing event: ${eventType} | ID: ${eventData.id || event.id}`);
 
       switch (eventType) {
         case "order.completed":
@@ -183,7 +181,6 @@ const fastSpringService = {
           };
 
         default:
-          console.log(`[FastSpring Service] Unhandled event type: ${eventType} | ID: ${event.id}`);
           return null;
       }
     } catch (error) {
@@ -250,8 +247,6 @@ const fastSpringService = {
       })),
     };
 
-    //console.log("[FastSpring] generateSecurePayload | items:", items.length, "| contact email:", email);
-    //console.log("[FastSpring] Payload preview:", JSON.stringify(payload));
 
     // 2. Encrypt payload with AES-128-ECB (FastSpring requires ECB mode, not CBC)
     //    AES key -> RSA-encrypted with private key (PKCS#1 v1.5 bt=0x01)
@@ -279,7 +274,6 @@ const fastSpringService = {
     }
     const secureKey = encryptedKey.toString("base64");
 
-    console.log("[FastSpring] Secure payload generated | securePayload length:", securePayload.length, "| secureKey length:", secureKey.length);
 
     return { securePayload, secureKey };
   },

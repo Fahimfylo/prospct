@@ -17,18 +17,15 @@ const initSocket = (server) => {
     const userId = socket.handshake.query.userId;
     if (userId) {
       socket.join(`user_${userId}`);
-      //console.log(`User ${socket.id} joined personal room: user_${userId}`);
     }
 
     // Handle joining a room (generic)
     socket.on("joinRoom", (roomId) => {
       socket.join(roomId); // Join the specific room (e.g., fileId)
-      //console.log(`User ${socket.id} joined room: ${roomId}`);
     });
 
     // Handle disconnection
     socket.on("disconnect", () => {
-      //console.log("A user disconnected:", socket.id);
     });
   });
 };
@@ -40,7 +37,6 @@ const emitVerificationUpdate = (fileId, status) => {
   if (io) {
     // Emit the status update to the specific room (fileId)
     io.to(fileId).emit("verificationUpdate", { status });
-    //console.log(`Emitting update to room ${fileId}: Status = ${status}`);
   }
 };
 

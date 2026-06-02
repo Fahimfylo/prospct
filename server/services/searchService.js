@@ -41,7 +41,6 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
 
   // ── Phase 1: Query Construction ───────────────────────────────────────────
   const baseEsQuery = await timed("query_build", async () => {
-    console.log("🔍 [Search Request] Incoming filters:", JSON.stringify(filters, null, 2));
     const query = buildBaseQuery(filters);
     return query;
   }, timings);

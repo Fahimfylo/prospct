@@ -12,18 +12,10 @@ const { getSetting } = require("../utils/systemSettings");
  * @param {string} formData.notes - Additional notes
  */
 const sendCustomPlanRequestEmail = async (to, formData) => {
-  console.log("=".repeat(70));
-  console.log("📧 CUSTOM PLAN REQUEST EMAIL DEBUG START");
-  console.log("=".repeat(70));
-  console.log("📧 Recipient (to):", to);
-  console.log("👤 User Name:", formData.name);
-  console.log("📧 User Email:", formData.email);
 
   const { createTransporter } = require("../utils/emailService");
 
-  console.log("\n📡 Creating transporter...");
   const transporter = await createTransporter();
-  console.log("✅ Transporter created successfully");
 
   const fromAddress =
     (await getSetting("smtpFrom")) ||
@@ -35,9 +27,6 @@ const sendCustomPlanRequestEmail = async (to, formData) => {
   const clientUrl = process.env.CLIENT_URL || "http://localhost:5173";
   const assignPlanUrl = `${clientUrl}/admin/plans/add?type=custom&assignedEmail=${encodeURIComponent(formData.email)}`;
 
-  console.log("\n📤 FROM Address:", fromAddress);
-  console.log("🌐 CLIENT_URL:", clientUrl);
-  console.log("🔗 Assign Plan URL:", assignPlanUrl);
 
   const htmlContent = `
     <!DOCTYPE html>
@@ -162,31 +151,17 @@ const sendCustomPlanRequestEmail = async (to, formData) => {
     html: htmlContent,
   };
 
-  console.log("\n📦 Mail Options:");
-  console.log("   ├─ From:", mailOptions.from);
-  console.log("   ├─ To:", mailOptions.to);
-  console.log("   ├─ Subject:", mailOptions.subject);
 
-  console.log("\n🚀 Attempting to send email via Nodemailer...");
 
   try {
     const info = await transporter.sendMail(mailOptions);
     
-    console.log("\n✅ EMAIL SENT SUCCESSFULLY!");
-    console.log("   ├─ Message ID:", info.messageId);
-    console.log("   ├─ Accepted Recipients:", info.accepted);
-    console.log("=".repeat(70));
-    console.log("📧 CUSTOM PLAN REQUEST EMAIL DEBUG END");
-    console.log("=".repeat(70));
     
     return info;
   } catch (error) {
     console.error("\n❌ EMAIL SEND FAILED!");
     console.error("   ├─ Error Code:", error.code);
     console.error("   ├─ Error Message:", error.message);
-    console.log("=".repeat(70));
-    console.log("📧 CUSTOM PLAN REQUEST EMAIL DEBUG END");
-    console.log("=".repeat(70));
     throw error;
   }
 };

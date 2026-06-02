@@ -22,7 +22,6 @@ const logout = async () => {
     // Clear token from cookies
     localStorage.removeItem("userAccessToken");
 
-    console.log("Successfully logged out");
 
     return response; // Return the response from the logout request
   } catch (error) {
