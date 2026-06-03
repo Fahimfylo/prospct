@@ -68,6 +68,7 @@ export default function PackageSection({
     resourceLimitOptions.forEach(({ label, key }) => {
       advancedFeatures.push({ label, enabled: !!limits[key] });
     });
+    advancedFeatures.sort((a, b) => (a.enabled === b.enabled ? 0 : a.enabled ? -1 : 1));
   }
 
   const rawMinPrice = Math.min(
