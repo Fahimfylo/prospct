@@ -1,6 +1,7 @@
 const express = require("express");
 const importController = require("../controllers/importController");
 const authMiddleware = require("../middleware/authMiddleware");
+const { requireFeature } = require("../middleware/featureAccessMiddleware");
 const { csvUpload } = require("../config/multerConfig");
 
 const router = express.Router();
@@ -14,6 +15,6 @@ router.post(
 );
 
 // Placeholder sync webhook endpoint (e.g. Zapier Webhooks)
-router.post("/sync", authMiddleware, importController.syncWebhook);
+router.post("/sync", authMiddleware, requireFeature("basicIntegrations"), importController.syncWebhook);
 
 module.exports = router;

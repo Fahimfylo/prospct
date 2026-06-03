@@ -21,6 +21,7 @@ import ExportCompanies from "./ExportCompanies";
 
 import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
+import { useFeatureAccess } from "../../hooks/useFeatureAccess";
 import { formatContact, formatCompany } from "../../utils/contactFormatter";
 import { notifyContactDeleted, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
@@ -62,6 +63,8 @@ function normalizeCompanyName(name) {
 }
 
 function CompanyContainer() {
+  const { hasFeature } = useFeatureAccess();
+
   const {
     companyFilter,
     companySearchQuery,
@@ -1025,7 +1028,7 @@ function CompanyContainer() {
         )}
 
         {/* Export Companies Button — hidden when empty */}
-        {!isCompanyEmpty && (
+        {!isCompanyEmpty && hasFeature("csvEnrichment") && (
         <button
           className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
           onClick={() => {
@@ -1046,7 +1049,7 @@ function CompanyContainer() {
         )}
 
         {/* Export All Button — hidden when empty or on Total tab */}
-        {!isCompanyEmpty && companyFilter !== "total" && (
+        {!isCompanyEmpty && companyFilter !== "total" && hasFeature("csvEnrichment") && (
         <button
           className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
           onClick={async () => {

@@ -2,10 +2,13 @@ import { useState } from "react";
 import { Search, X } from "lucide-react";
 import { Link } from "react-router-dom";
 import useStore from "../../store/store";
+import { useFeatureAccess } from "../../hooks/useFeatureAccess";
 import { FaBarsStaggered } from "react-icons/fa6";
+import { toast } from "react-toastify";
 
 function CompanyHeader() {
   const [isOpen, setIsOpen] = useState(false);
+  const { hasFeature } = useFeatureAccess();
   const {
     setCompanyEditColumnsVisible,
     setExportVisible,
@@ -61,8 +64,14 @@ function CompanyHeader() {
                 Import
               </Link>
               <div
-                className="text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border border-gray-500 py-5 sm:py-[4px] px-4 rounded-sm cursor-pointer hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-sky-500 transition-colors duration-500"
-                onClick={() => setExportVisible(true)}
+                className={`text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border border-gray-500 py-5 sm:py-[4px] px-4 rounded-sm cursor-pointer hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-sky-500 transition-colors duration-500 ${!hasFeature("csvEnrichment") ? "opacity-40" : ""}`}
+                onClick={() => {
+                  if (!hasFeature("csvEnrichment")) {
+                    toast.warn("Your plan does not include CSV export. Please upgrade your plan.");
+                    return;
+                  }
+                  setExportVisible(true);
+                }}
               >
                 Export
               </div>

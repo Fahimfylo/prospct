@@ -1,6 +1,7 @@
 const express = require("express");
 const authMiddleware = require("../middleware/authMiddleware");
 const workspaceContextMiddleware = require("../middleware/workspaceContextMiddleware");
+const { requireFeature } = require("../middleware/featureAccessMiddleware");
 const savedCompaniesController = require("../controllers/savedCompaniesController");
 const rateLimit = require("express-rate-limit");
 
@@ -19,6 +20,6 @@ router.get("/list", savedCompaniesLimiter, authMiddleware, workspaceContextMiddl
 router.post("/add", savedCompaniesLimiter, authMiddleware, workspaceContextMiddleware, savedCompaniesController.addSavedCompanies);
 router.delete("/", savedCompaniesLimiter, authMiddleware, workspaceContextMiddleware, savedCompaniesController.deleteSavedCompanies);
 router.delete("/all", savedCompaniesLimiter, authMiddleware, workspaceContextMiddleware, savedCompaniesController.deleteAllSavedCompanies);
-router.post("/cleanup", savedCompaniesLimiter, authMiddleware, workspaceContextMiddleware, savedCompaniesController.cleanupDuplicateCompanies);
+router.post("/cleanup", savedCompaniesLimiter, authMiddleware, workspaceContextMiddleware, requireFeature("duplicateControl"), savedCompaniesController.cleanupDuplicateCompanies);
 
 module.exports = router;

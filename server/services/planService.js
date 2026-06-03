@@ -45,13 +45,17 @@ const applyPlanToUser = async (userId, plan, planType) => {
       }
     };
 
-    // Update user with plan assignment and synchronized credits
+    // Copy feature limits from plan to user
+    const limits = { ...features.limits };
+
+    // Update user with plan assignment, synchronized credits, and feature limits
     const updatedUser = await User.findByIdAndUpdate(
       userId,
       {
         plan: plan._id,
         planType: planType,
         credits: credits,
+        limits,
         updatedAt: new Date()
       },
       { new: true, runValidators: false }
@@ -90,6 +94,19 @@ const removePlanFromUser = async (userId) => {
             phoneCredits: { current: 0, max: 0 },
             verificationCredits: { current: 0, max: 0 },
             exportCredits: { current: 0, max: 0 }
+          },
+          limits: {
+            csvEnrichment: false,
+            technologyFilter: false,
+            jobPostingFilter: false,
+            revenueFilter: false,
+            fundingFilter: false,
+            basicIntegrations: false,
+            jobChangeFilter: false,
+            duplicateControl: false,
+            hubspotIntegration: false,
+            salesforceIntegration: false,
+            jobChangeTracking: false,
           },
           updatedAt: new Date()
         }

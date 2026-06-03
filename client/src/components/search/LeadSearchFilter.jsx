@@ -4,10 +4,12 @@ import useFetchLists from "../../hooks/useFetchList";
 import useFilterLogic from "../../hooks/useFilterLogic";
 import { saveSearch } from "../../services/searchServices";
 import filterList from "./filterList";
+import { useFeatureAccess } from "../../hooks/useFeatureAccess";
 import { showToastIfPopupDisabled, notifySearchSaved } from "../../utils/notificationHelper";
 
 const LeadSearchFilter = ({ filterName }) => {
   const { lists } = useFetchLists();
+  const { hasFeature } = useFeatureAccess();
   const {
     filters,
     excludedFilters,
@@ -72,8 +74,12 @@ const LeadSearchFilter = ({ filterName }) => {
             </div>
           </div>
           <div className="mb-5 font-medium filter-options">
-            {/* Country Option */}
-            {filterList(lists).map(
+            {filterList(lists)
+              .filter((f) => {
+                if (f.optionType === "revenueRange") return hasFeature("revenueFilter");
+                return true;
+              })
+              .map(
               ({
                 label,
                 optionsList,

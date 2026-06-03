@@ -180,6 +180,41 @@ const searchController = {
 
       const { filters = {}, excludedFilters = {} } = req.body;
 
+      // Feature access check: validate filters against user's plan limits
+      const User = require("../models/User");
+      const Plan = require("../models/Plans");
+      const CustomPlan = require("../models/CustomPlan");
+      const user = await User.findById(userId).select("limits plan planType");
+      let userLimits = user?.limits || {};
+      if (!Object.values(userLimits).some(Boolean) && user?.plan) {
+        const PlanModel = user.planType === "custom" ? CustomPlan : Plan;
+        const plan = await PlanModel.findById(user.plan).select("features.limits");
+        userLimits = plan?.features?.limits || {};
+      };
+      const filterFeatureMap = {
+        technologies: "technologyFilter",
+        revenueRange: "revenueFilter",
+        revenueThousands: "revenueFilter",
+      };
+      const usedFilters = Object.keys(filters).filter((key) => {
+        const val = filters[key];
+        if (Array.isArray(val)) return val.length > 0;
+        if (typeof val === "string") return val.trim() !== "";
+        return val != null;
+      });
+      const blockedFilters = usedFilters.filter(
+        (key) => filterFeatureMap[key] && !userLimits[filterFeatureMap[key]],
+      );
+      if (blockedFilters.length > 0) {
+        const missingFeatures = [...new Set(blockedFilters.map((k) => filterFeatureMap[k]))];
+        return res.status(403).json({
+          success: false,
+          message: `Your plan does not include: ${missingFeatures.join(", ")}. Please upgrade your plan to access this feature.`,
+          code: "FEATURE_NOT_AVAILABLE",
+          missingFeatures,
+        });
+      }
+
       const debugMode = req.query?.debug === "1";
 
       const forceRefresh = req.query?.refresh === "1" || req.query?.noCache === "1";

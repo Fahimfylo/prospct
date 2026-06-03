@@ -1,5 +1,7 @@
 import { ChevronDown, Lock } from "lucide-react";
 
+const FREE_USER_LIMIT = 75;
+
 export default function SelectOptions({
   dropdownRef,
   isAdvanceVisible,
@@ -12,7 +14,11 @@ export default function SelectOptions({
   hideAdvanceOptions,
   totalCount = 0,
   onSelectAllPeople,
+  isFreeUser,
 }) {
+  const displayCount = isFreeUser
+    ? Math.min(totalCount, FREE_USER_LIMIT)
+    : totalCount;
 
   return (
     <div
@@ -32,7 +38,7 @@ export default function SelectOptions({
       >
         <span>
           <span>Select all people</span>
-          <span>({totalCount.toLocaleString()})</span>
+          <span>({displayCount.toLocaleString()})</span>
         </span>
       </div>
       {!hideAdvanceOptions && (

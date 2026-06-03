@@ -2,6 +2,7 @@ import { useState } from "react";
 import { Search, X, Trash2, Sparkles } from "lucide-react";
 import { Link } from "react-router-dom";
 import useStore from "../../store/store";
+import { useFeatureAccess } from "../../hooks/useFeatureAccess";
 import { FaBarsStaggered } from "react-icons/fa6";
 import axios from "axios";
 import Cookies from "js-cookie";
@@ -18,6 +19,7 @@ function ContactHeader() {
   const [isDeletingAll, setIsDeletingAll] = useState(false);
   const [isCleaningup, setIsCleaningup] = useState(false);
   const queryClient = useQueryClient();
+  const { hasFeature } = useFeatureAccess();
   const {
     setContactEditColumnsVisible,
     setExportVisible,
@@ -218,8 +220,14 @@ function ContactHeader() {
                 Import
               </Link>
               <div
-                className="text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border border-gray-500 py-5 sm:py-[4px] px-4 rounded-sm cursor-pointer hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-sky-500 transition-colors duration-500"
-                onClick={() => setExportVisible(true)}
+                className={`text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border border-gray-500 py-5 sm:py-[4px] px-4 rounded-sm cursor-pointer hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-sky-500 transition-colors duration-500 ${!hasFeature("csvEnrichment") ? "opacity-40" : ""}`}
+                onClick={() => {
+                  if (!hasFeature("csvEnrichment")) {
+                    toast.warn("Your plan does not include CSV export. Please upgrade your plan.");
+                    return;
+                  }
+                  setExportVisible(true);
+                }}
               >
                 Export
               </div>
@@ -241,7 +249,7 @@ function ContactHeader() {
                   <span>Delete All ({filteredContactCount})</span>
                 </div>
               )}
-              {filteredContactCount > 0 && (
+              {filteredContactCount > 0 && hasFeature("duplicateControl") && (
                 <div
                   className={`text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border border-purple-400 py-5 sm:py-[4px] px-4 rounded-sm cursor-pointer hover:bg-purple-50 sm:hover:bg-white sm:hover:text-purple-500 hover:border-purple-500 transition-colors duration-500 flex items-center gap-1 ${isCleaningup ? "opacity-50 pointer-events-none" : ""}`}
                   onClick={handleCleanupDuplicates}

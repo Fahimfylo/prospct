@@ -1373,7 +1373,7 @@ const authController = {
     try {
       const user = await User.findById(req.user.userId)
         .select("-password")
-        .populate("plan", "name");
+        .populate("plan", "name features.limits");
 
       if (!user) {
         return res.status(404).json({ message: "User not found" });

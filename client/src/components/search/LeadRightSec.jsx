@@ -23,10 +23,35 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 const fetchData = async (filters, excludedFilters, viewType) => {
   const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
-  // Use search endpoint for all view types to ensure consistent data structure
+  const storeState = useStore.getState();
+  const currentUser = storeState.user;
+  const limits = (currentUser?.limits && Object.values(currentUser.limits).some(Boolean))
+    ? currentUser.limits
+    : currentUser?.plan?.features?.limits || {};
+
+  const featureGatedKeys = {
+    revenueRange: "revenueFilter",
+    revenueThousands: "revenueFilter",
+    technologies: "technologyFilter",
+  };
+
+  const sanitizedFilters = { ...filters };
+  const sanitizedExcluded = { ...excludedFilters };
+  Object.keys(featureGatedKeys).forEach((key) => {
+    const feature = featureGatedKeys[key];
+    if (!limits[feature]) {
+      if (Array.isArray(sanitizedFilters[key])) {
+        sanitizedFilters[key] = [];
+      }
+      if (Array.isArray(sanitizedExcluded[key])) {
+        sanitizedExcluded[key] = [];
+      }
+    }
+  });
+
   const response = await axios.post(
     `${BASE_URL}/api/search`,
-    { filters, excludedFilters, viewType },
+    { filters: sanitizedFilters, excludedFilters: sanitizedExcluded, viewType },
     {
       headers: {
         "Content-Type": "application/json",
@@ -241,9 +266,28 @@ const LeadRightSec = ({
     if (!savedFilters && !savedExcluded && !savedColumns) return;
 
     try {
+      const currentUser = useStore.getState().user;
+      const limits = (currentUser?.limits && Object.values(currentUser.limits).some(Boolean))
+        ? currentUser.limits
+        : currentUser?.plan?.features?.limits || {};
+
+      const featureGatedKeys = {
+        revenueRange: "revenueFilter",
+        revenueThousands: "revenueFilter",
+        technologies: "technologyFilter",
+      };
+
       const parsedFilters = savedFilters ? JSON.parse(savedFilters) : {};
       const parsedExcluded = savedExcluded ? JSON.parse(savedExcluded) : {};
       const parsedColumns = savedColumns ? JSON.parse(savedColumns) : null;
+
+      Object.keys(featureGatedKeys).forEach((key) => {
+        const feature = featureGatedKeys[key];
+        if (!limits[feature]) {
+          delete parsedFilters[key];
+          delete parsedExcluded[key];
+        }
+      });
 
       if (Object.keys(parsedFilters).length || Object.keys(parsedExcluded).length) {
         setInitialFilters(parsedFilters, parsedExcluded);

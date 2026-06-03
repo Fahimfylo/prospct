@@ -7,8 +7,13 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import API_CONFIG from "../../utils/apiConstant";
 
+const FREE_USER_PAGES = 3;
+const FREE_USER_LIMIT = 75;
+
 function LeadSelectBar({ data }) {
   const BASE_URL = API_CONFIG.API_ENDPOINT;
+  const user = useStore((state) => state.user);
+  const isFreeUser = !user || !user?.planType || user?.planType === "free" || user?.plan?.name === "Free";
   const {
     checkedItems,
     toggleAllCheckedItems,
@@ -131,11 +136,45 @@ function LeadSelectBar({ data }) {
     setIsSelectVisible(false);
   };
 
-  const handleSelectAllPeople = () => {
-    const allItems = data?.results?.filter((item) =>
-      item && item._id && typeof item._id === "string" && item._id.length > 0
-    ) || [];
-    toggleAllCheckedItems(allItems);
+  const handleSelectAllPeople = async () => {
+    const validItems = (items) =>
+      items.filter((item) =>
+        item && item._id && typeof item._id === "string" && item._id.length > 0
+      );
+
+    if (!isFreeUser) {
+      const allItems = validItems(data?.results || []);
+      toggleAllCheckedItems(allItems);
+      setIsSelectVisible(false);
+      return;
+    }
+
+    try {
+      const token = localStorage.getItem("userAccessToken");
+      const pageSize = Number(filters.limit) || 25;
+      let allSelected = [];
+      const storeState = useStore.getState();
+
+      for (let page = 1; page <= FREE_USER_PAGES; page++) {
+        const res = await axios.post(
+          `${BASE_URL}/api/search`,
+          {
+            filters: { ...storeState.filters, currentPage: page, limit: pageSize },
+            excludedFilters: storeState.excludedFilters,
+            viewType: storeState.filters.viewType,
+          },
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        const pageItems = validItems(res.data?.results || []);
+        allSelected.push(...pageItems);
+        if (allSelected.length >= FREE_USER_LIMIT) break;
+      }
+
+      toggleAllCheckedItems(allSelected.slice(0, FREE_USER_LIMIT));
+    } catch (err) {
+      console.error("Failed to select all people:", err);
+      toast.error("Failed to select all people. Try again.");
+    }
     setIsSelectVisible(false);
   };
 
@@ -276,6 +315,7 @@ function LeadSelectBar({ data }) {
               onClearCheckedItems={handleClearAllCheckBox}
               totalCount={data?.counts?.[viewType] || 0}
               onSelectAllPeople={handleSelectAllPeople}
+              isFreeUser={isFreeUser}
             />
           </div>
         )}

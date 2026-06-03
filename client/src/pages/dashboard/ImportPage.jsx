@@ -5,8 +5,10 @@ import axios from "axios";
 import Cookies from "js-cookie";
 import { toast } from "react-toastify";
 import API_CONFIG from "../../utils/apiConstant";
+import { useFeatureAccess } from "../../hooks/useFeatureAccess";
 
 export default function ImportPage() {
+  const { hasFeature } = useFeatureAccess();
   const [file, setFile] = useState(null);
   const [previewRows, setPreviewRows] = useState([]);
   const [previewColumns, setPreviewColumns] = useState([]);
@@ -160,6 +162,7 @@ export default function ImportPage() {
               </div>
 
               {/* Two-way Sync Card */}
+              {hasFeature("basicIntegrations") && (
               <div className="flex border border-gray-200 rounded-lg p-6 hover:shadow-md transition-shadow opacity-80">
                 <div className="flex-shrink-0 mr-6 bg-gray-50 p-4 rounded flex items-center justify-center w-24 h-24">
                   {/* Sync Icon Representation */}
@@ -195,6 +198,7 @@ export default function ImportPage() {
                   </button>
                 </div>
               </div>
+              )}
             </div>
 
             {/* Preview Section */}

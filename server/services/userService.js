@@ -46,9 +46,8 @@ async function upgradeUserPlan(userId, planId, billingCycle) {
       updateCreditsWithLedger(user.credits.exportCredits, plan.features.exportCredits, ledgerEntries, userId, "exportCredits");
     }
 
-    // Update user's additional perks based on the selected plan's features
-    user.apiAccess = plan.features.apiAccess;
-    user.prioritySupport = plan.features.prioritySupport;
+    // Copy feature limits from plan to user
+    user.limits = { ...plan.features?.limits };
 
     // Set the new plan and subscription
     user.plan = planId;
