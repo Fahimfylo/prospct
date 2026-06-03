@@ -112,6 +112,26 @@ const customPlanSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
+customPlanSchema.methods.calculateFinalPrice = function (price, discount) {
+  return Math.round((price - (price * discount) / 100) * 100) / 100;
+};
+
+customPlanSchema.methods.updateFinalPrices = function () {
+  this.pricing.monthly.finalPrice = this.calculateFinalPrice(
+    this.pricing.monthly.price,
+    this.pricing.monthly.discount,
+  );
+  this.pricing.yearly.finalPrice = this.calculateFinalPrice(
+    this.pricing.yearly.price,
+    this.pricing.yearly.discount,
+  );
+};
+
+customPlanSchema.pre("save", function (next) {
+  this.updateFinalPrices();
+  next();
+});
+
 const CustomPlan = mongoose.model("CustomPlan", customPlanSchema);
 
 module.exports = CustomPlan;

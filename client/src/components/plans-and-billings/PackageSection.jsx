@@ -1,5 +1,4 @@
 import { IoCheckmark, IoClose, IoChevronDown } from "react-icons/io5";
-import { useState } from "react";
 
 const resourceLimitOptions = [
   { label: "CSV Enrichment", key: "csvEnrichment" },
@@ -20,17 +19,18 @@ export default function PackageSection({
   annually,
   isSelected,
   onClick,
+  showAdvanced,
+  onToggleAdvanced,
 }) {
   if (!packageData) return null;
 
   const { name, pricing, features } = packageData;
 
   const displayPrice = annually
-    ? pricing?.yearly?.price || 0
-    : pricing?.monthly?.price || 0;
+    ? pricing?.yearly?.finalPrice || 0
+    : pricing?.monthly?.finalPrice || 0;
 
   const billingCycle = annually ? "/year" : "/month";
-  const [showAdvanced, setShowAdvanced] = useState(false);
 
   // Build a clean, formatted feature list based on your DB structure
   const coreFeatures = [];
@@ -101,8 +101,14 @@ export default function PackageSection({
           User:{" "}
           {packageData?.maxUsers ? packageData.maxUsers.toLocaleString() : "-"}
         </p>
-        <p className="text-sm font-medium mb-3 text-gray-500">
+        <p className="text-sm font-medium text-gray-500">
           Price range: ${minPrice.toFixed(2)} - ${maxPrice.toFixed(2)}
+        </p>
+        <p className="text-sm font-medium mb-3 text-gray-500">
+          {annually ? "Yearly" : "Monthly"} Base: ${(annually
+            ? pricing?.yearly?.price || 0
+            : pricing?.monthly?.price || 0
+          ).toFixed(2)}
         </p>
 
         <div className="flex items-baseline gap-1 mb-6">
@@ -112,6 +118,16 @@ export default function PackageSection({
           <span className="text-gray-500 font-medium text-sm">
             {billingCycle}
           </span>
+          {(() => {
+            const discount = annually
+              ? pricing?.yearly?.discount || 0
+              : pricing?.monthly?.discount || 0;
+            return discount > 0 ? (
+              <span className="text-sm font-semibold text-green-600 ml-1">
+                ({discount}% off)
+              </span>
+            ) : null;
+          })()}
         </div>
       </div>
 
@@ -146,7 +162,7 @@ export default function PackageSection({
           <div className="flex justify-center">
             <button
               type="button"
-              onClick={(e) => { e.stopPropagation(); setShowAdvanced(true); }}
+              onClick={(e) => { e.stopPropagation(); onToggleAdvanced(); }}
               className="flex items-center justify-center w-6 h-6 rounded-full border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:border-gray-400 dark:hover:border-gray-500 transition-all duration-200"
             >
               <IoChevronDown className="w-3.5 h-3.5" />
@@ -174,7 +190,7 @@ export default function PackageSection({
             <div className="flex justify-center pt-1">
               <button
                 type="button"
-                onClick={(e) => { e.stopPropagation(); setShowAdvanced(false); }}
+                onClick={(e) => { e.stopPropagation(); onToggleAdvanced(); }}
                 className="flex items-center justify-center w-6 h-6 rounded-full border border-gray-300 dark:border-gray-600 bg-white dark:bg-gray-800 text-gray-500 dark:text-gray-400 hover:border-gray-400 dark:hover:border-gray-500 transition-all duration-200"
               >
                 <IoChevronDown className="w-3.5 h-3.5 rotate-180" />

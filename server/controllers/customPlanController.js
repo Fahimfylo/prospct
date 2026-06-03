@@ -105,17 +105,19 @@ const customPlanControllers = {
         });
       }
 
-      // Frontend now sends final discounted prices directly
+      const calcFinal = (price, discount) =>
+        Math.round((price - (price * discount) / 100) * 100) / 100;
+
       const pricingWithFinal = {
         monthly: {
           price: pricing.monthly.price,
           discount: pricing.monthly.discount,
-          finalPrice: pricing.monthly.price, // Frontend sends final price as price field
+          finalPrice: calcFinal(pricing.monthly.price, pricing.monthly.discount),
         },
         yearly: {
           price: pricing.yearly.price,
           discount: pricing.yearly.discount,
-          finalPrice: pricing.yearly.price, // Frontend sends final price as price field
+          finalPrice: calcFinal(pricing.yearly.price, pricing.yearly.discount),
         },
       };
 
@@ -280,16 +282,25 @@ const customPlanControllers = {
       // Build update data
       let updateData = { ...planData, assigned: newAssigned };
       if (req.body.pricing) {
+        const calcFinal = (price, discount) =>
+          Math.round((price - (price * discount) / 100) * 100) / 100;
+
         updateData.pricing = {
           monthly: {
             price: req.body.pricing.monthly?.price || 0,
             discount: req.body.pricing.monthly?.discount || 0,
-            finalPrice: req.body.pricing.monthly?.price || 0,
+            finalPrice: calcFinal(
+              req.body.pricing.monthly?.price || 0,
+              req.body.pricing.monthly?.discount || 0,
+            ),
           },
           yearly: {
             price: req.body.pricing.yearly?.price || 0,
             discount: req.body.pricing.yearly?.discount || 0,
-            finalPrice: req.body.pricing.yearly?.price || 0,
+            finalPrice: calcFinal(
+              req.body.pricing.yearly?.price || 0,
+              req.body.pricing.yearly?.discount || 0,
+            ),
           },
         };
       }

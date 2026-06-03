@@ -25,6 +25,8 @@ export default function BillingPage() {
   const [coupon, setCoupon] = useState(null);
   const [isDiscountApplied, setIsDiscountApplied] = useState(false);
 
+  const [showAdvanced, setShowAdvanced] = useState(false);
+
   const [additionalCredits, setAdditionalCredits] = useState({
     quantity: 0,
     price: 0,
@@ -277,6 +279,8 @@ export default function BillingPage() {
                     annually={isAnnually}
                     isSelected={selectedPlan?._id === plan._id}
                     onClick={() => handlePlanSelection(plan)}
+                    showAdvanced={showAdvanced}
+                    onToggleAdvanced={() => setShowAdvanced((v) => !v)}
                   />
                 ))}
               </div>

@@ -144,28 +144,17 @@ export default function AddPlan() {
     setSubmitting(true);
     const token = Cookies.get("adminAccessToken");
 
-    // Calculate final discounted prices to send to backend
-    const calculateFinalPrice = (price, discount) => {
-      const finalPrice = price - (price * discount) / 100;
-      return Math.round(finalPrice * 100) / 100;
-    };
-
+    // Backend calculates final discounted price from base + discount
     const validatedData = {
       ...formData,
       maxUsers: formData.maxUsers || 1,
       pricing: {
         monthly: {
-          price: calculateFinalPrice(
-            +formData.pricing.monthly.price || 0,
-            +formData.pricing.monthly.discount || 0,
-          ),
+          price: +formData.pricing.monthly.price || 0,
           discount: +formData.pricing.monthly.discount || 0,
         },
         yearly: {
-          price: calculateFinalPrice(
-            +formData.pricing.yearly.price || 0,
-            +formData.pricing.yearly.discount || 0,
-          ),
+          price: +formData.pricing.yearly.price || 0,
           discount: +formData.pricing.yearly.discount || 0,
         },
       },
