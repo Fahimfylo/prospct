@@ -10,7 +10,7 @@ import { MdSubscriptions } from "react-icons/md";
 import { GrTransaction } from "react-icons/gr";
 import { Link } from "react-router-dom";
 import { useState } from "react";
-import { FaUserFriends, FaFileImport } from "react-icons/fa";
+import { FaUserFriends, FaFileImport, FaGift } from "react-icons/fa";
 
 export default function Sidebar({ isExpanded, sidebarDivRef, expandSidebar }) {
   const [activeMenu, setActiveMenu] = useState(null);
@@ -84,6 +84,19 @@ export default function Sidebar({ isExpanded, sidebarDivRef, expandSidebar }) {
       submenuLinks: [
         { label: "Coupon List", link: "/admin/coupons" },
         { label: "Add Coupon", link: "/admin/coupons/add" },
+      ],
+    },
+    {
+      icon: <FaGift />,
+      label: "Special Deals",
+      key: "SpecialDeals",
+      link: "/admin/special-deals",
+      hasSubmenu: true,
+      submenuLinks: [
+        { label: "Deal List", link: "/admin/special-deals" },
+        { label: "Add Deal", link: "/admin/special-deals/add" },
+        { label: "Requests", link: "/admin/special-deals/requests" },
+        { label: "Assigned", link: "/admin/special-deals/assigned" },
       ],
     },
     {

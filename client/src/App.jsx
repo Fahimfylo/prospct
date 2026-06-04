@@ -60,6 +60,11 @@ import UpdateCustomPlans from "./components/admin/plan/UpdateCustomPlans";
 import ViewCoupons from "./components/admin/coupon/ViewCoupons";
 import AddCoupon from "./components/admin/coupon/AddCoupon";
 import UpdateCoupon from "./components/admin/coupon/UpdateCoupon";
+import ViewSpecialDeals from "./components/admin/specialDeal/ViewSpecialDeals";
+import AddSpecialDeal from "./components/admin/specialDeal/AddSpecialDeal";
+import UpdateSpecialDeal from "./components/admin/specialDeal/UpdateSpecialDeal";
+import SpecialDealRequests from "./components/admin/specialDeal/Requests";
+import SpecialDealAssigned from "./components/admin/specialDeal/Assigned";
 import ViewSubscriptions from "./components/admin/subscription/ViewSubscriptions";
 import AddSubscription from "./components/admin/subscription/AddSubscription";
 import UpdateSubscription from "./components/admin/subscription/UpdateSubscription";
@@ -204,6 +209,14 @@ function App() {
                 <Route
                   path="/admin/update-coupon/:couponId"
                   element={<UpdateCoupon />}
+                />
+                <Route path="/admin/special-deals" element={<ViewSpecialDeals />} />
+                <Route path="/admin/special-deals/add" element={<AddSpecialDeal />} />
+                <Route path="/admin/special-deals/requests" element={<SpecialDealRequests />} />
+                <Route path="/admin/special-deals/assigned" element={<SpecialDealAssigned />} />
+                <Route
+                  path="/admin/update-special-deal/:dealId"
+                  element={<UpdateSpecialDeal />}
                 />
                 <Route
                   path="/admin/subscriptions"
