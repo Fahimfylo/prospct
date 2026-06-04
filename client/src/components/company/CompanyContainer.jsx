@@ -1016,8 +1016,8 @@ function CompanyContainer() {
           )}
         </div>
 
-        {/* Save Companies Button — hidden in saved view or when empty */}
-        {companyFilter !== "saved" && companyFilter !== "my" && !isCompanyEmpty && (
+        {/* Save Companies Button — hidden on Saved tab */}
+        {(companyFilter === "new" || companyFilter === "total") && !isCompanyEmpty && (
         <button
           className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
           onClick={() => {
@@ -1037,8 +1037,8 @@ function CompanyContainer() {
         </button>
         )}
 
-        {/* Export Companies Button — hidden when empty */}
-        {!isCompanyEmpty && hasFeature("csvEnrichment") && (
+        {/* Export Companies Button — shown on New, Total, and Saved */}
+        {(companyFilter === "new" || companyFilter === "total" || companyFilter === "saved") && !isCompanyEmpty && hasFeature("csvEnrichment") && (
         <button
           className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
           onClick={() => {
@@ -1059,7 +1059,7 @@ function CompanyContainer() {
         )}
 
         {/* Export All Button — only on Saved tab */}
-        {!isCompanyEmpty && companyFilter === "saved" && hasFeature("csvEnrichment") && (
+        {companyFilter === "saved" && !isCompanyEmpty && hasFeature("csvEnrichment") && (
         <button
           className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
           onClick={async () => {
