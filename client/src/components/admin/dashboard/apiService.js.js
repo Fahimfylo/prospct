@@ -73,21 +73,18 @@ export const getPlanData = async () => {
   }
 
   try {
-    const response = await axios.get(
-      `${BASE_URL}/api/plans/`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-      },
-    );
+    const [plansRes, customPlansRes] = await Promise.all([
+      axios.get(`${BASE_URL}/api/plans/`, { headers: { Authorization: `Bearer ${token}` } }),
+      axios.get(`${BASE_URL}/api/custom-plans/`, { headers: { Authorization: `Bearer ${token}` } }),
+    ]);
     
-    // Transform plan data to match expected format
-    const plans = response.data.plans || [];
+    const plans = plansRes.data.plans || [];
     const planStats = {
       free: 0,
       basic: 0,
       professional: 0,
       premium: 0,
-      custom: 0,
+      custom: customPlansRes.data.totalCount || customPlansRes.data.plans?.length || 0,
     };
     
     plans.forEach(plan => {
@@ -100,8 +97,6 @@ export const getPlanData = async () => {
         planStats.professional += 1;
       } else if (planName === 'premium') {
         planStats.premium += 1;
-      } else if (planName === 'custom' || planName === 'custom') {
-        planStats.custom += 1;
       }
     });
     
