@@ -47,8 +47,11 @@ const ExportCompanies = () => {
   const { isExportCompaniesVisible, setExportCompaniesVisible, checkedItems, companyFilter } =
     useStore();
 
+  const refreshUser = useStore((state) => state.refreshUser);
+
   const deductCreditMutation = useMutation({
     mutationFn: deductCredits,
+    onSuccess: () => refreshUser(),
     onError: (error) => console.error("Credit deduction error:", error),
   });
 
@@ -87,16 +90,10 @@ const ExportCompanies = () => {
         typeof item === "object" ? item._id : item,
       );
 
-      // Skip credit deduction when in Saved tab (already deducted during save)
-      const isSavedTab = companyFilter === "saved" || companyFilter === "my";
-      if (!isSavedTab) {
-        await deductCreditMutation.mutateAsync({
-          type: "export",
-          quantity: quantity,
-        });
-
-      } else {
-      }
+      await deductCreditMutation.mutateAsync({
+        type: "export",
+        quantity: quantity,
+      });
 
       // Step 2: Proceed with export
       const response = await fetch(`${BASE_URL}/api/search/export`, {
