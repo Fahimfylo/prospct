@@ -37,7 +37,7 @@ const filterList = (lists) => [
   },
   {
     id: 2,
-    label: "City",
+    label: "City / State",
     optionsList: [], // dynamically fetch from DB
     optionType: "city",
     icon: MapPinHouse,
