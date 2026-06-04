@@ -197,8 +197,8 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
     }
   };
 
-  // Handler to Show Email
-  const handleShowEmail = async () => {
+  // Handler to reveal contact (email + phone)
+  const handleRevealContact = async () => {
     const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
     if (!token) {
       toast.error("Please log in to save contacts.");
@@ -212,55 +212,43 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
     const contactId = item._id || item._source?._id || item._source?.person_email;
     const hasEmail = item._source?.person_email || item.person_email;
+    const hasPhone = item._source?.person_phone || item.person_phone;
 
     setLoadingEmail(true);
+    setLoadingPhone(true);
     try {
-      // Deduct email credit only (no auto-save)
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
-      if (!showEmail && hasEmail && !isCreditRevealed(contactId, "email")) {
+
+      if (!isCreditRevealed(contactId, "email") && hasEmail) {
         await deductCredit({ type: "email", quantity: 1 });
         markCreditRevealed(contactId, "email");
       }
-      setShowEmail(true);
-    } catch (error) {
-      console.error(error);
-      const errorMessage = error.response?.data?.message || error.response?.data?.error || "Failed to show email";
-      toast.error(errorMessage);
-    } finally {
-      setLoadingEmail(false);
-    }
-  };
-
-  // Handler to Show Phone
-  const handleShowPhone = async () => {
-    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-    if (!token) {
-      toast.error("Please log in to save contacts.");
-      return;
-    }
-
-    if (!item?._id && !item?._source?._id && !item?._source?.person_email) {
-      toast.error("Cannot save this item: missing identifiers.");
-      return;
-    }
-
-    const contactId = item._id || item._source?._id || item._source?.person_email;
-    const hasPhone = item._source?.person_phone || item.person_phone;
-
-    setLoadingPhone(true);
-    try {
-      // Deduct phone credit only (no auto-save)
-      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
-      if (!showPhone && hasPhone && !isCreditRevealed(contactId, "phone")) {
+      if (!isCreditRevealed(contactId, "phone") && hasPhone) {
         await deductCredit({ type: "phone", quantity: 1 });
         markCreditRevealed(contactId, "phone");
       }
+
+      setShowEmail(true);
       setShowPhone(true);
+
+      await axios.post(
+        `${BASE_URL}/api/saved/add`,
+        { savedItems: [contactId], listNames: [] },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      incrementSavedCount(1);
+      localStorage.removeItem("savedContactsCache");
+      if (queryClient) {
+        queryClient.invalidateQueries({ queryKey: ["data"] });
+        queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
+      }
     } catch (error) {
       console.error(error);
-      const errorMessage = error.response?.data?.message || error.response?.data?.error || "Failed to show phone";
+      const errorMessage = error.response?.data?.message || error.response?.data?.error || "Failed to reveal contact";
       toast.error(errorMessage);
     } finally {
+      setLoadingEmail(false);
       setLoadingPhone(false);
     }
   };
@@ -418,7 +406,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
                 ) : (
                   <span
                     className="text-sm text-blue-500 cursor-pointer"
-                    onClick={handleShowEmail}
+                    onClick={handleRevealContact}
                   >
                     Show Email
                   </span>
@@ -426,7 +414,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
               ) : !showEmail && !loadingEmail ? (
                 <span
                   className="text-sm text-blue-500 cursor-pointer"
-                  onClick={handleShowEmail}
+                  onClick={handleRevealContact}
                 >
                   Show Email
                 </span>
@@ -455,7 +443,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
                 ) : (
                   <span
                     className="text-sm text-blue-500 cursor-pointer"
-                    onClick={handleShowPhone}
+                    onClick={handleRevealContact}
                   >
                     Show Phone
                   </span>
@@ -463,7 +451,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
               ) : !showPhone && !loadingPhone ? (
                 <span
                   className="text-sm text-blue-500 cursor-pointer"
-                  onClick={handleShowPhone}
+                  onClick={handleRevealContact}
                 >
                   Show Phone
                 </span>

@@ -91,6 +91,9 @@ function CompanyContainer() {
     selectAllFilters,
   } = useStore();
 
+  const user = useStore((state) => state.user);
+  const isFreeUser = !user || !user?.planType || user?.planType === "free" || user?.plan?.name === "Free";
+
   const page = filters?.currentPage || 1;
   const perPage = filters?.limit || 10000;
 
@@ -162,6 +165,12 @@ function CompanyContainer() {
   };
 
   const handleSelectAllPeople = () => {
+    if (isFreeUser) {
+      toast.warn("Free users can not select more than 25 at a time");
+      setIsSelectVisible(false);
+      return;
+    }
+
     const allItems = optimizedCompanies.filter(
       (item) => item && item._id && typeof item._id === "string" && item._id.length > 0
     );
@@ -1001,6 +1010,7 @@ function CompanyContainer() {
                 hideAdvanceOptions
                 totalCount={companyCounts?.total || 0}
                 onSelectAllPeople={handleSelectAllPeople}
+                isFreeUser={isFreeUser}
               />
             </div>
           )}
@@ -1048,8 +1058,8 @@ function CompanyContainer() {
         </button>
         )}
 
-        {/* Export All Button — hidden when empty or on Total tab */}
-        {!isCompanyEmpty && companyFilter !== "total" && hasFeature("csvEnrichment") && (
+        {/* Export All Button — only on Saved tab */}
+        {!isCompanyEmpty && companyFilter === "saved" && hasFeature("csvEnrichment") && (
         <button
           className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500 "
           onClick={async () => {

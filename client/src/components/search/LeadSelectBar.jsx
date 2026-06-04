@@ -24,6 +24,8 @@ function LeadSelectBar({ data }) {
     setFilters,
     selectedEmployeeCount,
     setSelectedEmployeeCount,
+    selectAllMode,
+    setSelectAllMode,
   } = useStore();
 
   const viewType = filters.viewType;
@@ -136,7 +138,7 @@ function LeadSelectBar({ data }) {
     setIsSelectVisible(false);
   };
 
-  const handleSelectAllPeople = async () => {
+  const handleSelectAllPeople = () => {
     const validItems = (items) =>
       items.filter((item) =>
         item && item._id && typeof item._id === "string" && item._id.length > 0
@@ -145,36 +147,17 @@ function LeadSelectBar({ data }) {
     if (!isFreeUser) {
       const allItems = validItems(data?.results || []);
       toggleAllCheckedItems(allItems);
+      setSelectAllMode(true, {
+        viewType,
+        searchQuery: filters.searchQuery,
+        listId: filters.listId,
+        activeFilters: filters.activeFilters,
+      });
       setIsSelectVisible(false);
       return;
     }
 
-    try {
-      const token = localStorage.getItem("userAccessToken");
-      const pageSize = Number(filters.limit) || 25;
-      let allSelected = [];
-      const storeState = useStore.getState();
-
-      for (let page = 1; page <= FREE_USER_PAGES; page++) {
-        const res = await axios.post(
-          `${BASE_URL}/api/search`,
-          {
-            filters: { ...storeState.filters, currentPage: page, limit: pageSize },
-            excludedFilters: storeState.excludedFilters,
-            viewType: storeState.filters.viewType,
-          },
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
-        const pageItems = validItems(res.data?.results || []);
-        allSelected.push(...pageItems);
-        if (allSelected.length >= FREE_USER_LIMIT) break;
-      }
-
-      toggleAllCheckedItems(allSelected.slice(0, FREE_USER_LIMIT));
-    } catch (err) {
-      console.error("Failed to select all people:", err);
-      toast.error("Failed to select all people. Try again.");
-    }
+    toast.warn("Free users can not select more than 25 at a time");
     setIsSelectVisible(false);
   };
 
@@ -276,24 +259,31 @@ function LeadSelectBar({ data }) {
           type="checkbox"
           className="lead-checkbox-all ml-[4px]"
           checked={
-            checkedItems.length === data?.results?.length &&
-            checkedItems.length > 0
+            selectAllMode ||
+            (checkedItems.length === data?.results?.length &&
+              checkedItems.length > 0)
           }
           onChange={() => {
-            if (
+            if (selectAllMode) {
+              setSelectAllMode(false);
+              clearCheckedItems();
+              setIsSelectVisible(false);
+            } else if (
               checkedItems.length === data?.results?.length &&
               checkedItems.length > 0
             ) {
               clearCheckedItems();
               setIsSelectVisible(false);
-            } else {
-              return;
             }
           }}
         />
-        {checkedItems.length > 0 && (
+        {(checkedItems.length > 0 || selectAllMode) && (
           <div className="ml-2">
-            <p className="text-sm">{checkedItems.length} Selected</p>
+            <p className="text-sm">
+              {selectAllMode
+                ? `${(data?.counts?.[viewType] || 0).toLocaleString()} Selected`
+                : `${checkedItems.length} Selected`}
+            </p>
           </div>
         )}
         <ChevronDown
@@ -325,7 +315,7 @@ function LeadSelectBar({ data }) {
         <button
           className="flex items-center ml-5 text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
           onClick={() => {
-            if (checkedItems.length === 0) {
+            if (!selectAllMode && checkedItems.length === 0) {
               toast.warn("Please select at least one item to save.");
             } else {
               setSaveLeadsVisible(true);
@@ -336,7 +326,7 @@ function LeadSelectBar({ data }) {
             <Save size={17} className="mr-2" />
           </span>
           <span>
-            Save leads{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+            Save leads{selectAllMode ? ` (${(data?.counts?.[viewType] || 0).toLocaleString()})` : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
           </span>
         </button>
       )}
@@ -344,7 +334,7 @@ function LeadSelectBar({ data }) {
         <button
           className="flex items-center ml-5 text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
           onClick={() => {
-            if (checkedItems.length === 0) {
+            if (!selectAllMode && checkedItems.length === 0) {
               toast.warn("Please select at least one item to export.");
             } else {
               setExportLeadsVisible(true);
@@ -355,11 +345,11 @@ function LeadSelectBar({ data }) {
             <FolderUp size={17} className="mr-2" />
           </span>
           <span>
-            Export leads{checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+            Export leads{selectAllMode ? ` (${(data?.counts?.[viewType] || 0).toLocaleString()})` : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
           </span>
         </button>
       )}
-      {data?.results?.length > 0 && filters.viewType !== "total" && (
+      {data?.results?.length > 0 && filters.viewType === "saved" && (
         <button
           className="flex items-center ml-5 text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
           onClick={async () => {

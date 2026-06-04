@@ -91,6 +91,7 @@ const LeadRightSec = ({
     setInitialFilters,
     setVisibleColumns,
     visibleColumns,
+    incrementSavedCount,
   } = useStore();
 
   const [visibleEmails, setVisibleEmails] = useState({});
@@ -374,49 +375,45 @@ const LeadRightSec = ({
      ACTION HANDLERS
   =============================== */
 
-  const handleEmailClick = async (id) => {
+  const handleRevealContact = async (id) => {
     setLoadingItemId(id);
 
     const existingItem = data?.results?.find((item) => item._id === id);
     const hasEmail = existingItem?._source?.person_email || existingItem?.person_email;
+    const hasPhone = existingItem?._source?.person_phone || existingItem?.person_phone;
+
+    const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
     try {
-      // Only deduct email credit if not already revealed (no auto-save)
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+
       if (!isCreditRevealed(id, "email") && hasEmail) {
         await deductCredit({ type: "email", quantity: 1 });
         markCreditRevealed(id, "email");
+      }
+      if (!isCreditRevealed(id, "phone") && hasPhone) {
+        await deductCredit({ type: "phone", quantity: 1 });
+        markCreditRevealed(id, "phone");
       }
 
       setVisibleEmails((prev) => ({
         ...prev,
         [id]: true,
       }));
-    } catch (error) {
-      toast.error(error?.response?.data?.message);
-    } finally {
-      setLoadingItemId(null);
-    }
-  };
-
-  const handlePhoneClick = async (id) => {
-    setLoadingItemId(id);
-
-    const existingItem = data?.results?.find((item) => item._id === id);
-    const hasPhone = existingItem?._source?.person_phone || existingItem?.person_phone;
-
-    try {
-      // Only deduct phone credit if not already revealed (no auto-save)
-      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
-      if (!isCreditRevealed(id, "phone") && hasPhone) {
-        await deductCredit({ type: "phone", quantity: 1 });
-        markCreditRevealed(id, "phone");
-      }
-
       setVisiblePhoneNumber((prev) => ({
         ...prev,
         [id]: true,
       }));
+
+      await axios.post(
+        `${BASE_URL}/api/saved/add`,
+        { savedItems: [id], listNames: [] },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      incrementSavedCount(1);
+      queryClient.invalidateQueries({ queryKey: ["data"] });
+      queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
     } catch (error) {
       toast.error(error?.response?.data?.message);
     } finally {
@@ -441,9 +438,9 @@ const LeadRightSec = ({
           error={error}
           isLoading={isLoading}
           isEmailVisible={visibleEmails}
-          onEmailClick={handleEmailClick}
+          onEmailClick={handleRevealContact}
           isPhoneVisible={visiblePhoneNumber}
-          onPhoneClick={handlePhoneClick}
+          onPhoneClick={handleRevealContact}
           viewType={filters.viewType}
           loadingItemId={loadingItemId || isCreditDeducting}
           setDataItem={setDataItem}
