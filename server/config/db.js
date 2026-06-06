@@ -12,16 +12,21 @@ const connectDB = async () => {
     });
 
     mongoose.connection.on("connected", () => {
+      console.log("[MONGO] Connected successfully");
     });
 
     mongoose.connection.on("error", (err) => {
-      console.error("Mongoose connection error:", err.message);
+      console.error("[MONGO] Connection error:", err.message);
     });
 
     mongoose.connection.on("disconnected", () => {
+      console.warn("[MONGO] Disconnected");
     });
+
+    const states = { 0: "disconnected", 1: "connected", 2: "connecting", 3: "disconnecting" };
+    console.log(`[MONGO] Connection state: ${states[mongoose.connection.readyState]}`);
   } catch (err) {
-    console.error("MongoDB connection failed:", err.message);
+    console.error("[MONGO] Connection failed:", err.message);
     // Do NOT call process.exit(1) - let the server keep running
   }
 };

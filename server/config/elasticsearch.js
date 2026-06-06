@@ -1,19 +1,17 @@
 const { Client } = require("@elastic/elasticsearch");
 
 const esClient = new Client({
-  node: "https://109.199.103.178:9200",
-  auth: {
-    username: "elastic",
-    password: "yvUyjmlS3EkEF9MMoh4L",
-  },
-  tls: {
-    rejectUnauthorized: false, // MUST be false for self-signed VPS certs
-  },
-  // CRITICAL: Disable sniffing. It causes a 10s timeout on single-node VPS.
+  node: "http://109.199.103.178:9200",
+  
+  // REMOVE the manual headers block entirely
+  // ADD this native flag to strip modern wrapper headers
+  enableMetaHeader: false, 
+
+  // Keep sniffing configurations disabled
   sniffOnStart: false,
   sniffOnConnectionFault: false,
   maxRetries: 5,
-  requestTimeout: 60000, // 60 seconds
+  requestTimeout: 60000, 
 });
 
 module.exports = esClient;

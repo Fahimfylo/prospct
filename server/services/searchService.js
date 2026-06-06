@@ -111,10 +111,11 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   let totalHits = 0;
   let esHits;
   let pageTotalHits;
+  let esResponse;
   await timed("es_search", async () => {
     if (viewType === "total") {
       // "total" view: baseEsQuery === effectiveQuery — single query returns both count + results
-      const esResponse = await esClient.search({
+      esResponse = await esClient.search({
         index: "contacts_search",
         from: (page - 1) * limit,
         size: limit,
@@ -128,7 +129,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       esHits = esResponse.hits.hits;
     } else {
       // "saved" / "new": need base count + filtered page results in parallel
-      const [countResult, esResponse] = await Promise.all([
+      const [countResult, searchResponse] = await Promise.all([
         esClient.count({ index: "contacts_search", query: baseEsQuery }),
         esClient.search({
           index: "contacts_search",
@@ -141,8 +142,9 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
         }),
       ]);
       totalHits = countResult.count;
-      pageTotalHits = esResponse.hits.total.value;
-      esHits = esResponse.hits.hits;
+      pageTotalHits = searchResponse.hits.total.value;
+      esHits = searchResponse.hits.hits;
+      esResponse = searchResponse;
     }
 
     if (debugMode && esResponse?.profile) {

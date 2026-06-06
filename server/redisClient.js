@@ -31,12 +31,15 @@ const createRedisClient = () => {
 
     newClient.on('connect', () => {
         hasGivenUp = false;
+        console.log('[REDIS] Connected successfully');
     });
 
     newClient.on('reconnecting', () => {
+        console.warn('[REDIS] Reconnecting...');
     });
 
     newClient.on('disconnect', () => {
+        console.warn('[REDIS] Disconnected');
     });
 
     return newClient;
@@ -55,8 +58,9 @@ const connectWithRetry = async () => {
     isConnecting = true;
     try {
         await client.connect();
+        console.log('[REDIS] Initial connection established');
     } catch (err) {
-        console.error('Redis: Initial connection failed:', err.message);
+        console.error('[REDIS] Initial connection failed:', err.message);
         // Don't throw - let server continue
     } finally {
         isConnecting = false;
