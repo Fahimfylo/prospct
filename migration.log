@@ -1,0 +1,69 @@
+[32minfo[39m: 
+══════════════════════════════════════════════════════════ {"service":"user-profile-module","timestamp":"2026-06-07 16:35:12"}
+[32minfo[39m:   MongoDB → Elasticsearch Migration {"service":"user-profile-module","timestamp":"2026-06-07 16:35:12"}
+[32minfo[39m:   ES Index : contacts_search {"service":"user-profile-module","timestamp":"2026-06-07 16:35:12"}
+[32minfo[39m:   ES Node  : configured {"service":"user-profile-module","timestamp":"2026-06-07 16:35:12"}
+[32minfo[39m:   Batch    : 10,000 docs {"service":"user-profile-module","timestamp":"2026-06-07 16:35:12"}
+[32minfo[39m:   Node     : v18.20.8 | win32 | x64 {"service":"user-profile-module","timestamp":"2026-06-07 16:35:12"}
+[32minfo[39m:   Memory   : 7.4 GB total {"service":"user-profile-module","timestamp":"2026-06-07 16:35:12"}
+[32minfo[39m: ══════════════════════════════════════════════════════════
+ {"service":"user-profile-module","timestamp":"2026-06-07 16:35:12"}
+[32minfo[39m: [Mongo] Connected to "prospct" {"service":"user-profile-module","timestamp":"2026-06-07 16:35:13"}
+[32minfo[39m: [Mongo] Collection "prospct.contacts_v5" → 61,400,700 documents
+ {"service":"user-profile-module","timestamp":"2026-06-07 16:35:13"}
+[32minfo[39m: [ES] Deleted index "contacts_search" before migration {"service":"user-profile-module","timestamp":"2026-06-07 16:35:14"}
+[32minfo[39m: [ES] Creating index "contacts_search" with mapping... {"service":"user-profile-module","timestamp":"2026-06-07 16:35:14"}
+[32minfo[39m: [ES] Index "contacts_search" created {"service":"user-profile-module","timestamp":"2026-06-07 16:35:16"}
+[32minfo[39m: [ES] "contacts_search" had 0 docs before indexing
+ {"service":"user-profile-module","timestamp":"2026-06-07 16:35:17"}
+[32minfo[39m: [4:36:15 PM] ░░░░░░░░░░░░░░░░░░░░      10,000/61,400,700 (0.02%)  171 docs/s  ETA: 5983.5min  err:0  mem:318.8 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:36:15"}
+[32minfo[39m: [4:37:09 PM] ░░░░░░░░░░░░░░░░░░░░      20,000/61,400,700 (0.03%)  178 docs/s  ETA: 5747.3min  err:0  mem:258.5 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:37:09"}
+[32minfo[39m: [4:38:10 PM] ░░░░░░░░░░░░░░░░░░░░      30,000/61,400,700 (0.05%)  173 docs/s  ETA: 5912.4min  err:0  mem:318.0 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:38:10"}
+[32minfo[39m: [4:39:10 PM] ░░░░░░░░░░░░░░░░░░░░      40,000/61,400,700 (0.07%)  172 docs/s  ETA: 5945.8min  err:0  mem:254.4 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:39:10"}
+[32minfo[39m: [4:40:08 PM] ░░░░░░░░░░░░░░░░░░░░      50,000/61,400,700 (0.08%)  171 docs/s  ETA: 5979.6min  err:0  mem:258.9 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:40:08"}
+[32minfo[39m: [4:41:07 PM] ░░░░░░░░░░░░░░░░░░░░      60,000/61,400,700 (0.10%)  171 docs/s  ETA: 5978.6min  err:0  mem:258.0 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:41:07"}
+[32minfo[39m: [4:44:34 PM] ░░░░░░░░░░░░░░░░░░░░      70,000/61,400,700 (0.11%)  126 docs/s  ETA: 8112.5min  err:0  mem:258.3 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:44:34"}
+[32minfo[39m: [4:45:24 PM] ░░░░░░░░░░░░░░░░░░░░      80,000/61,400,700 (0.13%)  132 docs/s  ETA: 7742.5min  err:0  mem:259.8 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:45:24"}
+[32minfo[39m: [4:46:22 PM] ░░░░░░░░░░░░░░░░░░░░      90,000/61,400,700 (0.15%)  135 docs/s  ETA: 7569.2min  err:0  mem:258.0 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:46:22"}
+[32minfo[39m: [4:47:24 PM] ░░░░░░░░░░░░░░░░░░░░     100,000/61,400,700 (0.16%)  137 docs/s  ETA: 7457.5min  err:0  mem:260.2 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:47:24"}
+[32minfo[39m: [4:48:18 PM] ░░░░░░░░░░░░░░░░░░░░     110,000/61,400,700 (0.18%)  141 docs/s  ETA: 7244.8min  err:0  mem:257.9 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:48:18"}
+[32minfo[39m: [4:49:02 PM] ░░░░░░░░░░░░░░░░░░░░     120,000/61,400,700 (0.20%)  145 docs/s  ETA: 7043.8min  err:0  mem:261.3 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:49:02"}
+[32minfo[39m: [4:49:57 PM] ░░░░░░░░░░░░░░░░░░░░     130,000/61,400,700 (0.21%)  148 docs/s  ETA: 6899.9min  err:0  mem:262.3 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:49:57"}
+[32minfo[39m: [4:50:52 PM] ░░░░░░░░░░░░░░░░░░░░     140,000/61,400,700 (0.23%)  150 docs/s  ETA: 6806.8min  err:0  mem:260.4 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:50:52"}
+[32minfo[39m: [4:51:52 PM] ░░░░░░░░░░░░░░░░░░░░     150,000/61,400,700 (0.24%)  151 docs/s  ETA: 6760.6min  err:0  mem:267.7 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:51:52"}
+[32minfo[39m: [4:52:47 PM] ░░░░░░░░░░░░░░░░░░░░     160,000/61,400,700 (0.26%)  152 docs/s  ETA: 6715.0min  err:0  mem:262.3 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:52:47"}
+[32minfo[39m: [4:53:41 PM] ░░░░░░░░░░░░░░░░░░░░     170,000/61,400,700 (0.28%)  154 docs/s  ETA: 6626.7min  err:0  mem:258.0 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:53:41"}
+[32minfo[39m: [4:54:27 PM] ░░░░░░░░░░░░░░░░░░░░     180,000/61,400,700 (0.29%)  156 docs/s  ETA: 6540.7min  err:0  mem:259.6 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:54:27"}
+[32minfo[39m: [4:55:39 PM] ░░░░░░░░░░░░░░░░░░░░     190,000/61,400,700 (0.31%)  155 docs/s  ETA: 6581.8min  err:0  mem:259.8 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:55:39"}
+[32minfo[39m: [4:56:42 PM] ░░░░░░░░░░░░░░░░░░░░     200,000/61,400,700 (0.33%)  156 docs/s  ETA: 6538.5min  err:0  mem:257.9 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:56:42"}
+[32minfo[39m: [4:57:43 PM] ░░░░░░░░░░░░░░░░░░░░     210,000/61,400,700 (0.34%)  156 docs/s  ETA: 6537.5min  err:0  mem:257.1 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:57:43"}
+[32minfo[39m: [4:58:36 PM] ░░░░░░░░░░░░░░░░░░░░     220,000/61,400,700 (0.36%)  157 docs/s  ETA: 6494.8min  err:0  mem:259.5 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:58:36"}
+[32minfo[39m: [4:59:32 PM] ░░░░░░░░░░░░░░░░░░░░     230,000/61,400,700 (0.37%)  158 docs/s  ETA: 6452.6min  err:0  mem:259.7 MB {"service":"user-profile-module","timestamp":"2026-06-07 16:59:32"}
+[32minfo[39m: [5:00:27 PM] ░░░░░░░░░░░░░░░░░░░░     240,000/61,400,700 (0.39%)  159 docs/s  ETA: 6411.0min  err:0  mem:257.4 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:00:27"}
+[32minfo[39m: [5:01:28 PM] ░░░░░░░░░░░░░░░░░░░░     250,000/61,400,700 (0.41%)  159 docs/s  ETA: 6409.9min  err:0  mem:257.6 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:01:28"}
+[32minfo[39m: [5:02:18 PM] ░░░░░░░░░░░░░░░░░░░░     260,000/61,400,700 (0.42%)  160 docs/s  ETA: 6368.8min  err:0  mem:260.8 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:02:18"}
+[32minfo[39m: [5:03:12 PM] ░░░░░░░░░░░░░░░░░░░░     270,000/61,400,700 (0.44%)  161 docs/s  ETA: 6328.2min  err:0  mem:257.9 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:03:12"}
+[32minfo[39m: [5:04:08 PM] ░░░░░░░░░░░░░░░░░░░░     280,000/61,400,700 (0.46%)  162 docs/s  ETA: 6288.1min  err:0  mem:258.6 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:04:08"}
+[32minfo[39m: [5:05:19 PM] ░░░░░░░░░░░░░░░░░░░░     290,000/61,400,700 (0.47%)  161 docs/s  ETA: 6326.2min  err:0  mem:257.8 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:05:19"}
+[32minfo[39m: [5:06:08 PM] ░░░░░░░░░░░░░░░░░░░░     300,000/61,400,700 (0.49%)  162 docs/s  ETA: 6286.1min  err:0  mem:258.7 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:06:08"}
+[32minfo[39m: [5:07:02 PM] ░░░░░░░░░░░░░░░░░░░░     310,000/61,400,700 (0.50%)  163 docs/s  ETA: 6246.5min  err:0  mem:259.9 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:07:02"}
+[32minfo[39m: [5:08:04 PM] ░░░░░░░░░░░░░░░░░░░░     320,000/61,400,700 (0.52%)  163 docs/s  ETA: 6245.5min  err:0  mem:257.9 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:08:04"}
+[32minfo[39m: [5:09:17 PM] ░░░░░░░░░░░░░░░░░░░░     330,000/61,400,700 (0.54%)  162 docs/s  ETA: 6283.0min  err:0  mem:258.4 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:09:17"}
+[32minfo[39m: [5:10:38 PM] ░░░░░░░░░░░░░░░░░░░░     340,000/61,400,700 (0.55%)  160 docs/s  ETA: 6360.5min  err:0  mem:258.6 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:10:38"}
+[32minfo[39m: [5:11:44 PM] ░░░░░░░░░░░░░░░░░░░░     350,000/61,400,700 (0.57%)  160 docs/s  ETA: 6359.4min  err:0  mem:258.8 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:11:44"}
+[32minfo[39m: [5:12:51 PM] ░░░░░░░░░░░░░░░░░░░░     360,000/61,400,700 (0.59%)  160 docs/s  ETA: 6358.4min  err:0  mem:259.5 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:12:51"}
+[32minfo[39m: [5:13:54 PM] ░░░░░░░░░░░░░░░░░░░░     370,000/61,400,700 (0.60%)  160 docs/s  ETA: 6357.4min  err:0  mem:257.2 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:13:54"}
+[32minfo[39m: [5:14:53 PM] ░░░░░░░░░░░░░░░░░░░░     380,000/61,400,700 (0.62%)  160 docs/s  ETA: 6356.3min  err:0  mem:260.3 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:14:53"}
+[32minfo[39m: [5:16:07 PM] ░░░░░░░░░░░░░░░░░░░░     390,000/61,400,700 (0.64%)  159 docs/s  ETA: 6395.3min  err:0  mem:258.7 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:16:07"}
+[32minfo[39m: [5:17:26 PM] ░░░░░░░░░░░░░░░░░░░░     400,000/61,400,700 (0.65%)  158 docs/s  ETA: 6434.7min  err:0  mem:257.3 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:17:26"}
+[32minfo[39m: [5:18:12 PM] ░░░░░░░░░░░░░░░░░░░░     410,000/61,400,700 (0.67%)  159 docs/s  ETA: 6393.1min  err:0  mem:258.5 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:18:12"}
+[32minfo[39m: [5:19:04 PM] ░░░░░░░░░░░░░░░░░░░░     420,000/61,400,700 (0.68%)  160 docs/s  ETA: 6352.1min  err:0  mem:259.2 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:19:04"}
+[32minfo[39m: [5:19:58 PM] ░░░░░░░░░░░░░░░░░░░░     430,000/61,400,700 (0.70%)  160 docs/s  ETA: 6351.1min  err:0  mem:258.2 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:19:58"}
+[32minfo[39m: [5:21:00 PM] ░░░░░░░░░░░░░░░░░░░░     440,000/61,400,700 (0.72%)  160 docs/s  ETA: 6350.1min  err:0  mem:258.1 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:21:00"}
+[32minfo[39m: [5:21:48 PM] ░░░░░░░░░░░░░░░░░░░░     450,000/61,400,700 (0.73%)  161 docs/s  ETA: 6309.6min  err:0  mem:260.9 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:21:48"}
+[32minfo[39m: [5:22:51 PM] ░░░░░░░░░░░░░░░░░░░░     460,000/61,400,700 (0.75%)  161 docs/s  ETA: 6308.6min  err:0  mem:259.7 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:22:51"}
+[32minfo[39m: [5:24:03 PM] ░░░░░░░░░░░░░░░░░░░░     470,000/61,400,700 (0.77%)  161 docs/s  ETA: 6307.5min  err:0  mem:257.8 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:24:03"}
+[32minfo[39m: [5:25:01 PM] ░░░░░░░░░░░░░░░░░░░░     480,000/61,400,700 (0.78%)  161 docs/s  ETA: 6306.5min  err:0  mem:258.5 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:25:01"}
+[32minfo[39m: [5:25:48 PM] ░░░░░░░░░░░░░░░░░░░░     490,000/61,400,700 (0.80%)  162 docs/s  ETA: 6266.5min  err:0  mem:259.0 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:25:48"}
+[32minfo[39m: [5:26:47 PM] ░░░░░░░░░░░░░░░░░░░░     500,000/61,400,700 (0.81%)  162 docs/s  ETA: 6265.5min  err:0  mem:256.9 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:26:47"}
+[32minfo[39m: [5:27:40 PM] ░░░░░░░░░░░░░░░░░░░░     510,000/61,400,700 (0.83%)  162 docs/s  ETA: 6264.5min  err:0  mem:238.7 MB {"service":"user-profile-module","timestamp":"2026-06-07 17:27:40"}
