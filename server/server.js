@@ -45,6 +45,7 @@ const exampleRoutes = require("./routes/exampleRoutes");
 const contactRoutes = require("./routes/contactRoutes");
 const companyRoutes = require("./routes/companyRoutes");
 const redemptionRoutes = require("./routes/redemptionRoutes");
+const voucherRoutes = require("./routes/voucherRoutes");
 
 const app = express();
 const PORT = 4000;
@@ -123,12 +124,18 @@ const passwordResetLimiter = rateLimit({
 // Build CORS origins from environment — no hardcoded dev URLs in production
 const corsOrigins = process.env.ALLOWED_ORIGINS
   ? process.env.ALLOWED_ORIGINS.split(",")
-  : ["https://app.prospct.io", "http://localhost:5173"];
+  : [
+      "https://app.prospct.io",
+      "https://get.prospct.io",
+      "https://prospct.lovable.app",
+      "https://id-preview--7ea92874-9be1-4cd4-aed0-658600e40235.lovable.app",
+      "http://localhost:5173",
+    ];
 
 const corsOptions = {
   origin: corsOrigins,
   methods: ["GET", "POST", "PUT", "DELETE", "PATCH", "HEAD", "OPTIONS"],
-  allowedHeaders: ["Content-Type", "Authorization"],
+  allowedHeaders: ["Content-Type", "Authorization", "X-Api-Key"],
   credentials: true,
   optionsSuccessStatus: 204,
 };
@@ -154,6 +161,7 @@ app.use("/api/users", userRoutes);
 app.use("/api/coupons", couponRoutes);
 app.use("/api/special-deals", specialDealRoutes);
 app.use("/api/special-deals", redemptionRoutes);
+app.use("/admin/special-deals/requests", voucherRoutes);
 app.use("/api/admins", adminRoutes);
 app.use("/api/admin/settings", systemSettingRoutes);
 app.use("/api/admin/api-health", apiHealthRoutes);

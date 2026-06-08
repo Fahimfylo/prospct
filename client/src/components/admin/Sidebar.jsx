@@ -95,7 +95,8 @@ export default function Sidebar({ isExpanded, sidebarDivRef, expandSidebar }) {
       submenuLinks: [
         { label: "Deal List", link: "/admin/special-deals" },
         { label: "Add Deal", link: "/admin/special-deals/add" },
-        { label: "Requests", link: "/admin/special-deals/requests" },
+        { label: "Redemption Requests", link: "/admin/special-deals/requests" },
+        { label: "Voucher Requests", link: "/admin/special-deals/voucher-requests" },
         { label: "Assigned", link: "/admin/special-deals/assigned" },
       ],
     },

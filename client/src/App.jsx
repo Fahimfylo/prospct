@@ -37,6 +37,7 @@ import EnrichPage from "./pages/dashboard/EnrichPage";
 import VerifyPage from "./pages/dashboard/VerifyPage";
 import BillingPage from "./pages/dashboard/BillingPage";
 import FastSpringCheckoutPage from "./pages/payment/FastSpringCheckoutPage";
+import VoucherThankYouPage from "./pages/payment/VoucherThankYouPage";
 import StripeProvider from "./payment/provider/StripeProvider";
 import AdminAuth from "./components/layout/AdminAuth";
 import AdminDashboard from "./components/admin/dashboard/AdminDashboard";
@@ -65,6 +66,7 @@ import AddSpecialDeal from "./components/admin/specialDeal/AddSpecialDeal";
 import UpdateSpecialDeal from "./components/admin/specialDeal/UpdateSpecialDeal";
 import SpecialDealRequests from "./components/admin/specialDeal/Requests";
 import SpecialDealAssigned from "./components/admin/specialDeal/Assigned";
+import VoucherRequests from "./components/admin/specialDeal/VoucherRequests";
 import ViewSubscriptions from "./components/admin/subscription/ViewSubscriptions";
 import AddSubscription from "./components/admin/subscription/AddSubscription";
 import UpdateSubscription from "./components/admin/subscription/UpdateSubscription";
@@ -169,8 +171,9 @@ function App() {
                 <Route path="/settings/*" element={<SettingsPage />} />
                 <Route path="/plans-and-billings" element={<BillingPage />} />
                <Route path="/billing/success" element={<Navigate to="/dashboard" replace />} />
-                 <Route path="/billing/cancel" element={<Navigate to="/plans-and-billings" replace />} />
-                 <Route path="/fastspring-checkout" element={<FastSpringCheckoutPage />} />
+                  <Route path="/billing/cancel" element={<Navigate to="/plans-and-billings" replace />} />
+                  <Route path="/fastspring-checkout" element={<FastSpringCheckoutPage />} />
+                  <Route path="/thank-you" element={<VoucherThankYouPage />} />
                </Route>
 
               <Route element={<AdminAuth />}>
@@ -213,6 +216,7 @@ function App() {
                 <Route path="/admin/special-deals" element={<ViewSpecialDeals />} />
                 <Route path="/admin/special-deals/add" element={<AddSpecialDeal />} />
                 <Route path="/admin/special-deals/requests" element={<SpecialDealRequests />} />
+                <Route path="/admin/special-deals/voucher-requests" element={<VoucherRequests />} />
                 <Route path="/admin/special-deals/assigned" element={<SpecialDealAssigned />} />
                 <Route
                   path="/admin/update-special-deal/:dealId"
