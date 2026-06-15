@@ -38,6 +38,7 @@ import VerifyPage from "./pages/dashboard/VerifyPage";
 import BillingPage from "./pages/dashboard/BillingPage";
 import FastSpringCheckoutPage from "./pages/payment/FastSpringCheckoutPage";
 import VoucherThankYouPage from "./pages/payment/VoucherThankYouPage";
+import RedeemPage from "./pages/payment/RedeemPage";
 import StripeProvider from "./payment/provider/StripeProvider";
 import AdminAuth from "./components/layout/AdminAuth";
 import AdminDashboard from "./components/admin/dashboard/AdminDashboard";
@@ -152,6 +153,7 @@ function App() {
               
               <Route path="/" element={<Navigate to="/login" replace />} />
               <Route path="/smart-redirect" element={<SmartRedirect />} />
+              <Route path="/redeem" element={<RedeemPage />} />
 
               <Route element={<RequiredAuth />}>
                 <Route path="/dashboard" element={<Dashboard />} />

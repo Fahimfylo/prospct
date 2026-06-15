@@ -1,12 +1,13 @@
-// Voucher model – stores generated voucher codes and related request payload
 const mongoose = require("mongoose");
 
 const voucherSchema = new mongoose.Schema(
   {
-    voucherCode: { type: String, required: true, unique: true }, // e.g., PROSPCT-AB12CD34
-    invoiceNumber: { type: String, required: true, unique: true }, // idempotency key from payment
-    payload: { type: mongoose.Schema.Types.Mixed }, // raw request payload for audit/debug
-    expiresAt: { type: Date, default: null }, // optional expiry date
+    voucherCode: { type: String, required: true, unique: true },
+    invoiceNumber: { type: String, required: true, unique: true },
+    payload: { type: mongoose.Schema.Types.Mixed },
+    expiresAt: { type: Date, default: null },
+    redeemedBy: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
+    redeemedAt: { type: Date, default: null },
   },
   { timestamps: true }
 );

@@ -45,16 +45,13 @@ async function generateVoucher(req, res) {
   }
   try {
     const payload = req.body;
-    // Extract invoiceNumber (nested or flat)
     const invoiceNumber = payload?.payment?.invoice_number || payload?.invoice_number;
     if (!invoiceNumber) {
       return res.status(400).json({ message: 'invoice_number is required' });
     }
 
-    // Idempotency check – use invoiceNumber as unique key
     let voucher = await Voucher.findOne({ invoiceNumber });
     if (voucher) {
-      // Return existing voucher (idempotent response)
       const deal = voucher.payload ? await matchDeal(voucher.payload).catch(() => null) : null;
       return res.status(200).json({
         success: true,
@@ -89,7 +86,6 @@ async function generateVoucher(req, res) {
       return res.status(500).json({ message: 'Failed to generate unique voucher code' });
     }
 
-    // Create voucher document
     voucher = await Voucher.create({
       voucherCode,
       invoiceNumber,

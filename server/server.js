@@ -46,6 +46,7 @@ const contactRoutes = require("./routes/contactRoutes");
 const companyRoutes = require("./routes/companyRoutes");
 const redemptionRoutes = require("./routes/redemptionRoutes");
 const voucherRoutes = require("./routes/voucherRoutes");
+const voucherRedeemRoutes = require("./routes/voucherRedeemRoutes");
 
 const app = express();
 const PORT = 4000;
@@ -162,6 +163,7 @@ app.use("/api/coupons", couponRoutes);
 app.use("/api/special-deals", specialDealRoutes);
 app.use("/api/special-deals", redemptionRoutes);
 app.use("/admin/special-deals/requests", voucherRoutes);
+app.use("/api/vouchers", voucherRedeemRoutes);
 app.use("/api/admins", adminRoutes);
 app.use("/api/admin/settings", systemSettingRoutes);
 app.use("/api/admin/api-health", apiHealthRoutes);
