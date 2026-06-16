@@ -274,6 +274,8 @@ function LeadSelectBar({ data }) {
             ) {
               clearCheckedItems();
               setIsSelectVisible(false);
+            } else {
+              handleSelectAllCheckBox();
             }
           }}
         />

@@ -1,5 +1,4 @@
 const fastCsv = require("fast-csv");
-const esClient = require("../config/elasticsearch");
 const contacts_v5 = require("../models/Contacts");
 
 // Strict column order for export
@@ -44,34 +43,53 @@ const extractLastName = (fullName) => {
   return rest.join(" ") || "";
 };
 
-// Helper function to extract city from location
-const extractCity = (location) => {
-  if (!location) return "";
-  if (typeof location === 'string') {
-    const parts = location.split(",").map(p => p.trim());
-    return parts[0] || "";
-  }
-  return location.city || location.person_location_city || "";
-};
+// Map MongoDB _source (camelCase) fields to export field names
+const mapRowData = (mongoDoc) => {
+  const src = mongoDoc._source || mongoDoc || {};
+  const isCompany = (src.organization_name || src.companyName) && !src.person_name && !src.firstName && !src.lastName;
+  const fullName = [src.firstName, src.lastName].filter(Boolean).join(' ') || src.person_name || "";
 
-// Helper function to extract state from location
-const extractState = (location) => {
-  if (!location) return "";
-  if (typeof location === 'string') {
-    const parts = location.split(",").map(p => p.trim());
-    return parts.length > 1 ? parts[1] : "";
-  }
-  return location.state || location.person_location_state || "";
-};
+  const extractValue = (val) => {
+    if (Array.isArray(val) && val.length > 0) return val[0];
+    return val || "";
+  };
 
-// Helper function to extract country from location
-const extractCountry = (location) => {
-  if (!location) return "";
-  if (typeof location === 'string') {
-    const parts = location.split(",").map(p => p.trim());
-    return parts.length > 2 ? parts[2] : (parts.length > 1 ? parts[1] : "");
-  }
-  return location.country || location.person_location_country || "";
+  const fullRowData = {
+    "First Name": isCompany ? "" : (extractFirstName(fullName) || ""),
+    "Last Name": isCompany ? "" : (extractLastName(fullName) || ""),
+    "Title": isCompany ? "" : (src.title || src.person_title || src.job_title || ""),
+    "Company Name": src.organization_name || src.companyName || src.company || "",
+    "Email": isCompany ? "" : (src.email || src.person_email || ""),
+    "Email Status": isCompany ? "" : (src.emailStatus || src.person_email_status || ""),
+    "Mobile Phone": isCompany ? "" : (src.sanitized_phone || src.person_phone || src.mobilePhone || src.mobile_phone || ""),
+    "City": isCompany ? (src.organization_hq_location_city || "") : (src.city || src.person_location_city || src.companyCity || src.company_city || ""),
+    "State": isCompany ? (src.organization_hq_location_state || "") : (src.state || src.person_location_state || src.companyState || src.company_state || ""),
+    "Country": isCompany ? (src.organization_hq_location_country || "") : (src.country || src.person_location_country || src.companyCountry || src.company_country || ""),
+    "Person Linkedin Url": isCompany ? "" : (extractValue(src.linkedinUrl || src.person_linkedin_url || src.linkedin_url || src.person_linkedin) || ""),
+    "Website": src.website || src.organization_website_url || src.domain || "",
+    "Company Linkedin Url": extractValue(src.organization_linkedin_numerical_urls || src.organization_linkedin_url || src.companyLinkedin || src.company_linkedin) || "",
+    "Facebook Url": extractValue(src.organization_facebook_url || src.facebookUrl || src.facebook || src.person_facebook) || "",
+    "Twitter Url": extractValue(src.organization_twitter_url || src.twitterUrl || src.twitter || src.person_twitter) || "",
+    "Company Address": [src.organization_hq_location_address, src.organization_hq_location_city, src.organization_hq_location_state, src.organization_hq_location_country, src.organization_hq_location_postal_code].filter(Boolean).join(", ") || src.company_address || src.organization_address || "",
+    "Company City": src.organization_hq_location_city || src.companyCity || src.company_city || src.organization_city || "",
+    "Company State": src.organization_hq_location_state || src.companyState || src.company_state || src.organization_state || "",
+    "Company Country": src.organization_hq_location_country || src.companyCountry || src.company_country || src.organization_country || "",
+    "Company Phone": src.organization_phone || src.companyPhone || src.company_phone || "",
+    "Employees": src.employeeCount !== undefined ? String(src.employeeCount) : (src.organization_num_current_employees ? String(src.organization_num_current_employees) : src.employee_count !== undefined ? String(src.employee_count) : ""),
+    "Industry": Array.isArray(src.industries || src.organization_industries)
+      ? (src.industries || src.organization_industries).join(", ")
+      : src.industry || src.organization_industries || "",
+    "Keywords": src.keywords_str || src.organization_relevant_keywords_str || src.keywords || "",
+    "Annual Revenue": src.revenue || src.annual_revenue || src.organization_revenue || src.organization_annual_revenue || "",
+  };
+
+  // Apply strict column order
+  const orderedRowData = {};
+  EXPORT_ORDER.forEach(field => {
+    orderedRowData[field] = fullRowData[field] || "";
+  });
+
+  return orderedRowData;
 };
 
 const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) => {
@@ -86,171 +104,82 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
     }
   });
 
-  res.setHeader("Content-Type", "text/csv; charset=utf-8");
-  res.setHeader(
-    "Content-Disposition",
-    `attachment; filename="prospct_export_${Date.now()}.csv"`,
-  );
-  res.setHeader("Transfer-Encoding", "chunked");
-
-  const csvStream = fastCsv.format({ headers: true, writeBOM: true });
-  csvStream.pipe(res);
-
-  const writeRow = (row) =>
-    new Promise((resolve) => {
-      const ok = csvStream.write(row);
-      if (ok) return resolve();
-      csvStream.once("drain", resolve);
-    });
+  let csvStream = null;
 
   try {
-    let esQuery = { match_all: {} };
+    // Fetch documents from MongoDB directly (same source as search)
+    const query = (ids && Array.isArray(ids) && ids.length > 0)
+      ? { _id: { $in: ids } }
+      : {};
 
-    if (ids && Array.isArray(ids) && ids.length > 0) {
-      esQuery = { terms: { _id: ids } };
+    const totalDocs = await contacts_v5.countDocuments(query);
+    if (totalDocs === 0) {
+      return res.status(404).json({ error: "No contacts found for export" });
     }
 
-    if (exportOption === "verified") {
-      esQuery = {
-        bool: {
-          must: [
-            esQuery,
-            { term: { "email_status": "Verified" } },
-          ],
-        },
-      };
-    }
+    // Headers are only sent once we know data exists
+    res.setHeader("Content-Type", "text/csv; charset=utf-8");
+    res.setHeader(
+      "Content-Disposition",
+      `attachment; filename="prospct_export_${Date.now()}.csv"`,
+    );
 
-    let response = await esClient.search({
-      index: "contacts_search",
-      size: BATCH_SIZE,
-      query: esQuery,
-      sort: [{ _doc: "asc" }],
-      _source: true,
-    });
+    csvStream = fastCsv.format({ headers: true, writeBOM: true });
+    csvStream.pipe(res);
 
-    let hits = response.hits.hits;
-    let totalStreamed = 0;
-    let batchNum = 0;
+    const writeRow = (row) =>
+      new Promise((resolve) => {
+        const ok = csvStream.write(row);
+        if (ok) return resolve();
+        csvStream.once("drain", resolve);
+      });
 
-    while (hits && hits.length > 0) {
-      if (clientGone) {
-        console.warn(`   [${requestId}] Aborting at batch #${batchNum} — client disconnected`);
+    let rowCount = 0;
+    let skip = 0;
+    let hasMore = true;
+
+    while (hasMore && !clientGone) {
+      const batch = await contacts_v5.find(query).lean().skip(skip).limit(BATCH_SIZE);
+
+      if (batch.length === 0) {
+        hasMore = false;
         break;
       }
 
-      batchNum++;
-      const batchIds = hits.map((hit) => hit._id);
-      const docs = await contacts_v5.find({ _id: { $in: batchIds } }).lean();
-      const docsById = new Map(docs.map((d) => [d._id, d]));
-      const hitSourcesById = new Map(
-        hits.map((h) => [h._id, h._source || {}]),
-      );
-
-      for (const id of batchIds) {
+      for (const doc of batch) {
         if (clientGone) break;
-        const doc = docsById.get(id);
-        const mongoSource = doc ? (doc._source || doc) : {};
-        const hitSource = hitSourcesById.get(id) || {};
-        const src = {
-          ...hitSource,
-          ...mongoSource,
-        };
 
-        // Debug log for social media fields
+        const rowData = mapRowData(doc);
 
-        const fullName = src.full_name || src.person_name || "";
-        const locationString = [
-          src.city || src.person_location_city,
-          src.state || src.person_location_state,
-          src.country || src.person_location_country
-        ].filter(Boolean).join(", ") || "";
-
-        // Helper to extract value from array or string
-        const extractValue = (val) => {
-          if (Array.isArray(val) && val.length > 0) {
-            return val[0];
-          }
-          return val || "";
-        };
-
-        // Check if this is a company record (has organization_name but no person_name)
-        const isCompany = (src.organization_name || src.company_name) && !src.person_name;
-        
-        const fullRowData = {
-          // NEW STANDARDIZED FIELDS (no legacy Name/Location duplicates)
-          "First Name": isCompany ? "" : (extractFirstName(fullName) || ""),
-          "Last Name": isCompany ? "" : (extractLastName(fullName) || ""),
-          "Title": isCompany ? "" : (src.title || src.person_title || src.job_title || ""),
-          "Company Name": src.company_name || src.organization_name || src.company || "",
-          "Email": isCompany ? "" : (src.email || src.person_email || ""),
-          "Email Status": isCompany ? "" : (src.email_status || src.person_email_status || ""),
-          "Mobile Phone": isCompany ? "" : (src.sanitized_phone || src.person_phone || src.mobile_phone || ""),
-          "City": isCompany ? (src.organization_hq_location_city || "") : (src.city || src.person_location_city || ""),
-          "State": isCompany ? (src.organization_hq_location_state || "") : (src.state || src.person_location_state || ""),
-          "Country": isCompany ? (src.organization_hq_location_country || "") : (src.country || src.person_location_country || ""),
-          "Person Linkedin Url": isCompany ? "" : (extractValue(src.linkedin_url || src.person_linkedin_url || src.person_linkedin) || ""),
-          "Website": src.website || src.organization_website_url || src.domain || "",
-          "Company Linkedin Url": extractValue(src.organization_linkedin_numerical_urls || src.company_linkedin || src.organization_linkedin_url) || "",
-          "Facebook Url": extractValue(src.organization_facebook_url || src.facebook || src.person_facebook) || "",
-          "Twitter Url": extractValue(src.organization_twitter_url || src.twitter || src.person_twitter) || "",
-          "Company Address": [src.organization_hq_location_address, src.organization_hq_location_city, src.organization_hq_location_state, src.organization_hq_location_country, src.organization_hq_location_postal_code].filter(Boolean).join(", ") || src.company_address || src.organization_address || "",
-          "Company City": src.organization_hq_location_city || src.company_city || src.organization_city || "",
-          "Company State": src.organization_hq_location_state || src.company_state || src.organization_state || "",
-          "Company Country": src.organization_hq_location_country || src.company_country || src.organization_country || "",
-          "Company Phone": src.organization_phone || src.company_phone || "",
-          "Employees": src.employee_count !== undefined ? String(src.employee_count) : (src.organization_num_current_employees ? String(src.organization_num_current_employees) : ""),
-          "Industry": Array.isArray(src.industries || src.organization_industries)
-            ? (src.industries || src.organization_industries).join(", ")
-            : src.industry || src.organization_industries || "",
-          "Keywords": src.keywords_str || src.organization_relevant_keywords_str || src.keywords || "",
-          "Annual Revenue": src.revenue || src.annual_revenue || src.organization_revenue || src.organization_annual_revenue || "",
-        };
-
-        // Apply strict column order
-        const orderedRowData = {};
-        EXPORT_ORDER.forEach(field => {
-          orderedRowData[field] = fullRowData[field] || "";
-        });
-
-        const rowData = selectedColumns && selectedColumns.length > 0
+        // Apply column filtering
+        const filteredRow = selectedColumns && selectedColumns.length > 0
           ? Object.fromEntries(
-              Object.entries(orderedRowData).filter(([key]) => selectedColumns.includes(key))
+              Object.entries(rowData).filter(([key]) => selectedColumns.includes(key))
             )
-          : orderedRowData;
+          : rowData;
 
-        await writeRow(rowData);
+        await writeRow(filteredRow);
+        rowCount++;
       }
 
-      totalStreamed += hits.length;
-
-      if (clientGone) break;
-
-      const lastHit = hits[hits.length - 1];
-      
-      response = await esClient.search({
-        index: "contacts_search",
-        size: BATCH_SIZE,
-        query: esQuery,
-        sort: [{ _doc: "asc" }],
-        search_after: lastHit.sort,
-        _source: true,
-      });
-
-      hits = response.hits.hits;
+      skip += batch.length;
     }
+
+    console.log(`   [${requestId}] Exported ${rowCount} rows`);
 
   } catch (error) {
     console.error(`\n🔴 [${requestId}] EXPORT ERROR`);
     console.error(`   message : ${error.message}`);
-    
+
     if (!res.headersSent) {
-      res
+      return res
         .status(500)
         .json({ error: "Export stream failed", message: error.message });
     }
   } finally {
-    csvStream.end();
+    if (csvStream && res.headersSent && !res.writableEnded) {
+      csvStream.end();
+    }
   }
 };
 

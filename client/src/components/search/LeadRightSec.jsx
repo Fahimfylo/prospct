@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import axios from "axios";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import LeadTable from "./LeadTable";
 import Pagination from "./Pagination";
@@ -14,6 +14,7 @@ import useCreditDeduction from "../../hooks/useCreditDeduction";
 import { useSearchParams } from "react-router-dom";
 import { formatContacts } from "../../utils/contactFormatter";
 import { saveRecentSearch } from "../../services/searchServices";
+import { useDebounce } from "../../hooks/useDebounce";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -103,14 +104,21 @@ const LeadRightSec = ({
   const { deductCredit, isLoading: isCreditDeducting } = useCreditDeduction();
 
   /* ===============================
+     DEBOUNCED FILTERS
+     Prevents firing a search on every filter toggle.
+  =============================== */
+  const debouncedFilters = useDebounce(filters, 300);
+  const debouncedExcluded = useDebounce(excludedFilters, 300);
+
+  /* ===============================
      REACT QUERY
   =============================== */
   const queryClient = useQueryClient();
 
   const { data, error, isLoading } = useQuery({
-    queryKey: ["data", filters, excludedFilters],
-    queryFn: () => fetchData(filters, excludedFilters, filters.viewType),
-    keepPreviousData: true,
+    queryKey: ["data", debouncedFilters, debouncedExcluded],
+    queryFn: () => fetchData(debouncedFilters, debouncedExcluded, debouncedFilters.viewType),
+    placeholderData: keepPreviousData,
     staleTime: 5 * 60 * 1000,
     gcTime: 10 * 60 * 1000,
     refetchOnWindowFocus: false,

@@ -38,6 +38,8 @@ function LeadRightTopbar({ data, isLoading }) {
     setSavedCount,
   } = useStore();
 
+  const hasInitializedSavedCount = useRef(false);
+
   const queryClient = useQueryClient();
 
   const [isLayoutVisible, setIsLayoutVisible] = useState(false);
@@ -56,10 +58,11 @@ function LeadRightTopbar({ data, isLoading }) {
   const totalCount =
     data?.counts?.total ?? data?.counts?.onPage ?? data?.results?.length ?? 0;
 
-  // Initialize savedCount from API on first data load
+  // Initialize savedCount from API on first data load only
   useEffect(() => {
-    if (data?.counts?.saved != null && storeSavedCount === 0) {
+    if (data?.counts?.saved != null && !hasInitializedSavedCount.current) {
       setSavedCount(data.counts.saved);
+      hasInitializedSavedCount.current = true;
     }
   }, [data?.counts?.saved]);
 
@@ -154,10 +157,12 @@ function LeadRightTopbar({ data, isLoading }) {
                 toast.dismiss(toastId);
                 notifyContactDeleted(deletedCount);
                 // Reset saved count to 0
-                const { setSavedCount } = useStore.getState();
+                const { setSavedCount, clearCheckedItems } = useStore.getState();
                 setSavedCount(0);
+                clearCheckedItems();
                 // Invalidate query to refresh data immediately
                 queryClient.invalidateQueries({ queryKey: ["data"] });
+                queryClient.refetchQueries({ queryKey: ["data"] });
               } catch (error) {
                 console.error("Failed to delete saved contacts:", error);
                 const errorMessage = error?.response?.data?.error || error?.response?.data?.message || error?.message || "Failed to delete saved contacts";
@@ -218,6 +223,7 @@ function LeadRightTopbar({ data, isLoading }) {
                 clearCheckedItems();
                 // Invalidate query to refresh data immediately
                 queryClient.invalidateQueries({ queryKey: ["data"] });
+                queryClient.refetchQueries({ queryKey: ["data"] });
               } catch (error) {
                 console.error("Failed to delete saved contacts:", error);
                 const errorMessage = error?.response?.data?.error || error?.response?.data?.message || error?.message || "Failed to delete saved contacts";
@@ -355,14 +361,20 @@ function LeadRightTopbar({ data, isLoading }) {
                       className="absolute top-full left-0 mt-2 bg-white border border-gray-200 rounded shadow-lg z-50 min-w-[150px]"
                     >
                       <button
-                        onClick={handleDeleteSelectedSaved}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteSelectedSaved();
+                        }}
                         className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
                       >
                         <Trash2 size={12} />
                         Delete selected
                       </button>
                       <button
-                        onClick={handleDeleteAllSaved}
+                        onClick={(e) => {
+                          e.stopPropagation();
+                          handleDeleteAllSaved();
+                        }}
                         className="w-full px-3 py-2 text-left text-sm text-red-600 hover:bg-red-50 flex items-center gap-2"
                       >
                         <Trash2 size={12} />

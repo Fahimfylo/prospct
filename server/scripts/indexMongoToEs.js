@@ -1,287 +1,330 @@
 #!/usr/bin/env node
-require("dotenv").config();
+// ──────────────────────────────────────────────────────────────────────────────
+// MongoDB → Elasticsearch Migration (V2 — Optimized Index, Parallel Workers)
+//
+// Writes directly into the optimized contacts_search index (5 shards, wildcard
+// types). Can run multiple parallel workers for faster throughput.
+//
+// Usage:
+//   Single worker:  node indexMongoToEs.js [--resume]
+//   Multi-worker:   node indexMongoToEs.js --workers 3
+//
+// Progress saves to tmp/progress_contacts_v5.json (single worker) or
+// tmp/progress_worker_N.json (multi-worker). Survives reboot/Ctrl+C.
+// ──────────────────────────────────────────────────────────────────────────────
+require("dotenv").config({ path: require("path").join(__dirname, "../.env") });
 const mongoose = require("mongoose");
 const esClient = require("../config/elasticsearch");
+const fs = require("fs");
+const path = require("path");
 const os = require("os");
-const logger = require("../utils/logger");
 
 const BATCH_SIZE = 10000;
+const PROGRESS_DIR = path.join(__dirname, "../../tmp");
 const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI;
 const ES_INDEX = "contacts_search";
+const COLLECTION = "contacts_v5";
 
-function formatBytes(bytes) {
-  const sizes = ["B", "KB", "MB", "GB"];
-  if (!bytes || bytes === 0) return "0 B";
-  const i = Math.min(Math.floor(Math.log(bytes) / Math.log(1024)), sizes.length - 1);
-  return `${(bytes / Math.pow(1024, i)).toFixed(1)} ${sizes[i]}`;
-}
+const logger = {
+  info:  (m) => console.log(`[${new Date().toLocaleTimeString()}] INFO:  ${m}`),
+  warn:  (m) => console.log(`[${new Date().toLocaleTimeString()}] WARN:  ${m}`),
+  error: (m) => console.log(`[${new Date().toLocaleTimeString()}] ERROR: ${m}`),
+};
 
-function showHeader() {
-  const line = "═".repeat(58);
-  logger.info(`\n${line}`);
-  logger.info(`  MongoDB → Elasticsearch Migration`);
-  logger.info(`  ES Index : ${ES_INDEX}`);
-  logger.info(`  ES Node  : ${esClient?.connectionPool?.urls?.[0]?.toString() || "configured"}`);
-  logger.info(`  Batch    : ${BATCH_SIZE.toLocaleString()} docs`);
-  logger.info(`  Node     : ${process.version} | ${os.platform()} | ${os.arch()}`);
-  logger.info(`  Memory   : ${formatBytes(os.totalmem())} total`);
-  logger.info(`${line}\n`);
-}
+// ── Partition ranges for parallel workers ────────────────────────────────────
+async function getPartitions(workerCount) {
+  const conn = await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 30000 });
+  const coll = conn.connection.db.collection(COLLECTION);
+  const total = await coll.estimatedDocumentCount();
 
-async function connectMongo() {
-  await mongoose.connect(MONGO_URI);
-  logger.info(`[Mongo] Connected to "${mongoose.connection.db?.databaseName || "?"}"`);
-}
-
-async function ensureIndex() {
-  const exists = await esClient.indices.exists({ index: ES_INDEX });
-  if (exists) {
-    logger.info(`[ES] Index "${ES_INDEX}" already exists`);
-    return;
+  if (workerCount <= 1) {
+    await mongoose.disconnect();
+    return [{ gte: null, lte: null, total }];
   }
-  logger.info(`[ES] Creating index "${ES_INDEX}" with mapping...`);
-  await esClient.indices.create({
-    index: ES_INDEX,
-    body: {
-      settings: {
-        number_of_shards: 5,
-        number_of_replicas: 1,
-        analysis: {
-          analyzer: {
-            standard_lowercase: {
-              tokenizer: "standard",
-              filter: ["lowercase"]
-            }
-          }
-        }
+
+  logger.info(`Computing ${workerCount} partition boundaries via $bucketAuto ...`);
+  const buckets = await coll.aggregate([
+    { $sort: { _id: 1 } },
+    {
+      $bucketAuto: {
+        groupBy: "$_id",
+        buckets: workerCount,
+        output: { count: { $sum: 1 }, min: { $min: "$_id" }, max: { $max: "$_id" } },
       },
-      mappings: {
-        properties: {
-          full_name: { type: "text", analyzer: "standard_lowercase" },
-          email: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          title: { type: "text", analyzer: "standard_lowercase" },
-          company_name: { type: "text", analyzer: "standard_lowercase", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          organization_name: { type: "text", analyzer: "standard_lowercase", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          company_domain: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          organization_domain: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          organization_id: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          company_city: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          company_state: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          company_country: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          company_postal_code: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          postal_code: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          industry: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          website: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          company_website: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          linkedin_url: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          company_linkedin_url: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          email_status: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          employee_count: { type: "integer" },
-          employee_range: { type: "keyword" },
-          revenue: { type: "double" },
-          revenue_range: { type: "keyword" },
-          technologies: { type: "keyword" },
-          keywords: { type: "text", analyzer: "standard_lowercase" },
-          person_gender: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          seniority: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          job_functions: { type: "nested", properties: { name: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } } } },
-          founded_year: { type: "integer" },
-          organization_founded_year: { type: "integer" },
-          company_address: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          company_phone: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          mobile_phone: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          facebook_url: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } },
-          twitter_url: { type: "text", fields: { keyword: { type: "keyword", ignore_above: 256 } } }
-        },
-        dynamic_templates: [
-          {
-            strings_as_keywords: {
-              match_mapping_type: "string",
-              mapping: {
-                type: "text",
-                fields: { keyword: { type: "keyword", ignore_above: 256 } }
-              }
-            }
-          }
-        ]
-      }
-    }
-  });
-  logger.info(`[ES] Index "${ES_INDEX}" created`);
+    },
+  ]).toArray();
+
+  await mongoose.disconnect();
+
+  const partitions = [];
+  for (let i = 0; i < buckets.length; i++) {
+    partitions.push({
+      gte: i === 0 ? null : buckets[i].min,
+      lte: i === buckets.length - 1 ? null : buckets[i].max,
+      total: buckets[i].count,
+    });
+  }
+  logger.info(`Partitions: ${partitions.map(p => `~${p.total.toLocaleString()}`).join(" + ")}`);
+  return partitions;
 }
 
+// ── Progress helpers ─────────────────────────────────────────────────────────
+function saveProgress(state, workerId) {
+  try {
+    const file = workerId >= 0
+      ? path.join(PROGRESS_DIR, `progress_worker_${workerId}.json`)
+      : path.join(PROGRESS_DIR, "progress_contacts_v5.json");
+    if (!fs.existsSync(PROGRESS_DIR)) fs.mkdirSync(PROGRESS_DIR, { recursive: true });
+    fs.writeFileSync(file, JSON.stringify(state, null, 2));
+  } catch (_) {}
+}
+
+function loadProgress(workerId) {
+  const file = workerId >= 0
+    ? path.join(PROGRESS_DIR, `progress_worker_${workerId}.json`)
+    : path.join(PROGRESS_DIR, "progress_contacts_v5.json");
+  try { if (fs.existsSync(file)) return JSON.parse(fs.readFileSync(file, "utf8")); } catch (_) {}
+  return null;
+}
+
+function clearProgress(workerId) {
+  const file = workerId >= 0
+    ? path.join(PROGRESS_DIR, `progress_worker_${workerId}.json`)
+    : path.join(PROGRESS_DIR, "progress_contacts_v5.json");
+  try { if (fs.existsSync(file)) fs.unlinkSync(file); } catch (_) {}
+}
+
+function saveMasterProgress(state) {
+  try {
+    if (!fs.existsSync(PROGRESS_DIR)) fs.mkdirSync(PROGRESS_DIR, { recursive: true });
+    fs.writeFileSync(path.join(PROGRESS_DIR, "progress_master.json"), JSON.stringify(state, null, 2));
+  } catch (_) {}
+}
+
+function loadMasterProgress() {
+  try {
+    const f = path.join(PROGRESS_DIR, "progress_master.json");
+    if (fs.existsSync(f)) return JSON.parse(fs.readFileSync(f, "utf8"));
+  } catch (_) {}
+  return null;
+}
+
+// ── ES document builder ───────────────────────────────────────────────────────
 function buildEsDocument(contactDoc) {
   const source = contactDoc._source || {};
   const esDoc = { ...source };
   const firstName = source.firstName || source.first_name || "";
   const lastName = source.lastName || source.last_name || "";
   esDoc.full_name = [firstName, lastName].filter(Boolean).join(" ");
-  if (!esDoc.full_name && source.full_name) {
-    esDoc.full_name = source.full_name;
-  }
-  esDoc.importedAt = esDoc.importedAt || contactDoc.importedAt;
+  if (!esDoc.full_name && source.full_name) esDoc.full_name = source.full_name;
   return esDoc;
 }
 
-function logProgress(indexed, total, errors, startTime) {
+// ── Bulk with retry ───────────────────────────────────────────────────────────
+async function bulkWithRetry(body, maxRetries = 3) {
+  for (let attempt = 1; attempt <= maxRetries; attempt++) {
+    try {
+      return await esClient.bulk({ body, refresh: false, timeout: "120s" });
+    } catch (err) {
+      const retryable =
+        err.message?.includes("timeout") || err.message?.includes("429") ||
+        err.message?.includes("503") || err.message?.includes("es_rejected") ||
+        err.message?.includes("socket") || err.message?.includes("ECONNRESET");
+      if (retryable && attempt < maxRetries) {
+        const wait = Math.min(1000 * Math.pow(2, attempt), 30000);
+        logger.warn(`Retry ${attempt}: ${err.message}. Waiting ${wait}ms ...`);
+        await new Promise(r => setTimeout(r, wait));
+        continue;
+      }
+      throw err;
+    }
+  }
+}
+
+// ── Single worker migration ──────────────────────────────────────────────────
+async function migrateWorker(partition, workerId) {
+  await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 30000, connectTimeoutMS: 30000 });
+  const coll = mongoose.connection.db.collection(COLLECTION);
+  const total = partition.total || (await coll.estimatedDocumentCount());
+  const label = workerId >= 0 ? `[Worker ${workerId}]` : "";
+  const startWall = Date.now();
+
+  // Resume?
+  const saved = loadProgress(workerId);
+  let lastId = saved?.lastId || null;
+  let indexed = saved?.indexed || 0;
+  let errors = saved?.errors || 0;
+
+  if (saved) logger.info(`${label} Resuming from ${indexed.toLocaleString()} docs (lastId: "${lastId}")`);
+
+  // Build cursor with range
+  const filter = {};
+  const workerLabel = workerId >= 0 ? ` (range ${partition.gte} – ${partition.lte || "end"})` : "";
+  logger.info(`${label} Starting migration${workerLabel} ...`);
+
+  if (partition.gte && partition.lte) {
+    filter._id = { $gte: partition.gte, $lte: partition.lte };
+  } else if (partition.gte) {
+    filter._id = { $gte: partition.gte };
+  } else if (partition.lte) {
+    filter._id = { $lte: partition.lte };
+  }
+
+  if (lastId) {
+    filter._id = { ...filter._id, $gte: lastId };
+  }
+
+  const cursor = coll.find(filter)
+    .sort({ _id: 1 })
+    .batchSize(BATCH_SIZE)
+    .maxTimeMS(3600000);
+
+  let batch = [];
+  let batchCount = 0;
+  let lastLog = Date.now();
+
+  // Graceful shutdown
+  const shutdown = async () => {
+    logger.info(`\n${label} Shutdown — flushing ${(batch.length/2).toLocaleString()} docs ...`);
+    if (batch.length > 0) {
+      try {
+        const res = await bulkWithRetry(batch);
+        if (res.errors) errors += res.items.filter(i => i.index?.error).length;
+        indexed += batch.length / 2;
+      } catch (_) {}
+    }
+    saveProgress({ lastId, indexed, errors, updatedAt: new Date().toISOString() }, workerId);
+    logger.info(`${label} Saved at ${indexed.toLocaleString()} docs. Resume with --resume${workerId >= 0 ? ` --worker ${workerId}` : ""}`);
+    await mongoose.disconnect().catch(() => {});
+    process.exit(0);
+  };
+  process.on("SIGINT", shutdown);
+  process.on("SIGTERM", shutdown);
+
+  for await (const doc of cursor) {
+    lastId = doc._id;
+    const esDoc = buildEsDocument(doc);
+    batch.push({ index: { _index: ES_INDEX, _id: String(doc._id) } });
+    batch.push(esDoc);
+
+    if (batch.length >= BATCH_SIZE * 2) {
+      batchCount++;
+      try {
+        const res = await bulkWithRetry(batch);
+        if (res.errors) errors += res.items.filter(i => i.index?.error).length;
+      } catch (err) {
+        logger.error(`${label} Bulk failed: ${err.message}`);
+        saveProgress({ lastId, indexed, errors }, workerId);
+        await mongoose.disconnect();
+        process.exit(1);
+      }
+      indexed += batch.length / 2;
+      batch = [];
+
+      const now = Date.now();
+      if (now - lastLog >= 10000) {
+        logWorkerProgress(label, indexed, total, errors, startWall);
+        lastLog = now;
+      }
+      // Save progress every 100 batches
+      if (batchCount % 100 === 0) saveProgress({ lastId, indexed, errors }, workerId);
+    }
+  }
+
+  // Flush final batch
+  if (batch.length > 0) {
+    try {
+      const res = await bulkWithRetry(batch);
+      if (res.errors) errors += res.items.filter(i => i.index?.error).length;
+      indexed += batch.length / 2;
+    } catch (err) {
+      logger.error(`${label} Final flush failed: ${err.message}`);
+      saveProgress({ lastId, indexed, errors }, workerId);
+      await mongoose.disconnect();
+      process.exit(1);
+    }
+  }
+
+  const elapsed = ((Date.now() - startWall) / 1000).toFixed(1);
+  const rate = (indexed / Math.max(elapsed, 1)).toFixed(0);
+  logger.info(`${label} DONE — ${indexed.toLocaleString()} docs in ${elapsed}s (${rate} docs/s)`);
+
+  clearProgress(workerId);
+  await mongoose.disconnect();
+  return { indexed, errors };
+}
+
+function logWorkerProgress(label, indexed, total, errors, startTime) {
   const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
   const rate = (indexed / Math.max(elapsed, 1)).toFixed(0);
   const pct = total > 0 ? ((indexed / total) * 100).toFixed(2) : "?";
-  const remaining = rate > 0 ? ((total - indexed) / rate).toFixed(0) : "?";
-  const eta = remaining !== "?" ? `${(remaining / 60).toFixed(1)}min` : "?";
-  const mem = formatBytes(process.memoryUsage().heapUsed);
-  const barLen = 20;
-  const filled = total > 0 ? Math.round((indexed / total) * barLen) : 0;
-  const bar = "█".repeat(filled) + "░".repeat(barLen - filled);
-  logger.info(
-    `[${new Date().toLocaleTimeString()}] ${bar}  ` +
-    `${indexed.toLocaleString().padStart(total.toLocaleString().length, " ")}/${total.toLocaleString()} ` +
-    `(${pct}%)  ${rate} docs/s  ETA: ${eta.padStart(7, " ")}  ` +
-    `err:${errors}  mem:${mem}`
-  );
+  const left = rate > 0 && total > 0 ? ((total - indexed) / rate / 60).toFixed(1) : "?";
+  const bar = "█".repeat(Math.round((indexed / Math.max(total, 1)) * 10)) + "░".repeat(10 - Math.round((indexed / Math.max(total, 1)) * 10));
+  logger.info(`${label} ${bar} ${indexed.toLocaleString().padStart(total.toLocaleString().length, " ")}/${total.toLocaleString()} (${pct}%) ${rate} docs/s ETA ${left}min err:${errors}`);
 }
 
-function logErrors(res, batchSize) {
-  const errorItems = res.items.filter(i => i.index?.error);
-  if (errorItems.length === 0) return 0;
-  const samples = errorItems.slice(0, 3);
-  for (const item of samples) {
-    const err = item.index?.error;
-    logger.warn(`  [ES Error] id=${item.index?._id || "?"} type=${err?.type} reason=${err?.reason?.substring?.(0, 120) || "?"}`);
+// ── Main ─────────────────────────────────────────────────────────────────────
+async function main() {
+  const args = process.argv.slice(2);
+
+  // Check args
+  const workerArg = args.find(a => a.startsWith("--worker="));
+  const workerId = workerArg ? parseInt(workerArg.split("=")[1], 10) : -1;
+  const totalWorkersArg = args.find(a => a.startsWith("--workers="));
+  const totalWorkers = totalWorkersArg ? parseInt(totalWorkersArg.split("=")[1], 10) : 1;
+  const doResume = args.includes("--resume");
+
+  const esInfo = await esClient.info();
+  console.log(`\n[ES] ${esInfo.version.number}  |  Index: ${ES_INDEX}  |  Workers: ${totalWorkers}\n`);
+
+  // ── Multi-worker mode ────────────────────────────────────────────────────
+  if (totalWorkers > 1 && workerId < 0) {
+    // Master process — fork workers
+    const partitions = await getPartitions(totalWorkers);
+
+    const results = [];
+    for (let i = 0; i < totalWorkers; i++) {
+      const child = require("child_process").fork(__filename, [
+        `--worker=${i}`,
+        `--workers=${totalWorkers}`,
+        ...(doResume ? ["--resume"] : []),
+      ], { stdio: "inherit" });
+      results.push(new Promise((resolve) => child.on("exit", resolve)));
+    }
+    await Promise.all(results);
+    logger.info("All workers complete");
+
+    // Verify total
+    const count = await esClient.count({ index: ES_INDEX });
+    const mongo = mongoose.createConnection(MONGO_URI);
+    const total = await mongo.db.collection(COLLECTION).estimatedDocumentCount();
+    logger.info(`ES: ${count.count.toLocaleString()} / Mongo: ${total.toLocaleString()}`);
+    await mongo.close();
+    clearProgress(-2); // clear master progress
+    return;
   }
-  if (errorItems.length > 3) {
-    logger.warn(`  ... and ${errorItems.length - 3} more errors in this batch`);
-  }
-  return errorItems.length;
-}
 
-async function run() {
-  showHeader();
-
-  try {
-    /* ── MongoDB ── */
-    await connectMongo();
-    const db = mongoose.connection.db;
-    const dbName = db.databaseName;
-    const collName = "contacts_v5";
-    const coll = db.collection(collName);
-    const total = await coll.estimatedDocumentCount();
-    logger.info(`[Mongo] Collection "${dbName}.${collName}" → ${total.toLocaleString()} documents\n`);
-
-    /* ── ES starting state ── */
-    // Force reset index if requested
-    if (process.env.RESET_ES_INDEX === "true" || process.argv.includes('--reset')) {
-      try {
-        await esClient.indices.delete({ index: ES_INDEX });
-        logger.info(`[ES] Deleted index "${ES_INDEX}" before migration`);
-      } catch (e) {
-        logger.warn(`[ES] Could not delete index "${ES_INDEX}": ${e.message}`);
-      }
+  // ── Worker or single-process mode ────────────────────────────────────────
+  if (workerId >= 0) {
+    // Worker in multi-process mode
+    const masterProgress = loadMasterProgress();
+    const partitions = masterProgress?.partitions;
+    if (!partitions) {
+      logger.error("No master progress found. Run without --worker first.");
+      process.exit(1);
     }
-    await ensureIndex();
-    let esStartCount = 0;
-    try {
-      const esStartRes = await esClient.count({ index: ES_INDEX });
-      esStartCount = esStartRes.count || 0;
-      logger.info(`[ES] "${ES_INDEX}" had ${esStartCount.toLocaleString()} docs before indexing\n`);
-    } catch (_) {
-      logger.info(`[ES] "${ES_INDEX}" count unavailable before indexing\n`);
-    }
-
-    /* ── Resume: skip already-indexed docs ── */
-    let cursor;
-    if (esStartCount > 0) {
-      logger.info(`[Resume] Skipping ${esStartCount.toLocaleString()} already-indexed documents...`);
-      const boundaryDoc = await coll.find({}, { _id: 1 })
-        .sort({ _id: 1 })
-        .skip(esStartCount)
-        .limit(1)
-        .maxTimeMS(120000)
-        .next();
-      if (!boundaryDoc) {
-        logger.info("[Done] No remaining documents to index");
-        const esCountRes = await esClient.count({ index: ES_INDEX });
-        logger.info(`[ES] ${ES_INDEX} now has ${esCountRes.count.toLocaleString()} documents`);
-        await mongoose.disconnect();
-        process.exit(0);
-      }
-      logger.info(`[Resume] Starting from _id: ${boundaryDoc._id}`);
-      cursor = coll.find({ _id: { $gte: boundaryDoc._id } })
-        .sort({ _id: 1 })
-        .batchSize(BATCH_SIZE);
-    } else {
-      cursor = coll.find({}).batchSize(BATCH_SIZE);
-    }
-
-    /* ── Stream from Mongo, bulk to ES ── */
-    let batch = [];
-    let indexed = 0;
-    let errors = 0;
-    const startTime = Date.now();
-
-    for await (const doc of cursor) {
-      const esDoc = buildEsDocument(doc);
-      batch.push({ index: { _index: ES_INDEX, _id: doc._id } });
-      batch.push(esDoc);
-
-      if (batch.length >= BATCH_SIZE * 2) {
-        const res = await esClient.bulk({ body: batch, refresh: false });
-        if (res.errors) {
-          errors += logErrors(res, batch.length / 2);
-        }
-        indexed += batch.length / 2;
-        logProgress(indexed, total, errors, startTime);
-        batch = [];
-      }
-    }
-
-    /* ── Flush final batch ── */
-    if (batch.length > 0) {
-      const res = await esClient.bulk({ body: batch, refresh: false });
-      if (res.errors) {
-        errors += logErrors(res, batch.length / 2);
-      }
-      indexed += batch.length / 2;
-      logProgress(indexed, total, errors, startTime);
-    }
-
-    /* ── Summary ── */
-    const elapsed = ((Date.now() - startTime) / 1000).toFixed(1);
-    const barLen = 20;
-    const filled = total > 0 ? Math.round((indexed / total) * barLen) : barLen;
-    const bar = "█".repeat(filled) + "░".repeat(barLen - filled);
-    logger.info(`\n${"━".repeat(58)}`);
-    logger.info(`  ${bar}  DONE`);
-    logger.info(`  Indexed : ${indexed.toLocaleString()} documents`);
-    logger.info(`  Time    : ${elapsed}s (${(indexed / Math.max(elapsed, 1)).toFixed(0)} docs/s avg)`);
-    logger.info(`  Errors  : ${errors}`);
-    logger.info(`  Memory  : ${formatBytes(process.memoryUsage().heapUsed)}`);
-
-    /* ── Verify ── */
-    const esCountRes = await esClient.count({ index: ES_INDEX });
-    const esCount = esCountRes.count || 0;
-    const ingested = esCount - esStartCount;
-    logger.info(`  ES Docs : ${esCount.toLocaleString()} total (${ingested.toLocaleString()} new since start)`);
-    const match = ingested === indexed ? "✓" : `✗ (expected ${indexed.toLocaleString()})`;
-    logger.info(`  Match   : ${match}`);
-
-    const endedAt = new Date().toLocaleString();
-    logger.info(`  Ended   : ${endedAt}`);
-    logger.info(`${"━".repeat(58)}\n`);
-
+    const partition = partitions[workerId];
+    await migrateWorker(partition, workerId);
+  } else {
+    // Single process mode
+    const total = (await mongoose.connect(MONGO_URI, { serverSelectionTimeoutMS: 30000 }).then(c => c.connection.db.collection(COLLECTION).estimatedDocumentCount()));
     await mongoose.disconnect();
-    process.exit(errors > 0 ? 1 : 0);
-  } catch (err) {
-    logger.error(`\n${"━".repeat(58)}`);
-    logger.error("  FATAL ERROR");
-    logger.error(`  ${err.message || err}`);
-    if (err?.meta?.body?.error) {
-      logger.error(`  ES Error: ${JSON.stringify(err.meta.body.error).substring(0, 300)}`);
-    }
-    logger.error(`${"━".repeat(58)}\n`);
-    await mongoose.disconnect().catch(() => {});
-    process.exit(1);
+    await migrateWorker({ total, gte: null, lte: null }, -1);
   }
 }
 
-run();
+main().catch(err => {
+  logger.error(`FATAL: ${err.message}`);
+  if (err.meta?.body?.error) logger.error(JSON.stringify(err.meta.body.error).substring(0, 500));
+  process.exit(1);
+});

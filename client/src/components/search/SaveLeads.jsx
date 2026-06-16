@@ -35,6 +35,8 @@ export default function SaveLeads() {
     incrementSavedCount,
     toggleAllCheckedItems,
     getRevealedCounts,
+    selectAllMode,
+    selectAllFilters,
   } = useStore();
 
   const { deductCredit } = useCreditDeduction();
@@ -45,7 +47,7 @@ export default function SaveLeads() {
       const validItems = checkedItems.filter((item) => {
         const hasId = item && item._id && typeof item._id === "string" && item._id.length > 0;
         const src = item?._source || item || {};
-        const hasData = src.person_name || src.organization_name || src.person_email;
+        const hasData = src.person_name || src.organization_name || src.person_email || src.firstName || src.lastName || src.companyName || src.email;
         return hasId && hasData;
       });
       if (validItems.length !== checkedItems.length) {
@@ -99,7 +101,7 @@ export default function SaveLeads() {
   const [exportPropertyType, setExportPropertyType] = useState("only_columns");
   const [columnSearch, setColumnSearch] = useState("");
   const [customFilename, setCustomFilename] = useState("");
-  const [checkedTabs, setCheckedTabs] = useState({ list: true, assign: false, phone: false, export: false });
+  const [checkedTabs, setCheckedTabs] = useState({ list: false, assign: false, phone: false, export: false });
 
   const [isSaving, setIsSaving] = useState(false);
   const [isCreateListModalOpen, setIsCreateListModalOpen] = useState(false);
@@ -174,13 +176,16 @@ export default function SaveLeads() {
         }
       }
 
-      showToastIfPopupDisabled("Save leads confirmed.");
+      if (selectAllMode && (!checkedItems || checkedItems.length === 0)) {
+        toast.error("Select at least one page of items before saving all.");
+        return;
+      }
 
       if (checkedItems && checkedItems.length > 0) {
         const validItems = checkedItems.filter((item) => {
           const hasId = item && item._id && typeof item._id === "string" && item._id.length > 0;
           const src = item?._source || item || {};
-          const hasData = src.person_name || src.organization_name || src.person_email;
+          const hasData = src.person_name || src.organization_name || src.person_email || src.firstName || src.lastName || src.companyName || src.email;
           return hasId && hasData;
         });
 
@@ -193,20 +198,23 @@ export default function SaveLeads() {
           });
 
           incrementSavedCount(validItems.length);
-          queryClient.invalidateQueries({ queryKey: ["data"] });
+          queryClient.invalidateQueries({ queryKey: ["data"], refetchType: "all" });
           queryClient.refetchQueries({ queryKey: ["data"] });
           queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
           localStorage.removeItem("savedContactsCache");
           refetchLists();
 
           notifySave(validItems.length, selectedList);
-
-          // Always deduct export, email, and phone credits per saved item
-          await deductCredit({ type: "export", quantity: validItems.length });
+          showToastIfPopupDisabled("Save leads confirmed.");
 
           const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
           const emailCreditsNeeded = validItems.length - alreadyRevealedEmail;
           const phoneCreditsNeeded = validItems.length - alreadyRevealedPhone;
+
+          // Deduct credits based on checked tabs
+          if (checkedTabs.export) {
+            await deductCredit({ type: "export", quantity: validItems.length });
+          }
 
           if (emailCreditsNeeded > 0) {
             await deductCredit({ type: "email", quantity: emailCreditsNeeded });

@@ -4,6 +4,7 @@ const User = require("../models/User");
 const Plan = require("../models/Plans");
 const Subscription = require("../models/Subscription");
 const CreditLedger = require("../models/CreditLedger");
+const VoucherRedemptionLog = require("../models/VoucherRedemptionLog");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
 
@@ -164,6 +165,15 @@ const voucherRedeemController = {
 
       const result = await validateVoucher(code);
       if (!result.valid) {
+        await VoucherRedemptionLog.create({
+          voucherCode: code,
+          userId,
+          status: "failed",
+          source: "redeem",
+          errorMessage: result.message,
+          ip: req.ip,
+          userAgent: req.headers["user-agent"] || "",
+        });
         return res.status(400).json({ success: false, message: result.message });
       }
 
@@ -174,15 +184,31 @@ const voucherRedeemController = {
         return res.status(404).json({ success: false, message: "User not found." });
       }
 
-      const updatedUser = await grantCreditsToUser(user, deal);
+      await grantCreditsToUser(user, deal);
       await logCreditLedger(userId, deal);
 
       voucher.redeemedBy = userId;
       voucher.redeemedAt = new Date();
       await voucher.save();
 
-      deal.timesRedeemed += 1;
       await SpecialDeal.findByIdAndUpdate(deal._id, { $inc: { timesRedeemed: 1 } });
+
+      await VoucherRedemptionLog.create({
+        voucherCode: code,
+        voucherId: voucher._id,
+        userId,
+        status: "success",
+        source: "redeem",
+        credits: {
+          emailCredits: deal.emailCredits,
+          phoneCredits: deal.phoneCredits,
+          verificationCredits: deal.verificationCredits,
+          exportCredits: deal.exportCredits,
+          emailSeats: deal.emailSeats,
+        },
+        ip: req.ip,
+        userAgent: req.headers["user-agent"] || "",
+      });
 
       return res.status(200).json({
         success: true,
@@ -213,11 +239,29 @@ const voucherRedeemController = {
 
       const existingUser = await User.findOne({ email: email.toLowerCase() });
       if (existingUser) {
+        await VoucherRedemptionLog.create({
+          voucherCode,
+          email,
+          status: "failed",
+          source: "register-and-redeem",
+          errorMessage: "Account already exists",
+          ip: req.ip,
+          userAgent: req.headers["user-agent"] || "",
+        });
         return res.status(400).json({ success: false, message: "An account with this email already exists. Please log in instead." });
       }
 
       const result = await validateVoucher(voucherCode);
       if (!result.valid) {
+        await VoucherRedemptionLog.create({
+          voucherCode,
+          email,
+          status: "failed",
+          source: "register-and-redeem",
+          errorMessage: result.message,
+          ip: req.ip,
+          userAgent: req.headers["user-agent"] || "",
+        });
         return res.status(400).json({ success: false, message: result.message });
       }
 
@@ -279,8 +323,25 @@ const voucherRedeemController = {
       voucher.redeemedAt = new Date();
       await voucher.save();
 
-      deal.timesRedeemed += 1;
       await SpecialDeal.findByIdAndUpdate(deal._id, { $inc: { timesRedeemed: 1 } });
+
+      await VoucherRedemptionLog.create({
+        voucherCode,
+        voucherId: voucher._id,
+        userId: savedUser._id,
+        email,
+        status: "success",
+        source: "register-and-redeem",
+        credits: {
+          emailCredits: deal.emailCredits,
+          phoneCredits: deal.phoneCredits,
+          verificationCredits: deal.verificationCredits,
+          exportCredits: deal.exportCredits,
+          emailSeats: deal.emailSeats,
+        },
+        ip: req.ip,
+        userAgent: req.headers["user-agent"] || "",
+      });
 
       const jwtToken = jwt.sign(
         { userId: savedUser._id },

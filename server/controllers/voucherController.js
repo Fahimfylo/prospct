@@ -45,6 +45,7 @@ async function generateVoucher(req, res) {
   }
   try {
     const payload = req.body;
+    console.log("[VOUCHER] Incoming request:", JSON.stringify({ method: req.method, url: req.url, headers: req.headers, body: payload }, null, 2));
     const invoiceNumber = payload?.payment?.invoice_number || payload?.invoice_number;
     if (!invoiceNumber) {
       return res.status(400).json({ message: 'invoice_number is required' });

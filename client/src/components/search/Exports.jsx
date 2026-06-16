@@ -51,7 +51,7 @@ const Exports = () => {
 
   const containerRef = useRef(null);
   const abortRef = useRef(null);
-  const { isExportLeadsVisible, setExportLeadsVisible, checkedItems, getRevealedCounts, filters } =
+  const { isExportLeadsVisible, setExportLeadsVisible, checkedItems, getRevealedCounts, filters, selectAllMode, selectAllFilters } =
     useStore();
 
   const deductCreditMutation = useMutation({
@@ -81,6 +81,7 @@ const Exports = () => {
 
     try {
       const quantity = checkedItems.length;
+
       if (!quantity || quantity <= 0) {
         console.error("[Exports] Invalid quantity:", quantity);
         toast.error("No items selected for export");
@@ -93,6 +94,12 @@ const Exports = () => {
       const ids = checkedItems.map((item) =>
         typeof item === "object" ? item._id : item,
       );
+
+      if (selectAllMode && ids.length === 0) {
+        toast.error("Select at least one page of items before exporting all.");
+        setIsExporting(false);
+        return;
+      }
 
       // Skip credit deduction when in Saved tab (already deducted during save)
       if (filters?.viewType !== "saved") {

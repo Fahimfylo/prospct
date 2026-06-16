@@ -1,4 +1,4 @@
-import { useState } from "react";
+import { useState, useEffect, useCallback } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
@@ -68,6 +68,27 @@ export default function AddSpecialDeal() {
   const [submitting, setSubmitting] = useState(false);
   const [error, setError] = useState("");
   const [formData, setFormData] = useState(defaultForm);
+  const [plans, setPlans] = useState([]);
+  const [loadPlansError, setLoadPlansError] = useState("");
+
+  const fetchPlans = useCallback(async () => {
+    const token = Cookies.get("adminAccessToken");
+    if (!token) return;
+    try {
+      const res = await axios.get(`${BASE_URL}/api/plans/`, {
+        headers: { Authorization: `Bearer ${token}` },
+        params: { limit: 100 },
+      });
+      setPlans(res.data.plans || []);
+      setLoadPlansError("");
+    } catch {
+      setLoadPlansError("Failed to load plans");
+    }
+  }, []);
+
+  useEffect(() => {
+    fetchPlans();
+  }, [fetchPlans]);
 
   const handleInputChange = (e) => {
     const { name, value, type, checked } = e.target;
@@ -257,6 +278,38 @@ export default function AddSpecialDeal() {
             <div className="flex items-center gap-2 mb-6 pb-2 border-b border-gray-50 dark:border-gray-700">
               <RiCoinLine className="text-gray-400 dark:text-gray-500" />
               <h2 className="font-semibold text-gray-700 dark:text-gray-300">Credits Granted on Redeem</h2>
+            </div>
+
+            <div className="mb-5 p-4 bg-sky-50/50 dark:bg-sky-900/10 rounded-lg border border-sky-100 dark:border-sky-800/40">
+              <label className="text-[11px] font-bold text-gray-400 dark:text-gray-500 uppercase tracking-wider block mb-1.5">
+                Load from Plan
+              </label>
+              <select
+                value=""
+                onChange={(e) => {
+                  const plan = plans.find((p) => p._id === e.target.value);
+                  if (!plan) return;
+                  setFormData((prev) => ({
+                    ...prev,
+                    emailCredits: plan.features?.emailCredits?.max ?? 0,
+                    phoneCredits: plan.features?.phoneCredits?.max ?? 0,
+                    verificationCredits: plan.features?.verificationCredits?.max ?? 0,
+                    exportCredits: plan.features?.exportCredits?.max ?? 0,
+                  }));
+                  e.target.value = "";
+                }}
+                className="w-full px-4 py-2 border border-gray-200 dark:border-gray-700 rounded-lg bg-white dark:bg-gray-900 text-gray-900 dark:text-gray-100 focus:ring-2 focus:ring-sky-500/20 focus:border-sky-500 outline-none transition-all text-sm"
+              >
+                <option value="">— Select a plan to populate credits —</option>
+                {plans.map((plan) => (
+                  <option key={plan._id} value={plan._id}>
+                    {plan.name} {plan.type !== "official" ? `(${plan.type})` : ""} — {plan.features?.emailCredits?.max?.toLocaleString() ?? 0}C / {plan.features?.phoneCredits?.max?.toLocaleString() ?? 0}P / {plan.features?.verificationCredits?.max?.toLocaleString() ?? 0}V / {plan.features?.exportCredits?.max?.toLocaleString() ?? 0}E
+                  </option>
+                ))}
+              </select>
+              {loadPlansError && (
+                <p className="text-xs text-red-500 mt-1">{loadPlansError}</p>
+              )}
             </div>
 
             <div className="grid grid-cols-1 md:grid-cols-4 gap-5">

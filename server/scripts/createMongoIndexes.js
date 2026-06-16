@@ -7,7 +7,7 @@
 // NOTE: With 61M documents, each index can take ~10-30 min.
 // Run during low-traffic periods.
 //
-require("dotenv").config();
+require("dotenv").config({ path: require("path").join(__dirname, "../.env") });
 const mongoose = require("mongoose");
 
 const MONGO_URI = process.env.MONGODB_URI || process.env.MONGO_URI;
@@ -39,6 +39,16 @@ const INDEXES = [
   { key: { "_source.companyDomain": 1 }, name: "idx_companyDomain" },
   { key: { "_source.linkedinUrl": 1 }, name: "idx_linkedinUrl" },
   { key: { "_source.companyLinkedinUrl": 1 }, name: "idx_companyLinkedinUrl" },
+
+  // ── ZIP / Postal Code (prefix regex in zip_search filter) ──
+  { key: { "_source.companyPostalCode": 1 }, name: "idx_companyPostalCode" },
+  { key: { "_source.postalCode": 1 },      name: "idx_postalCode" },
+
+  // ── Website fallback for domain_match (organizationDomain) ─
+  { key: { "_source.website": 1 },          name: "idx_website" },
+
+  // ── Keywords (currently substring regex; index helps if switched to prefix) ──
+  { key: { "_source.keywords": 1 },         name: "idx_keywords" },
 ];
 
 async function run() {

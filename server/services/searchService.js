@@ -84,7 +84,11 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
         const targetEsFields = config.esField ? [config.esField] : [key];
         for (const val of validValues) {
           const q = config.transform ? config.transform(val) : val;
-          const regex = new RegExp(escapeRegex(q), 'i');
+          // Prefix regex (^) uses indexes; substring regex forces collection scan.
+          // Filters with usePrefix: true are autocomplete-style (city, company, email, etc.)
+          // where users type the beginning of a value — prefix match suffices.
+          const pattern = config.usePrefix ? `^${escapeRegex(q)}` : escapeRegex(q);
+          const regex = new RegExp(pattern, 'i');
           for (const esField of targetEsFields) {
             should.push({ [toMongoPath(esField)]: { $regex: regex } });
           }
@@ -95,9 +99,10 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
       case "match":
       case "match_phrase": {
         const esField = config.esField || key;
-        const should = validValues.map(v => ({
-          [toMongoPath(esField)]: { $regex: escapeRegex(v), $options: 'i' }
-        }));
+        const should = validValues.map(v => {
+          const pattern = config.usePrefix ? `^${escapeRegex(v)}` : escapeRegex(v);
+          return { [toMongoPath(esField)]: { $regex: pattern, $options: 'i' } };
+        });
         conditions.push({ $or: should });
         break;
       }
@@ -167,8 +172,10 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
         const targetEsFields = config.esFields || [config.esField];
         const should = [];
         for (const val of validValues) {
+          // Prefix regex — location/zip autocomplete searches are always prefix-based
+          const pattern = `^${escapeRegex(val)}`;
           const orClause = targetEsFields.map(esField => ({
-            [toMongoPath(esField)]: { $regex: escapeRegex(val), $options: 'i' }
+            [toMongoPath(esField)]: { $regex: pattern, $options: 'i' }
           }));
           should.push({ $or: orClause });
         }
@@ -179,9 +186,10 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
         const esField = config.esField || key;
         const should = [];
         for (const val of validValues) {
+          const pattern = `^${escapeRegex(val)}`;
           should.push(
-            { [toMongoPath(esField)]: { $regex: escapeRegex(val), $options: 'i' } },
-            { [toMongoPath("company_website")]: { $regex: escapeRegex(val), $options: 'i' } }
+            { [toMongoPath(esField)]: { $regex: pattern, $options: 'i' } },
+            { [toMongoPath("company_website")]: { $regex: pattern, $options: 'i' } }
           );
         }
         if (should.length) conditions.push({ $or: should });
@@ -217,7 +225,8 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
   // ── emailType ───────────────────────────────────────────────────────────
   if (filters.emailType && Array.isArray(filters.emailType) && filters.emailType.length > 0) {
     const should = filters.emailType.map(domain => ({
-      [toMongoPath("email")]: { $regex: escapeRegex(domain.toLowerCase()), $options: 'i' }
+      // Prefix regex — email domain filter (@gmail.com → match start of domain)
+      [toMongoPath("email")]: { $regex: `^${escapeRegex(domain.toLowerCase())}`, $options: 'i' }
     }));
     conditions.push({ $or: should });
   }
@@ -228,10 +237,10 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
   }
 
   // ── viewType ────────────────────────────────────────────────────────────
-  if (viewType === "saved" && savedContactIds.length > 0) {
+  if (viewType === "saved") {
     conditions.push({ _id: { $in: savedContactIds } });
   }
-  if (viewType === "new" && savedContactIds.length > 0) {
+  if (viewType === "new") {
     conditions.push({ _id: { $nin: savedContactIds } });
   }
 
