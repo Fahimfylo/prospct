@@ -14,15 +14,21 @@ export const isValidUrl = (url) => {
  * @returns {Object} Formatted contact object
  */
 export const formatContact = (contact) => {
-  // Support both ElasticSearch hits (with _source) and Mongo documents (flat fields)
+  // Support both MongoDB _source (camelCase) and ElasticSearch hits (snake_case)
   const source = contact._source || contact || {};
   
-  // Extract profile image URL (check multiple possible fields)
-  const avatarUrl = source.person_image_url || 
-                      source.profile_image_url || 
-                      source.linkedin_profile_image || 
-                      source.photo_url || 
-                      null;
+  // Build full name from MongoDB firstName/lastName, with ES snake_case fallback
+  const mongoName = [source.firstName, source.lastName].filter(Boolean).join(' ');
+  const personName = mongoName || source.person_name || source.full_name || '';
+  
+  // Extract profile image URL (check both naming conventions)
+  const avatarUrl = source.personImageUrl ||
+                    source.person_image_url ||
+                    source.profileImageUrl ||
+                    source.profile_image_url ||
+                    source.linkedin_profile_image ||
+                    source.photo_url ||
+                    null;
 
   return {
     // Original fields (for backward compatibility)
@@ -34,49 +40,56 @@ export const formatContact = (contact) => {
     avatarUrl,
     
     // Formatted fields
-    initials: source.person_name
+    initials: personName
       ?.split(' ')
       .map(n => n[0])
       .join('')
       .toUpperCase() || '??',
-    name: source.person_name || 'Not Available',
-    title: source.person_title || 'Not Available',
-    company: source.organization_name || 'Not Available',
-    companyInitials: source.organization_name
+    name: personName || 'Not Available',
+    title: source.title || source.person_title || 'Not Available',
+    company: source.companyName || source.organization_name || 'Not Available',
+    companyInitials: (source.companyName || source.organization_name || '')
       ?.split(' ')
       .map(n => n[0])
       .join('')
       .toUpperCase()
       .slice(0, 2) || '??',
     location: formatLocation(source),
-    postalCode: source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || '',
-    // Raw location fields for client-side filtering (ES flat fields + nested fallbacks)
-    _locationCity: source.company_city || source.organization_hq_location_city || '',
-    _locationState: source.company_state || source.organization_hq_location_state || '',
-    _locationCountry: source.company_country || source.organization_hq_location_country || '',
-    _locationPostalCode: source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || '',
+    postalCode: source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || '',
+    // Raw location fields for client-side filtering (MongoDB camelCase + ES fallbacks)
+    _locationCity: source.companyCity || source.company_city || source.organization_hq_location_city || '',
+    _locationState: source.companyState || source.company_state || source.organization_hq_location_state || '',
+    _locationCountry: source.companyCountry || source.company_country || source.organization_hq_location_country || '',
+    _locationPostalCode: source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || '',
     _locationCityWithStateOrCountry: source.organization_hq_location_city_with_state_or_country || '',
     _locationStateWithCountry: source.organization_hq_location_state_with_country || '',
-    employees: source.organization_num_current_employees || 0,
-    industry: source.organization_industries?.[0] || 'Not Available',
-    keywords: source.organization_relevant_keywords_str || 'Not Available',
+    employees: source.employeeCount || source.organization_num_current_employees || 0,
+    industry: source.industry || source.organization_industries?.[0] || 'Not Available',
+    keywords: typeof source.keywords === 'string'
+      ? source.keywords
+      : Array.isArray(source.keywords)
+        ? source.keywords.join(', ')
+        : source.organization_relevant_keywords_str || 'Not Available',
     emailStatus:
+      source.emailStatus ||
       source.person_email_status ||
       source.person_email_status_cd ||
       source.person_email_status_code ||
       'unknown',
     
     // Contact information
-    email: source.person_email || null,
-    phone: source.person_phone || null,
+    email: source.email || source.person_email || null,
+    phone: source.mobilePhone || source.person_phone || source.phone || null,
     
     // Social links
-    linkedinUrl: source.person_linkedin_url || null,
-    organizationWebsite: source.organization_website_url || null,
-    organizationDomain: source.organization_domain || source.organization_website_url || null,
-    organizationLinkedin: source.organization_linkedin_numerical_urls?.[0] || null,
-    organizationFacebook: source.organization_facebook_url || null,
-    organizationTwitter: source.organization_twitter_url || null,
+    linkedinUrl: source.linkedinUrl || source.person_linkedin_url || null,
+    organizationWebsite: source.website || source.organization_website_url || null,
+    organizationDomain: source.companyDomain || source.organization_domain || source.website || source.organization_website_url || null,
+    organizationLinkedin: (Array.isArray(source.companyLinkedinUrl)
+      ? source.companyLinkedinUrl[0]
+      : source.companyLinkedinUrl) || source.organization_linkedin_numerical_urls?.[0] || null,
+    organizationFacebook: source.facebookUrl || source.organization_facebook_url || null,
+    organizationTwitter: source.twitterUrl || source.organization_twitter_url || null,
   };
 };
 
@@ -86,14 +99,18 @@ export const formatContact = (contact) => {
  * @returns {Object} Formatted company object
  */
 export const formatCompany = (company) => {
-  // Support both ElasticSearch hits (with _source) and Mongo documents (flat fields)
+  // Support both MongoDB _source (camelCase) and ElasticSearch hits (snake_case)
   const source = company._source || company || {};
   
-  // Extract profile image URL (check multiple possible fields)
-  const avatarUrl = source.organization_image_url || 
-                    source.organization_logo_url || 
+  // Extract profile image URL (check both naming conventions)
+  const avatarUrl = source.organizationImageUrl ||
+                    source.organization_image_url ||
+                    source.organization_logo_url ||
                     source.company_logo || 
                     null;
+
+  // Company name from MongoDB camelCase or ES snake_case
+  const orgName = source.companyName || source.organization_name || '';
 
   return {
     // Original fields (for backward compatibility)
@@ -105,32 +122,36 @@ export const formatCompany = (company) => {
     avatarUrl,
     
     // Formatted fields for companies
-    initials: source.organization_name
+    initials: orgName
       ?.split(' ')
       .map(n => n[0])
       .join('')
       .toUpperCase() || '??',
-    name: source.organization_name || 'Not Available',
+    name: orgName || 'Not Available',
     title: '', // Companies don't have individual titles
-    company: source.organization_name || 'Not Available',
-    companyInitials: source.organization_name
+    company: orgName || 'Not Available',
+    companyInitials: orgName
       ?.split(' ')
       .map(n => n[0])
       .join('')
       .toUpperCase()
       .slice(0, 2) || '??',
     location: formatLocation(source),
-    postalCode: source.organization_hq_location_postal_code || '',
+    postalCode: source.companyPostalCode || source.company_postal_code || source.organization_hq_location_postal_code || '',
     // Raw location fields for client-side filtering
-    _locationCity: source.organization_hq_location_city || '',
-    _locationState: source.organization_hq_location_state || '',
-    _locationCountry: source.organization_hq_location_country || '',
-    _locationPostalCode: source.organization_hq_location_postal_code || '',
+    _locationCity: source.companyCity || source.company_city || source.organization_hq_location_city || '',
+    _locationState: source.companyState || source.company_state || source.organization_hq_location_state || '',
+    _locationCountry: source.companyCountry || source.company_country || source.organization_hq_location_country || '',
+    _locationPostalCode: source.companyPostalCode || source.company_postal_code || source.organization_hq_location_postal_code || '',
     _locationCityWithStateOrCountry: source.organization_hq_location_city_with_state_or_country || '',
     _locationStateWithCountry: source.organization_hq_location_state_with_country || '',
-    employees: source.organization_num_current_employees || 0,
-    industry: source.organization_industries?.[0] || 'Not Available',
-    keywords: source.organization_relevant_keywords_str || 'Not Available',
+    employees: source.employeeCount || source.organization_num_current_employees || 0,
+    industry: source.industry || source.organization_industries?.[0] || 'Not Available',
+    keywords: typeof source.keywords === 'string'
+      ? source.keywords
+      : Array.isArray(source.keywords)
+        ? source.keywords.join(', ')
+        : source.organization_relevant_keywords_str || 'Not Available',
     emailStatus: 'unknown', // Companies don't have individual email status
     
     // Company-specific fields
@@ -138,12 +159,14 @@ export const formatCompany = (company) => {
     phone: null, // Companies don't have individual phones
     
     // Social links
-    linkedinUrl: source.organization_linkedin_url || null,
-    organizationWebsite: source.organization_website_url || null,
-    organizationDomain: source.organization_domain || source.organization_website_url || null,
-    organizationLinkedin: source.organization_linkedin_numerical_urls?.[0] || null,
-    organizationFacebook: source.organization_facebook_url || null,
-    organizationTwitter: source.organization_twitter_url || null,
+    linkedinUrl: source.linkedinUrl || source.organization_linkedin_url || null,
+    organizationWebsite: source.website || source.organization_website_url || null,
+    organizationDomain: source.companyDomain || source.organization_domain || source.website || source.organization_website_url || null,
+    organizationLinkedin: (Array.isArray(source.companyLinkedinUrl)
+      ? source.companyLinkedinUrl[0]
+      : source.companyLinkedinUrl) || source.organization_linkedin_numerical_urls?.[0] || null,
+    organizationFacebook: source.facebookUrl || source.organization_facebook_url || null,
+    organizationTwitter: source.twitterUrl || source.organization_twitter_url || null,
   };
 };
 
@@ -153,11 +176,11 @@ export const formatCompany = (company) => {
  * @returns {String} Formatted location string
  */
 const formatLocation = (source) => {
-  // Use organization HQ location fields (company location) with ES flat field fallbacks
-  const city = source.company_city || source.organization_hq_location_city || '';
-  const state = source.company_state || source.organization_hq_location_state || '';
-  const country = source.company_country || source.organization_hq_location_country || '';
-  const postalCode = source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || '';
+  // MongoDB camelCase first, then ES snake_case fallbacks
+  const city = source.companyCity || source.company_city || source.organization_hq_location_city || '';
+  const state = source.companyState || source.company_state || source.organization_hq_location_state || '';
+  const country = source.companyCountry || source.company_country || source.organization_hq_location_country || '';
+  const postalCode = source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || '';
   const cityWithStateOrCountry = source.organization_hq_location_city_with_state_or_country || '';
   const stateWithCountry = source.organization_hq_location_state_with_country || '';
   

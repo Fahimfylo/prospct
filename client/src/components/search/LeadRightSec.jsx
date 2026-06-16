@@ -379,8 +379,9 @@ const LeadRightSec = ({
     setLoadingItemId(id);
 
     const existingItem = data?.results?.find((item) => item._id === id);
-    const hasEmail = existingItem?._source?.person_email || existingItem?.person_email;
-    const hasPhone = existingItem?._source?.person_phone || existingItem?.person_phone;
+    const src = existingItem?._source || {};
+    const hasEmail = src.email || src.person_email || existingItem?.email || existingItem?.person_email;
+    const hasPhone = src.mobilePhone || src.person_phone || src.phone || existingItem?.mobilePhone || existingItem?.person_phone;
 
     const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
