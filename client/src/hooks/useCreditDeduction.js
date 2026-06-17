@@ -23,11 +23,7 @@ const useCreditDeduction = () => {
 
   // function to trigger the mutation
   const deductCredit = async ({ type, quantity }) => {
-    try {
-      await mutation.mutateAsync({ type, quantity });
-    } catch (error) {
-      console.error("Error during credit deduction:", error);
-    }
+    await mutation.mutateAsync({ type, quantity });
   };
 
   return {

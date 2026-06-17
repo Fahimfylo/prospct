@@ -214,6 +214,11 @@ export default function SaveCompanies() {
 
           if (validItems.length > 0 || selectAllMode) {
           if (checkedTabs.list) {
+            // Deduct export credits BEFORE saving to database
+            if (!selectAllMode) {
+              await deductCredit({ type: "export", quantity: validItems.length });
+            }
+
             const result = await saveItemsMutation.mutateAsync(
               selectAllMode
                 ? { filters: selectAllFilters, listNames: selectedList }
@@ -230,13 +235,6 @@ export default function SaveCompanies() {
             localStorage.removeItem("companiesCache");
 
             notifySave(validItems.length, selectedList);
-
-            // No email/phone credit deduction for companies — export credits only
-
-            // Always deduct export credits when saving from Total tab
-            if (!selectAllMode) {
-              await deductCredit({ type: "export", quantity: validItems.length });
-            }
           }
 
           // Only download export file if "export" tab is checked
@@ -296,12 +294,9 @@ export default function SaveCompanies() {
       clearCheckedItems();
     } catch (err) {
       console.error("Confirm save failed:", err);
-      const message =
-        err.response?.data?.message ||
-        err.response?.data?.error ||
-        err.message ||
-        "Unable to complete save";
-      toast.error(message);
+      if (err.response?.data?.error !== "INSUFFICIENT_FUNDS") {
+        toast.error(err.response?.data?.message || err.message || "Unable to complete save");
+      }
     } finally {
       setIsSaving(false);
     }

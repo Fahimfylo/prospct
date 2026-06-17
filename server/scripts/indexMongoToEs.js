@@ -42,29 +42,20 @@ async function getPartitions(workerCount) {
     return [{ gte: null, lte: null, total }];
   }
 
-  logger.info(`Computing ${workerCount} partition boundaries via $bucketAuto ...`);
-  const buckets = await coll.aggregate([
-    { $sort: { _id: 1 } },
-    {
-      $bucketAuto: {
-        groupBy: "$_id",
-        buckets: workerCount,
-        output: { count: { $sum: 1 }, min: { $min: "$_id" }, max: { $max: "$_id" } },
-      },
-    },
-  ]).toArray();
-
-  await mongoose.disconnect();
-
+  // Fast partition by _id hex prefix (0-9 a-f → 16 buckets).
+  // Distribute them evenly among workers. No full scan needed.
+  const hexChars = "0123456789abcdef".split("");
+  const perWorker = Math.ceil(hexChars.length / workerCount);
   const partitions = [];
-  for (let i = 0; i < buckets.length; i++) {
-    partitions.push({
-      gte: i === 0 ? null : buckets[i].min,
-      lte: i === buckets.length - 1 ? null : buckets[i].max,
-      total: buckets[i].count,
-    });
+  for (let w = 0; w < workerCount; w++) {
+    const start = w * perWorker;
+    const end = Math.min(start + perWorker, hexChars.length);
+    const gte = hexChars[start];
+    const lt = end < hexChars.length ? hexChars[end] : null;
+    partitions.push({ gte, lt, total: Math.ceil(total / workerCount) });
   }
-  logger.info(`Partitions: ${partitions.map(p => `~${p.total.toLocaleString()}`).join(" + ")}`);
+  logger.info(`Partitions (hex prefix): ${partitions.map(p => `"${p.gte}"→${p.lt ? `"${p.lt}"` : "end"}`).join(" | ")}`);
+  await mongoose.disconnect();
   return partitions;
 }
 
@@ -162,12 +153,12 @@ async function migrateWorker(partition, workerId) {
   const workerLabel = workerId >= 0 ? ` (range ${partition.gte} – ${partition.lte || "end"})` : "";
   logger.info(`${label} Starting migration${workerLabel} ...`);
 
-  if (partition.gte && partition.lte) {
-    filter._id = { $gte: partition.gte, $lte: partition.lte };
+  if (partition.gte && partition.lt) {
+    filter._id = { $gte: partition.gte, $lt: partition.lt };
   } else if (partition.gte) {
     filter._id = { $gte: partition.gte };
-  } else if (partition.lte) {
-    filter._id = { $lte: partition.lte };
+  } else if (partition.lt) {
+    filter._id = { $lt: partition.lt };
   }
 
   if (lastId) {
@@ -267,11 +258,16 @@ function logWorkerProgress(label, indexed, total, errors, startTime) {
 async function main() {
   const args = process.argv.slice(2);
 
-  // Check args
-  const workerArg = args.find(a => a.startsWith("--worker="));
-  const workerId = workerArg ? parseInt(workerArg.split("=")[1], 10) : -1;
-  const totalWorkersArg = args.find(a => a.startsWith("--workers="));
-  const totalWorkers = totalWorkersArg ? parseInt(totalWorkersArg.split("=")[1], 10) : 1;
+  // Check args (supports both --workers=3 and --workers 3)
+  const getArg = (name) => {
+    const withEq = args.find(a => a.startsWith(`${name}=`));
+    if (withEq) return withEq.split("=")[1];
+    const idx = args.indexOf(name);
+    if (idx >= 0 && idx < args.length - 1) return args[idx + 1];
+    return null;
+  };
+  const workerId = parseInt(getArg("--worker") || "-1", 10);
+  const totalWorkers = parseInt(getArg("--workers") || "1", 10);
   const doResume = args.includes("--resume");
 
   const esInfo = await esClient.info();
@@ -281,13 +277,14 @@ async function main() {
   if (totalWorkers > 1 && workerId < 0) {
     // Master process — fork workers
     const partitions = await getPartitions(totalWorkers);
+    // Save partitions BEFORE forking so workers can read them
+    saveMasterProgress({ partitions, startedAt: new Date().toISOString() });
 
     const results = [];
     for (let i = 0; i < totalWorkers; i++) {
       const child = require("child_process").fork(__filename, [
         `--worker=${i}`,
         `--workers=${totalWorkers}`,
-        ...(doResume ? ["--resume"] : []),
       ], { stdio: "inherit" });
       results.push(new Promise((resolve) => child.on("exit", resolve)));
     }
@@ -295,11 +292,12 @@ async function main() {
     logger.info("All workers complete");
 
     // Verify total
-    const count = await esClient.count({ index: ES_INDEX });
-    const mongo = mongoose.createConnection(MONGO_URI);
-    const total = await mongo.db.collection(COLLECTION).estimatedDocumentCount();
-    logger.info(`ES: ${count.count.toLocaleString()} / Mongo: ${total.toLocaleString()}`);
-    await mongo.close();
+    try {
+      const count = await esClient.count({ index: ES_INDEX });
+      logger.info(`ES total: ${count.count.toLocaleString()}`);
+    } catch (e) {
+      logger.warn(`Could not verify count: ${e.message}`);
+    }
     clearProgress(-2); // clear master progress
     return;
   }

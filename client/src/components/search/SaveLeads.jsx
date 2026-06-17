@@ -190,8 +190,25 @@ export default function SaveLeads() {
         });
 
         if (validItems.length > 0) {
-          // Always save to SavedContacts DB
           const itemIds = validItems.map((item) => item._id);
+
+          // Calculate credit needs BEFORE save
+          const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
+          const emailCreditsNeeded = validItems.length - alreadyRevealedEmail;
+          const phoneCreditsNeeded = validItems.length - alreadyRevealedPhone;
+
+          // Deduct credits BEFORE saving to database
+          if (checkedTabs.export) {
+            await deductCredit({ type: "export", quantity: validItems.length });
+          }
+          if (emailCreditsNeeded > 0) {
+            await deductCredit({ type: "email", quantity: emailCreditsNeeded });
+          }
+          if (phoneCreditsNeeded > 0) {
+            await deductCredit({ type: "phone", quantity: phoneCreditsNeeded });
+          }
+
+          // Save to SavedContacts DB
           await saveItemsMutation.mutateAsync({
             savedItems: itemIds,
             listNames: selectedList,
@@ -206,22 +223,6 @@ export default function SaveLeads() {
 
           notifySave(validItems.length, selectedList);
           showToastIfPopupDisabled("Save leads confirmed.");
-
-          const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
-          const emailCreditsNeeded = validItems.length - alreadyRevealedEmail;
-          const phoneCreditsNeeded = validItems.length - alreadyRevealedPhone;
-
-          // Deduct credits based on checked tabs
-          if (checkedTabs.export) {
-            await deductCredit({ type: "export", quantity: validItems.length });
-          }
-
-          if (emailCreditsNeeded > 0) {
-            await deductCredit({ type: "email", quantity: emailCreditsNeeded });
-          }
-          if (phoneCreditsNeeded > 0) {
-            await deductCredit({ type: "phone", quantity: phoneCreditsNeeded });
-          }
 
           // Only export to CSV file if "export" tab is checked
           if (checkedTabs.export) {
@@ -265,12 +266,9 @@ export default function SaveLeads() {
       clearCheckedItems();
     } catch (err) {
       console.error("Confirm save failed:", err);
-      const message =
-        err.response?.data?.message ||
-        err.response?.data?.error ||
-        err.message ||
-        "Unable to complete save";
-      toast.error(message);
+      if (err.response?.data?.error !== "INSUFFICIENT_FUNDS") {
+        toast.error(err.response?.data?.message || err.message || "Unable to complete save");
+      }
     } finally {
       setIsSaving(false);
     }

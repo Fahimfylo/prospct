@@ -26,6 +26,7 @@ function LeadSelectBar({ data }) {
     setSelectedEmployeeCount,
     selectAllMode,
     setSelectAllMode,
+    savedCount,
   } = useStore();
 
   const viewType = filters.viewType;
@@ -378,7 +379,7 @@ function LeadSelectBar({ data }) {
             <Download size={17} className="mr-2" />
           </span>
           <span>
-            Export All ({data?.counts?.saved ?? 0})
+            Export All ({savedCount})
           </span>
         </button>
       )}
