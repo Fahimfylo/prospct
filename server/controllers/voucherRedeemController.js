@@ -37,38 +37,51 @@ async function resolveDealFromVoucher(voucher) {
 
 function grantCreditsToUser(user, deal) {
   const increments = {};
-  if (deal.emailCredits > 0) {
-    increments["credits.emailCredits.current"] = deal.emailCredits;
-    increments["credits.emailCredits.max"] = deal.emailCredits;
+  const emailCredits = deal.emailCredits || 0;
+  const phoneCredits = deal.phoneCredits || 0;
+  const verificationCredits = deal.verificationCredits || 0;
+  const exportCredits = deal.exportCredits || 0;
+  const maxCredits = Math.max(emailCredits, phoneCredits, verificationCredits, exportCredits);
+
+  if (maxCredits > 0) {
+    increments["credits.emailCredits.current"] = emailCredits || maxCredits;
+    increments["credits.emailCredits.max"] = emailCredits || maxCredits;
+    increments["credits.phoneCredits.current"] = phoneCredits || maxCredits;
+    increments["credits.phoneCredits.max"] = phoneCredits || maxCredits;
+    increments["credits.verificationCredits.current"] = verificationCredits || maxCredits;
+    increments["credits.verificationCredits.max"] = verificationCredits || maxCredits;
   }
-  if (deal.phoneCredits > 0) {
-    increments["credits.phoneCredits.current"] = deal.phoneCredits;
-    increments["credits.phoneCredits.max"] = deal.phoneCredits;
+  if (exportCredits > 0 || maxCredits > 0) {
+    increments["credits.exportCredits.current"] = exportCredits || maxCredits;
+    increments["credits.exportCredits.max"] = exportCredits || maxCredits;
   }
-  if (deal.verificationCredits > 0) {
-    increments["credits.verificationCredits.current"] = deal.verificationCredits;
-    increments["credits.verificationCredits.max"] = deal.verificationCredits;
-  }
-  if (deal.exportCredits > 0) {
-    increments["credits.exportCredits.current"] = deal.exportCredits;
-    increments["credits.exportCredits.max"] = deal.exportCredits;
-  }
-  return User.findByIdAndUpdate(user._id, { $inc: increments }, { new: true });
+  const dealName = deal.description || deal.code || "";
+  return User.findByIdAndUpdate(
+    user._id,
+    {
+      $inc: increments,
+      $set: {
+        redeemedDeal: dealName,
+        planType: "custom",
+      },
+    },
+    { new: true }
+  );
 }
 
 async function logCreditLedger(userId, deal) {
   const entries = [];
-  if (deal.emailCredits > 0) {
-    entries.push({ userId, creditType: "EMAIL", transactionType: "PURCHASE", amount: deal.emailCredits, balanceAfter: deal.emailCredits, referenceId: `voucher-${deal.code}` });
-  }
-  if (deal.phoneCredits > 0) {
-    entries.push({ userId, creditType: "PHONE", transactionType: "PURCHASE", amount: deal.phoneCredits, balanceAfter: deal.phoneCredits, referenceId: `voucher-${deal.code}` });
-  }
-  if (deal.verificationCredits > 0) {
-    entries.push({ userId, creditType: "VERIFICATION", transactionType: "PURCHASE", amount: deal.verificationCredits, balanceAfter: deal.verificationCredits, referenceId: `voucher-${deal.code}` });
-  }
-  if (deal.exportCredits > 0) {
-    entries.push({ userId, creditType: "EXPORT", transactionType: "PURCHASE", amount: deal.exportCredits, balanceAfter: deal.exportCredits, referenceId: `voucher-${deal.code}` });
+  const emailCredits = deal.emailCredits || 0;
+  const phoneCredits = deal.phoneCredits || 0;
+  const verificationCredits = deal.verificationCredits || 0;
+  const exportCredits = deal.exportCredits || 0;
+  const maxCredits = Math.max(emailCredits, phoneCredits, verificationCredits, exportCredits);
+
+  if (maxCredits > 0) {
+    entries.push({ userId, creditType: "EMAIL", transactionType: "PURCHASE", amount: emailCredits || maxCredits, balanceAfter: emailCredits || maxCredits, referenceId: `voucher-${deal.code}` });
+    entries.push({ userId, creditType: "PHONE", transactionType: "PURCHASE", amount: phoneCredits || maxCredits, balanceAfter: phoneCredits || maxCredits, referenceId: `voucher-${deal.code}` });
+    entries.push({ userId, creditType: "VERIFICATION", transactionType: "PURCHASE", amount: verificationCredits || maxCredits, balanceAfter: verificationCredits || maxCredits, referenceId: `voucher-${deal.code}` });
+    entries.push({ userId, creditType: "EXPORT", transactionType: "PURCHASE", amount: exportCredits || maxCredits, balanceAfter: exportCredits || maxCredits, referenceId: `voucher-${deal.code}` });
   }
   if (entries.length > 0) {
     await CreditLedger.insertMany(entries);
@@ -106,6 +119,12 @@ async function validateVoucher(voucherCode) {
     return { valid: false, message: "The offer associated with this voucher has reached its usage limit." };
   }
 
+  const dealEmail = deal.emailCredits || 0;
+  const dealPhone = deal.phoneCredits || 0;
+  const dealVerification = deal.verificationCredits || 0;
+  const dealExport = deal.exportCredits || 0;
+  const equalCredits = Math.max(dealEmail, dealPhone, dealVerification, dealExport);
+
   return {
     valid: true,
     voucher,
@@ -116,10 +135,10 @@ async function validateVoucher(voucherCode) {
       discount: deal.discount,
       priceUSD: deal.priceUSD,
       originalPriceUSD: deal.originalPriceUSD,
-      emailCredits: deal.emailCredits,
-      phoneCredits: deal.phoneCredits,
-      verificationCredits: deal.verificationCredits,
-      exportCredits: deal.exportCredits,
+      emailCredits: equalCredits,
+      phoneCredits: equalCredits,
+      verificationCredits: equalCredits,
+      exportCredits: equalCredits,
       emailSeats: deal.emailSeats,
       timesRedeemed: deal.timesRedeemed,
       maxRedeems: deal.maxRedeems,
@@ -193,6 +212,12 @@ const voucherRedeemController = {
 
       await SpecialDeal.findByIdAndUpdate(deal._id, { $inc: { timesRedeemed: 1 } });
 
+      const respEmail = deal.emailCredits || 0;
+      const respPhone = deal.phoneCredits || 0;
+      const respVerification = deal.verificationCredits || 0;
+      const respExport = deal.exportCredits || 0;
+      const equalGranted = Math.max(respEmail, respPhone, respVerification, respExport);
+
       await VoucherRedemptionLog.create({
         voucherCode: code,
         voucherId: voucher._id,
@@ -200,10 +225,10 @@ const voucherRedeemController = {
         status: "success",
         source: "redeem",
         credits: {
-          emailCredits: deal.emailCredits,
-          phoneCredits: deal.phoneCredits,
-          verificationCredits: deal.verificationCredits,
-          exportCredits: deal.exportCredits,
+          emailCredits: equalGranted,
+          phoneCredits: equalGranted,
+          verificationCredits: equalGranted,
+          exportCredits: equalGranted,
           emailSeats: deal.emailSeats,
         },
         ip: req.ip,
@@ -214,10 +239,10 @@ const voucherRedeemController = {
         success: true,
         message: "Voucher redeemed successfully! Credits have been added to your account.",
         credits: {
-          emailCredits: deal.emailCredits,
-          phoneCredits: deal.phoneCredits,
-          verificationCredits: deal.verificationCredits,
-          exportCredits: deal.exportCredits,
+          emailCredits: equalGranted,
+          phoneCredits: equalGranted,
+          verificationCredits: equalGranted,
+          exportCredits: equalGranted,
         },
       });
     } catch (error) {
@@ -325,6 +350,12 @@ const voucherRedeemController = {
 
       await SpecialDeal.findByIdAndUpdate(deal._id, { $inc: { timesRedeemed: 1 } });
 
+      const regEmail = deal.emailCredits || 0;
+      const regPhone = deal.phoneCredits || 0;
+      const regVerification = deal.verificationCredits || 0;
+      const regExport = deal.exportCredits || 0;
+      const regGranted = Math.max(regEmail, regPhone, regVerification, regExport);
+
       await VoucherRedemptionLog.create({
         voucherCode,
         voucherId: voucher._id,
@@ -333,10 +364,10 @@ const voucherRedeemController = {
         status: "success",
         source: "register-and-redeem",
         credits: {
-          emailCredits: deal.emailCredits,
-          phoneCredits: deal.phoneCredits,
-          verificationCredits: deal.verificationCredits,
-          exportCredits: deal.exportCredits,
+          emailCredits: regGranted,
+          phoneCredits: regGranted,
+          verificationCredits: regGranted,
+          exportCredits: regGranted,
           emailSeats: deal.emailSeats,
         },
         ip: req.ip,
@@ -363,10 +394,10 @@ const voucherRedeemController = {
           lastName: savedUser.lastName,
         },
         credits: {
-          emailCredits: deal.emailCredits,
-          phoneCredits: deal.phoneCredits,
-          verificationCredits: deal.verificationCredits,
-          exportCredits: deal.exportCredits,
+          emailCredits: regGranted,
+          phoneCredits: regGranted,
+          verificationCredits: regGranted,
+          exportCredits: regGranted,
         },
       });
     } catch (error) {

@@ -74,6 +74,10 @@ const userSchema = new mongoose.Schema({
     enum: ["official", "custom", "free"],
     default: null,
   },
+  redeemedDeal: {
+    type: String,
+    default: null,
+  },
   subscription: {
     type: mongoose.Schema.Types.ObjectId,
     ref: "Subscription",

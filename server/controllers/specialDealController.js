@@ -201,29 +201,38 @@ const specialDealController = {
         return res.status(404).json({ success: false, message: "User not found." });
       }
 
+      const emailCredits = deal.emailCredits || 0;
+      const phoneCredits = deal.phoneCredits || 0;
+      const verificationCredits = deal.verificationCredits || 0;
+      const exportCredits = deal.exportCredits || 0;
+      const maxCredits = Math.max(emailCredits, phoneCredits, verificationCredits, exportCredits);
+
       const creditIncrements = {};
-      if (deal.emailCredits > 0) {
-        creditIncrements["credits.emailCredits.current"] = deal.emailCredits;
-        creditIncrements["credits.emailCredits.max"] = deal.emailCredits;
-      }
-      if (deal.phoneCredits > 0) {
-        creditIncrements["credits.phoneCredits.current"] = deal.phoneCredits;
-        creditIncrements["credits.phoneCredits.max"] = deal.phoneCredits;
-      }
-      if (deal.verificationCredits > 0) {
-        creditIncrements["credits.verificationCredits.current"] = deal.verificationCredits;
-        creditIncrements["credits.verificationCredits.max"] = deal.verificationCredits;
-      }
-      if (deal.exportCredits > 0) {
-        creditIncrements["credits.exportCredits.current"] = deal.exportCredits;
-        creditIncrements["credits.exportCredits.max"] = deal.exportCredits;
+      if (maxCredits > 0) {
+        creditIncrements["credits.emailCredits.current"] = emailCredits || maxCredits;
+        creditIncrements["credits.emailCredits.max"] = emailCredits || maxCredits;
+        creditIncrements["credits.phoneCredits.current"] = phoneCredits || maxCredits;
+        creditIncrements["credits.phoneCredits.max"] = phoneCredits || maxCredits;
+        creditIncrements["credits.verificationCredits.current"] = verificationCredits || maxCredits;
+        creditIncrements["credits.verificationCredits.max"] = verificationCredits || maxCredits;
+        creditIncrements["credits.exportCredits.current"] = exportCredits || maxCredits;
+        creditIncrements["credits.exportCredits.max"] = exportCredits || maxCredits;
       }
 
       if (Object.keys(creditIncrements).length === 0) {
         return res.status(400).json({ success: false, message: "This redeem code has no credits to grant." });
       }
 
-      await User.findByIdAndUpdate(userId, { $inc: creditIncrements });
+      const grantedCredits = maxCredits > 0 ? maxCredits : 0;
+
+      const dealName = deal.description || deal.code || "";
+      await User.findByIdAndUpdate(userId, {
+        $inc: creditIncrements,
+        $set: {
+          redeemedDeal: dealName,
+          planType: "custom",
+        },
+      });
 
       deal.timesRedeemed += 1;
       await deal.save();
@@ -232,10 +241,10 @@ const specialDealController = {
         success: true,
         message: "Redeem code applied successfully! Credits have been added to your account.",
         credits: {
-          emailCredits: deal.emailCredits,
-          phoneCredits: deal.phoneCredits,
-          verificationCredits: deal.verificationCredits,
-          exportCredits: deal.exportCredits,
+          emailCredits: grantedCredits,
+          phoneCredits: grantedCredits,
+          verificationCredits: grantedCredits,
+          exportCredits: grantedCredits,
         },
       });
     } catch (error) {

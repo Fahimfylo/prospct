@@ -118,25 +118,32 @@ const redemptionController = {
         return res.status(404).json({ success: false, message: "User not found." });
       }
 
+      const dealEmail = deal.emailCredits || 0;
+      const dealPhone = deal.phoneCredits || 0;
+      const dealVerification = deal.verificationCredits || 0;
+      const dealExport = deal.exportCredits || 0;
+      const maxCredits = Math.max(dealEmail, dealPhone, dealVerification, dealExport);
+
       const creditIncrements = {};
-      if (deal.emailCredits > 0) {
-        creditIncrements["credits.emailCredits.current"] = deal.emailCredits;
-        creditIncrements["credits.emailCredits.max"] = deal.emailCredits;
-      }
-      if (deal.phoneCredits > 0) {
-        creditIncrements["credits.phoneCredits.current"] = deal.phoneCredits;
-        creditIncrements["credits.phoneCredits.max"] = deal.phoneCredits;
-      }
-      if (deal.verificationCredits > 0) {
-        creditIncrements["credits.verificationCredits.current"] = deal.verificationCredits;
-        creditIncrements["credits.verificationCredits.max"] = deal.verificationCredits;
-      }
-      if (deal.exportCredits > 0) {
-        creditIncrements["credits.exportCredits.current"] = deal.exportCredits;
-        creditIncrements["credits.exportCredits.max"] = deal.exportCredits;
+      if (maxCredits > 0) {
+        creditIncrements["credits.emailCredits.current"] = dealEmail || maxCredits;
+        creditIncrements["credits.emailCredits.max"] = dealEmail || maxCredits;
+        creditIncrements["credits.phoneCredits.current"] = dealPhone || maxCredits;
+        creditIncrements["credits.phoneCredits.max"] = dealPhone || maxCredits;
+        creditIncrements["credits.verificationCredits.current"] = dealVerification || maxCredits;
+        creditIncrements["credits.verificationCredits.max"] = dealVerification || maxCredits;
+        creditIncrements["credits.exportCredits.current"] = dealExport || maxCredits;
+        creditIncrements["credits.exportCredits.max"] = dealExport || maxCredits;
       }
 
-      await User.findByIdAndUpdate(redemption.userId, { $inc: creditIncrements });
+      const dealName = deal.description || deal.code || "";
+      await User.findByIdAndUpdate(redemption.userId, {
+        $inc: creditIncrements,
+        $set: {
+          redeemedDeal: dealName,
+          planType: "custom",
+        },
+      });
       deal.timesRedeemed += 1;
       await deal.save();
 

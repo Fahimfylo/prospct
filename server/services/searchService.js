@@ -9,45 +9,44 @@ const parseNumber = require("../utils/parseNumber");
 const { generateCacheKey, buildBaseQuery, buildEffectiveQuery, fieldConfig } = require("../utils/searchQueryBuilder");
 
 // ── ES→MongoDB field name mapping ─────────────────────────────────────────
-// MongoDB _source uses camelCase; ES mapping/search uses snake_case.
-// This table maps the ES names used in fieldConfig to the actual MongoDB
-// _source document field names.
+// Maps ES field names (used in fieldConfig) to the actual MongoDB _source
+// document field names. The MongoDB data uses snake_case throughout.
 const esToMongoField = {
-  company_country:       'companyCountry',
-  company_city:          'companyCity',
-  company_state:         'companyState',
-  company_postal_code:   'companyPostalCode',
-  postal_code:           'postalCode',
-  email_status:          'emailStatus',
-  person_gender:         'personGender',
-  seniority:             'seniority',
-  title:                 'title',
-  email:                 'email',
-  linkedin_url:          'linkedinUrl',
-  person_linkedin_url:   'linkedinUrl',
-  company_name:          'companyName',
-  organization_name:     'companyName',
-  company_domain:        'companyDomain',
-  organization_domain:   'companyDomain',
-  company_linkedin_url:  'companyLinkedinUrl',
-  organization_linkedin_url: 'companyLinkedinUrl',
-  company_website:       'website',
-  website:               'website',
-  industry:              'industry',
-  technologies:          'technologies',
-  keywords:              'keywords',
-  employee_count:        'employeeCount',
-  employee_range:        'employeeRange',
-  revenue:               'revenue',
-  revenue_range:         'revenueRange',
-  founded_year:             'foundedYear',
-  organization_founded_year: 'foundedYear',
-  job_functions:             'jobFunctions',
-  mobile_phone:          'mobilePhone',
-  company_phone:         'companyPhone',
-  company_address:       'companyAddress',
-  facebook_url:          'facebookUrl',
-  twitter_url:           'twitterUrl',
+  company_country:              'person_location_country',
+  company_city:                 'person_location_city',
+  company_state:                'person_location_state',
+  company_postal_code:          'person_location_postal_code',
+  postal_code:                  'person_location_postal_code',
+  email_status:                 'person_email_status_cd',
+  person_gender:                'person_gender',
+  seniority:                    'person_seniority',
+  title:                        'person_title',
+  email:                        'person_email',
+  linkedin_url:                 'person_linkedin_url',
+  person_linkedin_url:          'person_linkedin_url',
+  company_name:                 'organization_name',
+  organization_name:            'organization_name',
+  company_domain:               'organization_domain',
+  organization_domain:          'organization_domain',
+  company_linkedin_url:         'organization_linkedin_url',
+  organization_linkedin_url:    'organization_linkedin_url',
+  company_website:              'organization_website_url',
+  website:                      'organization_website_url',
+  industry:                     'organization_industries',
+  technologies:                 'organization_current_technologies',
+  keywords:                     'organization_keywords',
+  employee_count:               'organization_num_current_employees',
+  employee_range:               'organization_num_current_employees',
+  revenue:                      'organization_revenue_in_thousands_int',
+  revenue_range:                'organization_revenue_in_thousands_int',
+  founded_year:                 'organization_founded_year',
+  organization_founded_year:    'organization_founded_year',
+  job_functions:                'job_functions',
+  mobile_phone:                 'person_phone',
+  company_phone:                'organization_phone',
+  company_address:              'organization_hq_location_city',
+  facebook_url:                 'organization_facebook_url',
+  twitter_url:                  'organization_twitter_url',
 };
 
 const toMongoPath = (esField) => {
@@ -110,12 +109,12 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
         const esField = config.esField || key;
         if (validValues[0].length > 2) {
           if (esField === "full_name") {
-            // full_name does not exist in MongoDB _source — search firstName + lastName instead
+            // full_name does not exist in MongoDB _source — search person_first/last_name instead
             const prefix = `^${escapeRegex(validValues[0])}`;
             conditions.push({
               $or: [
-                { '_source.firstName': { $regex: prefix, $options: 'i' } },
-                { '_source.lastName':  { $regex: prefix, $options: 'i' } },
+                { '_source.person_first_name_unanalyzed': { $regex: prefix, $options: 'i' } },
+                { '_source.person_last_name_unanalyzed':  { $regex: prefix, $options: 'i' } },
               ]
             });
           } else {

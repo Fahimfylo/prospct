@@ -16,7 +16,7 @@ function getAuthHeaders() {
 export default function RedeemPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const { setIsLoggedIn, setUser } = useStore();
+  const { setIsLoggedIn, setUser, refreshUser } = useStore();
 
   const code = searchParams.get("code") || "";
 
@@ -71,6 +71,7 @@ export default function RedeemPage() {
       );
       if (res.data.success) {
         setRedeemed(true);
+        await refreshUser();
         toast.success("Voucher redeemed successfully!");
       }
     } catch (err) {
@@ -111,6 +112,7 @@ export default function RedeemPage() {
         if (res.data.user) setUser(res.data.user);
         setIsLoggedIn(true);
         setRedeemed(true);
+        await refreshUser();
         toast.success("Account created and voucher redeemed successfully!");
       }
     } catch (err) {

@@ -321,7 +321,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Current plan</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {user?.plan?.name}
+                      {user?.redeemedDeal || user?.plan?.name}
                     </span>
                   </div>
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
