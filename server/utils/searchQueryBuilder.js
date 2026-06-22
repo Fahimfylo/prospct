@@ -52,8 +52,8 @@ const fieldConfig = {
   // ── Person identifiers ────────────────────────────────────────────────────
   personName:          { type: "match_phrase_prefix", esField: "full_name" },
   person_name:         { type: "match_phrase_prefix", esField: "full_name" },
-  personEmail:         { type: "wildcard",            esField: "email",       useKeywordSuffix: false, usePrefix: true, caseInsensitive: true },
-  person_email:        { type: "wildcard",            esField: "email",       useKeywordSuffix: false, usePrefix: true, caseInsensitive: true },
+  personEmail:         { type: "wildcard",            esFields: ["email", "email.keyword"],       usePrefix: true, caseInsensitive: true },
+  person_email:        { type: "wildcard",            esFields: ["email", "email.keyword"],       usePrefix: true, caseInsensitive: true },
 
   // ── Company attributes ────────────────────────────────────────────────────
   organizationName:         { type: "wildcard", esField: "company_name.keyword", useKeywordSuffix: false, usePrefix: true },
@@ -94,7 +94,9 @@ const fieldConfig = {
   hasCompany: { type: "exists", esFields: ["company_name", "organization_name"] },
 
   // ── Email domain type (wildcard suffix match on email field) ──────────────
-  emailType: { type: "wildcard", esField: "email", useKeywordSuffix: false, caseInsensitive: true },
+  // Queries both email (text, analyzed) and email.keyword (keyword, exact)
+  // to work regardless of ES index mapping.
+  emailType: { type: "wildcard", esFields: ["email", "email.keyword"], caseInsensitive: true },
 };
 
 const buildBaseQuery = (filters = {}) => {

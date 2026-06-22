@@ -1367,9 +1367,17 @@ const searchController = {
         }
       }
 
-      // Match the main search endpoint: records must have a company_name
+      // Match the main search endpoint: records must have company_name OR organization_name
       if (filters.hasCompany === true || filters.hasCompany === "true") {
-        baseQuery.bool.filter.push({ exists: { field: "company_name" } });
+        baseQuery.bool.filter.push({
+          bool: {
+            should: [
+              { exists: { field: "company_name" } },
+              { exists: { field: "organization_name" } }
+            ],
+            minimum_should_match: 1
+          }
+        });
       }
 
       if (filters.keywords) {

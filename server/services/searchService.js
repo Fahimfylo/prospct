@@ -559,7 +559,7 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   const t_total = performance.now();
   const timings = {};
 
-  const limit = Math.min(filters.limit || 25, 500);
+  const limit = Math.min(filters.limit || 25, 10000);
   const page = parseInt(filters.currentPage) || parseInt(filters.page) || 1;
   const skip = (page - 1) * limit;
 
@@ -590,20 +590,24 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   // ── ES composite aggregation: company dedup ──────────────────────────
   // Uses organization_name.keyword as primary dedup field.
   // Records without organization_name are grouped by company_name.keyword.
-  // This approximates the ideal org_id/org_domain/sanitized_name grouping
-  // until those fields are indexed.
+  // Collects enough unique companies to satisfy the current page + limit.
+  // totalHits is the actual number of unique companies collected in this
+  // pass. The client uses the separate count endpoint for accurate totals.
   let totalHits = 0;
   let companies = [];
   const uniqueCompanies = new Set();
   let afterKey = null;
   let hasMore = true;
   let iterations = 0;
-  const MAX_ITERATIONS = 100;
+  const MAX_ITERATIONS = 500;
   const requiredHits = skip + limit;
 
   await timed("es_company_search", async () => {
     while (hasMore && iterations < MAX_ITERATIONS && companies.length < requiredHits) {
       iterations++;
+      // Only fetch as many buckets as we need (plus headroom for dedup)
+      const remaining = requiredHits - companies.length;
+      const aggsSize = Math.min(remaining + 50, 10000);
       const response = await esClient.search({
         index: "contacts_search",
         size: 0,
@@ -612,7 +616,7 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
           aggs: {
             companies: {
               composite: {
-                size: 10000,
+                size: aggsSize,
                 sources: [
                   { org: { terms: { field: "organization_name.keyword", missing_bucket: true } } },
                   { name: { terms: { field: "company_name.keyword", missing_bucket: true } } },
@@ -651,14 +655,14 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
       });
 
       afterKey = response.aggregations?.companies?.after_key;
-      hasMore = !!afterKey && buckets.length === 10000;
+      hasMore = !!afterKey && buckets.length === aggsSize;
     }
 
     totalHits = companies.length;
   }, timings);
 
   // ── Paginate results ─────────────────────────────────────────────────
-  const pageCompanies = companies.slice(skip, requiredHits);
+  const pageCompanies = companies.slice(skip, skip + limit);
 
   // ── Format results ───────────────────────────────────────────────────
   const results = pageCompanies.map((item) => ({

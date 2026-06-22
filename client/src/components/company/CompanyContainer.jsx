@@ -685,7 +685,11 @@ function CompanyContainer() {
   }, [savedItems, companyFilter, companySearchQuery, companyListId, companyActiveFilters]);
 
   const optimizedCompanies = filteredCompanies;
-  const totalItems = response?.counts?.total ?? optimizedCompanies.length;
+  // Use companies_total from the accurate count endpoint for pagination,
+  // not response.counts.total (which is only what was collected this page).
+  const totalItems = (countData?.companies_total != null && countData?.companies_total > 0)
+    ? countData.companies_total
+    : (response?.counts?.total ?? optimizedCompanies.length);
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
   // Compute counts — use the companies index total (actual unique companies).
@@ -719,10 +723,7 @@ function CompanyContainer() {
     }
   }, [computedCounts, setCompanyCounts]);
 
-  const paginatedCompanies = optimizedCompanies.slice(
-    (page - 1) * perPage,
-    page * perPage
-  );
+  const paginatedCompanies = optimizedCompanies;
 
   const isCompanyEmpty = !isFetching && !error && paginatedCompanies.length === 0;
 
