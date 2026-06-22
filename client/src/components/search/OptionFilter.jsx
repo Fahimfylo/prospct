@@ -795,7 +795,7 @@ const OptionFilter = ({
 
                 {/* City/Company Domain/Keywords/Name suggestions dropdown */}
 
-                {(optionType === "city" || optionType === "organizationName" || optionType === "keywords" || optionType === "personName" || optionType === "industry") && showSuggestions && (
+                {(optionType === "city" || optionType === "organizationName" || optionType === "keywords" || optionType === "personName" || optionType === "industry") && (showSuggestions || loadingSuggestions) && (
 
                   <div
 
