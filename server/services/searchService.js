@@ -352,172 +352,129 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     baseEsQuery.bool.filter.push({ ids: { values: listContactIds } });
   }
 
-  //
-  // ╔══════════════════════════════════════════════════════════════════════════╗
-  // ║  ES SEARCH BLOCK — commented out during MongoDB fallback period         ║
-  // ║  When ES index "contacts_search" is back online, uncomment this block   ║
-  // ║  and remove the MongoDB block below that mirrors the same logic.        ║
-  // ╚══════════════════════════════════════════════════════════════════════════╝
-  //
-  // const effectiveQuery = buildEffectiveQuery(baseEsQuery, viewType, savedContactIds);
-  // let totalHits = 0;
-  // let esHits;
-  // let pageTotalHits;
-  // let esResponse;
-  // await timed("es_search", async () => {
-  //   if (viewType === "total") {
-  //     esResponse = await esClient.search({
-  //       index: "contacts_search",
-  //       from: (page - 1) * limit,
-  //       size: limit,
-  //       track_total_hits: true,
-  //       query: baseEsQuery,
-  //       _source: false,
-  //       ...(debugMode && { profile: true }),
-  //     });
-  //     totalHits = esResponse.hits.total.value;
-  //     pageTotalHits = totalHits;
-  //     esHits = esResponse.hits.hits;
-  //   } else {
-  //     const [countResult, searchResponse] = await Promise.all([
-  //       esClient.count({ index: "contacts_search", query: baseEsQuery }),
-  //       esClient.search({
-  //         index: "contacts_search",
-  //         from: (page - 1) * limit,
-  //         size: limit,
-  //         track_total_hits: true,
-  //         query: effectiveQuery,
-  //         _source: false,
-  //         ...(debugMode && { profile: true }),
-  //       }),
-  //     ]);
-  //     totalHits = countResult.count;
-  //     pageTotalHits = searchResponse.hits.total.value;
-  //     esHits = searchResponse.hits.hits;
-  //     esResponse = searchResponse;
-  //   }
-  //   if (esResponse?.profile) {
-  //     timings.es_profile_shards = esResponse.profile.shards?.length || 0;
-  //   }
-  // }, timings);
-
-  // ── Phase 3: MongoDB Search (replaces ES) ─────────────────────────────
+  const effectiveQuery = buildEffectiveQuery(baseEsQuery, viewType, savedContactIds);
   let totalHits = 0;
-  let pageTotalHits = 0;
-  let mongoDocs;
-
-  await timed("mongo_search", async () => {
-    const hasUserFilters = Object.keys(filters).some(
-      k => !["limit", "page", "currentPage", "viewType"].includes(k)
-    );
-
-    if (!hasUserFilters && viewType === "total") {
-      // Fast path: no filters + total view → use estimatedDocumentCount (instant)
-      // and simple _id-paginated query without $regex overhead.
-      totalHits = await contacts_v5.estimatedDocumentCount();
-      mongoDocs = await contacts_v5.find({})
-        .sort({ _id: 1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .lean();
+  let esHits;
+  let pageTotalHits;
+  let esResponse;
+  await timed("es_search", async () => {
+    if (viewType === "total") {
+      esResponse = await esClient.search({
+        index: "contacts_search",
+        from: (page - 1) * limit,
+        size: limit,
+        track_total_hits: true,
+        query: baseEsQuery,
+        ...(debugMode && { profile: true }),
+      });
+      totalHits = esResponse.hits.total.value;
       pageTotalHits = totalHits;
+      esHits = esResponse.hits.hits;
     } else {
-      // Count without viewType filter → overall total matching the user's filters
-      const baseMongoQuery = buildMongoQuery(filters, "total", savedContactIds, listContactIds);
-      const isBaseEmpty = Object.keys(baseMongoQuery).length === 0 ||
-        (baseMongoQuery.$and && baseMongoQuery.$and.length === 0);
-      totalHits = isBaseEmpty
-        ? await contacts_v5.estimatedDocumentCount()
-        : await contacts_v5.countDocuments(baseMongoQuery).maxTimeMS(300000);
-
-      // Count/search WITH viewType filter (saved/new pagination)
-      const effectiveMongoQuery = buildMongoQuery(filters, viewType, savedContactIds, listContactIds);
-      if (viewType === "total") {
-        pageTotalHits = totalHits;
-      } else {
-        const isEffEmpty = Object.keys(effectiveMongoQuery).length === 0 ||
-          (effectiveMongoQuery.$and && effectiveMongoQuery.$and.length === 0);
-        pageTotalHits = isEffEmpty
-          ? await contacts_v5.estimatedDocumentCount()
-          : await contacts_v5.countDocuments(effectiveMongoQuery).maxTimeMS(120000);
-      }
-      mongoDocs = await contacts_v5.find(effectiveMongoQuery)
-        .sort({ _id: 1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .maxTimeMS(120000)
-        .lean();
+      const [countResult, searchResponse] = await Promise.all([
+        esClient.count({ index: "contacts_search", query: baseEsQuery }),
+        esClient.search({
+          index: "contacts_search",
+          from: (page - 1) * limit,
+          size: limit,
+          track_total_hits: true,
+          query: effectiveQuery,
+          ...(debugMode && { profile: true }),
+        }),
+      ]);
+      totalHits = countResult.count;
+      pageTotalHits = searchResponse.hits.total.value;
+      esHits = searchResponse.hits.hits;
+      esResponse = searchResponse;
+    }
+    if (esResponse?.profile) {
+      timings.es_profile_shards = esResponse.profile.shards?.length || 0;
     }
   }, timings);
 
-  if (mongoDocs.length === 0) {
-    const savedCountBase = viewType === "saved" ? 0 : 0;
-    const newCountBase = viewType === "saved" ? 0 : totalHits;
+  if (esHits.length === 0) {
     timings.total = `${(performance.now() - t_total).toFixed(2)}ms`;
     logger.info("[Search] 0 hits — returning early", { timings, page, viewType });
     return {
       results: [],
-      counts: { total: totalHits, new: newCountBase, saved: savedCountBase, onPage: 0 },
+      counts: { total: pageTotalHits, new: pageTotalHits, saved: 0, onPage: 0 },
       page,
     };
   }
 
-  // Phase 3 already returned full MongoDB docs — use them directly for enrichment.
-
   // ── In-memory is_saved tagging ─────────────────────────────────────────────
-  const contacts = mongoDocs.map((doc) => ({
-    _id: doc._id,
-    _source: doc._source || {},
-    is_saved: savedContactIdSet.has(String(doc._id)),
+  const contacts = esHits.map((hit) => ({
+    _id: hit._id,
+    _source: hit._source || {},
+    is_saved: savedContactIdSet.has(String(hit._id)),
   }));
 
-  //
-  // ╔══════════════════════════════════════════════════════════════════════════╗
-  // ║  ES SAVED COUNT — commented out during MongoDB fallback period           ║
-  // ║  When ES is back, uncomment this and remove the MongoDB block below.     ║
-  // ╚══════════════════════════════════════════════════════════════════════════╝
-  //
-  // let savedCount = 0;
-  // let newCount = 0;
-  // await timed("es_saved_count", async () => {
-  //   if (viewType === "saved") {
-  //     savedCount = savedContactIds.length;
-  //     newCount = 0;
-  //   } else if (viewType === "new") {
-  //     newCount = pageTotalHits;
-  //     savedCount = Math.max(0, totalHits - newCount);
-  //   } else {
-  //     if (savedContactIds.length > 0) {
-  //       try {
-  //         const savedCountResult = await esClient.count({
-  //           index: "contacts_search",
-  //           query: {
-  //             bool: {
-  //               ...baseEsQuery.bool,
-  //               filter: [
-  //                 ...(baseEsQuery.bool.filter || []),
-  //                 { ids: { values: savedContactIds } },
-  //               ],
-  //             },
-  //           },
-  //         });
-  //         savedCount = savedCountResult.count;
-  //       } catch (countError) {
-  //         console.error("Error counting saved items in searchService:", countError);
-  //         savedCount = savedContactIds.length;
-  //       }
-  //     } else {
-  //       savedCount = 0;
-  //     }
-  //     newCount = Math.max(0, totalHits - savedCount);
-  //   }
-  // }, timings);
+  // ── MongoDB enrichment: fetch social fields like the export does ──────
+  // The export queries contacts_v5.find({ _id: { $in: ids } }).lean() with
+  // no projection, getting the full _source. We do the same here to merge
+  // social/domain fields that are missing from the ES index.
+  const mongoIds = contacts.map(c => c._id).filter(Boolean);
+  if (mongoIds.length > 0) {
+    try {
+      const mongoDocs = await contacts_v5.find(
+        { _id: { $in: mongoIds } },
+        {
+          '_source.organization_website_url': 1,
+          '_source.organization_facebook_url': 1,
+          '_source.organization_twitter_url': 1,
+          '_source.organization_linkedin_numerical_urls': 1,
+          '_source.organization_domain': 1,
+          '_source.organization_linkedin_url': 1,
+          '_source.website': 1,
+          '_source.facebookUrl': 1,
+          '_source.twitterUrl': 1,
+          '_source.linkedinUrl': 1,
+          '_source.person_linkedin_url': 1,
+          '_source.companyLinkedinUrl': 1,
+          '_source.company_linkedin_url': 1,
+          '_source.facebook_url': 1,
+          '_source.twitter_url': 1,
+        },
+      ).lean();
+      const mongoMap = {};
+      for (const doc of mongoDocs) {
+        if (doc._source) mongoMap[doc._id] = doc._source;
+      }
+      for (const contact of contacts) {
+        const src = mongoMap[contact._id];
+        if (!src) continue;
+        const es = contact._source;
+        if (src.organization_website_url != null) {
+          es.organization_website_url = src.organization_website_url;
+          es.website = src.organization_website_url;
+        }
+        if (src.organization_facebook_url != null) es.organization_facebook_url = src.organization_facebook_url;
+        else if (src.facebookUrl != null) es.organization_facebook_url = src.facebookUrl;
+        else if (src.facebook_url != null) es.organization_facebook_url = src.facebook_url;
+        if (src.organization_twitter_url != null) es.organization_twitter_url = src.organization_twitter_url;
+        else if (src.twitterUrl != null) es.organization_twitter_url = src.twitterUrl;
+        else if (src.twitter_url != null) es.organization_twitter_url = src.twitter_url;
+        if (src.organization_linkedin_numerical_urls != null) es.organization_linkedin_numerical_urls = src.organization_linkedin_numerical_urls;
+        if (src.organization_domain != null) {
+          es.organization_domain = src.organization_domain;
+          es.company_domain = src.organization_domain;
+        }
+        if (src.organization_linkedin_url != null) es.organization_linkedin_url = src.organization_linkedin_url;
+        else if (src.companyLinkedinUrl != null) es.organization_linkedin_url = Array.isArray(src.companyLinkedinUrl) ? src.companyLinkedinUrl[0] : src.companyLinkedinUrl;
+        else if (src.company_linkedin_url != null) es.organization_linkedin_url = src.company_linkedin_url;
+        else if (src.linkedinUrl != null) es.organization_linkedin_url = src.linkedinUrl;
+        else if (src.person_linkedin_url != null) es.organization_linkedin_url = src.person_linkedin_url;
+        if (src.website != null && !es.website) es.website = src.website;
+      }
+    } catch (err) {
+      logger.error('[Search] MongoDB enrichment failed: ' + err.message);
+    }
+  }
 
-  // ── Phase 6: Saved Count (MongoDB, replaces ES) ─────────────────────────
+  // ── Saved Count (ES) ────────────────────────────────────────────────────
   let savedCount = 0;
   let newCount = 0;
-
-  await timed("mongo_saved_count", async () => {
+  await timed("es_saved_count", async () => {
     if (viewType === "saved") {
       savedCount = savedContactIds.length;
       newCount = 0;
@@ -526,7 +483,24 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       savedCount = Math.max(0, totalHits - newCount);
     } else {
       if (savedContactIds.length > 0) {
-        savedCount = await contacts_v5.countDocuments({ _id: { $in: savedContactIds } });
+        try {
+          const savedCountResult = await esClient.count({
+            index: "contacts_search",
+            query: {
+              bool: {
+                ...baseEsQuery.bool,
+                filter: [
+                  ...(baseEsQuery.bool.filter || []),
+                  { ids: { values: savedContactIds } },
+                ],
+              },
+            },
+          });
+          savedCount = savedCountResult.count;
+        } catch (countError) {
+          console.error("Error counting saved items in searchService:", countError);
+          savedCount = savedContactIds.length;
+        }
       } else {
         savedCount = 0;
       }
@@ -549,12 +523,10 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   };
 
   if (debugMode) {
-    const mongoQuery = buildMongoQuery(filters, viewType, savedContactIds, listContactIds);
     finalResponse.debug = {
       timings,
       baseEsQuery,
-      mongoQuery,
-      mongoIds: mongoDocs.slice(0, 10).map(d => d._id),
+      esIds: esHits.slice(0, 10).map(h => h._id),
     };
   }
 
@@ -563,4 +535,149 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   return finalResponse;
 };
 
-module.exports = { executeSearch };
+
+// ── Company Search (unique companies via ES composite aggregation) ─────────
+//
+// NOTE: Ideal dedup fields (when companies index is available):
+//   1. organization_id          ← most reliable, use first
+//   2. organization_domain      ← second priority
+//   3. sanitized_organization_name_unanalyzed  ← last resort
+// These fields are NOT yet in contacts_search. Using organization_name.keyword
+// + company_name.keyword as fallbacks until the companies index is created.
+//
+// ╔════════════════════════════════════════════════════════════════════════╗
+// ║  OLD APPROACH (companies index) — kept for reference:                 ║
+// ║                                                                       ║
+// ║  const result = await esClient.search({                               ║
+// ║    index: "companies",                                                ║
+// ║    body: { ... }                                                      ║
+// ║  });                                                                  ║
+// ║                                                                       ║
+// ╚════════════════════════════════════════════════════════════════════════╝
+//
+const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}, debugMode = false }) => {
+  const t_total = performance.now();
+  const timings = {};
+
+  const limit = Math.min(filters.limit || 25, 500);
+  const page = parseInt(filters.currentPage) || parseInt(filters.page) || 1;
+  const skip = (page - 1) * limit;
+
+  // ── Saved IDs Hydration ──────────────────────────────────────────────
+  let savedContactIds = [];
+  const savedIdsCacheKey = `savedIds:${userId}`;
+  const cachedSavedIds = await redisClient.get(savedIdsCacheKey).catch(() => null);
+  if (cachedSavedIds) {
+    savedContactIds = JSON.parse(cachedSavedIds);
+  } else {
+    const [savedItemDocs, savedContactsDocs] = await Promise.all([
+      SavedItem.find({ userId }).select("contactId").lean(),
+      SavedContacts.find({ userId }).select("contactId").lean(),
+    ]);
+    savedContactIds = Array.from(
+      new Set([
+        ...savedItemDocs.map((item) => String(item.contactId)),
+        ...savedContactsDocs.map((item) => String(item.contactId)),
+      ]),
+    );
+    redisClient.set(savedIdsCacheKey, JSON.stringify(savedContactIds), { EX: 300 }).catch(() => {});
+  }
+  const savedContactIdSet = new Set(savedContactIds);
+
+  // ── Build ES query from filters ──────────────────────────────────────
+  const baseQuery = buildBaseQuery({ ...filters, hasCompany: true });
+
+  // ── ES composite aggregation: company dedup ──────────────────────────
+  // Uses organization_name.keyword as primary dedup field.
+  // Records without organization_name are grouped by company_name.keyword.
+  // This approximates the ideal org_id/org_domain/sanitized_name grouping
+  // until those fields are indexed.
+  let totalHits = 0;
+  let companies = [];
+  const uniqueCompanies = new Set();
+  let afterKey = null;
+  let hasMore = true;
+  let iterations = 0;
+  const MAX_ITERATIONS = 100;
+  const requiredHits = skip + limit;
+
+  await timed("es_company_search", async () => {
+    while (hasMore && iterations < MAX_ITERATIONS && companies.length < requiredHits) {
+      iterations++;
+      const response = await esClient.search({
+        index: "contacts_search",
+        size: 0,
+        body: {
+          query: baseQuery,
+          aggs: {
+            companies: {
+              composite: {
+                size: 10000,
+                sources: [
+                  { org: { terms: { field: "organization_name.keyword", missing_bucket: true } } },
+                  { name: { terms: { field: "company_name.keyword", missing_bucket: true } } },
+                ],
+                ...(afterKey ? { after: afterKey } : {})
+              },
+              aggs: {
+                sample: {
+                  top_hits: {
+                    size: 1,
+                    _source: true,
+                  }
+                }
+              }
+            }
+          }
+        }
+      });
+
+      const buckets = response.aggregations?.companies?.buckets || [];
+      buckets.forEach(bucket => {
+        const org = bucket.key?.org;
+        const name = bucket.key?.name;
+        const dedupKey = org && org !== "[missing]" ? `org:${org}` :
+                         name && name !== "[missing]" ? `name:${name}` : null;
+        if (dedupKey && !uniqueCompanies.has(dedupKey)) {
+          uniqueCompanies.add(dedupKey);
+          const hit = bucket.sample?.hits?.hits?.[0];
+          companies.push({
+            dedupKey,
+            _id: hit?._id,
+            _source: hit?._source || {},
+            _contactCount: bucket.doc_count,
+          });
+        }
+      });
+
+      afterKey = response.aggregations?.companies?.after_key;
+      hasMore = !!afterKey && buckets.length === 10000;
+    }
+
+    totalHits = companies.length;
+  }, timings);
+
+  // ── Paginate results ─────────────────────────────────────────────────
+  const pageCompanies = companies.slice(skip, requiredHits);
+
+  // ── Format results ───────────────────────────────────────────────────
+  const results = pageCompanies.map((item) => ({
+    _id: item._id,
+    _source: item._source,
+    is_saved: savedContactIdSet.has(String(item._id)),
+    _contactCount: item._contactCount,
+  }));
+
+  timings.total = `${(performance.now() - t_total).toFixed(2)}ms`;
+
+  return {
+    results,
+    counts: {
+      total: totalHits,
+      onPage: results.length,
+    },
+    page,
+  };
+};
+
+module.exports = { executeSearch, executeCompanySearch };

@@ -253,6 +253,7 @@ function CompanyContainer() {
       companySearchQuery,
       companyListId,
       JSON.stringify(companyActiveFilters),
+      page,
     ],
 
     queryFn: async () => {
@@ -280,17 +281,13 @@ function CompanyContainer() {
       if (effectiveFilter === "all" || effectiveFilter === "new") {
         const postData = {
           filters: {
-            hasCompany: true,
-            // Fetch a buffer of results for client-side pagination.
-            // Backend caps at 1000, so 100/page gives 10 pages of data.
-            limit: Math.min(Math.max(perPage * 5, 500), 1000),
+            limit: perPage,
+            currentPage: page,
           },
         };
 
-          // Add sidebar filters to the request (like /search does)
         if (companyActiveFilters && Object.keys(companyActiveFilters).length > 0) {
           Object.entries(companyActiveFilters).forEach(([field, value]) => {
-            // Map sidebar filter names to API field names
             const apiField = (() => {
               switch (field?.toLowerCase()) {
                 case "company":
@@ -316,14 +313,12 @@ function CompanyContainer() {
                   return field;
               }
             })();
-
-            // Add as array (like /search expects)
             postData.filters[apiField] = Array.isArray(value) ? value : [value];
           });
         }
 
         const res = await axios.post(
-          `${BASE_URL}/api/search`,
+          `${BASE_URL}/api/search/companies`,
           postData,
           {
             headers: { Authorization: `Bearer ${token}` },
@@ -689,10 +684,8 @@ function CompanyContainer() {
     return deduplicated;
   }, [savedItems, companyFilter, companySearchQuery, companyListId, companyActiveFilters]);
 
-  // Remove completeness sorting for better performance
   const optimizedCompanies = filteredCompanies;
-
-  const totalItems = optimizedCompanies.length;
+  const totalItems = response?.counts?.total ?? optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
   // Compute counts — use the companies index total (actual unique companies).

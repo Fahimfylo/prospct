@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import axios from "axios";
-import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useQuery, useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import LeadTable from "./LeadTable";
 import Pagination from "./Pagination";
@@ -107,8 +107,8 @@ const LeadRightSec = ({
      DEBOUNCED FILTERS
      Prevents firing a search on every filter toggle.
   =============================== */
-  const debouncedFilters = useDebounce(filters, 300);
-  const debouncedExcluded = useDebounce(excludedFilters, 300);
+  const debouncedFilters = useDebounce(filters, 0);
+  const debouncedExcluded = useDebounce(excludedFilters, 0);
 
   /* ===============================
      REACT QUERY
@@ -118,8 +118,7 @@ const LeadRightSec = ({
   const { data, error, isLoading } = useQuery({
     queryKey: ["data", debouncedFilters, debouncedExcluded],
     queryFn: () => fetchData(debouncedFilters, debouncedExcluded, debouncedFilters.viewType),
-    placeholderData: keepPreviousData,
-    staleTime: 5 * 60 * 1000,
+    staleTime: 0,
     gcTime: 10 * 60 * 1000,
     refetchOnWindowFocus: false,
   });

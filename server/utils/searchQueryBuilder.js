@@ -13,7 +13,7 @@ const generateCacheKey = (userId, filters, excludedFilters) => {
       })
       .join("|");
   };
-  return `search:v3:${userId}:${normalizeObj(filters)}:${normalizeObj(excludedFilters)}`;
+  return `search:v5:${userId}:${normalizeObj(filters)}:${normalizeObj(excludedFilters)}`;
 };
 
 const toProperCase = (v) => String(v).replace(/\b\w/g, (c) => c.toUpperCase());
@@ -33,40 +33,38 @@ const toLower = (v) => String(v).toLowerCase();
 // ─────────────────────────────────────────────────────────────────────────────
 const fieldConfig = {
   // ── Person location ──────────────────────────────────────────────────────
-  countries:    { type: "keyword",           esField: "company_country",    transform: toProperCase, useKeywordSuffix: false },
-  city:         { type: "wildcard",          esField: "company_city",       useKeywordSuffix: false, usePrefix: true },
+  countries:    { type: "keyword",           esField: "company_country",    transform: toProperCase },
+  city:         { type: "wildcard",          esField: "company_city", caseInsensitive: true, usePrefix: true },
   zip:          { type: "zip_search",        esFields: ["company_postal_code", "postal_code"] },
   cityState:    { type: "location_search",   esFields: ["company_city", "company_state"] },
-  country:      { type: "keyword",           esField: "company_country",    transform: toProperCase, useKeywordSuffix: false },
+  country:      { type: "keyword",           esField: "company_country",    transform: toProperCase },
 
   // ── Unified location filter (searches city + state + country + ZIP) ──────
   location:     { type: "location_search",   esFields: ["company_city", "company_state", "company_country", "company_postal_code", "postal_code"] },
 
   // ── Person attributes ────────────────────────────────────────────────────
-  emailStatus:  { type: "keyword",           esField: "email_status",       transform: toProperCase, useKeywordSuffix: false },
-  gender:       { type: "keyword",           esField: "person_gender",      transform: toProperCase, useKeywordSuffix: false },
-  seniority:    { type: "keyword",           esField: "seniority",          transform: toLower,      useKeywordSuffix: false },
+  emailStatus:  { type: "keyword",           esField: "email_status",       transform: toProperCase },
+  seniority:    { type: "keyword",           esField: "seniority",      transform: toLower },
 
   // Job title: stored as plain string 'title' in the flat ES index
-  // NOTE: usePrefix:true ensures MongoDB builds a ^-anchored $regex so idx_title index is usable
   jobTitle:     { type: "match_phrase",      esField: "title",             arrayMode: "should", usePrefix: true },
-  jobFunction:  { type: "match_phrase",      esField: "job_functions.name",arrayMode: "should" },
+  jobFunction:  { type: "match_phrase",      esField: "job_functions.name", arrayMode: "should" },
 
   // ── Person identifiers ────────────────────────────────────────────────────
   personName:          { type: "match_phrase_prefix", esField: "full_name" },
   person_name:         { type: "match_phrase_prefix", esField: "full_name" },
-  personEmail:         { type: "wildcard",            esField: "email",               useKeywordSuffix: false, usePrefix: true },
-  person_email:        { type: "wildcard",            esField: "email",               useKeywordSuffix: false, usePrefix: true },
-  personLinkedinUrl:   { type: "wildcard",            esField: "linkedin_url",         useKeywordSuffix: false, usePrefix: true },
-  person_linkedin_url: { type: "wildcard",            esField: "linkedin_url",         useKeywordSuffix: false, usePrefix: true },
+  personEmail:         { type: "wildcard",            esField: "email",       useKeywordSuffix: false, usePrefix: true, caseInsensitive: true },
+  person_email:        { type: "wildcard",            esField: "email",       useKeywordSuffix: false, usePrefix: true, caseInsensitive: true },
 
   // ── Company attributes ────────────────────────────────────────────────────
   organizationName:         { type: "wildcard", esField: "company_name.keyword", useKeywordSuffix: false, usePrefix: true },
   organization_name:        { type: "wildcard", esField: "company_name.keyword", useKeywordSuffix: false, usePrefix: true },
-  organizationDomain:       { type: "domain_match", esField: "company_domain", useKeywordSuffix: false },
-  organization_domain:      { type: "domain_match", esField: "company_domain", useKeywordSuffix: false },
-  organizationLinkedinUrl:  { type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false, usePrefix: true },
-  organization_linkedin_url:{ type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false, usePrefix: true },
+  organizationDomain:       { type: "wildcard", esFields: ["organization_domain", "company_domain", "company_website"], useKeywordSuffix: false, usePrefix: true },
+  organization_domain:      { type: "wildcard", esFields: ["organization_domain", "company_domain", "company_website"], useKeywordSuffix: false, usePrefix: true },
+  organizationLinkedinUrl:  { type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false, usePrefix: true, caseInsensitive: true },
+  organization_linkedin_url:{ type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false, usePrefix: true, caseInsensitive: true },
+  personLinkedinUrl:        { type: "wildcard", esField: "linkedin_url", useKeywordSuffix: false, usePrefix: true, caseInsensitive: true },
+  person_linkedin_url:      { type: "wildcard", esField: "linkedin_url", useKeywordSuffix: false, usePrefix: true, caseInsensitive: true },
 
   // ── Company classification ────────────────────────────────────────────────
   // industry is stored as a lowercase string (e.g. "consumer goods") — dropdown selection, exact match via $in
@@ -74,7 +72,7 @@ const fieldConfig = {
   // technologies is an array of lowercase slug strings (e.g. "gmail", "asp_net")
   technologies: { type: "keyword",  esField: "technologies",   transform: toLower, useKeywordSuffix: false },
   // keywords is the organization's keyword array (needs substring match)
-  keywords:     { type: "match",    esField: "keywords",        operator: "and", useKeywordSuffix: false },
+  keywords:     { type: "match",    esField: "keywords",        operator: "and", usePrefix: true, useKeywordSuffix: false },
 
   // ── Numeric ranges ────────────────────────────────────────────────────────
   // employee_count is the numeric headcount field confirmed in the ES index
@@ -115,35 +113,31 @@ const buildBaseQuery = (filters = {}) => {
     switch (config.type) {
       case "location_search": {
         const targetFields = config.esFields;
-        const should = validValues.map((v) => ({
-          bool: {
-            should: targetFields.map((field) => ({
-              wildcard: {
-                [field]: {
-                  value: `*${v}*`,
-                },
+        const should = validValues.flatMap((v) =>
+          targetFields.map((field) => ({
+            wildcard: {
+              [field]: {
+                value: `*${v}*`,
+                case_insensitive: true,
               },
-            })),
-            minimum_should_match: 1,
-          },
-        }));
+            },
+          }))
+        );
         filter.push({ bool: { should, minimum_should_match: 1 } });
         break;
       }
       case "zip_search": {
         const targetFields = config.esFields;
-        const should = validValues.map((v) => ({
-          bool: {
-            should: targetFields.map((field) => ({
-              wildcard: {
-                [field]: {
-                  value: `*${v}*`,
-                },
+        const should = validValues.flatMap((v) =>
+          targetFields.map((field) => ({
+            wildcard: {
+              [field]: {
+                value: `*${v}*`,
+                case_insensitive: true,
               },
-            })),
-            minimum_should_match: 1,
-          },
-        }));
+            },
+          }))
+        );
         filter.push({ bool: { should, minimum_should_match: 1 } });
         break;
       }
@@ -271,24 +265,12 @@ const buildBaseQuery = (filters = {}) => {
       case "wildcard": {
         const should = validValues.flatMap((v) => {
           const q = config.transform ? config.transform(v) : v;
-          const targetFields = config.esField ? [config.esField] : [key, `${key}.keyword`];
+          const targetFields = config.esFields || (config.esField ? [config.esField] : [key, `${key}.keyword`]);
           const wcQuery = { value: `*${q}*` };
           if (config.caseInsensitive) wcQuery.case_insensitive = true;
           return targetFields.map((field) => ({
             wildcard: { [field]: wcQuery },
           }));
-        });
-        filter.push({ bool: { should, minimum_should_match: 1 } });
-        break;
-      }
-      case "domain_match": {
-        const targetField = config.esField || key;
-        const should = validValues.flatMap((v) => {
-          const clauses = [
-            { wildcard: { [`${targetField}.keyword`]: { value: `*${v}*` } } }
-          ];
-          clauses.push({ wildcard: { "company_website": { value: `*${v}*` } } });
-          return clauses;
         });
         filter.push({ bool: { should, minimum_should_match: 1 } });
         break;
@@ -330,10 +312,10 @@ const buildBaseQuery = (filters = {}) => {
   }
 
   // ── emailType wildcard filter (match email domain) ────────────────────────
-  // e.g. "@gmail.com" → wildcard on the email field
+  // e.g. "@gmail.com" → wildcard on email field
   if (filters.emailType && Array.isArray(filters.emailType) && filters.emailType.length > 0) {
     const emailTypeQueries = filters.emailType.map((domain) => ({
-      wildcard: { email: { value: `*${domain.toLowerCase()}*`, case_insensitive: true } },
+      wildcard: { "email": { value: `*${domain.toLowerCase()}*`, case_insensitive: true } },
     }));
     filter.push({ bool: { should: emailTypeQueries, minimum_should_match: 1 } });
   }

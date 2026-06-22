@@ -87,9 +87,9 @@ export const formatContact = (contact) => {
     organizationDomain: source.companyDomain || source.organization_domain || source.website || source.organization_website_url || null,
     organizationLinkedin: (Array.isArray(source.companyLinkedinUrl)
       ? source.companyLinkedinUrl[0]
-      : source.companyLinkedinUrl) || source.organization_linkedin_numerical_urls?.[0] || null,
-    organizationFacebook: source.facebookUrl || source.organization_facebook_url || null,
-    organizationTwitter: source.twitterUrl || source.organization_twitter_url || null,
+      : source.companyLinkedinUrl) || source.organization_linkedin_numerical_urls?.[0] || source.company_linkedin_url || source.organization_linkedin_url || null,
+    organizationFacebook: source.facebookUrl || source.organization_facebook_url || source.facebook_url || null,
+    organizationTwitter: source.twitterUrl || source.organization_twitter_url || source.twitter_url || null,
   };
 };
 
@@ -164,9 +164,9 @@ export const formatCompany = (company) => {
     organizationDomain: source.companyDomain || source.organization_domain || source.website || source.organization_website_url || null,
     organizationLinkedin: (Array.isArray(source.companyLinkedinUrl)
       ? source.companyLinkedinUrl[0]
-      : source.companyLinkedinUrl) || source.organization_linkedin_numerical_urls?.[0] || null,
-    organizationFacebook: source.facebookUrl || source.organization_facebook_url || null,
-    organizationTwitter: source.twitterUrl || source.organization_twitter_url || null,
+      : source.companyLinkedinUrl) || source.organization_linkedin_numerical_urls?.[0] || source.company_linkedin_url || source.organization_linkedin_url || null,
+    organizationFacebook: source.facebookUrl || source.organization_facebook_url || source.facebook_url || null,
+    organizationTwitter: source.twitterUrl || source.organization_twitter_url || source.twitter_url || null,
   };
 };
 

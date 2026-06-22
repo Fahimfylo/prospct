@@ -10,7 +10,7 @@ import EmptyPage from "../common/EmptyPage";
 import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
 import { formatContact } from "../../utils/contactFormatter";
-import { getCompanyLogo } from "../../utils/logoHelper";
+import CompanyLogo from "../common/CompanyLogo";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -379,28 +379,11 @@ function ContactsContainer() {
                           </td>
                         );
                       case "Company": {
-                        const logoUrl = getCompanyLogo(contact.organizationDomain);
                         return (
                           <td key={column} className={cellClass} title={contact.company}>
                             <div className="flex items-center truncate">
                               <div className="relative w-8 h-8 flex-shrink-0 mr-2">
-                                {logoUrl && (
-                                  <img
-                                    src={logoUrl}
-                                    alt={`${contact.company} logo`}
-                                    className="absolute inset-0 w-full h-full object-contain rounded-md bg-white"
-                                    onError={(e) => {
-                                      e.currentTarget.style.display = "none";
-                                      e.currentTarget.nextElementSibling.style.display = "flex";
-                                    }}
-                                  />
-                                )}
-                                <div
-                                  className="w-8 h-8 bg-green-200 text-green-800 rounded-full flex items-center justify-center"
-                                  style={{ display: logoUrl ? "none" : "flex" }}
-                                >
-                                  {contact.companyInitials}
-                                </div>
+                                <CompanyLogo domain={contact.organizationDomain} name={contact.company} size={32} className="rounded-md" />
                               </div>
                               <span className="truncate">{contact.company}</span>
                             </div>

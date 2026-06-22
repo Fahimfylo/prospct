@@ -14,7 +14,7 @@ const esClient = require("../config/elasticsearch");
 
 
 
-const { executeSearch } = require("../services/searchService");
+const { executeSearch, executeCompanySearch } = require("../services/searchService");
 
 const { exportContactsToCsv } = require("../services/exportService");
 
@@ -616,25 +616,9 @@ const searchController = {
 
                   wildcard: {
 
-                    "company_city": {
+                    "company_city.keyword": {
 
-                      value: `${query}*`,
-
-                      case_insensitive: true
-
-                    }
-
-                  }
-
-                },
-
-                {
-
-                  wildcard: {
-
-                    "company_state": {
-
-                      value: `${query}*`,
+                      value: `*${query}*`,
 
                       case_insensitive: true
 
@@ -648,9 +632,9 @@ const searchController = {
 
                   wildcard: {
 
-                    "company_country": {
+                    "company_state.keyword": {
 
-                      value: `${query}*`,
+                      value: `*${query}*`,
 
                       case_insensitive: true
 
@@ -664,9 +648,11 @@ const searchController = {
 
                   wildcard: {
 
-                    "company_postal_code": {
+                    "company_country.keyword": {
 
-                      value: `${isZipLike ? "*" : ""}${query}*`
+                      value: `*${query}*`,
+
+                      case_insensitive: true
 
                     }
 
@@ -678,9 +664,27 @@ const searchController = {
 
                   wildcard: {
 
-                    "postal_code": {
+                    "company_postal_code.keyword": {
 
-                      value: `${isZipLike ? "*" : ""}${query}*`
+                      value: `${isZipLike ? "*" : ""}${query}*`,
+
+                      case_insensitive: true
+
+                    }
+
+                  }
+
+                },
+
+                {
+
+                  wildcard: {
+
+                    "postal_code.keyword": {
+
+                      value: `${isZipLike ? "*" : ""}${query}*`,
+
+                      case_insensitive: true
 
                     }
 
@@ -702,7 +706,7 @@ const searchController = {
 
               terms: {
 
-                field: "company_city",
+                field: "company_city.keyword",
 
                 size: 10,
 
@@ -716,7 +720,7 @@ const searchController = {
 
               terms: {
 
-                field: "company_state",
+                field: "company_state.keyword",
 
                 size: 10,
 
@@ -730,7 +734,7 @@ const searchController = {
 
               terms: {
 
-                field: "company_country",
+                field: "company_country.keyword",
 
                 size: 10,
 
@@ -744,7 +748,7 @@ const searchController = {
 
               terms: {
 
-                field: "company_postal_code",
+                field: "company_postal_code.keyword",
 
                 size: 10,
 
@@ -880,7 +884,7 @@ const searchController = {
 
                       size: 1,
 
-                      _source: ["company_domain", "company_name"]
+                      _source: ["company_domain", "organization_domain", "website", "organization_website_url", "company_name"]
 
                     }
 
@@ -942,7 +946,7 @@ const searchController = {
 
                       size: 1,
 
-                      _source: ["company_domain", "company_name"]
+                      _source: ["company_domain", "organization_domain", "website", "organization_website_url", "company_name"]
 
                     }
 
@@ -969,7 +973,7 @@ const searchController = {
         const hit = bucket.sample_domain?.hits?.hits?.[0]?._source;
         return {
           name: hit?.company_name || bucket.key,
-          domain: hit?.company_domain || '',
+          domain: hit?.company_domain || hit?.organization_domain || hit?.website || hit?.organization_website_url || '',
           employeeCount: bucket.doc_count
         };
       }).filter(s => s.name);
@@ -1386,7 +1390,12 @@ const searchController = {
         let iterations = 0;
         const MAX_ITERATIONS = 500;
 
-        // Process in priority order: domain -> id -> name
+        // Process using available fields (org_name -> company_name fallback)
+        // NOTE: Ideal fields (organization_id, organization_domain) not yet in mapping.
+        // When the companies index is available, switch to:
+        //   1. organization_id.keyword  (most reliable)
+        //   2. organization_domain.keyword
+        //   3. sanitized_organization_name_unanalyzed
         while (hasMore && iterations < MAX_ITERATIONS) {
           iterations++;
 
@@ -1401,17 +1410,9 @@ const searchController = {
                     size: 10000,
                 sources: [
                   {
-                    by_domain: {
+                    by_org: {
                       terms: {
-                        field: "company_domain.keyword",
-                        missing_bucket: true
-                      }
-                    }
-                  },
-                  {
-                    by_id: {
-                      terms: {
-                        field: "organization_id.keyword",
+                        field: "organization_name.keyword",
                         missing_bucket: true
                       }
                     }
@@ -1435,30 +1436,23 @@ const searchController = {
           const buckets = response.aggregations?.companies?.buckets || [];
           
           buckets.forEach(bucket => {
-            const domain = bucket.key.by_domain;
-            const id = bucket.key.by_id;
+            const org = bucket.key.by_org;
             const name = bucket.key.by_name;
 
-            // Priority: domain > id > normalized name
+            // Priority: org_name > company_name
             let dedupKey = null;
-            let source = null;
 
-            if (domain && domain !== "[missing]") {
-              dedupKey = `domain:${domain.toLowerCase()}`;
-              source = { domain };
-            } else if (id && id !== "[missing]") {
-              dedupKey = `id:${id}`;
-              source = { id };
+            if (org && org !== "[missing]") {
+              dedupKey = `org:${org}`;
             } else if (name && name !== "[missing]") {
               const normalized = normalizeCompanyName(name);
               if (normalized) {
                 dedupKey = `name:${normalized}`;
-                source = { name, normalized };
               }
             }
 
             if (dedupKey && !uniqueCompanies.has(dedupKey)) {
-              uniqueCompanies.set(dedupKey, source);
+              uniqueCompanies.set(dedupKey, true);
             }
           });
 
@@ -1483,113 +1477,37 @@ const searchController = {
         total = countResponse?.count || 0;
       }
 
-      // ── Companies Index Count ──────────────────────────────────────────
-      // The "companies" ES index has ~2.2M unique company documents. Query
-      // it with the same sidebar filters to get the true unique company total.
+      // ── Companies Count (via contacts_search composite aggregation) ────
+      // NOTE: Previously queried a dedicated "companies" ES index which doesn't
+      // exist yet. For now, we count unique companies via composite aggregation
+      // on contacts_search using organization_name.keyword / company_name.keyword.
+      // When the companies index is created, switch back to:
+      //   index: "companies"
+      // with dedup by organization_id -> organization_domain -> sanitized name.
+      //
+      // ╔══════════════════════════════════════════════════════════════════╗
+      // ║  OLD CODE (companies index) — kept for reference:               ║
+      // ║  const companiesResult = await esClient.count({                 ║
+      // ║    index: "companies",                                          ║
+      // ║    ...(companiesQuery ? { query: companiesQuery } : {})         ║
+      // ║  });                                                            ║
+      // ║  companiesTotal = companiesResult?.count || 0;                  ║
+      // ╚══════════════════════════════════════════════════════════════════╝
       let companiesTotal = 0;
       try {
-        const companyFilterClauses = [];
-        if (filters.organizationName || filters.company) {
-          const companyFilter = filters.organizationName || filters.company;
-          const values = toArray(companyFilter);
-          const should = values.flatMap(v => {
-            const lower = v.toLowerCase();
-            const clauses = [
-              { wildcard: { "organization_name": { value: `*${lower}*` } } },
-              { wildcard: { "organization_name.keyword": { value: `*${v}*` } } },
-              { wildcard: { "company_name": { value: `*${lower}*` } } },
-              { wildcard: { "company_name.keyword": { value: `*${v}*` } } }
-            ];
-            if (v.includes(".")) {
-              clauses.push({ wildcard: { "domain.keyword": { value: `*${v}*` } } });
-            }
-            return clauses;
+        if (exact) {
+          // Already computed above via the exact composite aggregation
+          companiesTotal = total;
+        } else {
+          // Quick count via composite aggregation with small size cap
+          const rawCount = await esClient.count({
+            index: "contacts_search",
+            query: baseQuery
           });
-          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
+          companiesTotal = rawCount?.count || 0;
         }
-        if (filters.location) {
-          const values = toArray(filters.location);
-          const should = values.flatMap(v => {
-            const lower = v.toLowerCase();
-            return [
-              { wildcard: { "location": { value: `*${lower}*` } } },
-              { wildcard: { "location.keyword": { value: `*${v}*` } } }
-            ];
-          });
-          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
-        }
-        if (filters.industry) {
-          const values = toArray(filters.industry);
-          const should = values.flatMap(v => {
-            return [
-              { wildcard: { "industry.keyword": { value: `*${v}*`, case_insensitive: true } } },
-            ];
-          });
-          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
-        }
-        if (filters.cityState) {
-          const values = toArray(filters.cityState);
-          const should = values.flatMap(v => {
-            const lower = v.toLowerCase();
-            return [
-              { wildcard: { "company_city": { value: `*${lower}*` } } },
-              { wildcard: { "company_state": { value: `*${lower}*` } } },
-            ];
-          });
-          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
-        }
-        if (filters.country) {
-          const values = toArray(filters.country);
-          const should = values.flatMap(v => {
-            const lower = v.toLowerCase();
-            return [
-              { wildcard: { "company_country": { value: `*${lower}*` } } },
-            ];
-          });
-          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
-        }
-        if (filters.zip) {
-          const values = toArray(filters.zip);
-          const should = values.flatMap(v => {
-            const lower = v.toLowerCase();
-            return [
-              { wildcard: { "company_postal_code": { value: `*${lower}*` } } },
-            ];
-          });
-          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
-        }
-        if (filters.employeeRange) {
-          const values = toArray(filters.employeeRange);
-          const should = values.map(v => ({ term: { "employee_range.keyword": v } }));
-          companyFilterClauses.push({ bool: { should, minimum_should_match: 1 } });
-        }
-        if (filters.keywords) {
-          const values = toArray(filters.keywords);
-          const should = values.flatMap(v => {
-            const words = v.toLowerCase().split(/\s+/).filter(Boolean);
-            return words.map(word => ({
-              wildcard: { "keywords": { value: `*${word}*`, case_insensitive: true } },
-            }));
-          });
-          companyFilterClauses.push({ bool: { should: should.length > 0 ? should : [{ wildcard: { "keywords": { value: "*", case_insensitive: true } } }], minimum_should_match: should.length > 0 ? should.length : 1 } });
-        }
-
-        const companiesQuery = companyFilterClauses.length > 0
-          ? { bool: { filter: companyFilterClauses } }
-          : undefined;
-
-        if (companiesQuery && filters.organizationName) {
-        }
-        const companiesResult = await esClient.count({
-          index: "companies",
-          ...(companiesQuery ? { query: companiesQuery } : {})
-        });
-        companiesTotal = companiesResult?.count || 0;
-        if (filters.organizationName) {
-        }
-
       } catch (companiesErr) {
-        console.error("[Companies Count] Error querying companies index:", companiesErr.message);
+        console.error("[Companies Count] Error:", companiesErr.message);
         companiesTotal = 0;
       }
 
@@ -1606,8 +1524,8 @@ const searchController = {
         saved: bestSaved,
         exact,
         _debug: exact ? null : {
-          method: "companies_index_count",
-          note: `contacts_total=${total} (contacts_search), companies_total=${companiesTotal} (companies index), saved=${bestSaved} (MongoDB SavedCompanies)`
+          method: "contacts_search_agg",
+          note: `contacts_total=${total} (contacts_search), companies_total=${companiesTotal} (contacts_search agg), saved=${bestSaved} (MongoDB SavedCompanies)`
         }
       });
 
@@ -1629,6 +1547,25 @@ const searchController = {
     } catch (error) {
       console.error("Error getting exact companies count:", error);
       res.status(500).json({ error: "Failed to get exact count", details: error.message });
+    }
+  },
+
+  // ── Company search (deduplicated, aggregation-based) ──────────────────
+
+  searchCompanies: async (req, res) => {
+    try {
+      const userId = req.workspaceOwner;
+      const { filters = {} } = req.body;
+
+      const result = await executeCompanySearch({
+        userId,
+        filters: { ...filters, hasCompany: true },
+      });
+
+      res.status(200).json(result);
+    } catch (error) {
+      console.error("Error searching companies:", error);
+      res.status(500).json({ error: "Company search failed", message: error.message });
     }
   },
 

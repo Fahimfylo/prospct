@@ -5,9 +5,10 @@ import { FaXTwitter } from "react-icons/fa6";
 import useStore from "../../store/store";
 import LeadTableSkeleton from "./LeadTableSkeleton";
 import { useState, memo } from "react";
-import { getCompanyLogo } from "../../utils/logoHelper";
 import EmptyState from "../admin/EmptyState";
 import SocialLink from "../common/SocialLink";
+
+const logoCache = new Set();
 
 // ─── Email Status Badge Helper ────────────────────────────────────────────────
 const EMAIL_STATUS_CONFIG = {
@@ -264,9 +265,6 @@ const LeadTable = memo(function LeadTable({
               const initials = item.initials || "??";
               const initials2 = item.companyInitials ?? "??";
 
-              // NEW: Get logo URL (calculated from formatted domain)
-              const logoUrl = getCompanyLogo(item.organizationDomain);
-
               return (
                 <tr
                   key={item._id}
@@ -361,28 +359,34 @@ const LeadTable = memo(function LeadTable({
                   {isColumnVisible("Company") && (
                     <td className={`py-3 font-semibold text-gray-800 border-b whitespace-nowrap ${dynamicPadding}`}>
                       <div className="flex items-center">
-                        <div className="relative w-8 h-8 flex-shrink-0">
-                          {logoUrl && (
-                            <img
-                              src={logoUrl}
-                              alt={`${item.company} logo`}
-                              className="absolute inset-0 w-full h-full object-contain rounded-md bg-white"
-                              onError={(e) => {
-                                e.currentTarget.style.display = "none";
-                                e.currentTarget.nextElementSibling.style.display = "flex";
-                              }}
-                            />
-                          )}
-                          <div
-                            className="flex items-center justify-center w-full h-full text-xs text-white rounded-md name-color"
-                            style={{
-                              backgroundColor: randomColor,
-                              color: textColor,
-                              display: logoUrl ? "none" : "flex",
-                            }}
-                          >
-                            {initials2}
-                          </div>
+                        <div className="relative w-6 h-6 flex-shrink-0">
+                          {(() => {
+                            const rawDomain = item.organizationDomain || item.company;
+                            const cleanDomain = rawDomain ? rawDomain.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0].split('?')[0].toLowerCase().replace(/[^a-z0-9.-]/g, '') : null;
+                            const domain = cleanDomain && cleanDomain.includes('.') ? cleanDomain.replace(/\.+$/, '') : (item.company ? item.company.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com' : null);
+                            const src = domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=64` : null;
+                            return src ? (
+                              <>
+                                <img
+                                  src={src}
+                                  alt={`${item.company} logo`}
+                                  className="w-full h-full object-contain rounded-full bg-white border border-gray-100"
+                                  onLoad={() => domain && logoCache.add(domain)}
+                                  onError={(e) => {
+                                    e.currentTarget.style.display = "none";
+                                    e.currentTarget.nextElementSibling.style.display = "flex";
+                                  }}
+                                />
+                                <div className="hidden w-full h-full bg-blue-500 rounded-full items-center justify-center text-white text-[10px] font-bold">
+                                  {item.companyInitials ?? "??"}
+                                </div>
+                              </>
+                            ) : (
+                              <div className="w-full h-full bg-blue-500 rounded-full flex items-center justify-center text-white text-[10px] font-bold">
+                                {item.companyInitials ?? "??"}
+                              </div>
+                            );
+                          })()}
                         </div>
                         <div className="ml-2 overflow-hidden">
                           <div

@@ -64,5 +64,7 @@ router.post("/companies-count", searchLimiter, authMiddleware, workspaceContextM
 
 router.post("/companies-count-exact", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getExactUniqueCompaniesCount);
 
+router.post("/companies", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.searchCompanies);
+
 module.exports = router;
 

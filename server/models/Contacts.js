@@ -11,30 +11,45 @@ const contactsV5Schema = new mongoose.Schema(
   { collection: "contacts_v5" },
 );
 
-// ── Focused indexes for the most common filter paths ──────────────────────
+// ── Focused indexes on ACTUAL query paths (snake_case) ────────────────────
 // Each index adds write overhead + disk space on 61M docs (~2-5GB each).
-// Only index fields that are used as primary filters (keyword, range, prefix).
-// Fields queried via substring regex (keywords) cannot use indexes anyway.
-contactsV5Schema.index({ "_source.companyCountry": 1 }, { background: true });  // country filter
-contactsV5Schema.index({ "_source.companyCity": 1 }, { background: true });     // city filter
-contactsV5Schema.index({ "_source.companyName": 1 }, { background: true });     // company name filter
-contactsV5Schema.index({ "_source.industry": 1 }, { background: true });        // industry filter (now $in)
-contactsV5Schema.index({ "_source.employeeCount": 1 }, { background: true });   // employee range filter
-contactsV5Schema.index({ "_source.emailStatus": 1 }, { background: true });     // email status filter
-contactsV5Schema.index({ "_source.email": 1 }, { background: true });           // email filter
-contactsV5Schema.index({ "_source.firstName": 1 }, { background: true });       // person name prefix search
-contactsV5Schema.index({ "_source.lastName": 1 }, { background: true });        // person name prefix search
-// Compound index covers city + state + country + postal queries together
+// These match the toMongoPath() output in searchService.js.
+//
+// Keyword exact-match fields (used with $in)
+contactsV5Schema.index({ "_source.person_email_status_cd": 1 }, { background: true });
+contactsV5Schema.index({ "_source.organization_industries": 1 }, { background: true });
+contactsV5Schema.index({ "_source.person_seniority": 1 }, { background: true });
+contactsV5Schema.index({ "_source.person_location_country": 1 }, { background: true });
+contactsV5Schema.index({ "_source.person_gender": 1 }, { background: true });
+contactsV5Schema.index({ "_source.organization_current_technologies": 1 }, { background: true });
+// Wildcard/prefix search fields (used with $regex ^)
+contactsV5Schema.index({ "_source.organization_name": 1 }, { background: true });
+contactsV5Schema.index({ "_source.person_first_name_unanalyzed": 1 }, { background: true });
+contactsV5Schema.index({ "_source.person_last_name_unanalyzed": 1 }, { background: true });
+contactsV5Schema.index({ "_source.person_email": 1 }, { background: true });
+contactsV5Schema.index({ "_source.person_location_city": 1 }, { background: true });
+contactsV5Schema.index({ "_source.person_location_state": 1 }, { background: true });
+contactsV5Schema.index({ "_source.person_title": 1 }, { background: true });
+// Range fields
+contactsV5Schema.index({ "_source.organization_num_current_employees": 1 }, { background: true });
+contactsV5Schema.index({ "_source.organization_revenue_in_thousands_int": 1 }, { background: true });
+contactsV5Schema.index({ "_source.organization_founded_year": 1 }, { background: true });
+// Company/link fields
+contactsV5Schema.index({ "_source.organization_domain": 1 }, { background: true });
+contactsV5Schema.index({ "_source.person_linkedin_url": 1 }, { background: true });
+contactsV5Schema.index({ "_source.organization_linkedin_url": 1 }, { background: true });
+// Postal code
+contactsV5Schema.index({ "_source.person_location_postal_code": 1 }, { background: true });
+// Website
+contactsV5Schema.index({ "_source.organization_website_url": 1 }, { background: true });
+// Keywords (prefix regex — usePrefix: true now enables index usage)
+contactsV5Schema.index({ "_source.organization_keywords": 1 }, { background: true });
+// Compound location index (city + state + country)
 contactsV5Schema.index(
-  { "_source.companyCity": 1, "_source.companyState": 1, "_source.companyCountry": 1 },
+  { "_source.person_location_city": 1, "_source.person_location_state": 1, "_source.person_location_country": 1 },
   { background: true },
 );
-// ZIP / Postal Code — prefix regex searches in zip_search filter
-contactsV5Schema.index({ "_source.companyPostalCode": 1 }, { background: true });
-contactsV5Schema.index({ "_source.postalCode": 1 }, { background: true });
-// Website fallback for domain_match (organizationDomain filter)
-contactsV5Schema.index({ "_source.website": 1 }, { background: true });
-// Keywords filter (currently substring regex, but index helps if switched to prefix)
-contactsV5Schema.index({ "_source.keywords": 1 }, { background: true });
+// Job functions (nested path used by jobFunction filter)
+contactsV5Schema.index({ "_source.job_functions.name": 1 }, { background: true });
 
 module.exports = mongoose.model("Contacts_v5", contactsV5Schema);

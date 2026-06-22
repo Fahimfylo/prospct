@@ -12,12 +12,14 @@ import Cookies from "js-cookie";
 
 import API_CONFIG from "../../utils/apiConstant";
 
-import { getCompanyLogo } from "../../utils/logoHelper";
 import { countryAbbreviations, jobTitleAbbreviations, industryAbbreviations } from "../../utils/data";
 
 
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
+
+// Cache for successful Clearbit logo domains
+const logoCache = new Set();
 
 const extractDomain = (input) => {
   if (!input) return input;
@@ -86,6 +88,7 @@ const OptionFilter = ({
 
   const [nameSuggestions, setNameSuggestions] = useState([]);
 
+  const [industrySuggestions, setIndustrySuggestions] = useState([]);
 
 
   const [jobTitleSuggestions, setJobTitleSuggestions] = useState([]);
@@ -231,7 +234,7 @@ const OptionFilter = ({
 
   useEffect(() => {
 
-    if (optionType === "city" || optionType === "organizationName" || optionType === "keywords" || optionType === "personName") {
+    if (optionType === "city" || optionType === "organizationName" || optionType === "keywords" || optionType === "personName" || optionType === "industry") {
 
       const timer = setTimeout(async () => {
 
@@ -252,6 +255,8 @@ const OptionFilter = ({
             else if (optionType === "personName") endpoint = "/api/search/name-suggestions";
 
             else if (optionType === "keywords") endpoint = "/api/search/keywords-suggestions";
+
+            else if (optionType === "industry") endpoint = "/api/search/industry-suggestions";
 
             const searchQuery = optionType === "organizationName" ? extractDomain(searchInput) : searchInput;
             const res = await axios.get(`${BASE_URL}${endpoint}?query=${searchQuery}`, {
@@ -282,6 +287,10 @@ const OptionFilter = ({
 
               setNameSuggestions(res.data.suggestions || []);
 
+            } else if (optionType === "industry") {
+
+              setIndustrySuggestions(res.data.suggestions || []);
+
             }
 
             setShowSuggestions(true);
@@ -297,6 +306,8 @@ const OptionFilter = ({
             else if (optionType === "keywords") setKeywordSuggestions([]);
 
             else if (optionType === "personName") setNameSuggestions([]);
+
+            else if (optionType === "industry") setIndustrySuggestions([]);
 
           } finally {
 
@@ -317,6 +328,10 @@ const OptionFilter = ({
           } else if (optionType === "personName") {
 
             setNameSuggestions([]);
+
+          } else if (optionType === "industry") {
+
+            setIndustrySuggestions([]);
 
           }
 
@@ -733,7 +748,7 @@ const OptionFilter = ({
 
                   />
 
-                  {(optionType === "city" || optionType === "zip" || optionType === "keywords" || optionType === "personName") && (
+                  {(optionType === "city" || optionType === "zip" || optionType === "keywords" || optionType === "personName" || optionType === "organizationName") && (
 
                     <button
 
@@ -780,7 +795,7 @@ const OptionFilter = ({
 
                 {/* City/Company Domain/Keywords/Name suggestions dropdown */}
 
-                {(optionType === "city" || optionType === "organizationName" || optionType === "keywords" || optionType === "personName") && showSuggestions && (
+                {(optionType === "city" || optionType === "organizationName" || optionType === "keywords" || optionType === "personName" || optionType === "industry") && showSuggestions && (
 
                   <div
 
@@ -796,9 +811,9 @@ const OptionFilter = ({
 
                     ) : (
 
-                      (optionType === "city" ? citySuggestions : optionType === "organizationName" ? companyDomainSuggestions : optionType === "personName" ? nameSuggestions : keywordSuggestions).length > 0 ? (
+                      (optionType === "city" ? citySuggestions : optionType === "organizationName" ? companyDomainSuggestions : optionType === "personName" ? nameSuggestions : optionType === "keywords" ? keywordSuggestions : industrySuggestions).length > 0 ? (
 
-                        (optionType === "city" ? citySuggestions : optionType === "organizationName" ? companyDomainSuggestions : optionType === "personName" ? nameSuggestions : keywordSuggestions).map((item, index) => {
+                        (optionType === "city" ? citySuggestions : optionType === "organizationName" ? companyDomainSuggestions : optionType === "personName" ? nameSuggestions : optionType === "keywords" ? keywordSuggestions : industrySuggestions).map((item, index) => {
 
                           const itemName = typeof item === 'string' ? item : item.name;
 
@@ -812,9 +827,14 @@ const OptionFilter = ({
 
                           if (optionType === "organizationName") {
 
-                            const logoUrl = itemDomain ? getCompanyLogo(itemDomain) : null;
+                            const cleanDomain = (itemDomain || itemName)
+                              ? (itemDomain || itemName).replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0].split('?')[0].toLowerCase().replace(/[^a-z0-9.-]/g, '')
+                              : null;
+                            const finalDomain = cleanDomain && cleanDomain.includes('.') ? cleanDomain.replace(/\.+$/, '') : (itemName ? itemName.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com' : null);
 
                             const initials = itemName ? itemName.substring(0, 2).toUpperCase() : "??";
+
+                            const logoUrl = finalDomain ? `https://www.google.com/s2/favicons?domain=${finalDomain}&sz=128` : null;
 
                             return (
 
@@ -829,40 +849,29 @@ const OptionFilter = ({
                               >
 
                                 {/* Company Logo */}
-
-                                <div className="relative w-8 h-8 flex-shrink-0">
-
-                                  {logoUrl && (
-
+                                {finalDomain ? (
+                                  <div className="relative w-6 h-6 flex-shrink-0">
                                     <img
-
                                       src={logoUrl}
-
                                       alt={`${itemName} logo`}
-
-                                      className="w-full h-full object-contain rounded bg-white border border-gray-100"
-
+                                      className="w-full h-full object-contain rounded-full bg-white border border-gray-100"
+                                      onLoad={() => logoCache.add(finalDomain)}
                                       onError={(e) => {
-
                                         e.currentTarget.style.display = "none";
-
+                                        e.currentTarget.nextElementSibling.style.display = "flex";
                                       }}
-
                                     />
-
-                                  )}
-
-                                  {!logoUrl && (
-
-                                    <div className="w-full h-full bg-blue-500 rounded flex items-center justify-center text-white text-xs font-bold">
-
+                                    <div
+                                      className="hidden w-full h-full bg-blue-500 rounded-full items-center justify-center text-white text-[10px] font-bold"
+                                    >
                                       {initials}
-
                                     </div>
-
-                                  )}
-
-                                </div>
+                                  </div>
+                                ) : (
+                                  <div className="w-6 h-6 bg-blue-500 rounded-full flex items-center justify-center text-white text-[10px] font-bold flex-shrink-0">
+                                    {initials}
+                                  </div>
+                                )}
 
                                 {/* Company Info */}
 

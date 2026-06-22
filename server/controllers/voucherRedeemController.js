@@ -63,6 +63,17 @@ function grantCreditsToUser(user, deal) {
       $set: {
         redeemedDeal: dealName,
         planType: "custom",
+        "limits.csvEnrichment": true,
+        "limits.technologyFilter": true,
+        "limits.jobPostingFilter": true,
+        "limits.revenueFilter": true,
+        "limits.fundingFilter": true,
+        "limits.basicIntegrations": true,
+        "limits.jobChangeFilter": true,
+        "limits.duplicateControl": true,
+        "limits.hubspotIntegration": true,
+        "limits.salesforceIntegration": true,
+        "limits.jobChangeTracking": true,
       },
     },
     { new: true }
