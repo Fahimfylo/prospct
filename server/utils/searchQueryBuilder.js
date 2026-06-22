@@ -29,7 +29,6 @@ const toLower = (v) => String(v).toLowerCase();
 // Filters handled externally (not via fieldConfig):
 //   list         — resolved to contact IDs in searchService before query build
 //   foundedYear  — built as a range query directly in buildBaseQuery
-//   emailType    — wildcard match on email field (domain portion)
 // ─────────────────────────────────────────────────────────────────────────────
 const fieldConfig = {
   // ── Person location ──────────────────────────────────────────────────────
@@ -93,6 +92,9 @@ const fieldConfig = {
 
   // Company-only filter - checks if record has company data
   hasCompany: { type: "exists", esFields: ["company_name", "organization_name"] },
+
+  // ── Email domain type (wildcard suffix match on email field) ──────────────
+  emailType: { type: "wildcard", esField: "email", useKeywordSuffix: false, caseInsensitive: true },
 };
 
 const buildBaseQuery = (filters = {}) => {
@@ -309,15 +311,6 @@ const buildBaseQuery = (filters = {}) => {
         }
       });
     }
-  }
-
-  // ── emailType wildcard filter (match email domain) ────────────────────────
-  // e.g. "@gmail.com" → wildcard on email field
-  if (filters.emailType && Array.isArray(filters.emailType) && filters.emailType.length > 0) {
-    const emailTypeQueries = filters.emailType.map((domain) => ({
-      wildcard: { "email": { value: `*${domain.toLowerCase()}*`, case_insensitive: true } },
-    }));
-    filter.push({ bool: { should: emailTypeQueries, minimum_should_match: 1 } });
   }
 
   // ── list filter: injected externally by searchService as an ids clause ────
