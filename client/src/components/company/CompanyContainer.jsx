@@ -4,7 +4,6 @@ import Cookies from "js-cookie";
 import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
 import { PulseLoader } from "react-spinners";
 import { toast } from "react-toastify";
-import { getCompanyLogo } from "../../utils/logoHelper";
 import { FaLinkedinIn, FaLink, FaFacebookF } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
 import { Save, Download, MoreVertical, Trash2, ChevronDown } from "lucide-react";
@@ -204,43 +203,6 @@ function CompanyContainer() {
     document.addEventListener("mousedown", handleClickOutsideSelect);
     return () => document.removeEventListener("mousedown", handleClickOutsideSelect);
   }, []);
-
-  // Function to generate a deeper shade of a color
-  const shadeColor = (color, percent) => {
-    let R = parseInt(color.substring(1, 3), 16);
-    let G = parseInt(color.substring(3, 5), 16);
-    let B = parseInt(color.substring(5, 7), 16);
-
-    R = parseInt((R * (100 + percent)) / 100);
-    G = parseInt((G * (100 + percent)) / 100);
-    B = parseInt((B * (100 + percent)) / 100);
-
-    R = R < 255 ? R : 255;
-    G = G < 255 ? G : 255;
-    B = B < 255 ? B : 255;
-
-    const RR =
-      R.toString(16).length === 1 ? "0" + R.toString(16) : R.toString(16);
-    const GG =
-      G.toString(16).length === 1 ? "0" + G.toString(16) : G.toString(16);
-    const BB =
-      B.toString(16).length === 1 ? "0" + B.toString(16) : B.toString(16);
-
-    return `#${RR}${GG}${BB}`;
-  };
-
-  // Array of colors for company initials
-  const colors = [
-    "#EEDEBE",
-    "#D8BEEE",
-    "#EEC4BE",
-    "#BED1EE",
-    "#BEEEC6",
-    "#EEBECC",
-  ];
-
-  let colorIndex = 0;
-
   const {
     data: response,
     isLoading,
@@ -1140,21 +1102,51 @@ function CompanyContainer() {
                 (item) => item._id === company._id,
               );
 
-              const randomColor = colors[colorIndex];
-              if (colorIndex < 5) {
-                colorIndex++;
-              } else {
-                colorIndex = 0;
-              }
-              const textColor = shadeColor(randomColor, -90);
               const companyInitials = company.company?.substring(0, 2).toUpperCase() ?? "??";
-              const logoUrl = getCompanyLogo(
-                company.organizationWebsite ||
-                company.organizationDomain ||
-                company._source?.organization_website_url ||
-                company._source?.organization_domain ||
-                company._source?.domain
-              );
+
+              const renderLogo = () => {
+                const rawDomain = company.organizationDomain || company.company;
+                const cleanDomain = rawDomain
+                  ? rawDomain
+                      .replace(/^https?:\/\//i, '')
+                      .replace(/^www\./i, '')
+                      .split('/')[0]
+                      .split('?')[0]
+                      .toLowerCase()
+                      .replace(/[^a-z0-9.-]/g, '')
+                  : null;
+                const domain =
+                  cleanDomain && cleanDomain.includes('.')
+                    ? cleanDomain.replace(/\.+$/, '')
+                    : company.company
+                      ? company.company.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com'
+                      : null;
+
+                const src = domain
+                  ? `https://www.google.com/s2/favicons?domain=${domain}&sz=64`
+                  : null;
+
+                return src ? (
+                  <>
+                    <img
+                      src={src}
+                      alt={`${company.company} logo`}
+                      className="w-full h-full object-contain rounded-full bg-white border border-gray-100"
+                      onError={(e) => {
+                        e.currentTarget.style.display = "none";
+                        e.currentTarget.nextElementSibling.style.display = "flex";
+                      }}
+                    />
+                    <div className="hidden w-full h-full bg-blue-500 rounded-full items-center justify-center text-white text-[10px] font-bold">
+                      {companyInitials}
+                    </div>
+                  </>
+                ) : (
+                  <div className="w-full h-full bg-blue-500 rounded-full flex items-center justify-center text-white text-[10px] font-bold">
+                    {companyInitials}
+                  </div>
+                );
+              };
 
               return (
                 <tr key={company._id} className="text-sm hover:bg-gray-50 transition-colors">
@@ -1174,25 +1166,7 @@ function CompanyContainer() {
                       {col.key === "company" ? (
                         <div className="flex items-center">
                           <div className="relative w-8 h-8 flex-shrink-0">
-                            {(company.organizationWebsite || company.organizationDomain || company._source?.organization_website_url || company._source?.organization_domain || company._source?.domain) && (
-                              <img
-                                src={logoUrl}
-                                alt={`${company.company} logo`}
-                                className="absolute inset-0 w-full h-full object-contain rounded-full bg-white border border-gray-100"
-                                onError={(e) => {
-                                  e.currentTarget.style.display = "none";
-                                  e.currentTarget.nextElementSibling.style.display = "flex";
-                                }}
-                              />
-                            )}
-                            <div
-                              className="flex items-center justify-center w-full h-full text-xs text-white rounded-full bg-blue-600 font-semibold"
-                              style={{
-                                display: (company.organizationWebsite || company.organizationDomain || company._source?.organization_website_url || company._source?.organization_domain || company._source?.domain) ? "none" : "flex",
-                              }}
-                            >
-                              {companyInitials}
-                            </div>
+                            {renderLogo()}
                           </div>
                           <span className="ml-2 truncate">
                             {company.company && company.company.length > 8 ? company.company.substring(0, 8) + '...' : (company.company || "—")}
@@ -1201,7 +1175,7 @@ function CompanyContainer() {
                       ) : col.key === "links" ? (
                         <div className="flex items-center gap-2">
                           <SocialLink
-                            url={company.organizationWebsite}
+                            url={company.organizationWebsite || company.organizationDomain}
                             icon={FaLink}
                             size={17}
                           />
