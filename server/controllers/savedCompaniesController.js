@@ -69,45 +69,55 @@ async function fetchCompaniesByFilters(esClient, filters) {
 
   while (hasMore && iterations < MAX_ITERATIONS) {
     iterations++;
-    const response = await esClient.search({
-      index: "contacts_search",
-      size: 0,
-      body: {
-        query: baseQuery,
-        aggs: {
-          companies: {
-            composite: {
-              size: 10000,
-              sources: [
-                { by_domain: { terms: { field: "company_domain.keyword", missing_bucket: true } } },
-                { by_id: { terms: { field: "organization_id.keyword", missing_bucket: true } } },
-                { by_name: { terms: { field: "company_name.keyword", missing_bucket: true } } }
-              ],
-              ...(afterKey ? { after: afterKey } : {})
+      const response = await esClient.search({
+        index: "contacts_search",
+        size: 0,
+        body: {
+          query: baseQuery,
+          aggs: {
+            companies: {
+              composite: {
+                size: 10000,
+                sources: [
+                  { by_domain: { terms: { field: "company_domain.keyword", missing_bucket: true } } },
+                  { by_id: { terms: { field: "organization_id.keyword", missing_bucket: true } } },
+                  { by_name: { terms: { field: "company_name.keyword", missing_bucket: true } } }
+                ],
+                ...(afterKey ? { after: afterKey } : {})
+              },
+              aggs: {
+                sample: {
+                  top_hits: { size: 1, _source: true }
+                }
+              }
             }
           }
         }
-      }
-    });
+      });
 
-    const buckets = response.aggregations?.companies?.buckets || [];
+      const buckets = response.aggregations?.companies?.buckets || [];
 
-    buckets.forEach(bucket => {
-      const domain = bucket.key.by_domain;
-      const id = bucket.key.by_id;
-      const name = bucket.key.by_name;
-      const dedupKey = domain && domain !== "[missing]"
-        ? `domain:${domain.toLowerCase()}`
-        : id && id !== "[missing]"
-          ? `id:${id}`
-          : name && name !== "[missing]"
-            ? `name:${name.toLowerCase()}`
-            : null;
+      buckets.forEach(bucket => {
+        const domain = bucket.key.by_domain;
+        const id = bucket.key.by_id;
+        const name = bucket.key.by_name;
+        const dedupKey = domain && domain !== "[missing]"
+          ? `domain:${domain.toLowerCase()}`
+          : id && id !== "[missing]"
+            ? `id:${id}`
+            : name && name !== "[missing]"
+              ? `name:${name.toLowerCase()}`
+              : null;
 
-      if (dedupKey && !uniqueCompanies.has(dedupKey)) {
-        uniqueCompanies.set(dedupKey, { _id: id || domain || name, companyId: id || domain || name });
-      }
-    });
+        if (dedupKey && !uniqueCompanies.has(dedupKey)) {
+          const hit = bucket.sample?.hits?.hits?.[0];
+          uniqueCompanies.set(dedupKey, {
+            _id: hit?._id,
+            _source: hit?._source || {},
+            companyId: id || domain || name,
+          });
+        }
+      });
 
     afterKey = response.aggregations?.companies?.after_key;
     hasMore = !!afterKey && buckets.length === 10000;

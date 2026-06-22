@@ -1066,7 +1066,10 @@ function CompanyContainer() {
               if (Array.isArray(res.data)) savedItems = res.data;
               else if (Array.isArray(res.data?.data)) savedItems = res.data.data;
               if (savedItems.length > 0) {
-                toggleAllCheckedItems(savedItems.map((item) => ({ _id: item.companyId })));
+                toggleAllCheckedItems(savedItems.map((item) => ({
+                  _id: item.companyId,
+                  _source: item.companyData?._source || {},
+                })));
                 setExportCompaniesVisible(true);
               } else {
                 toast.warn("No saved companies to export.");
@@ -1145,7 +1148,13 @@ function CompanyContainer() {
               }
               const textColor = shadeColor(randomColor, -90);
               const companyInitials = company.company?.substring(0, 2).toUpperCase() ?? "??";
-              const logoUrl = getCompanyLogo(company.organizationWebsite);
+              const logoUrl = getCompanyLogo(
+                company.organizationWebsite ||
+                company.organizationDomain ||
+                company._source?.organization_website_url ||
+                company._source?.organization_domain ||
+                company._source?.domain
+              );
 
               return (
                 <tr key={company._id} className="text-sm hover:bg-gray-50 transition-colors">
@@ -1165,11 +1174,11 @@ function CompanyContainer() {
                       {col.key === "company" ? (
                         <div className="flex items-center">
                           <div className="relative w-8 h-8 flex-shrink-0">
-                            {logoUrl && (
+                            {(company.organizationWebsite || company.organizationDomain || company._source?.organization_website_url || company._source?.organization_domain || company._source?.domain) && (
                               <img
                                 src={logoUrl}
                                 alt={`${company.company} logo`}
-                                className="absolute inset-0 w-full h-full object-contain rounded-md bg-white"
+                                className="absolute inset-0 w-full h-full object-contain rounded-full bg-white border border-gray-100"
                                 onError={(e) => {
                                   e.currentTarget.style.display = "none";
                                   e.currentTarget.nextElementSibling.style.display = "flex";
@@ -1177,11 +1186,9 @@ function CompanyContainer() {
                               />
                             )}
                             <div
-                              className="flex items-center justify-center w-full h-full text-xs text-white rounded-md"
+                              className="flex items-center justify-center w-full h-full text-xs text-white rounded-full bg-blue-600 font-semibold"
                               style={{
-                                backgroundColor: randomColor,
-                                color: textColor,
-                                display: logoUrl ? "none" : "flex",
+                                display: (company.organizationWebsite || company.organizationDomain || company._source?.organization_website_url || company._source?.organization_domain || company._source?.domain) ? "none" : "flex",
                               }}
                             >
                               {companyInitials}

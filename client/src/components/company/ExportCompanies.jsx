@@ -5,8 +5,8 @@ import { useMutation } from "@tanstack/react-query";
 import { deductCredits } from "../../api/mutation";
 import { toast } from "react-toastify";
 import API_CONFIG from "../../utils/apiConstant";
-import * as XLSX from "xlsx";
 import { X, ChevronDown, GripVertical, Search } from "lucide-react";
+import { exportToCSV } from "../../utils/export";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 const EXPORT_TIMEOUT_MS = 5 * 60 * 1000;
@@ -28,6 +28,24 @@ const exportFields = [
   "Company Phone",
   "Annual Revenue",
 ];
+
+const columnToSourceKey = {
+  "Company Name": "organization_name",
+  "Employees": "organization_num_current_employees",
+  "Industry": "organization_industries",
+  "Website": "organization_website_url",
+  "Company Linkedin Url": "organization_linkedin_url",
+  "Facebook Url": "organization_facebook_url",
+  "Twitter Url": "organization_twitter_url",
+  "Company Street": "organization_hq_location_address",
+  "Company City": "organization_hq_location_city",
+  "Company State": "organization_hq_location_state",
+  "Company Country": "organization_hq_location_country",
+  "Company Address": "companyAddress",
+  "Keywords": "keywords",
+  "Company Phone": "organization_phone",
+  "Annual Revenue": "organization_revenue",
+};
 
 const ExportCompanies = () => {
   const [isAnimatedVisible, setIsAnimatedVisible] = useState(false);
@@ -70,11 +88,6 @@ const ExportCompanies = () => {
     const controller = new AbortController();
     abortRef.current = controller;
 
-    const timeoutId = setTimeout(() => {
-      controller.abort();
-      toast.error("Export timed out.");
-    }, EXPORT_TIMEOUT_MS);
-
     try {
       const quantity = checkedItems.length;
       if (!quantity || quantity <= 0) {
@@ -84,6 +97,48 @@ const ExportCompanies = () => {
         return;
       }
 
+      // ── Client-side export when items have _source data ──────────────
+      const hasSourceData = checkedItems.some(
+        (item) => item._source && typeof item._source === "object" && Object.keys(item._source).length > 1
+      );
+
+      const timeoutId = setTimeout(() => {
+        controller.abort();
+        toast.error("Export timed out.");
+      }, EXPORT_TIMEOUT_MS);
+
+      if (hasSourceData) {
+        clearTimeout(timeoutId);
+        const columnsToUse = propertyOption === "all"
+          ? exportFields
+          : propertyOption === "custom"
+            ? exportColumns
+            : exportFields;
+        const sourceKeys = columnsToUse.map((col) => columnToSourceKey[col]).filter(Boolean);
+        const fieldLabels = {};
+        columnsToUse.forEach((col) => {
+          if (columnToSourceKey[col]) fieldLabels[columnToSourceKey[col]] = col;
+        });
+
+        const filename = customFilename && customFilename.trim()
+          ? `${customFilename.trim()}.${exportFormat.toLowerCase()}`
+          : `Prospct Companies Export_${Date.now()}.${exportFormat.toLowerCase()}`;
+
+        await deductCreditMutation.mutateAsync({
+          type: "export",
+          quantity: quantity,
+        });
+
+        exportToCSV(checkedItems, filename, sourceKeys, true, fieldLabels);
+        setExportCompaniesVisible(false);
+        queryClient.invalidateQueries({ queryKey: ["companies"] });
+        queryClient.refetchQueries({ queryKey: ["companies"] });
+        localStorage.removeItem("companiesCache");
+        setIsExporting(false);
+        return;
+      }
+
+      // ── Server-side export (fallback for items without _source) ──────
       const token = localStorage.getItem("userAccessToken");
 
       const ids = checkedItems.map((item) =>
