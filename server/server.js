@@ -188,6 +188,12 @@ app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 server.listen(PORT, () => {
 });
 
+// Seed the total contacts cache in Redis on startup
+const { refreshTotalCount } = require('./utils/totalCountCache');
+refreshTotalCount()
+  .then(c => console.log('[Cache] Total contacts seeded:', c))
+  .catch(e => console.error('[Cache] Seed failed:', e));
+
 /* -------------------- Global Error Handler (Zero-Crash) -------------------- */
 // Must be registered AFTER all routes — 4-argument signature tells Express this is error middleware
 app.use(globalErrorHandler);

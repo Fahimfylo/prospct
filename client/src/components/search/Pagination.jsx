@@ -3,7 +3,7 @@ import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import useStore from "../../store/store";
 import { toast } from "react-toastify";
 
-export default function Pagination({ data, viewType: viewTypeProp }) {
+export default function Pagination({ data, total, totalLoading, viewType: viewTypeProp }) {
   const { filters, setFilters } = useStore();
   const currentPage = filters.currentPage || 1;
   const itemPerPage = filters.limit || 25;
@@ -12,16 +12,17 @@ export default function Pagination({ data, viewType: viewTypeProp }) {
   // Pick totalData based on viewType
   let totalData;
   if (activeViewType === "total") {
-    totalData = data?.total;
+    totalData = total ?? data?.onPage;
   } else if (activeViewType === "saved") {
     totalData = data?.saved;
   } else {
-    totalData = data?.new ?? data?.total;
+    totalData = data?.new ?? data?.onPage;
   }
 
   // Safety guard: NaN/undefined → 1
-  const totalPages = Number.isFinite(Math.ceil(totalData / itemPerPage))
-    ? Math.ceil(totalData / itemPerPage)
+  const totalForPaging = totalData ?? 1;
+  const totalPages = Number.isFinite(Math.ceil(totalForPaging / itemPerPage))
+    ? Math.ceil(totalForPaging / itemPerPage)
     : 1;
 
   const { user } = useStore();

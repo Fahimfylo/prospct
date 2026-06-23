@@ -26,7 +26,7 @@ import { notifyContactDeleted, showToastIfPopupDisabled } from "../../utils/noti
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
-function LeadRightTopbar({ data, isLoading }) {
+function LeadRightTopbar({ data, total, totalLoading, isLoading }) {
   const {
     filters,
     excludedFilters,
@@ -56,19 +56,10 @@ function LeadRightTopbar({ data, isLoading }) {
     );
 
   const totalCount =
-    data?.counts?.total ?? data?.counts?.onPage ?? data?.results?.length ?? 0;
-
-  // Initialize savedCount from API on first data load only
-  useEffect(() => {
-    if (data?.counts?.saved != null && !hasInitializedSavedCount.current) {
-      setSavedCount(data.counts.saved);
-      hasInitializedSavedCount.current = true;
-    }
-  }, [data?.counts?.saved]);
+    total ?? data?.counts?.onPage ?? data?.results?.length ?? 0;
 
   const savedCountDisplay = storeSavedCount;
-  const newCount = Math.max(0, (data?.counts?.total ?? 0) - (data?.counts?.saved ?? 0));
-  const totalCountFix = totalCount || (data?.counts?.total ?? 0);
+  const newCount = Math.max(0, totalCount - savedCountDisplay);
 
   const handleSelectPage = () => {
     // Filter only valid items with _id from current page
@@ -318,10 +309,10 @@ function LeadRightTopbar({ data, isLoading }) {
                   <Database size={18} className="mr-2" />
                   <div className="flex items-center justify-center">
                     Total (
-                    {isLoading ? (
+                    {totalLoading ? (
                       <ImSpinner9 className="animate-spin" />
                     ) : (
-                      totalCountFix
+                      total?.toLocaleString() ?? 0
                     )}
                     )
                   </div>

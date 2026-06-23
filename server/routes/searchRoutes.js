@@ -34,6 +34,8 @@ const searchLimiter = rateLimit({
 
 router.post("/", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.search);
 
+router.post("/count", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getSearchCount);
+
 router.post("/export-csv", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.exportContactsCsv);
 
 router.post("/export", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.exportContactsCsv);

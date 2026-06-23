@@ -18,12 +18,7 @@ import { useDebounce } from "../../hooks/useDebounce";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
-/* =====================================================
-   ✅ FIXED: fetchData FUNCTION (was causing syntax error)
-===================================================== */
-const fetchData = async (filters, excludedFilters, viewType) => {
-  const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-
+const sanitizeForFeatureGates = (filters, excludedFilters) => {
   const storeState = useStore.getState();
   const currentUser = storeState.user;
   const limits = (currentUser?.limits && Object.values(currentUser.limits).some(Boolean))
@@ -50,9 +45,16 @@ const fetchData = async (filters, excludedFilters, viewType) => {
     }
   });
 
+  return { sanitizedFilters, sanitizedExcluded };
+};
+
+const fetchResults = async (filters, excludedFilters) => {
+  const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+  const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(filters, excludedFilters);
+
   const response = await axios.post(
     `${BASE_URL}/api/search`,
-    { filters: sanitizedFilters, excludedFilters: sanitizedExcluded, viewType },
+    { filters: sanitizedFilters, excludedFilters: sanitizedExcluded },
     {
       headers: {
         "Content-Type": "application/json",
@@ -65,15 +67,26 @@ const fetchData = async (filters, excludedFilters, viewType) => {
     throw new Error("Failed to fetch data");
   }
 
-  // Adapter for old API response
-  if (response.data.total !== undefined && !response.data.counts) {
-    console.warn("Received stale API response. Adapting counts object...");
+  return response.data;
+};
 
-    response.data.counts = {
-      total: response.data.total,
-      saved: 0,
-      new: response.data.total,
-    };
+const fetchCount = async (filters, excludedFilters) => {
+  const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+  const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(filters, excludedFilters);
+
+  const response = await axios.post(
+    `${BASE_URL}/api/search/count`,
+    { filters: sanitizedFilters, excludedFilters: sanitizedExcluded },
+    {
+      headers: {
+        "Content-Type": "application/json",
+        Authorization: `Bearer ${token}`,
+      },
+    },
+  );
+
+  if (response.status !== 200) {
+    throw new Error("Failed to fetch count");
   }
 
   return response.data;
@@ -100,6 +113,8 @@ const LeadRightSec = ({
   const [loadingItemId, setLoadingItemId] = useState(null);
   const [searchParams] = useSearchParams();
   const isInitialLoad = useRef(true);
+  const [total, setTotal] = useState(null);
+  const [totalLoading, setTotalLoading] = useState(false);
 
   const { deductCredit, isLoading: isCreditDeducting } = useCreditDeduction();
 
@@ -110,18 +125,58 @@ const LeadRightSec = ({
   const debouncedFilters = useDebounce(filters, 0);
   const debouncedExcluded = useDebounce(excludedFilters, 0);
 
+  // Strip pagination fields — count should only refetch on real filter changes
+  const countFilters = useMemo(() => {
+    const { currentPage, page, limit, ...rest } = debouncedFilters;
+    return rest;
+  }, [debouncedFilters]);
+
+  const countFilterKey = useMemo(
+    () => JSON.stringify({ f: countFilters, e: debouncedExcluded }),
+    [countFilters, debouncedExcluded],
+  );
+
   /* ===============================
      REACT QUERY
   =============================== */
   const queryClient = useQueryClient();
 
   const { data, error, isLoading } = useQuery({
-    queryKey: ["data", debouncedFilters, debouncedExcluded],
-    queryFn: () => fetchData(debouncedFilters, debouncedExcluded, debouncedFilters.viewType),
+    queryKey: ["results", debouncedFilters, debouncedExcluded],
+    queryFn: () => fetchResults(debouncedFilters, debouncedExcluded),
     staleTime: 0,
     gcTime: 10 * 60 * 1000,
     refetchOnWindowFocus: false,
   });
+
+  // Manual count fetch — fires in parallel with the results query
+  useEffect(() => {
+    let cancelled = false;
+    const startTime = Date.now();
+    setTotalLoading(true);
+    setTotal(null);
+
+    fetchCount(countFilters, debouncedExcluded)
+      .then((data) => {
+        const remaining = Math.max(0, 1000 - (Date.now() - startTime));
+        setTimeout(() => {
+          if (!cancelled) {
+            setTotal(data.total);
+            setTotalLoading(false);
+          }
+        }, remaining);
+      })
+      .catch(() => {
+        if (!cancelled) {
+          setTotalLoading(false);
+        }
+      });
+
+    return () => {
+      cancelled = true;
+    };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [countFilterKey]);
 
   const recentSearchKeyRef = useRef(null);
   const currentShareIdRef = useRef(null);
@@ -180,7 +235,8 @@ const LeadRightSec = ({
             key === "sortOrder" ||
             key === "selectedRelevances" ||
             key === "appliedRelevances" ||
-            key === "appliedSortOrder"
+            key === "appliedSortOrder" ||
+            key === "exactCount"
           )
             return total; // Exclude system fields
 
@@ -435,7 +491,7 @@ const LeadRightSec = ({
 
   return (
     <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden right-company-section flex flex-col h-full">
-      <LeadRightTopbar data={data} isLoading={isLoading} />
+      <LeadRightTopbar data={data} total={total} totalLoading={totalLoading} isLoading={isLoading} />
       <LeadSelectBar data={data} />
 
       <div className="lead-table-div flex-1 overflow-x-auto overflow-y-auto border border-gray-300 rounded-lg relative bg-white shadow-sm min-h-0 no-y-scrollbar">
@@ -456,7 +512,7 @@ const LeadRightSec = ({
         />
       </div>
 
-      <Pagination data={data?.counts} />
+      <Pagination data={data?.counts} total={total} totalLoading={totalLoading} />
     </div>
   );
 };
