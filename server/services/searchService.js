@@ -607,7 +607,7 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
       iterations++;
       // Only fetch as many buckets as we need (plus headroom for dedup)
       const remaining = requiredHits - companies.length;
-      const aggsSize = Math.min(remaining + 50, 10000);
+      const aggsSize = Math.min(remaining + 50, 100000);
       const response = await esClient.search({
         index: "contacts_search",
         size: 0,

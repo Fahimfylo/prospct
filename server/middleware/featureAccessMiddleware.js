@@ -3,13 +3,16 @@ const Plan = require("../models/Plans");
 const CustomPlan = require("../models/CustomPlan");
 
 async function resolveLimits(user) {
+  let limits = {};
   if (user.limits && Object.values(user.limits).some(Boolean)) {
-    return user.limits;
+    limits = user.limits;
+  } else if (user.plan) {
+    const PlanModel = user.planType === "custom" ? CustomPlan : Plan;
+    const plan = await PlanModel.findById(user.plan).select("features.limits");
+    limits = plan?.features?.limits || {};
   }
-  if (!user.plan) return {};
-  const PlanModel = user.planType === "custom" ? CustomPlan : Plan;
-  const plan = await PlanModel.findById(user.plan).select("features.limits");
-  return plan?.features?.limits || {};
+  limits.csvEnrichment = true;
+  return limits;
 }
 
 const requireFeature = (...featureKeys) => {

@@ -49,7 +49,7 @@ async function getExactUniqueCompaniesCount(esClient, baseQuery) {
         aggs: {
           companies: {
             composite: {
-              size: 10000,
+              size: 100000,
               sources: [
                 { domain: { terms: { field: "organization_domain.keyword", missing_bucket: true } } }
               ],
@@ -69,7 +69,7 @@ async function getExactUniqueCompaniesCount(esClient, baseQuery) {
     });
 
     afterKey = response.aggregations?.companies?.after_key;
-    hasMore = !!afterKey && buckets.length === 10000;
+    hasMore = !!afterKey && buckets.length === 100000;
   }
 
   // Priority 2: Get unique IDs for records without domain
@@ -95,7 +95,7 @@ async function getExactUniqueCompaniesCount(esClient, baseQuery) {
         aggs: {
           companies: {
             composite: {
-              size: 10000,
+              size: 100000,
               sources: [
                 { id: { terms: { field: "organization_id.keyword", missing_bucket: true } } }
               ],
@@ -115,7 +115,7 @@ async function getExactUniqueCompaniesCount(esClient, baseQuery) {
     });
 
     afterKey = response.aggregations?.companies?.after_key;
-    hasMore = !!afterKey && buckets.length === 10000;
+    hasMore = !!afterKey && buckets.length === 100000;
   }
 
   // Priority 3: Get unique names for records without domain or ID
@@ -141,7 +141,7 @@ async function getExactUniqueCompaniesCount(esClient, baseQuery) {
         aggs: {
           companies: {
             composite: {
-              size: 10000,
+              size: 100000,
               sources: [
                 { name: { terms: { field: "organization_name", missing_bucket: true } } }
               ],
@@ -161,7 +161,7 @@ async function getExactUniqueCompaniesCount(esClient, baseQuery) {
     });
 
     afterKey = response.aggregations?.companies?.after_key;
-    hasMore = !!afterKey && buckets.length === 10000;
+    hasMore = !!afterKey && buckets.length === 100000;
   }
 
 
@@ -1415,7 +1415,7 @@ const searchController = {
               aggs: {
                 companies: {
                   composite: {
-                    size: 10000,
+                    size: 100000,
                 sources: [
                   {
                     by_org: {
@@ -1465,7 +1465,7 @@ const searchController = {
           });
 
           afterKey = response.aggregations?.companies?.after_key;
-          hasMore = !!afterKey && buckets.length === 10000;
+          hasMore = !!afterKey && buckets.length === 100000;
 
           if (iterations % 10 === 0) {
           }
@@ -1507,12 +1507,22 @@ const searchController = {
           // Already computed above via the exact composite aggregation
           companiesTotal = total;
         } else {
-          // Quick count via composite aggregation with small size cap
-          const rawCount = await esClient.count({
+          // Estimate unique companies via cardinality aggregation (fast, approximate)
+          // Uses org_name + company_name as dedup keys (same as composite agg)
+          const cardResponse = await esClient.search({
             index: "contacts_search",
-            query: baseQuery
+            size: 0,
+            body: {
+              query: baseQuery,
+              aggs: {
+                by_org: { cardinality: { field: "organization_name.keyword", precision_threshold: 40000 } },
+                by_name: { cardinality: { field: "company_name.keyword", precision_threshold: 40000 } }
+              }
+            }
           });
-          companiesTotal = rawCount?.count || 0;
+          const orgCard = cardResponse?.aggregations?.by_org?.value || 0;
+          const nameCard = cardResponse?.aggregations?.by_name?.value || 0;
+          companiesTotal = Math.max(orgCard, nameCard);
         }
       } catch (companiesErr) {
         console.error("[Companies Count] Error:", companiesErr.message);

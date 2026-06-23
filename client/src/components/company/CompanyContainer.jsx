@@ -1028,10 +1028,9 @@ function CompanyContainer() {
               if (Array.isArray(res.data)) savedItems = res.data;
               else if (Array.isArray(res.data?.data)) savedItems = res.data.data;
               if (savedItems.length > 0) {
-                toggleAllCheckedItems(savedItems.map((item) => ({
-                  _id: item.companyId,
-                  _source: item.companyData?._source || {},
-                })));
+                toggleAllCheckedItems(savedItems.map((item) =>
+                  item.companyData || { _id: item.companyId, _source: {} }
+                ));
                 setExportCompaniesVisible(true);
               } else {
                 toast.warn("No saved companies to export.");

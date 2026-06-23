@@ -77,7 +77,7 @@ async function fetchCompaniesByFilters(esClient, filters) {
           aggs: {
             companies: {
               composite: {
-                size: 10000,
+                size: 100000,
                 sources: [
                   { by_domain: { terms: { field: "company_domain.keyword", missing_bucket: true } } },
                   { by_id: { terms: { field: "organization_id.keyword", missing_bucket: true } } },
@@ -120,7 +120,7 @@ async function fetchCompaniesByFilters(esClient, filters) {
       });
 
     afterKey = response.aggregations?.companies?.after_key;
-    hasMore = !!afterKey && buckets.length === 10000;
+    hasMore = !!afterKey && buckets.length === 100000;
   }
 
   return Array.from(uniqueCompanies.values());

@@ -4,8 +4,6 @@ const authMiddleware = require("../middleware/authMiddleware");
 
 const workspaceContextMiddleware = require("../middleware/workspaceContextMiddleware");
 
-const { requireFeature } = require("../middleware/featureAccessMiddleware");
-
 const searchController = require("../controllers/searchController");
 
 const rateLimit = require("express-rate-limit");
@@ -36,9 +34,9 @@ const searchLimiter = rateLimit({
 
 router.post("/", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.search);
 
-router.post("/export-csv", searchLimiter, authMiddleware, workspaceContextMiddleware, requireFeature("csvEnrichment"), searchController.exportContactsCsv);
+router.post("/export-csv", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.exportContactsCsv);
 
-router.post("/export", searchLimiter, authMiddleware, workspaceContextMiddleware, requireFeature("csvEnrichment"), searchController.exportContactsCsv);
+router.post("/export", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.exportContactsCsv);
 
 router.post("/details", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getItemDetailsByIds);
 

@@ -97,8 +97,39 @@ const ExportCompanies = () => {
         return;
       }
 
-      // ── Client-side export when items have _source data ──────────────
-      const hasSourceData = checkedItems.some(
+      // ── Map flat formatted fields to ES field names for items without _source ──
+      const frontendToEsField = {
+        company: "organization_name",
+        employees: "organization_num_current_employees",
+        industry: "organization_industries",
+        organizationWebsite: "organization_website_url",
+        organizationLinkedin: "organization_linkedin_url",
+        organizationFacebook: "organization_facebook_url",
+        organizationTwitter: "organization_twitter_url",
+        _locationCity: "organization_hq_location_city",
+        _locationState: "organization_hq_location_state",
+        _locationCountry: "organization_hq_location_country",
+        _locationPostalCode: "organization_hq_location_postal_code",
+        keywords: "keywords",
+        phone: "organization_phone",
+      };
+
+      const exportItems = checkedItems.map(item => {
+        if (item._source && typeof item._source === "object" && Object.keys(item._source).length > 1) {
+          return item;
+        }
+        const source = {};
+        let hasData = false;
+        Object.entries(frontendToEsField).forEach(([key, esKey]) => {
+          if (item[key] != null && item[key] !== "" && item[key] !== "Not Available") {
+            source[esKey] = item[key];
+            hasData = true;
+          }
+        });
+        return hasData ? { _id: item._id, _source: source } : item;
+      });
+
+      const hasSourceData = exportItems.some(
         (item) => item._source && typeof item._source === "object" && Object.keys(item._source).length > 1
       );
 
@@ -129,7 +160,7 @@ const ExportCompanies = () => {
           quantity: quantity,
         });
 
-        exportToCSV(checkedItems, filename, sourceKeys, true, fieldLabels);
+        exportToCSV(exportItems, filename, sourceKeys, true, fieldLabels);
         setExportCompaniesVisible(false);
         queryClient.invalidateQueries({ queryKey: ["companies"] });
         queryClient.refetchQueries({ queryKey: ["companies"] });
@@ -141,7 +172,7 @@ const ExportCompanies = () => {
       // ── Server-side export (fallback for items without _source) ──────
       const token = localStorage.getItem("userAccessToken");
 
-      const ids = checkedItems.map((item) =>
+      const ids = exportItems.map((item) =>
         typeof item === "object" ? item._id : item,
       );
 
