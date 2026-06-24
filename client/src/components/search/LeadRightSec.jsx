@@ -111,8 +111,8 @@ const LeadRightSec = ({
   }, [debouncedFilters]);
 
   const countFilterKey = useMemo(
-    () => JSON.stringify({ f: countFilters, e: debouncedExcluded }),
-    [countFilters, debouncedExcluded],
+    () => JSON.stringify({ f: countFilters, e: debouncedExcluded, p: debouncedFilters.currentPage }),
+    [countFilters, debouncedExcluded, debouncedFilters.currentPage],
   );
 
   /* ===============================
@@ -168,14 +168,19 @@ const LeadRightSec = ({
   // Count fetch — fires on filter change (excluding pagination)
   useEffect(() => {
     let cancelled = false;
+    const fetchStart = Date.now();
     setTotalLoading(true);
 
     fetchCount(countFilters, debouncedExcluded)
       .then((data) => {
-        if (!cancelled) {
-          setTotal(data.total);
-          setTotalLoading(false);
-        }
+        const elapsed = Date.now() - fetchStart;
+        const remaining = Math.max(0, 500 - elapsed);
+        setTimeout(() => {
+          if (!cancelled) {
+            setTotal(data.total);
+            setTotalLoading(false);
+          }
+        }, remaining);
       })
       .catch(() => {
         if (!cancelled) {
