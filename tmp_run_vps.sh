@@ -1,0 +1,2 @@
+#!/bin/bash
+sshpass -p 'nEwRoo7t' ssh -o StrictHostKeyChecking=no -o ConnectTimeout=10 root@109.199.103.178 'cd /var/PROSPCT && screen -dmS companies-build node server/scripts/populateCompaniesCache.js && echo "Started OK" && sleep 2 && ps aux | grep populateCompanies | grep -v grep'

@@ -36,6 +36,10 @@ router.post("/", searchLimiter, authMiddleware, workspaceContextMiddleware, sear
 
 router.post("/count", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.getSearchCount);
 
+router.post("/batch", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.searchBatch);
+
+router.post("/batch/next", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.searchBatchNext);
+
 router.post("/export-csv", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.exportContactsCsv);
 
 router.post("/export", searchLimiter, authMiddleware, workspaceContextMiddleware, searchController.exportContactsCsv);

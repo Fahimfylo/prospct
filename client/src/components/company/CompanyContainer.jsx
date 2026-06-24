@@ -1,7 +1,7 @@
-import { useEffect, useMemo, useRef, useState } from "react";
+import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
-import { useQuery, useQueryClient, keepPreviousData } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import { PulseLoader } from "react-spinners";
 import { toast } from "react-toastify";
 import { FaLinkedinIn, FaLink, FaFacebookF } from "react-icons/fa";
@@ -94,7 +94,7 @@ function CompanyContainer() {
   const isFreeUser = !user || !user?.planType || user?.planType === "free" || user?.plan?.name === "Free";
 
   const page = filters?.currentPage || 1;
-  const perPage = filters?.limit || 10000;
+  const perPage = filters?.limit || 25;
 
   const BASE_URL = API_CONFIG.API_ENDPOINT;
   const queryClient = useQueryClient();
@@ -203,185 +203,129 @@ function CompanyContainer() {
     document.addEventListener("mousedown", handleClickOutsideSelect);
     return () => document.removeEventListener("mousedown", handleClickOutsideSelect);
   }, []);
-  const {
-    data: response,
-    isLoading,
-    isFetching,
-    error,
-  } = useQuery({
-    queryKey: [
-      "companies",
-      companyFilter,
-      companySearchQuery,
-      companyListId,
-      JSON.stringify(companyActiveFilters),
-      page,
-    ],
+  /* ===============================
+     DATA FETCHING (paginated)
+  =============================== */
+  const [results, setResults] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
+  const [countData, setCountData] = useState(null);
+  const [isCountLoading, setIsCountLoading] = useState(false);
 
-    queryFn: async () => {
-      const token =
-        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+  // Stable filter key for active filters
+  const activeFiltersKey = useMemo(
+    () => JSON.stringify(companyActiveFilters),
+    [companyActiveFilters],
+  );
 
-      // Handle new filter values: total, saved, new, list
+  // Map internal field names to API field names
+  const toApiField = useCallback((field) => {
+    switch (field?.toLowerCase()) {
+      case "company":
+      case "name":       return "organizationName";
+      case "domain":     return "organizationDomain";
+      case "citystate":  return "cityState";
+      case "country":    return "country";
+      case "zip":        return "zip";
+      case "location":   return "location";
+      case "industry":   return "industry";
+      case "employees":  return "employeeRange";
+      case "keywords":   return "keywords";
+      default:           return field;
+    }
+  }, []);
+
+  // Fetch companies — fires on filter/page change
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchData = async () => {
+      setIsLoading(true);
+      setFetchError(null);
+
+      const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const effectiveFilter = companyFilter === "total" ? "all"
         : companyFilter === "saved" ? "my"
           : companyFilter;
 
-      // When list filter is active, use saved companies API
-      if (effectiveFilter === "list" && companyListId) {
+      try {
+        if (effectiveFilter === "list" && companyListId) {
+          const res = await axios.get(`${BASE_URL}/api/saved-companies/list`, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (cancelled) return;
+          setResults(res.data?.results || res.data?.data || (Array.isArray(res.data) ? res.data : []));
+          return;
+        }
+
+        if (effectiveFilter === "all" || effectiveFilter === "new") {
+          const postData = { filters: { limit: perPage, currentPage: page } };
+          if (companyActiveFilters && Object.keys(companyActiveFilters).length > 0) {
+            Object.entries(companyActiveFilters).forEach(([field, value]) => {
+              postData.filters[toApiField(field)] = Array.isArray(value) ? value : [value];
+            });
+          }
+
+          const res = await axios.post(`${BASE_URL}/api/search/companies`, postData, {
+            headers: { Authorization: `Bearer ${token}` },
+          });
+          if (cancelled) return;
+          setResults(res.data?.results || []);
+          return;
+        }
+
+        // Default: saved/my filter
         const res = await axios.get(`${BASE_URL}/api/saved-companies/list`, {
           headers: { Authorization: `Bearer ${token}` },
         });
-
-        if (res.status !== 200) {
-          throw new Error("Failed to fetch saved companies");
-        }
-
-        return res.data;
+        if (cancelled) return;
+        setResults(res.data?.results || res.data?.data || (Array.isArray(res.data) ? res.data : []));
+      } catch (err) {
+        if (!cancelled) setFetchError(err);
+      } finally {
+        if (!cancelled) setIsLoading(false);
       }
+    };
 
-      if (effectiveFilter === "all" || effectiveFilter === "new") {
-        const postData = {
-          filters: {
-            limit: perPage,
-            currentPage: page,
-          },
-        };
+    fetchData();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [companyFilter, companySearchQuery, companyListId, activeFiltersKey, page, perPage]);
 
-        if (companyActiveFilters && Object.keys(companyActiveFilters).length > 0) {
-          Object.entries(companyActiveFilters).forEach(([field, value]) => {
-            const apiField = (() => {
-              switch (field?.toLowerCase()) {
-                case "company":
-                case "name":
-                  return "organizationName";
-                case "domain":
-                  return "organizationDomain";
-                case "citystate":
-                  return "cityState";
-                case "country":
-                  return "country";
-                case "zip":
-                  return "zip";
-                case "location":
-                  return "location";
-                case "industry":
-                  return "industry";
-                case "employees":
-                  return "employeeRange";
-                case "keywords":
-                  return "keywords";
-                default:
-                  return field;
-              }
-            })();
-            postData.filters[apiField] = Array.isArray(value) ? value : [value];
-          });
-        }
+  // Fetch counts — fires on active filter changes
+  useEffect(() => {
+    let cancelled = false;
 
-        const res = await axios.post(
-          `${BASE_URL}/api/search/companies`,
-          postData,
-          {
-            headers: { Authorization: `Bearer ${token}` },
-          },
-        );
-
-        if (res.status !== 200) {
-          throw new Error("Failed to fetch companies");
-        }
-
-        return res.data;
-      }
-
-      const res = await axios.get(`${BASE_URL}/api/saved-companies/list`, {
-        headers: { Authorization: `Bearer ${token}` },
-      });
-
-      if (res.status !== 200) {
-        throw new Error("Failed to fetch saved companies");
-      }
-
-      return res.data;
-    },
-
-    select: (data) => {
-      // Extract and format companies at query level for better performance
-      let items = [];
-      if (Array.isArray(data?.results)) items = data.results;
-      else if (Array.isArray(data)) items = data;
-      else if (Array.isArray(data?.data)) items = data.data;
-
-      return {
-        ...data,
-        results: items
-      };
-    },
-
-    staleTime: 15 * 60 * 1000,
-    gcTime: 30 * 60 * 1000,
-    placeholderData: keepPreviousData,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-  });
-
-  // Fetch accurate unique companies count from server
-  const {
-    data: countData,
-  } = useQuery({
-    queryKey: [
-      "companies-count",
-      JSON.stringify(companyActiveFilters),
-    ],
-    queryFn: async () => {
+    const fetchCount = async () => {
+      setIsCountLoading(true);
       const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const countFilters = {};
       if (companyActiveFilters && Object.keys(companyActiveFilters).length > 0) {
         Object.entries(companyActiveFilters).forEach(([field, value]) => {
-          const apiField = (() => {
-            switch (field?.toLowerCase()) {
-              case "company":
-              case "name":
-                return "organizationName";
-              case "domain":
-                return "organizationDomain";
-              case "citystate":
-                return "cityState";
-              case "country":
-                return "country";
-              case "zip":
-                return "zip";
-              case "location":
-                return "location";
-              case "industry":
-                return "industry";
-              case "employees":
-                return "employeeRange";
-              case "keywords":
-                return "keywords";
-              default:
-                return field;
-            }
-          })();
-          countFilters[apiField] = Array.isArray(value) ? value : value;
+          countFilters[toApiField(field)] = Array.isArray(value) ? value : value;
         });
       }
-      const res = await axios.post(
-        `${BASE_URL}/api/search/companies-count`,
-        { filters: { ...countFilters, hasCompany: true } },
-        { headers: { Authorization: `Bearer ${token}` } }
-      );
-      return res.data;
-    },
-    staleTime: 15 * 60 * 1000,
-    gcTime: 30 * 60 * 1000,
-    keepPreviousData: true,
-    refetchOnWindowFocus: false,
-    refetchOnMount: false,
-  });
 
-  
-  const savedItems = response?.results || response?.data || [];
+      try {
+        const res = await axios.post(
+          `${BASE_URL}/api/search/companies-count`,
+          { filters: { ...countFilters, hasCompany: true } },
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+        if (!cancelled) setCountData(res.data);
+      } catch {
+        // silently fail — pagination falls back to local count
+      } finally {
+        if (!cancelled) setIsCountLoading(false);
+      }
+    };
+
+    fetchCount();
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeFiltersKey]);
+
+  const savedItems = results;
 
 
   // Combine formatting and filtering into one useMemo for better performance
@@ -647,11 +591,10 @@ function CompanyContainer() {
   }, [savedItems, companyFilter, companySearchQuery, companyListId, companyActiveFilters]);
 
   const optimizedCompanies = filteredCompanies;
-  // Use companies_total from the accurate count endpoint for pagination,
-  // not response.counts.total (which is only what was collected this page).
+  // Use companies_total from the accurate count endpoint for pagination
   const totalItems = (countData?.companies_total != null && countData?.companies_total > 0)
     ? countData.companies_total
-    : (response?.counts?.total ?? optimizedCompanies.length);
+    : optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
   // Compute counts — use the companies index total (actual unique companies).
@@ -687,7 +630,7 @@ function CompanyContainer() {
 
   const paginatedCompanies = optimizedCompanies;
 
-  const isCompanyEmpty = !isFetching && !error && paginatedCompanies.length === 0;
+  const isCompanyEmpty = !isLoading && !fetchError && paginatedCompanies.length === 0;
 
   const allChecked =
     paginatedCompanies.length > 0 &&
@@ -715,10 +658,10 @@ function CompanyContainer() {
     toggleCheckedItems(company);
   };
 
-  // Sync loading state to global store (same pattern as LeadRightSec)
+  // Sync loading state to global store
   useEffect(() => {
-    setIsDataLoading(isFetching);
-  }, [isFetching, setIsDataLoading]);
+    setIsDataLoading(isLoading);
+  }, [isLoading, setIsDataLoading]);
 
   useEffect(() => {
     setFilters("currentPage", 1);
@@ -726,10 +669,10 @@ function CompanyContainer() {
 
   // Update store with data availability
   useEffect(() => {
-    if (!isLoading && response !== undefined) {
+    if (!isLoading) {
       setHasCompanyData(savedItems.length > 0);
     }
-  }, [isLoading, response, savedItems, setHasCompanyData]);
+  }, [isLoading, savedItems, setHasCompanyData]);
 
   
   const handleDeleteSelectedSaved = async () => {
@@ -1054,7 +997,7 @@ function CompanyContainer() {
 
       {/* Table wrapper */}
       <div className="flex-1 overflow-x-auto overflow-y-auto min-h-0 border-t border-gray-200 no-y-scrollbar">
-        {isFetching ? (
+        {isLoading ? (
           <div className="flex flex-col items-center justify-center py-12">
             <PulseLoader color="#123abc" size={12} />
             <span className="mt-4 text-gray-500 font-medium">Loading companies...</span>
@@ -1088,7 +1031,7 @@ function CompanyContainer() {
           </thead>
 
           <tbody className="divide-y divide-gray-200">
-            {error && (
+            {fetchError && (
               <tr>
                 <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-red-600 font-medium">
                   Error loading companies
@@ -1226,10 +1169,12 @@ function CompanyContainer() {
         <div className="flex-shrink-0 border-t border-gray-200">
           <Pagination
             data={{
-              total: computedCounts.total,
+              onPage: results.length,
               saved: computedCounts.saved,
               new: computedCounts.new,
             }}
+            total={computedCounts.total}
+            totalLoading={isCountLoading}
             viewType={
               companyFilter === "new"
                 ? "new"

@@ -4,6 +4,9 @@ import axios from 'axios'
 import App from './App.jsx'
 import './index.css'
 
+// Default timeout for all axios requests (30s)
+axios.defaults.timeout = 30000;
+
 // Global interceptor to inject the user auth token securely
 axios.interceptors.request.use((config) => {
   // Don't override Authorization header if it's already set (e.g., tempToken for OTP verification)

@@ -8,8 +8,6 @@ const SavedItem = require("../models/SavedItem");
 
 const SavedContacts = require("../models/SavedContacts");
 
-const CompaniesCache = require("../models/CompaniesCache");
-
 const redisClient = require("../redisClient");
 
 const { executeSearch, executeSearchCount, executeCompanySearch } = require("../services/searchService");
@@ -112,6 +110,42 @@ const searchController = {
     } catch (error) {
       console.error("❌ Search Count Error:", error);
       res.status(500).json({ error: "Search count failed", message: error.message });
+    }
+  },
+
+  // --- Batch search (cursor-based, no cache, no hydrate) ---
+
+  searchBatch: async (req, res) => {
+    try {
+      const userId = req.workspaceOwner;
+      const { filters = {}, excludedFilters = {} } = req.body;
+
+      filters.batchMode = true;
+
+      const result = await executeSearch({ userId, filters, excludedFilters });
+
+      res.status(200).json(result);
+    } catch (error) {
+      console.error("❌ Batch Search Error:", error);
+      res.status(500).json({ error: "Batch search failed", message: error.message });
+    }
+  },
+
+  searchBatchNext: async (req, res) => {
+    try {
+      const userId = req.workspaceOwner;
+      const { filters = {}, excludedFilters = {}, cursor } = req.body;
+
+      filters.cursor = cursor;
+      filters.batchMode = true;
+      filters.limit = 25;
+
+      const result = await executeSearch({ userId, filters, excludedFilters });
+
+      res.status(200).json(result);
+    } catch (error) {
+      console.error("❌ Batch Next Error:", error);
+      res.status(500).json({ error: "Batch next failed", message: error.message });
     }
   },
 
@@ -714,57 +748,17 @@ const searchController = {
       const userId = req.workspaceOwner;
       const { filters = {} } = req.body;
       const SavedCompanies = require("../models/SavedCompanies");
+      const CompaniesCache = require("../models/CompaniesCache");
 
       const toArray = (v) => Array.isArray(v) ? v : (v != null ? [v] : []);
       const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
-      const buildContactsQuery = () => {
+      // Build query against CompaniesCache (deduplicated company-level collection)
+      const buildCacheQuery = () => {
         const c = [];
 
         const orgName = toArray(filters.organizationName || filters.company || []).filter(Boolean);
-        if (orgName.length) c.push({ $or: orgName.map(v => ({ '_source.organization_name': { $regex: `^${esc(v)}`, $options: 'i' } })) });
-
-        const domain = toArray(filters.organizationDomain || []).filter(Boolean);
-        if (domain.length) c.push({ $or: domain.map(v => ({ '_source.organization_domain': { $regex: `^${esc(v)}`, $options: 'i' } })) });
-
-        const country = toArray(filters.country || []).filter(Boolean);
-        if (country.length) c.push({ '_source.person_location_country': { $in: country } });
-
-        const loc = toArray(filters.cityState || filters.location || []).filter(Boolean);
-        if (loc.length) {
-          const or = [];
-          for (const v of loc) { const p = `^${esc(v)}`; or.push({ '_source.person_location_city': { $regex: p, $options: 'i' } }, { '_source.person_location_state': { $regex: p, $options: 'i' } }); }
-          c.push({ $or: or });
-        }
-
-        const zip = toArray(filters.zip || []).filter(Boolean);
-        if (zip.length) c.push({ $or: zip.map(v => ({ '_source.person_location_postal_code': { $regex: `^${esc(v)}`, $options: 'i' } })) });
-
-        const ind = toArray(filters.industry || []).filter(Boolean);
-        if (ind.length) c.push({ '_source.organization_industries': { $in: ind.map(v => v.toLowerCase()) } });
-
-        const emp = toArray(filters.employeeRange || []).filter(Boolean);
-        if (emp.length) {
-          const rc = emp.map(r => {
-            const s = String(r).replace(/\s/g, ''); const cond = {};
-            if (/andmore/i.test(s) || s.endsWith('+')) { const num = parseInt(s.replace(/andmore/i, '').replace(/\+$/, ''), 10); if (!isNaN(num)) cond.$gte = num; }
-            else if (s.includes('-')) { const p = s.split('-').filter(Boolean); if (p.length === 2) { const mn = parseInt(p[0], 10), mx = parseInt(p[1], 10); if (!isNaN(mn)) cond.$gte = mn; if (!isNaN(mx)) cond.$lte = mx; } }
-            return Object.keys(cond).length ? { '_source.organization_num_current_employees': cond } : null;
-          }).filter(Boolean);
-          if (rc.length) c.push({ $or: rc });
-        }
-
-        const kw = toArray(filters.keywords || []).filter(Boolean);
-        if (kw.length) c.push({ $or: kw.map(v => ({ '_source.organization_keywords': { $regex: esc(v), $options: 'i' } })) });
-
-        return c.length ? { $and: c } : {};
-      };
-
-      const buildCompaniesQuery = () => {
-        const c = [];
-
-        const orgName = toArray(filters.organizationName || filters.company || []).filter(Boolean);
-        if (orgName.length) c.push({ $or: orgName.map(v => ({ sanitized_organization_name_unanalyzed: { $regex: `^${esc(v)}`, $options: 'i' } })) });
+        if (orgName.length) c.push({ $or: orgName.map(v => ({ $or: [{ normalized_name: { $regex: `^${esc(v)}`, $options: 'i' } }, { sanitized_organization_name_unanalyzed: { $regex: `^${esc(v)}`, $options: 'i' } }] })) });
 
         const domain = toArray(filters.organizationDomain || []).filter(Boolean);
         if (domain.length) c.push({ $or: domain.map(v => ({ organization_domain: { $regex: `^${esc(v)}`, $options: 'i' } })) });
@@ -799,15 +793,53 @@ const searchController = {
         const kw = toArray(filters.keywords || []).filter(Boolean);
         if (kw.length) c.push({ $or: kw.map(v => ({ organization_relevant_keywords: { $regex: esc(v), $options: 'i' } })) });
 
+        const hasCompany = filters.hasCompany;
+        if (hasCompany === true || hasCompany === 'true') {
+          c.push({
+            $or: [
+              { normalized_name: { $exists: true, $ne: null, $ne: '' } },
+              { sanitized_organization_name_unanalyzed: { $exists: true, $ne: null, $ne: '' } },
+              { organization_name: { $exists: true, $ne: null, $ne: '' } },
+              { organization_domain: { $exists: true, $ne: null, $ne: '' } },
+            ]
+          });
+        }
+
         return c.length ? { $and: c } : {};
       };
 
-      const contactsQuery = buildContactsQuery();
-      const companiesQuery = buildCompaniesQuery();
+      const cacheQuery = buildCacheQuery();
 
-      const [contactsTotal, companiesTotal, saved] = await Promise.all([
+      // Count distinct companies from the deduplicated CompaniesCache
+      const companiesTotal = await CompaniesCache.countDocuments(cacheQuery);
+
+      // Contacts total — count from contacts_v5 for reference
+      const buildContactsQuery = () => {
+        const c = [];
+        const orgName = toArray(filters.organizationName || filters.company || []).filter(Boolean);
+        if (orgName.length) c.push({ $or: orgName.map(v => ({ '_source.organization_name': { $regex: `^${esc(v)}`, $options: 'i' } })) });
+        const domain = toArray(filters.organizationDomain || []).filter(Boolean);
+        if (domain.length) c.push({ $or: domain.map(v => ({ '_source.organization_domain': { $regex: `^${esc(v)}`, $options: 'i' } })) });
+        const country = toArray(filters.country || []).filter(Boolean);
+        if (country.length) c.push({ '_source.person_location_country': { $in: country } });
+        const loc = toArray(filters.cityState || filters.location || []).filter(Boolean);
+        if (loc.length) { const or = []; for (const v of loc) { const p = `^${esc(v)}`; or.push({ '_source.person_location_city': { $regex: p, $options: 'i' } }, { '_source.person_location_state': { $regex: p, $options: 'i' } }); } c.push({ $or: or }); }
+        const zip = toArray(filters.zip || []).filter(Boolean);
+        if (zip.length) c.push({ $or: zip.map(v => ({ '_source.person_location_postal_code': { $regex: `^${esc(v)}`, $options: 'i' } })) });
+        const ind = toArray(filters.industry || []).filter(Boolean);
+        if (ind.length) c.push({ '_source.organization_industries': { $in: ind.map(v => v.toLowerCase()) } });
+        const emp = toArray(filters.employeeRange || []).filter(Boolean);
+        if (emp.length) { const rc = emp.map(r => { const s = String(r).replace(/\s/g, ''); const cond = {}; if (/andmore/i.test(s) || s.endsWith('+')) { const num = parseInt(s.replace(/andmore/i, '').replace(/\+$/, ''), 10); if (!isNaN(num)) cond.$gte = num; } else if (s.includes('-')) { const p = s.split('-').filter(Boolean); if (p.length === 2) { const mn = parseInt(p[0], 10), mx = parseInt(p[1], 10); if (!isNaN(mn)) cond.$gte = mn; if (!isNaN(mx)) cond.$lte = mx; } } return Object.keys(cond).length ? { '_source.organization_num_current_employees': cond } : null; }).filter(Boolean); if (rc.length) c.push({ $or: rc }); }
+        const kw = toArray(filters.keywords || []).filter(Boolean);
+        if (kw.length) c.push({ $or: kw.map(v => ({ '_source.organization_keywords': { $regex: esc(v), $options: 'i' } })) });
+        const hasCompany = filters.hasCompany;
+        if (hasCompany === true || hasCompany === 'true') { c.push({ $or: [{ '_source.sanitized_organization_name_unanalyzed': { $exists: true, $ne: null, $ne: '' } }, { '_source.organization_name': { $exists: true, $ne: null, $ne: '' } }, { '_source.organization_domain': { $exists: true, $ne: null, $ne: '' } }] }); }
+        return c.length ? { $and: c } : {};
+      };
+      const contactsQuery = buildContactsQuery();
+
+      const [contactsTotal, saved] = await Promise.all([
         contacts_v5.countDocuments(contactsQuery, { limit: 10001 }),
-        CompaniesCache.countDocuments(companiesQuery),
         SavedCompanies.countDocuments({ userId }),
       ]);
 

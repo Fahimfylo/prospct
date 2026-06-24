@@ -568,11 +568,12 @@ const authController = {
       await existingUser.save();
 
       // Populate plan and subscription data
-      await existingUser.populate("plan");
-      await existingUser.populate("subscription");
+      try { await existingUser.populate('plan'); } catch (e) { console.error('Failed to populate plan:', e); }
+      try { await existingUser.populate('subscription'); } catch (e) { console.error('Failed to populate subscription:', e); }
 
       // Resolve fresh permissions (including teamRole from Team.members)
-      const permissions = await resolveUserPermissions(existingUser._id, existingUser.teamId);
+      let permissions = { teamRole: null };
+      try { permissions = await resolveUserPermissions(existingUser._id, existingUser.teamId); } catch (e) { console.error('Failed to resolve permissions:', e); }
 
       const fullName = `${existingUser.firstName || ""} ${existingUser.lastName || ""}`.trim();
       const userData = {
@@ -726,7 +727,8 @@ const authController = {
       // Include team context from DB
       if (user.teamId) {
         // Resolve fresh permissions (including teamRole from Team.members)
-        const permissions = await resolveUserPermissions(user._id, user.teamId);
+      let permissions = { teamRole: null };
+      try { permissions = await resolveUserPermissions(existingUser._id, existingUser.teamId); } catch (e) { console.error('Failed to resolve permissions:', e); }
         
         userData.teamId = user.teamId;
         userData.ownerId = user.invitedBy;

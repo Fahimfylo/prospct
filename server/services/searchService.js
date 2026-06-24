@@ -1,4 +1,5 @@
 const { performance } = require("perf_hooks");
+const mongoose = require("mongoose");
 const contacts_v5 = require("../models/Contacts");
 const SavedItem = require("../models/SavedItem");
 const SavedContacts = require("../models/SavedContacts");
@@ -265,6 +266,29 @@ const timed = async (label, fn, timings) => {
 };
 
 const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debugMode = false, forceRefresh = false }) => {
+  // ── Batch mode (cursor-based, no cache, no hydrate) ─────────────────────────
+  if (filters.batchMode === true) {
+    const mongoQuery = buildMongoQuery(filters, "total", [], []);
+    if (filters.cursor) {
+      mongoQuery._id = { $gt: new mongoose.Types.ObjectId(filters.cursor) };
+    }
+    const mongoHits = await contacts_v5.find(mongoQuery)
+      .sort({ _id: 1 })
+      .limit(25)
+      .lean();
+    const contacts = mongoHits.map(doc => ({
+      _id: String(doc._id),
+      _source: doc._source || {},
+    }));
+    return {
+      results: contacts,
+      counts: { onPage: contacts.length },
+      page: 1,
+      hasMore: contacts.length === 25,
+      nextCursor: String(contacts[contacts.length - 1]?._id),
+    };
+  }
+
   const t_total = performance.now();
   const timings = {};
 
@@ -496,14 +520,17 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   // ── Build MongoDB query from filters ──────────────────────────────────
   const conditions = [];
 
-  // organizationName / company → sanitized_organization_name_unanalyzed (prefix regex)
+  // organizationName / company → normalized_name + sanitized_organization_name_unanalyzed (prefix regex)
   const orgNameValues = filters.organizationName || filters.company || [];
   const orgNameArr = Array.isArray(orgNameValues) ? orgNameValues : [orgNameValues];
   const validOrgNames = orgNameArr.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
   if (validOrgNames.length > 0) {
     conditions.push({
       $or: validOrgNames.map(v => ({
-        sanitized_organization_name_unanalyzed: { $regex: `^${escapeRegex(v)}`, $options: 'i' }
+        $or: [
+          { normalized_name: { $regex: `^${escapeRegex(v)}`, $options: 'i' } },
+          { sanitized_organization_name_unanalyzed: { $regex: `^${escapeRegex(v)}`, $options: 'i' } },
+        ]
       }))
     });
   }
@@ -601,6 +628,18 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
       $or: validKws.map(v => ({
         organization_relevant_keywords: { $regex: escapeRegex(v), $options: 'i' }
       }))
+    });
+  }
+
+  // hasCompany → require at least one company identifier field
+  const hasCompany = filters.hasCompany;
+  if (hasCompany === true || hasCompany === 'true') {
+    conditions.push({
+      $or: [
+        { sanitized_organization_name_unanalyzed: { $exists: true, $ne: null, $ne: '' } },
+        { organization_name: { $exists: true, $ne: null, $ne: '' } },
+        { organization_domain: { $exists: true, $ne: null, $ne: '' } },
+      ]
     });
   }
 

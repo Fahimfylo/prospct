@@ -8,6 +8,7 @@
  * @version 1.0.0
  */
 
+const mongoose = require("mongoose");
 const companyDeduplicationService = require("../services/companyDeduplicationService");
 const esClient = require("../config/elasticsearch");
 const logger = require("../utils/logger");
@@ -248,88 +249,93 @@ const companyController = {
     try {
       const { company, location, industry, employees, keywords } = req.query;
 
+      const CompaniesCache = require("../models/CompaniesCache");
 
-      const ES_COMPANIES_INDEX = "companies";
-
-      // Build filter clauses from query params to match the same filters
-      // applied to the company list data fetch in CompanyContainer
-      const filterClauses = [];
+      // Build MongoDB filter conditions matching the companies_cache schema
+      const conditions = [];
+      const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
       if (company && typeof company === "string" && company.trim()) {
-        filterClauses.push({
-          bool: {
-            should: [
-              { wildcard: { "organization_name.keyword": { value: `*${company.trim().toLowerCase()}*`, case_insensitive: true } } },
-              { wildcard: { "company_name.keyword": { value: `*${company.trim().toLowerCase()}*`, case_insensitive: true } } }
-            ],
-            minimum_should_match: 1
-          }
+        const pattern = escapeRegex(company.trim().toLowerCase());
+        conditions.push({
+          $or: [
+            { sanitized_organization_name_unanalyzed: { $regex: pattern, $options: 'i' } },
+            { organization_name: { $regex: pattern, $options: 'i' } },
+          ]
         });
       }
 
       if (location && typeof location === "string" && location.trim()) {
-        filterClauses.push({
-          wildcard: { "location.keyword": { value: `*${location.trim().toLowerCase()}*`, case_insensitive: true } }
+        const pattern = `^${escapeRegex(location.trim().toLowerCase())}`;
+        conditions.push({
+          $or: [
+            { organization_hq_location_city: { $regex: pattern, $options: 'i' } },
+            { organization_hq_location_state: { $regex: pattern, $options: 'i' } },
+          ]
         });
       }
 
       if (industry && typeof industry === "string" && industry.trim()) {
-        filterClauses.push({
-          wildcard: { "industry.keyword": { value: `*${industry.trim()}*`, case_insensitive: true } }
+        conditions.push({
+          organization_industries: { $regex: escapeRegex(industry.trim()), $options: 'i' }
         });
       }
 
       if (employees && typeof employees === "string" && employees.trim()) {
-        filterClauses.push({
-          term: { "employee_range.keyword": employees.trim() }
-        });
-      }
-
-      if (keywords && typeof keywords === "string" && keywords.trim()) {
-        filterClauses.push({
-          wildcard: { "keywords.keyword": { value: `*${keywords.trim().toLowerCase()}*`, case_insensitive: true } }
-        });
-      }
-
-      const hasFilters = filterClauses.length > 0;
-      const baseQuery = hasFilters
-        ? { bool: { filter: filterClauses } }
-        : undefined;
-
-      // Debug: log raw count from both indices for comparison
-      const contactsCount = await esClient.count({ index: "contacts_search" });
-
-      // Total unique companies — with or without filters
-      const totalResult = await esClient.count({
-        index: ES_COMPANIES_INDEX,
-        ...(baseQuery ? { query: baseQuery } : {})
-      });
-      const total = totalResult.count || 0;
-
-      // Saved count — cross-reference SavedCompanies (contacts_search _ids) with filters
-      const SavedCompanies = require("../models/SavedCompanies");
-      const savedDocs = await SavedCompanies.find({ userId: req.workspaceOwner }).select("companyId").lean();
-      const savedIds = savedDocs.map(d => d.companyId).filter(Boolean);
-      let saved = 0;
-      if (savedIds.length > 0) {
-        const savedQuery = hasFilters
-          ? { bool: { filter: [...filterClauses, { terms: { _id: savedIds } }] } }
-          : { bool: { filter: [{ terms: { _id: savedIds } }] } };
-        try {
-          const savedResult = await esClient.count({ index: "contacts_search", query: savedQuery });
-          saved = savedResult.count || 0;
-        } catch {
-          saved = 0;
+        const range = employees.trim();
+        const cond = {};
+        if (/andmore/i.test(range) || range.endsWith('+')) {
+          const num = parseInt(range.replace(/andmore/i, '').replace(/\+$/, ''), 10);
+          if (!isNaN(num)) cond.$gte = num;
+        } else if (range.includes('-')) {
+          const parts = range.split('-').filter(Boolean);
+          if (parts.length === 2) {
+            const mn = parseInt(parts[0], 10);
+            const mx = parseInt(parts[1], 10);
+            if (!isNaN(mn)) cond.$gte = mn;
+            if (!isNaN(mx)) cond.$lte = mx;
+          }
+        }
+        if (Object.keys(cond).length) {
+          conditions.push({ organization_num_current_employees: cond });
         }
       }
 
+      if (keywords && typeof keywords === "string" && keywords.trim()) {
+        conditions.push({
+          organization_relevant_keywords: { $regex: escapeRegex(keywords.trim().toLowerCase()), $options: 'i' }
+        });
+      }
+
+      const query = conditions.length > 0 ? { $and: conditions } : {};
+
+      // Total unique companies from the deduplicated CompaniesCache
+      const total = await CompaniesCache.countDocuments(query);
+
+      // Saved count — lookup SavedCompanies collection
+      const SavedCompanies = require("../models/SavedCompanies");
+      const savedDocs = await SavedCompanies.find({ userId: req.workspaceOwner }).select("companyData").lean();
+      // Deduplicate saved companies by normalized name
+      const savedCompanyNames = new Set();
+      for (const doc of savedDocs) {
+        const raw = doc.companyData || {};
+        const src = raw._source || raw;
+        const name = src.sanitized_organization_name_unanalyzed || src.organization_name || raw.organization_name;
+        if (name) savedCompanyNames.add(String(name).toLowerCase().trim());
+      }
+      let saved = 0;
+      if (savedCompanyNames.size > 0) {
+        saved = await CompaniesCache.countDocuments({
+          ...query,
+          sanitized_organization_name_unanalyzed: { $in: [...savedCompanyNames] }
+        });
+      }
 
       res.status(200).json({
         success: true,
-        data: { total, saved, new: total - saved },
+        data: { total, saved, new: Math.max(0, total - saved) },
         meta: {
-          contactsSearchDocCount: contactsCount.count,
-          companiesIndexDocCount: total,
+          companiesCacheDocCount: total,
           savedCompaniesCount: saved
         }
       });

@@ -1,6 +1,6 @@
 import { useEffect, useState, useRef, useMemo } from "react";
 import axios from "axios";
-import { useQuery, useQueryClient } from "@tanstack/react-query";
+import { useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import LeadTable from "./LeadTable";
 import Pagination from "./Pagination";
@@ -46,28 +46,6 @@ const sanitizeForFeatureGates = (filters, excludedFilters) => {
   });
 
   return { sanitizedFilters, sanitizedExcluded };
-};
-
-const fetchResults = async (filters, excludedFilters) => {
-  const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-  const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(filters, excludedFilters);
-
-  const response = await axios.post(
-    `${BASE_URL}/api/search`,
-    { filters: sanitizedFilters, excludedFilters: sanitizedExcluded },
-    {
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    },
-  );
-
-  if (response.status !== 200) {
-    throw new Error("Failed to fetch data");
-  }
-
-  return response.data;
 };
 
 const fetchCount = async (filters, excludedFilters) => {
@@ -117,6 +95,7 @@ const LeadRightSec = ({
   const [totalLoading, setTotalLoading] = useState(false);
 
   const { deductCredit, isLoading: isCreditDeducting } = useCreditDeduction();
+  const queryClient = useQueryClient();
 
   /* ===============================
      DEBOUNCED FILTERS
@@ -137,19 +116,56 @@ const LeadRightSec = ({
   );
 
   /* ===============================
-     REACT QUERY
+     RESULTS STATE (paginated)
   =============================== */
-  const queryClient = useQueryClient();
+  const [results, setResults] = useState([]);
+  const [isLoading, setIsLoading] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
 
-  const { data, error, isLoading } = useQuery({
-    queryKey: ["results", debouncedFilters, debouncedExcluded],
-    queryFn: () => fetchResults(debouncedFilters, debouncedExcluded),
-    staleTime: 0,
-    gcTime: 10 * 60 * 1000,
-    refetchOnWindowFocus: false,
-  });
+  // Filter key that includes pagination fields
+  const resultsFilterKey = useMemo(
+    () => JSON.stringify({ f: debouncedFilters, e: debouncedExcluded }),
+    [debouncedFilters, debouncedExcluded],
+  );
 
-  // Manual count fetch — fires in parallel with the results query
+  // Fetch results — fires on any filter or pagination change
+  useEffect(() => {
+    let cancelled = false;
+
+    const fetchData = async () => {
+      setIsLoading(true);
+      setFetchError(null);
+
+      const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+      const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(debouncedFilters, debouncedExcluded);
+
+      try {
+        const res = await axios.post(
+          `${BASE_URL}/api/search`,
+          { filters: sanitizedFilters, excludedFilters: sanitizedExcluded },
+          { headers: { Authorization: `Bearer ${token}` } },
+        );
+
+        if (cancelled) return;
+
+        if (res.status !== 200) throw new Error("Failed to fetch data");
+        setResults(res.data.results || []);
+      } catch (err) {
+        if (!cancelled) {
+          setFetchError(err);
+        }
+      } finally {
+        if (!cancelled) setIsLoading(false);
+      }
+    };
+
+    fetchData();
+
+    return () => { cancelled = true; };
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [resultsFilterKey]);
+
+  // Count fetch — fires on filter change (excluding pagination)
   useEffect(() => {
     let cancelled = false;
     const startTime = Date.now();
@@ -172,11 +188,28 @@ const LeadRightSec = ({
         }
       });
 
-    return () => {
-      cancelled = true;
-    };
+    return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [countFilterKey]);
+
+  // Derive isDataLoading from results loading state
+  useEffect(() => {
+    setIsDataLoading(isLoading);
+  }, [isLoading, setIsDataLoading]);
+
+  /* ===============================
+     DATA OBJECT
+     (preserves { results, counts } shape for children)
+  =============================== */
+  const data = useMemo(() => ({
+    results,
+    counts: {
+      onPage: results.length,
+      all: total ?? results.length,
+      saved: total ?? results.length,
+      new: total ?? results.length,
+    },
+  }), [results, total]);
 
   const recentSearchKeyRef = useRef(null);
   const currentShareIdRef = useRef(null);
@@ -204,10 +237,6 @@ const LeadRightSec = ({
 
     return `${stableStringify(filtersObj)}|${stableStringify(excludedObj)}`;
   };
-
-  useEffect(() => {
-    setIsDataLoading(isLoading);
-  }, [isLoading, setIsDataLoading]);
 
   const LOCAL_STORAGE_FILTERS_KEY = "prospectSearchFilters";
   const LOCAL_STORAGE_EXCLUDED_KEY = "prospectExcludedFilters";
@@ -373,8 +402,8 @@ const LeadRightSec = ({
   =============================== */
   
   const formattedContacts = useMemo(
-    () => (data?.results ? formatContacts(data.results) : []),
-    [data?.results]
+    () => (results.length > 0 ? formatContacts(results) : []),
+    [results]
   );
 
   // Apply sorting based on appliedRelevances
@@ -441,7 +470,7 @@ const LeadRightSec = ({
   const handleRevealContact = async (id) => {
     setLoadingItemId(id);
 
-    const existingItem = data?.results?.find((item) => item._id === id);
+    const existingItem = results.find((item) => item._id === id);
     const src = existingItem?._source || {};
     const hasEmail = src.email || src.person_email || existingItem?.email || existingItem?.person_email;
     const hasPhone = src.mobilePhone || src.person_phone || src.phone || existingItem?.mobilePhone || existingItem?.person_phone;
@@ -499,7 +528,7 @@ const LeadRightSec = ({
           handleMouseEnter={handleMouseEnter}
           handleMouseLeave={handleMouseLeave}
           data={sortedContacts}
-          error={error}
+          error={fetchError}
           isLoading={isLoading}
           isEmailVisible={visibleEmails}
           onEmailClick={handleRevealContact}

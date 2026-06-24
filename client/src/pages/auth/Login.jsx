@@ -55,6 +55,17 @@ export default function LoginPage() {
     fetchCustomTexts();
   }, []);
 
+  // Loading timeout fallback — reset if request takes >30s
+  useEffect(() => {
+    if (!loading) return;
+    const timer = setTimeout(() => {
+      setLoading(false);
+      setErrorMessage("Request timed out. Please try again.");
+      toast.error("Request timed out. Please try again.");
+    }, 30000);
+    return () => clearTimeout(timer);
+  }, [loading]);
+
   const handleSubmit = async (e) => {
     e.preventDefault();
     setLoading(true);
