@@ -228,7 +228,7 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
   if (filters.emailType && Array.isArray(filters.emailType) && filters.emailType.length > 0) {
     const should = filters.emailType.map(domain => ({
       // Prefix regex — email domain filter (@gmail.com → match start of domain)
-      [toMongoPath("email")]: { $regex: `^${escapeRegex(domain.toLowerCase())}` }
+      [toMongoPath("email")]: { $regex: `${escapeRegex(domain.toLowerCase())}$` }
     }));
     conditions.push({ $or: should });
   }
