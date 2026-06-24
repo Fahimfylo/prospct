@@ -89,7 +89,7 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
           // Filters with usePrefix: true are autocomplete-style (city, company, email, etc.)
           // where users type the beginning of a value — prefix match suffices.
           const pattern = config.usePrefix ? `^${escapeRegex(q)}` : escapeRegex(q);
-          const regex = new RegExp(pattern, 'i');
+          const regex = new RegExp(pattern, config.caseInsensitive ? 'i' : '');
           for (const esField of targetEsFields) {
             should.push({ [toMongoPath(esField)]: { $regex: regex } });
           }
@@ -102,7 +102,9 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
         const esField = config.esField || key;
         const should = validValues.map(v => {
           const pattern = config.usePrefix ? `^${escapeRegex(v)}` : escapeRegex(v);
-          return { [toMongoPath(esField)]: { $regex: pattern, $options: 'i' } };
+          const mongoQuery = { $regex: pattern };
+          if (config.caseInsensitive) mongoQuery.$options = 'i';
+          return { [toMongoPath(esField)]: mongoQuery };
         });
         conditions.push({ $or: should });
         break;
@@ -487,13 +489,25 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
 // ║                                                                       ║
 // ╚════════════════════════════════════════════════════════════════════════╝
 //
-const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}, debugMode = false }) => {
+const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}, debugMode = false, forceRefresh = false }) => {
   const t_total = performance.now();
   const timings = {};
 
   const limit = Math.min(filters.limit || 25, 10000);
   const page = parseInt(filters.currentPage) || parseInt(filters.page) || 1;
   const skip = (page - 1) * limit;
+
+  // ── Phase 0: Cache Check ──────────────────────────────────────────────
+  const cacheKey = "company:" + generateCacheKey(userId, filters, excludedFilters);
+  if (!debugMode && !forceRefresh) {
+    const cached = await redisClient.get(cacheKey).catch(() => null);
+    if (cached) {
+      timings.cache_hit = true;
+      timings.total = `${(performance.now() - t_total).toFixed(2)}ms`;
+      return JSON.parse(cached);
+    }
+  }
+  timings.cache_hit = false;
 
   // ── Saved IDs Hydration ──────────────────────────────────────────────
   let savedContactIds = [];
@@ -670,7 +684,7 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
 
   timings.total = `${(performance.now() - t_total).toFixed(2)}ms`;
 
-  return {
+  const finalResponse = {
     results,
     counts: {
       total: totalHits,
@@ -678,6 +692,10 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
     },
     page,
   };
+
+  await redisClient.set(cacheKey, JSON.stringify(finalResponse), { EX: 300 }).catch(() => {});
+
+  return finalResponse;
 };
 
 module.exports = { executeSearch, executeSearchCount, executeCompanySearch };

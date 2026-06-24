@@ -750,6 +750,13 @@ const searchController = {
       const SavedCompanies = require("../models/SavedCompanies");
       const CompaniesCache = require("../models/CompaniesCache");
 
+      // ── Cache check ──────────────────────────────────────────────────
+      const cacheKey = "company:count:" + generateCacheKey(userId, filters, {});
+      const cached = await redisClient.get(cacheKey).catch(() => null);
+      if (cached) {
+        return res.status(200).json(JSON.parse(cached));
+      }
+
       const toArray = (v) => Array.isArray(v) ? v : (v != null ? [v] : []);
       const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
@@ -843,11 +850,15 @@ const searchController = {
         SavedCompanies.countDocuments({ userId }),
       ]);
 
-      res.status(200).json({
+      const responseData = {
         contacts_total: contactsTotal > 10000 ? 10000 : contactsTotal,
         companies_total: companiesTotal,
         saved,
-      });
+      };
+
+      await redisClient.set(cacheKey, JSON.stringify(responseData), { EX: 600 }).catch(() => {});
+
+      res.status(200).json(responseData);
     } catch (error) {
       console.error("Error getting unique companies count:", error);
       res.status(500).json({ error: "Failed to get companies count", details: error.message });
