@@ -113,16 +113,15 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
         const esField = config.esField || key;
         if (validValues[0].length > 2) {
           if (esField === "full_name") {
-            // full_name does not exist in MongoDB _source — search person_first/last_name instead
             const prefix = `^${escapeRegex(validValues[0])}`;
             conditions.push({
               $or: [
-                { '_source.person_first_name_unanalyzed': { $regex: prefix, $options: 'i' } },
-                { '_source.person_last_name_unanalyzed':  { $regex: prefix, $options: 'i' } },
+                { '_source.person_first_name_unanalyzed': { $regex: prefix } },
+                { '_source.person_last_name_unanalyzed':  { $regex: prefix } },
               ]
             });
           } else {
-            conditions.push({ [toMongoPath(esField)]: { $regex: `^${escapeRegex(validValues[0])}`, $options: 'i' } });
+            conditions.push({ [toMongoPath(esField)]: { $regex: `^${escapeRegex(validValues[0])}` } });
           }
         }
         break;
@@ -178,7 +177,7 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
           // Prefix regex — location/zip autocomplete searches are always prefix-based
           const pattern = `^${escapeRegex(val)}`;
           const orClause = targetEsFields.map(esField => ({
-            [toMongoPath(esField)]: { $regex: pattern, $options: 'i' }
+            [toMongoPath(esField)]: { $regex: pattern }
           }));
           should.push({ $or: orClause });
         }
@@ -191,8 +190,8 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
         for (const val of validValues) {
           const pattern = `^${escapeRegex(val)}`;
           should.push(
-            { [toMongoPath(esField)]: { $regex: pattern, $options: 'i' } },
-            { [toMongoPath("company_website")]: { $regex: pattern, $options: 'i' } }
+            { [toMongoPath(esField)]: { $regex: pattern } },
+            { [toMongoPath("company_website")]: { $regex: pattern } }
           );
         }
         if (should.length) conditions.push({ $or: should });
@@ -229,7 +228,7 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
   if (filters.emailType && Array.isArray(filters.emailType) && filters.emailType.length > 0) {
     const should = filters.emailType.map(domain => ({
       // Prefix regex — email domain filter (@gmail.com → match start of domain)
-      [toMongoPath("email")]: { $regex: `^${escapeRegex(domain.toLowerCase())}`, $options: 'i' }
+      [toMongoPath("email")]: { $regex: `^${escapeRegex(domain.toLowerCase())}` }
     }));
     conditions.push({ $or: should });
   }
