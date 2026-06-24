@@ -368,7 +368,6 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   let mongoHits;
   await timed("mongo_search", async () => {
     mongoHits = await contacts_v5.find(mongoQuery)
-      .sort({ _id: 1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean();
