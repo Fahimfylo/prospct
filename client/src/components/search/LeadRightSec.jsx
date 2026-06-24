@@ -168,19 +168,14 @@ const LeadRightSec = ({
   // Count fetch — fires on filter change (excluding pagination)
   useEffect(() => {
     let cancelled = false;
-    const startTime = Date.now();
     setTotalLoading(true);
-    setTotal(null);
 
     fetchCount(countFilters, debouncedExcluded)
       .then((data) => {
-        const remaining = Math.max(0, 1000 - (Date.now() - startTime));
-        setTimeout(() => {
-          if (!cancelled) {
-            setTotal(data.total);
-            setTotalLoading(false);
-          }
-        }, remaining);
+        if (!cancelled) {
+          setTotal(data.total);
+          setTotalLoading(false);
+        }
       })
       .catch(() => {
         if (!cancelled) {

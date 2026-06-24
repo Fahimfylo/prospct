@@ -16,8 +16,8 @@ const { resolveUserPermissions } = require("../services/permissionService");
    ✅ ENV CONFIG (NEW — IMPORTANT)
 ================================ */
 
-const SERVER_URL = process.env.SERVER_URL || "http://localhost:4000";
-const CLIENT_URL = process.env.CLIENT_URL || "http://localhost:5173";
+const SERVER_URL = process.env.BACKEND_URL || process.env.SERVER_URL || "http://localhost:4000";
+const CLIENT_URL = process.env.FRONTEND_URL || process.env.CLIENT_URL || "http://localhost:5173";
 
 const GOOGLE_CLIENT_ID = process.env.GOOGLE_CLIENT_ID;
 const LINKEDIN_CLIENT_ID = process.env.LINKEDIN_CLIENT_ID;
@@ -728,7 +728,7 @@ const authController = {
       if (user.teamId) {
         // Resolve fresh permissions (including teamRole from Team.members)
       let permissions = { teamRole: null };
-      try { permissions = await resolveUserPermissions(existingUser._id, existingUser.teamId); } catch (e) { console.error('Failed to resolve permissions:', e); }
+      try { permissions = await resolveUserPermissions(user._id, user.teamId); } catch (e) { console.error('Failed to resolve permissions:', e); }
         
         userData.teamId = user.teamId;
         userData.ownerId = user.invitedBy;

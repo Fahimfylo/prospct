@@ -290,7 +290,7 @@ function LeadRightTopbar({ data, total, totalLoading, isLoading }) {
                   <PackagePlus size={18} className="mr-2" />
                   <div className="flex items-center justify-center">
                     New (
-                    {isLoading ? (
+                    {isLoading && data?.counts?.onPage === 0 ? (
                       <ImSpinner9 className="animate-spin" />
                     ) : (
                       newCount
@@ -309,7 +309,7 @@ function LeadRightTopbar({ data, total, totalLoading, isLoading }) {
                   <Database size={18} className="mr-2" />
                   <div className="flex items-center justify-center">
                     Total (
-                    {totalLoading ? (
+                    {totalLoading && total === null ? (
                       <ImSpinner9 className="animate-spin" />
                     ) : (
                       total?.toLocaleString() ?? 0
@@ -328,7 +328,7 @@ function LeadRightTopbar({ data, total, totalLoading, isLoading }) {
                   <Save size={18} className="mr-2" />
                   <div className="flex items-center justify-center">
                     Saved (
-                    {isLoading ? (
+                    {isLoading && data?.counts?.onPage === 0 ? (
                       <ImSpinner9 className="animate-spin " />
                     ) : (
                       savedCountDisplay
