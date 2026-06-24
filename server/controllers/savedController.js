@@ -13,7 +13,6 @@ const savedController = {
     // Multi-tenant: saved items belong to workspace owner
     const userId = req.workspaceOwner;
 
-
     if (!userId || !savedItems) {
       return res
         .status(400)
@@ -27,12 +26,15 @@ const savedController = {
       return res.status(400).json({ error: "No valid items to save" });
     }
 
+    console.log(`[SAVED CONTROLLER] ▶️ addSavedItems: userId=${userId}, itemsToSave=${itemsToSave.length}, lists=${listNames.length}`);
+
     try {
       // Step 1: If lists are provided, create or fetch them
       let listIds = [];
       if (listNames.length > 0) {
         const lists = await createOrFetchLists(userId, listNames, "contacts");
         listIds = lists.map((list) => list._id);
+        console.log(`[SAVED CONTROLLER] 📋 Lists resolved: ${listIds.length} IDs`);
       }
 
       // Step 2: Extract contactIds from items
@@ -44,14 +46,17 @@ const savedController = {
       const contactsData = await Contacts_V5.find({ _id: { $in: contactIds } }).lean();
       const contactsMap = new Map(contactsData.map(c => [c._id, c]));
 
+      const foundCount = contactsData.length;
+      const skippedCount = contactIds.length - foundCount;
+      console.log(`[SAVED CONTROLLER] 🔍 Contacts_V5 lookup: requested=${contactIds.length}, found=${foundCount}, skipped=${skippedCount}`);
+
       // Step 4: Prepare bulk operation for saving items with full data from Contacts_V5
       const bulkOps = itemsToSave.map((item) => {
         const contactId = typeof item === "object" && item._id ? item._id : String(item);
         const contactData = contactsMap.get(contactId);
 
-
         if (!contactData) {
-          console.warn(`[addSavedItems] Contact not found in Contacts_V5: ${contactId}`);
+          console.warn(`[SAVED CONTROLLER] ⚠️ Contact not found in Contacts_V5: ${contactId}`);
           return null;
         }
 
@@ -71,11 +76,13 @@ const savedController = {
         };
       }).filter(op => op !== null);
 
+      console.log(`[SAVED CONTROLLER] 💾 Bulk operations prepared: ${bulkOps.length} valid ops`);
 
       // Step 5: Execute bulk operation on SavedContacts
       const result = await SavedContacts.bulkWrite(bulkOps);
+      console.log(`[SAVED CONTROLLER] ✅ Bulk write result: upserted=${result.upsertedCount}, modified=${result.modifiedCount}, matched=${result.matchedCount}`);
 
-      // Step 4: Automatically remove duplicates by contactId
+      // Step 6: Automatically remove duplicates by contactId
       const duplicates = await SavedContacts.aggregate([
         { $match: { userId } },
         { $group: { _id: "$contactId", count: { $sum: 1 }, docs: { $push: "$_id" } } },
@@ -83,31 +90,41 @@ const savedController = {
       ]);
 
       if (duplicates.length > 0) {
+        let removedCount = 0;
         for (const dup of duplicates) {
-          // Keep the first one, delete the rest
           const [keep, ...remove] = dup.docs;
-          await SavedContacts.deleteMany({ _id: { $in: remove } });
+          const delResult = await SavedContacts.deleteMany({ _id: { $in: remove } });
+          removedCount += delResult.deletedCount;
         }
+        console.log(`[SAVED CONTROLLER] 🧹 Duplicate cleanup: ${duplicates.length} groups, ${removedCount} duplicates removed`);
+      } else {
+        console.log(`[SAVED CONTROLLER] ✅ No duplicates found`);
       }
 
       // Clear Redis caches
       try {
-        const pattern = `search:v3:${userId}:*`;
+        const pattern = `search:v5:${userId}:*`;
         const keys = await redisClient.keys(pattern);
         if (keys && keys.length > 0) {
           await redisClient.del(keys);
+          console.log(`[SAVED CONTROLLER] 🗑️ Redis cache cleared: ${keys.length} keys`);
         }
         await redisClient.del(`savedIds:${userId}`);
       } catch (cacheError) {
-        console.error("Failed to clear Redis cache after saving items:", cacheError);
+        console.error("[SAVED CONTROLLER] ❌ Failed to clear Redis cache:", cacheError.message);
       }
 
       res.status(200).json({
         message: "Items saved successfully",
         inserted: result.upsertedCount,
         modified: result.modifiedCount,
+        skipped: skippedCount,
       });
     } catch (error) {
+      console.error("[SAVED CONTROLLER] ❌ Failed to save items:", {
+        message: error.message,
+        stack: error.stack?.split('\n').slice(0, 3).join('\n'),
+      });
       res.status(500).json({ error: "Failed to save items" });
     }
   },
@@ -162,7 +179,7 @@ const savedController = {
 
       // Clear Redis caches (non-critical, don't fail if this fails)
       try {
-        const pattern = `search:v3:${userId}:*`;
+        const pattern = `search:v5:${userId}:*`;
         const keys = await redisClient.keys(pattern);
         if (keys && keys.length > 0) await redisClient.del(keys);
         await redisClient.del(`savedIds:${userId}`);
@@ -195,7 +212,7 @@ const savedController = {
 
       // Clear Redis caches (non-critical, don't fail if this fails)
       try {
-        const pattern = `search:v3:${userId}:*`;
+        const pattern = `search:v5:${userId}:*`;
         const keys = await redisClient.keys(pattern);
         if (keys && keys.length > 0) await redisClient.del(keys);
         await redisClient.del(`savedIds:${userId}`);

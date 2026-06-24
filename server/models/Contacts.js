@@ -42,6 +42,8 @@ contactsV5Schema.index({ "_source.organization_linkedin_url": 1 }, { background:
 contactsV5Schema.index({ "_source.person_location_postal_code": 1 }, { background: true });
 // Website
 contactsV5Schema.index({ "_source.organization_website_url": 1 }, { background: true });
+// Email domain (exact $in match — dedicated indexed field for fast domain filtering)
+contactsV5Schema.index({ "_source.person_email_domain": 1 }, { background: true });
 // Keywords (prefix regex — usePrefix: true now enables index usage)
 contactsV5Schema.index({ "_source.organization_keywords": 1 }, { background: true });
 // Compound location index (city + state + country)

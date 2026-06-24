@@ -56,7 +56,18 @@ const Exports = () => {
 
   const deductCreditMutation = useMutation({
     mutationFn: deductCredits,
-    onError: (error) => console.error("Credit deduction error:", error),
+    onSuccess: async (data, variables) => {
+      console.log(`[EXPORTS] 💳 Credit deduction success: type=${variables.type}, quantity=${variables.quantity}, remaining=${data?.remaining?.total}`);
+      await useStore.getState().refreshUser();
+    },
+    onError: (error) => {
+      console.error("[EXPORTS] 💳 Credit deduction error:", {
+        error: error?.response?.data?.error,
+        message: error?.response?.data?.message,
+        details: error?.response?.data?.details,
+        status: error?.response?.status,
+      });
+    },
   });
 
   useEffect(() => {
@@ -79,11 +90,22 @@ const Exports = () => {
       toast.error("Export timed out.");
     }, EXPORT_TIMEOUT_MS);
 
+    console.groupCollapsed(`[EXPORTS] ▶️ exportHandler() — ${new Date().toISOString()}`);
+
     try {
       const quantity = checkedItems.length;
 
+      console.log("[EXPORTS] Input state:", {
+        quantity,
+        viewType: filters?.viewType,
+        selectAllMode,
+        exportFormat,
+        propertyOption,
+        customFilename,
+      });
+
       if (!quantity || quantity <= 0) {
-        console.error("[Exports] Invalid quantity:", quantity);
+        console.error("[EXPORTS] ❌ Invalid quantity:", quantity);
         toast.error("No items selected for export");
         setIsExporting(false);
         return;
@@ -91,50 +113,62 @@ const Exports = () => {
 
       const token = localStorage.getItem("userAccessToken");
 
-      const ids = checkedItems.map((item) =>
+      // Sort ascending by _id so exported data is in chronological order
+      const sortedItems = [...checkedItems].sort((a, b) => {
+        const idA = typeof a === "object" ? String(a._id) : String(a);
+        const idB = typeof b === "object" ? String(b._id) : String(b);
+        return idA.localeCompare(idB);
+      });
+
+      const ids = sortedItems.map((item) =>
         typeof item === "object" ? item._id : item,
       );
 
       if (selectAllMode && ids.length === 0) {
+        console.warn("[EXPORTS] ⚠️ selectAllMode active but checkedItems empty");
         toast.error("Select at least one page of items before exporting all.");
         setIsExporting(false);
         return;
       }
 
-      // Skip credit deduction when in Saved tab (already deducted during save)
-      if (filters?.viewType !== "saved") {
-        // Step 1: Calculate credits needed based on revealed state
-        // Get counts of already revealed credits to avoid double deduction
-        const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(ids);
+      // Always deduct export credits (regardless of viewType — export was not necessarily deducted during save)
+      // Skip email/phone credit deduction when in Saved tab (already deducted during save)
+      const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(ids);
+      const emailCreditsNeeded = quantity - alreadyRevealedEmail;
+      const phoneCreditsNeeded = quantity - alreadyRevealedPhone;
+      const isSavedView = filters?.viewType === "saved";
 
-        const emailCreditsNeeded = quantity - alreadyRevealedEmail;
-        const phoneCreditsNeeded = quantity - alreadyRevealedPhone;
+      console.log("[EXPORTS] 💰 Credit calculation:", {
+        totalItems: quantity,
+        alreadyRevealedEmail,
+        alreadyRevealedPhone,
+        emailCreditsNeeded: isSavedView ? 0 : emailCreditsNeeded,
+        phoneCreditsNeeded: isSavedView ? 0 : phoneCreditsNeeded,
+        exportCreditsNeeded: quantity,
+        isSavedView,
+      });
 
-        // Always deduct export credit for all items
-        await deductCreditMutation.mutateAsync({
-          type: "export",
-          quantity: quantity,
-        });
+      // Export credits — always deduct
+      console.log(`[EXPORTS] 💳 Deducting export credits: quantity=${quantity}`);
+      await deductCreditMutation.mutateAsync({ type: "export", quantity });
 
-        // Only deduct email credits for items that haven't been revealed yet
-        if (emailCreditsNeeded > 0) {
-          await deductCreditMutation.mutateAsync({
-            type: "email",
-            quantity: emailCreditsNeeded,
-          });
-        }
-
-        // Only deduct phone credits for items that haven't been revealed yet
-        if (phoneCreditsNeeded > 0) {
-          await deductCreditMutation.mutateAsync({
-            type: "phone",
-            quantity: phoneCreditsNeeded,
-          });
-        }
-
+      // Email credits — skip if already saved (deducted during save)
+      if (!isSavedView && emailCreditsNeeded > 0) {
+        console.log(`[EXPORTS] 💳 Deducting email credits: quantity=${emailCreditsNeeded}`);
+        await deductCreditMutation.mutateAsync({ type: "email", quantity: emailCreditsNeeded });
       }
 
-      // Step 2: Proceed with export
+      // Phone credits — skip if already saved (deducted during save)
+      if (!isSavedView && phoneCreditsNeeded > 0) {
+        console.log(`[EXPORTS] 💳 Deducting phone credits: quantity=${phoneCreditsNeeded}`);
+        await deductCreditMutation.mutateAsync({ type: "phone", quantity: phoneCreditsNeeded });
+      }
+
+      // Step 3: Proceed with server-side export
+      console.log("[EXPORTS] 🌐 Calling server export endpoint...", {
+        idsCount: ids.length,
+        exportOption: propertyOption,
+      });
       const response = await fetch(`${BASE_URL}/api/search/export`, {
         method: "POST",
         headers: {
@@ -157,10 +191,13 @@ const Exports = () => {
       clearTimeout(timeoutId);
       if (!response.ok) {
         const errorText = await response.text();
-        console.error("[Exports] Export failed:", response.status, errorText);
+        console.error("[EXPORTS] ❌ Server export failed:", { status: response.status, body: errorText });
         throw new Error(`Export failed: ${response.status}`);
       }
+
       const blob = await response.blob();
+      console.log("[EXPORTS] ✅ Server export response received:", { blobSize: blob.size, blobType: blob.type });
+
       const blobUrl = window.URL.createObjectURL(blob);
       const anchor = document.createElement("a");
       anchor.href = blobUrl;
@@ -169,11 +206,43 @@ const Exports = () => {
         : `Prospct Export_${Date.now()}.${exportFormat.toLowerCase()}`;
       anchor.download = filename;
       anchor.click();
+      console.log("[EXPORTS] ✅ Download triggered:", { filename });
+
       setExportLeadsVisible(false);
+      console.log("[EXPORTS] ✅ exportHandler completed successfully");
     } catch (error) {
-      console.error("[Exports] Export error:", error);
-      toast.error(error.message || "Export failed");
+      const errData = error?.response?.data || {};
+      console.error("[EXPORTS] ❌ exportHandler failed:", {
+        error: errData.error || error.message,
+        message: errData.message,
+        details: errData.details,
+        status: error?.response?.status || error?.status,
+        stack: error?.stack?.split("\n").slice(0, 3).join("\n"),
+      });
+
+      if (errData.error === "INSUFFICIENT_FUNDS" && errData.details) {
+        const user = useStore.getState().user;
+        const creditField = errData.details.type === "export" ? "exportCredits"
+          : errData.details.type === "email" ? "emailCredits"
+          : errData.details.type === "phone" ? "phoneCredits" : null;
+        const userCreditBalance = creditField ? user?.credits?.[creditField]?.current || 0 : 0;
+
+        setCreditError({
+          required: errData.details.required,
+          available: errData.details.available,
+          shortfall: errData.details.shortfall,
+          freeBalance: userCreditBalance,
+          purchasedBalance: 0,
+          current: 0,
+          creditType: errData.details.type,
+        });
+        setShowCreditModal(true);
+      } else {
+        toast.error(error.message || "Export failed");
+      }
+      console.warn("[EXPORTS] ⚠️ WARNING: Credits may have been partially deducted before this failure — no rollback in place");
     } finally {
+      console.groupEnd();
       setIsExporting(false);
     }
   };

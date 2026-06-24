@@ -165,6 +165,10 @@ const useStore = create((set) => ({
   lastListUpdate: null,
   setLastListUpdate: (val) => set({ lastListUpdate: val }),
 
+  // Incremented to force search results re-fetch (used when delete all doesn't change filters)
+  dataRefreshKey: 0,
+  incrementDataRefreshKey: () => set((state) => ({ dataRefreshKey: state.dataRefreshKey + 1 })),
+
   // selected employee count for display in table
   selectedEmployeeCount: null,
   setSelectedEmployeeCount: (val) => set({ selectedEmployeeCount: val }),
@@ -325,24 +329,16 @@ const useStore = create((set) => ({
   setSelectAllMode: (mode, filters = {}) =>
     set({ selectAllMode: mode, selectAllFilters: filters }),
 
-  // Saved items count (for UI counts)
+  // Total counts from search/count API (total, saved, new)
+  totalCounts: { total: null, saved: null, new: null },
+  setTotalCounts: (counts) => set({ totalCounts: counts }),
+
+  // Simple client-side counter for Companies page and Lead Profile
   savedCount: 0,
-  setSavedCount: (value) =>
-    set({
-      savedCount: value,
-    }),
-  incrementSavedCount: (delta = 1) =>
-    set((state) => ({
-      savedCount: state.savedCount + delta,
-    })),
-  decrementSavedCount: (delta = 1) =>
-    set((state) => ({
-      savedCount: Math.max(0, state.savedCount - delta),
-    })),
-  resetSavedCount: () =>
-    set({
-      savedCount: 0,
-    }),
+  setSavedCount: (value) => set({ savedCount: value }),
+  incrementSavedCount: (delta = 1) => set((state) => ({ savedCount: state.savedCount + delta })),
+  decrementSavedCount: (delta = 1) => set((state) => ({ savedCount: Math.max(0, state.savedCount - delta) })),
+  resetSavedCount: () => set({ savedCount: 0 }),
 
   // Total saved contacts count (for delete all)
   totalSavedContacts: 0,

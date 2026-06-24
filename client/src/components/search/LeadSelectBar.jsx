@@ -10,7 +10,7 @@ import API_CONFIG from "../../utils/apiConstant";
 const FREE_USER_PAGES = 3;
 const FREE_USER_LIMIT = 75;
 
-function LeadSelectBar({ data }) {
+function LeadSelectBar({ data, counts }) {
   const BASE_URL = API_CONFIG.API_ENDPOINT;
   const user = useStore((state) => state.user);
   const isFreeUser = !user || !user?.planType || user?.planType === "free" || user?.plan?.name === "Free";
@@ -26,7 +26,6 @@ function LeadSelectBar({ data }) {
     setSelectedEmployeeCount,
     selectAllMode,
     setSelectAllMode,
-    savedCount,
   } = useStore();
 
   const viewType = filters.viewType;
@@ -379,7 +378,7 @@ function LeadSelectBar({ data }) {
             <Download size={17} className="mr-2" />
           </span>
           <span>
-            Export All ({savedCount})
+            Export All ({(counts?.saved ?? 0).toLocaleString()})
           </span>
         </button>
       )}

@@ -8,14 +8,19 @@ const useCreditDeduction = () => {
 
   const mutation = useMutation({
     mutationFn: deductCredits,
-    onSuccess: async () => {
-      // Refresh user data to update credits in UI
+    onSuccess: async (data, variables) => {
+      console.log(`[CREDIT DEDUCTION] ✅ Success: type=${variables.type}, quantity=${variables.quantity}, remaining=${data?.remaining?.total}`);
       await refreshUser();
     },
     onError: (error) => {
-      console.error("Error in deducting credits:", error);
-      // Only show toast if credits are insufficient
-      if (error?.response?.data?.error === "INSUFFICIENT_FUNDS") {
+      const errData = error?.response?.data || {};
+      console.error(`[CREDIT DEDUCTION] ❌ Failed:`, {
+        error: errData.error,
+        message: errData.message,
+        details: errData.details,
+        requestPayload: error?.config?.data,
+      });
+      if (errData.error === "INSUFFICIENT_FUNDS") {
         toast.error("Insufficient credits. Please upgrade your plan.");
       }
     },
@@ -23,12 +28,15 @@ const useCreditDeduction = () => {
 
   // function to trigger the mutation
   const deductCredit = async ({ type, quantity }) => {
-    await mutation.mutateAsync({ type, quantity });
+    console.log(`[CREDIT DEDUCTION] ▶️ Starting: type=${type}, quantity=${quantity}`);
+    const result = await mutation.mutateAsync({ type, quantity });
+    console.log(`[CREDIT DEDUCTION] ✔️ Completed: type=${type}, quantity=${quantity}`);
+    return result;
   };
 
   return {
     deductCredit,
-    isLoading: mutation.isLoading,
+    isLoading: mutation.isPending,
     isError: mutation.isError,
   };
 };

@@ -19,7 +19,7 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function LeadProfileProspect({ item, queryClient, viewType }) {
   const { deductCredit } = useCreditDeduction();
-  const { isCreditRevealed, incrementSavedCount } = useStore();
+  const { isCreditRevealed } = useStore();
 
   // Get contact ID for credit tracking
   const contactId = item?._id || item?._source?._id || item?._source?.person_email;
@@ -237,7 +237,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
-      incrementSavedCount(1);
+      useStore.getState().incrementDataRefreshKey();
       localStorage.removeItem("savedContactsCache");
       if (queryClient) {
         queryClient.invalidateQueries({ queryKey: ["data"] });
@@ -297,7 +297,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
       );
 
       if (saveResponse.data?.inserted > 0) {
-        incrementSavedCount(1);
+        useStore.getState().incrementDataRefreshKey();
       }
       localStorage.removeItem("savedContactsCache");
       if (queryClient) {

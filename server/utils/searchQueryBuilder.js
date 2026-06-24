@@ -93,10 +93,10 @@ const fieldConfig = {
   // Company-only filter - checks if record has company data
   hasCompany: { type: "exists", esFields: ["company_name", "organization_name"] },
 
-  // ── Email domain type (wildcard suffix match on email field) ──────────────
-  // Queries both email (text, analyzed) and email.keyword (keyword, exact)
-  // to work regardless of ES index mapping.
-  emailType: { type: "wildcard", esFields: ["email", "email.keyword"], caseInsensitive: true },
+  // ── Email domain type (keyword $in on dedicated indexed field) ────────────
+  // Person email domain is stored in a dedicated field and indexed for fast $in lookups.
+  // The transform strips "@" prefix from filter values ("@gmail.com" → "gmail.com").
+  emailType: { type: "keyword", esField: "email_domain", transform: (v) => v.replace(/^@/, '') },
 };
 
 const buildBaseQuery = (filters = {}) => {

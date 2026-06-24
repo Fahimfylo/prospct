@@ -26,7 +26,7 @@ const formatLocation = (source) => {
 
 export default function LeadProfileContacts({ dataItem, queryClient }) {
   const { deductCredit } = useCreditDeduction();
-  const { incrementSavedCount } = useStore();
+
   const [activeTab, setActiveTab] = useState("all");
   const [searchTerm, setSearchTerm] = useState("");
   const [allContacts, setAllContacts] = useState([]);
@@ -136,7 +136,7 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
 
         // Only increment count if the contact was newly saved (inserted)
         if (saveResponse.data?.inserted > 0) {
-          incrementSavedCount(1);
+          useStore.getState().incrementDataRefreshKey();
         }
 
         // Invalidate query cache to refresh counts

@@ -100,7 +100,7 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
   res.on("close", () => {
     if (!res.writableEnded) {
       clientGone = true;
-      console.warn(`⚡ [${requestId}] CLIENT DISCONNECTED — aborting export stream`);
+      console.warn(`[${requestId}] ⚡ CLIENT DISCONNECTED — aborting export stream`);
     }
   });
 
@@ -137,17 +137,27 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
     let rowCount = 0;
     let skip = 0;
     let hasMore = true;
+    let batchNum = 0;
+
+    console.log(`[${requestId}] ▶️ Starting export: totalDocs=${totalDocs}, batchSize=${BATCH_SIZE}, columns=${selectedColumns?.length || "all"}`);
 
     while (hasMore && !clientGone) {
-      const batch = await contacts_v5.find(query).lean().skip(skip).limit(BATCH_SIZE);
+      const batch = await contacts_v5.find(query).sort({ _id: 1 }).lean().skip(skip).limit(BATCH_SIZE);
+      batchNum++;
 
       if (batch.length === 0) {
         hasMore = false;
         break;
       }
 
+      console.log(`[${requestId}] 📦 Batch #${batchNum}: fetching ${batch.length} docs (skip=${skip})`);
+      let batchWriteCount = 0;
+
       for (const doc of batch) {
-        if (clientGone) break;
+        if (clientGone) {
+          console.warn(`[${requestId}] ⚡ Client disconnected mid-batch #${batchNum}`);
+          break;
+        }
 
         const rowData = mapRowData(doc);
 
@@ -160,16 +170,27 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
 
         await writeRow(filteredRow);
         rowCount++;
+        batchWriteCount++;
       }
 
+      console.log(`[${requestId}] ✅ Batch #${batchNum} written: ${batchWriteCount} rows (total: ${rowCount}/${totalDocs})`);
       skip += batch.length;
     }
 
-    console.log(`   [${requestId}] Exported ${rowCount} rows`);
+    if (clientGone) {
+      console.warn(`[${requestId}] ⚡ Export aborted early — client disconnected at row ${rowCount}/${totalDocs}`);
+    } else {
+      console.log(`[${requestId}] ✅ Export complete: ${rowCount} rows exported`);
+    }
 
   } catch (error) {
-    console.error(`\n🔴 [${requestId}] EXPORT ERROR`);
-    console.error(`   message : ${error.message}`);
+    console.error(`[${requestId}] ❌ EXPORT ERROR:`, {
+      message: error.message,
+      rowCount,
+      headersSent: res.headersSent,
+      writableEnded: res.writableEnded,
+      stack: error.stack?.split('\n').slice(0, 3).join('\n'),
+    });
 
     if (!res.headersSent) {
       return res

@@ -261,7 +261,7 @@ const adminImportController = {
       // Clear Redis search cache so next /search returns fresh totals
       if (insertResult.esIndexed > 0) {
         try {
-          const cacheKeyPattern = 'search:v3:*';
+          const cacheKeyPattern = 'search:v5:*';
           let cursor = 0;
           do {
             const reply = await redisClient.scan(cursor, { MATCH: cacheKeyPattern, COUNT: 100 });

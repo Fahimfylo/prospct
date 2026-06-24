@@ -83,7 +83,7 @@ const LeadRightSec = ({
     setInitialFilters,
     setVisibleColumns,
     visibleColumns,
-    incrementSavedCount,
+    dataRefreshKey,
   } = useStore();
 
   const [visibleEmails, setVisibleEmails] = useState({});
@@ -91,7 +91,7 @@ const LeadRightSec = ({
   const [loadingItemId, setLoadingItemId] = useState(null);
   const [searchParams] = useSearchParams();
   const isInitialLoad = useRef(true);
-  const [total, setTotal] = useState(null);
+  const [counts, setCounts] = useState({ total: null, saved: null, new: null });
   const [totalLoading, setTotalLoading] = useState(false);
 
   const { deductCredit, isLoading: isCreditDeducting } = useCreditDeduction();
@@ -111,8 +111,8 @@ const LeadRightSec = ({
   }, [debouncedFilters]);
 
   const countFilterKey = useMemo(
-    () => JSON.stringify({ f: countFilters, e: debouncedExcluded, p: debouncedFilters.currentPage }),
-    [countFilters, debouncedExcluded, debouncedFilters.currentPage],
+    () => JSON.stringify({ f: countFilters, e: debouncedExcluded, p: debouncedFilters.currentPage, r: dataRefreshKey }),
+    [countFilters, debouncedExcluded, debouncedFilters.currentPage, dataRefreshKey],
   );
 
   /* ===============================
@@ -122,10 +122,10 @@ const LeadRightSec = ({
   const [isLoading, setIsLoading] = useState(false);
   const [fetchError, setFetchError] = useState(null);
 
-  // Filter key that includes pagination fields
+  // Filter key that includes pagination fields and dataRefreshKey (incremented on delete)
   const resultsFilterKey = useMemo(
-    () => JSON.stringify({ f: debouncedFilters, e: debouncedExcluded }),
-    [debouncedFilters, debouncedExcluded],
+    () => JSON.stringify({ f: debouncedFilters, e: debouncedExcluded, r: dataRefreshKey }),
+    [debouncedFilters, debouncedExcluded, dataRefreshKey],
   );
 
   // Fetch results — fires on any filter or pagination change
@@ -168,19 +168,14 @@ const LeadRightSec = ({
   // Count fetch — fires on filter change (excluding pagination)
   useEffect(() => {
     let cancelled = false;
-    const fetchStart = Date.now();
     setTotalLoading(true);
 
     fetchCount(countFilters, debouncedExcluded)
       .then((data) => {
-        const elapsed = Date.now() - fetchStart;
-        const remaining = Math.max(0, 500 - elapsed);
-        setTimeout(() => {
-          if (!cancelled) {
-            setTotal(data.total);
-            setTotalLoading(false);
-          }
-        }, remaining);
+        if (!cancelled) {
+          setCounts({ total: data.total, saved: data.saved, new: data.new });
+          setTotalLoading(false);
+        }
       })
       .catch(() => {
         if (!cancelled) {
@@ -205,11 +200,11 @@ const LeadRightSec = ({
     results,
     counts: {
       onPage: results.length,
-      all: total ?? results.length,
-      saved: total ?? results.length,
-      new: total ?? results.length,
+      all: counts.total ?? results.length,
+      saved: counts.saved ?? results.length,
+      new: counts.new ?? results.length,
     },
-  }), [results, total]);
+  }), [results, counts]);
 
   const recentSearchKeyRef = useRef(null);
   const currentShareIdRef = useRef(null);
@@ -504,7 +499,7 @@ const LeadRightSec = ({
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
-      incrementSavedCount(1);
+      useStore.getState().incrementDataRefreshKey();
       queryClient.invalidateQueries({ queryKey: ["data"] });
       queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
     } catch (error) {
@@ -520,8 +515,8 @@ const LeadRightSec = ({
 
   return (
     <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden right-company-section flex flex-col h-full">
-      <LeadRightTopbar data={data} total={total} totalLoading={totalLoading} isLoading={isLoading} />
-      <LeadSelectBar data={data} />
+      <LeadRightTopbar data={data} counts={counts} totalLoading={totalLoading} isLoading={isLoading} />
+      <LeadSelectBar data={data} counts={counts} />
 
       <div className="lead-table-div flex-1 overflow-x-auto overflow-y-auto border border-gray-300 rounded-lg relative bg-white shadow-sm min-h-0 no-y-scrollbar">
         <LeadTable
@@ -541,7 +536,7 @@ const LeadRightSec = ({
         />
       </div>
 
-      <Pagination data={data?.counts} total={total} totalLoading={totalLoading} />
+      <Pagination data={data?.counts} counts={counts} totalLoading={totalLoading} />
     </div>
   );
 };

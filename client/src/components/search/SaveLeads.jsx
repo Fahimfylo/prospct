@@ -32,7 +32,6 @@ export default function SaveLeads() {
     user,
     checkedItems,
     clearCheckedItems,
-    incrementSavedCount,
     toggleAllCheckedItems,
     getRevealedCounts,
     selectAllMode,
@@ -148,8 +147,15 @@ export default function SaveLeads() {
 
   const saveItemsMutation = useMutation({
     mutationFn: saveItemToDatabase,
+    onSuccess: (data, variables) => {
+      console.log(`[SAVE LEADS] ✅ DB save success: ${variables.savedItems.length} items, upserted=${data?.inserted}, modified=${data?.modified}`);
+    },
     onError: (error) => {
-      console.error("Save leads to database failed:", error);
+      console.error("[SAVE LEADS] ❌ DB save failed:", {
+        status: error?.response?.status,
+        data: error?.response?.data,
+        message: error?.message,
+      });
       toast.error(error?.response?.data?.message || "Failed to save leads.");
     },
   });
@@ -157,19 +163,31 @@ export default function SaveLeads() {
   const handleConfirm = async () => {
     if (isSaving) return;
     setIsSaving(true);
+
+    console.groupCollapsed(`[SAVE LEADS] ▶️ handleConfirm() — ${new Date().toISOString()}`);
+    console.log("[SAVE LEADS] Input state:", {
+      totalChecked: checkedItems?.length,
+      selectAllMode,
+      selectedList,
+      checkedTabs,
+      exportFormat,
+      customFilename,
+    });
+
     try {
-      // Check if Add to list is checked but no list is selected
       if (checkedTabs.list && selectedList.length === 0) {
+        console.warn("[SAVE LEADS] ⚠️ Add to list checked but no list selected");
         toast.error("Please select at least one list to add contacts to");
         return;
       }
 
-      // Create missing lists only if "Add to list" is checked and lists selected
       if (checkedTabs.list && selectedList.length > 0) {
         const missingLists = selectedList.filter(
           (name) => !lists.some((item) => item.name === name),
         );
+        console.log("[SAVE LEADS] 📋 List check:", { selectedList, missingLists, existingCount: lists.length });
         for (const listName of missingLists) {
+          console.log(`[SAVE LEADS] 📝 Creating list: "${listName}"`);
           await saveList(listName);
           showToastIfPopupDisabled(`List "${listName}" created.`);
           notifyListCreated(listName);
@@ -177,6 +195,7 @@ export default function SaveLeads() {
       }
 
       if (selectAllMode && (!checkedItems || checkedItems.length === 0)) {
+        console.warn("[SAVE LEADS] ⚠️ selectAllMode active but checkedItems empty");
         toast.error("Select at least one page of items before saving all.");
         return;
       }
@@ -189,34 +208,47 @@ export default function SaveLeads() {
           return hasId && hasData;
         });
 
+        console.log("[SAVE LEADS] Item validation:", { total: checkedItems.length, valid: validItems.length, invalid: checkedItems.length - validItems.length });
+
         if (validItems.length > 0) {
+          // Sort ascending by _id so saved data is in chronological order
+          validItems.sort((a, b) => String(a._id).localeCompare(String(b._id)));
           const itemIds = validItems.map((item) => item._id);
 
-          // Calculate credit needs BEFORE save
           const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
           const emailCreditsNeeded = validItems.length - alreadyRevealedEmail;
           const phoneCreditsNeeded = validItems.length - alreadyRevealedPhone;
 
-          // Deduct credits BEFORE saving to database
+          console.log("[SAVE LEADS] 💰 Credit calculation:", {
+            totalItems: validItems.length,
+            alreadyRevealedEmail,
+            alreadyRevealedPhone,
+            emailCreditsNeeded,
+            phoneCreditsNeeded,
+            exportCreditsNeeded: checkedTabs.export ? validItems.length : 0,
+          });
+
           if (checkedTabs.export) {
+            console.log(`[SAVE LEADS] 💳 Deducting export credits: quantity=${validItems.length}`);
             await deductCredit({ type: "export", quantity: validItems.length });
           }
           if (emailCreditsNeeded > 0) {
+            console.log(`[SAVE LEADS] 💳 Deducting email credits: quantity=${emailCreditsNeeded}`);
             await deductCredit({ type: "email", quantity: emailCreditsNeeded });
           }
           if (phoneCreditsNeeded > 0) {
+            console.log(`[SAVE LEADS] 💳 Deducting phone credits: quantity=${phoneCreditsNeeded}`);
             await deductCredit({ type: "phone", quantity: phoneCreditsNeeded });
           }
 
-          // Save to SavedContacts DB
-          await saveItemsMutation.mutateAsync({
+          console.log("[SAVE LEADS] 💾 Saving to DB...");
+          const saveResult = await saveItemsMutation.mutateAsync({
             savedItems: itemIds,
             listNames: selectedList,
           });
+          console.log("[SAVE LEADS] 💾 DB save result:", saveResult);
 
-          incrementSavedCount(validItems.length);
-          queryClient.invalidateQueries({ queryKey: ["data"], refetchType: "all" });
-          queryClient.refetchQueries({ queryKey: ["data"] });
+          useStore.getState().incrementDataRefreshKey();
           queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
           localStorage.removeItem("savedContactsCache");
           refetchLists();
@@ -224,7 +256,6 @@ export default function SaveLeads() {
           notifySave(validItems.length, selectedList);
           showToastIfPopupDisabled("Save leads confirmed.");
 
-          // Only export to CSV file if "export" tab is checked
           if (checkedTabs.export) {
             const mappedExportData = validItems.map((item) => {
               const src = item._source || item || {};
@@ -255,21 +286,36 @@ export default function SaveLeads() {
               : `saved_leads_${Date.now()}.${exportFormat.toLowerCase()}`;
             const fieldsToExport = exportPropertyType === "all" ? [] : exportColumns;
 
+            console.log("[SAVE LEADS] 📄 Exporting CSV:", { rows: mappedExportData.length, fileName, fields: fieldsToExport.length || "all" });
             exportToCSV(mappedExportData, fileName, fieldsToExport);
             notifyExport(validItems.length, exportFormat);
           }
+        } else {
+          console.warn("[SAVE LEADS] ⚠️ No valid items after filtering — skipping save");
         }
+      } else {
+        console.warn("[SAVE LEADS] ⚠️ No checked items — nothing to save");
       }
 
       handleClose();
       setSelectedList([]);
       clearCheckedItems();
+      console.log("[SAVE LEADS] ✅ handleConfirm completed successfully");
     } catch (err) {
-      console.error("Confirm save failed:", err);
-      if (err.response?.data?.error !== "INSUFFICIENT_FUNDS") {
-        toast.error(err.response?.data?.message || err.message || "Unable to complete save");
+      const errResponse = err?.response?.data || {};
+      console.error("[SAVE LEADS] ❌ handleConfirm failed:", {
+        error: errResponse.error || err.message,
+        message: errResponse.message,
+        details: errResponse.details,
+        status: err?.response?.status,
+        stack: err?.stack?.split("\n").slice(0, 3).join("\n"),
+      });
+      if (errResponse.error !== "INSUFFICIENT_FUNDS") {
+        toast.error(errResponse.message || err.message || "Unable to complete save");
       }
+      console.warn("[SAVE LEADS] ⚠️ WARNING: Credits may have been deducted before this failure — no rollback in place");
     } finally {
+      console.groupEnd();
       setIsSaving(false);
     }
   };

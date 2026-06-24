@@ -24,6 +24,7 @@ const esToMongoField = {
   seniority:                    'person_seniority',
   title:                        'person_title',
   email:                        'person_email',
+  email_domain:                 'person_email_domain',
   linkedin_url:                 'person_linkedin_url',
   person_linkedin_url:          'person_linkedin_url',
   company_name:                 'organization_name',
@@ -82,13 +83,21 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
       }
       case "wildcard": {
         const should = [];
-        const targetEsFields = config.esField ? [config.esField] : [key];
+        const targetEsFields = config.esFields || (config.esField ? [config.esField] : [key]);
         for (const val of validValues) {
           const q = config.transform ? config.transform(val) : val;
           // Prefix regex (^) uses indexes; substring regex forces collection scan.
           // Filters with usePrefix: true are autocomplete-style (city, company, email, etc.)
           // where users type the beginning of a value — prefix match suffices.
-          const pattern = config.usePrefix ? `^${escapeRegex(q)}` : escapeRegex(q);
+          // Filters with useSuffix: true anchor to end ($) for suffix matching (e.g. email domain).
+          let pattern;
+          if (config.useSuffix) {
+            pattern = `${escapeRegex(q)}$`;
+          } else if (config.usePrefix) {
+            pattern = `^${escapeRegex(q)}`;
+          } else {
+            pattern = escapeRegex(q);
+          }
           const regex = new RegExp(pattern, config.caseInsensitive ? 'i' : '');
           for (const esField of targetEsFields) {
             should.push({ [toMongoPath(esField)]: { $regex: regex } });
@@ -224,15 +233,6 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
     }
   }
 
-  // ── emailType ───────────────────────────────────────────────────────────
-  if (filters.emailType && Array.isArray(filters.emailType) && filters.emailType.length > 0) {
-    const should = filters.emailType.map(domain => ({
-      // Prefix regex — email domain filter (@gmail.com → match start of domain)
-      [toMongoPath("email")]: { $regex: `${escapeRegex(domain.toLowerCase())}$` }
-    }));
-    conditions.push({ $or: should });
-  }
-
   // ── listContactIds ──────────────────────────────────────────────────────
   if (listContactIds.length > 0) {
     conditions.push({ _id: { $in: listContactIds } });
@@ -338,33 +338,30 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   }
 
   // ── Phase 2: Saved IDs Hydration (Mongo Metadata) ────────────────────────
-  // Cached in Redis because saved IDs change infrequently
   let savedContactIds;
-  const savedIdsCacheKey = `savedIds:${userId}`;
-  const cachedSavedIds = await timed("saved_ids_cache_check", () =>
-    redisClient.get(savedIdsCacheKey).catch(() => null), timings);
-  if (cachedSavedIds) {
-    savedContactIds = JSON.parse(cachedSavedIds);
-  } else {
-    await timed("saved_meta_hydration", async () => {
-      const [savedItemDocs, savedContactsDocs] = await Promise.all([
-        SavedItem.find({ userId }).select("contactId").lean(),
-        SavedContacts.find({ userId }).select("contactId").lean(),
-      ]);
-      savedContactIds = Array.from(
-        new Set([
-          ...savedItemDocs.map((item) => String(item.contactId)),
-          ...savedContactsDocs.map((item) => String(item.contactId)),
-        ]),
-      );
-      redisClient.set(savedIdsCacheKey, JSON.stringify(savedContactIds), { EX: 300 }).catch(() => {});
-    }, timings);
-  }
+  await timed("saved_meta_hydration", async () => {
+    const [savedItemDocs, savedContactsDocs] = await Promise.all([
+      SavedItem.find({ userId }).select("contactId").lean(),
+      SavedContacts.find({ userId }).select("contactId").lean(),
+    ]);
+    savedContactIds = Array.from(
+      new Set([
+        ...savedItemDocs.map((item) => String(item.contactId)),
+        ...savedContactsDocs.map((item) => String(item.contactId)),
+      ]),
+    );
+  }, timings);
 
   const savedContactIdSet = new Set(savedContactIds);
 
   // ── Build MongoDB query from filters ────────────────────────────────────
   const mongoQuery = buildMongoQuery(filters, viewType, savedContactIds, listContactIds);
+
+  console.log("[SEARCH DEBUG] viewType:", viewType, "savedContactIds count:", savedContactIds.length, "listContactIds count:", listContactIds.length);
+  console.log("[SEARCH DEBUG] first 3 savedContactIds:", savedContactIds.slice(0, 3));
+  console.log("[SEARCH DEBUG] mongoQuery:", JSON.stringify(mongoQuery));
+  console.log("[SEARCH DEBUG] page:", page, "limit:", limit);
+  console.log("[SEARCH DEBUG] filters:", JSON.stringify(filters));
 
   let mongoHits;
   await timed("mongo_search", async () => {
@@ -373,6 +370,8 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       .limit(limit)
       .lean();
   }, timings);
+
+  console.log("[SEARCH DEBUG] mongoHits count:", mongoHits?.length);
 
   // ── In-memory is_saved tagging ─────────────────────────────────────────────
   const contacts = mongoHits.map((doc) => ({
@@ -416,16 +415,6 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
     return Array.isArray(v) ? v.length > 0 : v != null && v !== '';
   });
 
-  // ── No-filter case: estimatedDocumentCount (instant) ────────────────────
-  if (!hasActiveFilters) {
-    return { total: await getTotalCount(), fromCache: true };
-  }
-
-  // ── Build cache key and check cache ─────────────────────────────────────
-  const cacheKey = "count:" + generateCacheKey(userId, filters, excludedFilters);
-  const cached = await redisClient.get(cacheKey).catch(() => null);
-  if (cached) return { total: parseInt(cached, 10), fromCache: true };
-
   // ── Resolve list contact IDs ───────────────────────────────────────────
   let listContactIds = [];
   if (filters.list && Array.isArray(filters.list) && filters.list.length > 0) {
@@ -439,33 +428,40 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
     }
   }
 
-  // ── Resolve saved contact IDs ─────────────────────────────────────────
-  let savedContactIds;
-  const savedIdsCacheKey = `savedIds:${userId}`;
-  const cachedSavedIds = await redisClient.get(savedIdsCacheKey).catch(() => null);
-  if (cachedSavedIds) {
-    savedContactIds = JSON.parse(cachedSavedIds);
-  } else {
-    const SavedItemModel = require("../models/SavedItem");
-    const SavedContactsModel = require("../models/SavedContacts");
-    const [savedItemDocs, savedContactsDocs] = await Promise.all([
-      SavedItemModel.find({ userId }).select("contactId").lean(),
-      SavedContactsModel.find({ userId }).select("contactId").lean(),
-    ]);
-    savedContactIds = Array.from(new Set([
-      ...savedItemDocs.map(item => String(item.contactId)),
-      ...savedContactsDocs.map(item => String(item.contactId)),
-    ]));
-    redisClient.set(savedIdsCacheKey, JSON.stringify(savedContactIds), { EX: 300 }).catch(() => {});
+  // ── Resolve saved contact IDs (needed for all three counts) ────────────
+  const [savedItemDocs, savedContactsDocs] = await Promise.all([
+    SavedItem.find({ userId }).select("contactId").lean(),
+    SavedContacts.find({ userId }).select("contactId").lean(),
+  ]);
+  const savedContactIds = Array.from(new Set([
+    ...savedItemDocs.map(item => String(item.contactId)),
+    ...savedContactsDocs.map(item => String(item.contactId)),
+  ]));
+
+  console.log("[COUNT DEBUG] hasActiveFilters:", hasActiveFilters, "savedContactIds count:", savedContactIds.length);
+  console.log("[COUNT DEBUG] first 3 savedContactIds:", savedContactIds.slice(0, 3));
+  console.log("[COUNT DEBUG] filters:", JSON.stringify(filters));
+
+  // ── No-filter case: estimatedDocumentCount (instant) ────────────────────
+  if (!hasActiveFilters) {
+    const total = await getTotalCount();
+    const savedCount = await contacts_v5.countDocuments({ _id: { $in: savedContactIds } });
+    console.log("[COUNT DEBUG] no-filter: total:", total, "saved:", savedCount);
+    return { total, saved: savedCount, new: total - savedCount, fromCache: true };
   }
 
-  // ── Build query and count ──────────────────────────────────────────────
-  const viewType = (filters.viewType || "total").toLowerCase();
-  const mongoQuery = buildMongoQuery(filters, viewType, savedContactIds, listContactIds);
-  const total = await contacts_v5.countDocuments(mongoQuery);
+  // ── Build queries for all three viewTypes and count concurrently ──────
+  const totalQuery = buildMongoQuery(filters, "total", savedContactIds, listContactIds);
+  const savedQuery = buildMongoQuery(filters, "saved", savedContactIds, listContactIds);
+  const newQuery = buildMongoQuery(filters, "new", savedContactIds, listContactIds);
 
-  await redisClient.set(cacheKey, String(total), { EX: 600 }).catch(() => {});
-  return { total, fromCache: false };
+  const [total, saved, newCount] = await Promise.all([
+    contacts_v5.countDocuments(totalQuery),
+    contacts_v5.countDocuments(savedQuery),
+    contacts_v5.countDocuments(newQuery),
+  ]);
+
+  return { total, saved, new: newCount, fromCache: false };
 };
 
 

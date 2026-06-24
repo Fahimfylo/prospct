@@ -9,7 +9,7 @@ import {
   MoreVertical,
   Trash2,
 } from "lucide-react";
-import { useQueryClient } from "@tanstack/react-query";
+
 import RelevanceDown from "./RelevanceDown";
 import LayoutDown from "./LayoutDown";
 import { ImSpinner9 } from "react-icons/im";
@@ -26,7 +26,7 @@ import { notifyContactDeleted, showToastIfPopupDisabled } from "../../utils/noti
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
-function LeadRightTopbar({ data, total, totalLoading, isLoading }) {
+function LeadRightTopbar({ data, counts, totalLoading, isLoading }) {
   const {
     filters,
     excludedFilters,
@@ -34,13 +34,8 @@ function LeadRightTopbar({ data, total, totalLoading, isLoading }) {
     checkedItems,
     toggleAllCheckedItems,
     visibleColumns,
-    savedCount: storeSavedCount,
-    setSavedCount,
+    incrementDataRefreshKey,
   } = useStore();
-
-  const hasInitializedSavedCount = useRef(false);
-
-  const queryClient = useQueryClient();
 
   const [isLayoutVisible, setIsLayoutVisible] = useState(false);
   const [isLayoutActive, setIsLayoutActive] = useState(false);
@@ -56,10 +51,10 @@ function LeadRightTopbar({ data, total, totalLoading, isLoading }) {
     );
 
   const totalCount =
-    total ?? data?.counts?.onPage ?? data?.results?.length ?? 0;
+    counts?.total ?? data?.counts?.onPage ?? data?.results?.length ?? 0;
 
-  const savedCountDisplay = storeSavedCount;
-  const newCount = Math.max(0, totalCount - savedCountDisplay);
+  const savedCountDisplay = counts?.saved ?? 0;
+  const newCount = counts?.new ?? 0;
 
   const handleSelectPage = () => {
     // Filter only valid items with _id from current page
@@ -147,13 +142,9 @@ function LeadRightTopbar({ data, total, totalLoading, isLoading }) {
                 setIsSavedMenuVisible(false);
                 toast.dismiss(toastId);
                 notifyContactDeleted(deletedCount);
-                // Reset saved count to 0
-                const { setSavedCount, clearCheckedItems } = useStore.getState();
-                setSavedCount(0);
+                const { clearCheckedItems, incrementDataRefreshKey: incKey } = useStore.getState();
                 clearCheckedItems();
-                // Invalidate query to refresh data immediately
-                queryClient.invalidateQueries({ queryKey: ["data"] });
-                queryClient.refetchQueries({ queryKey: ["data"] });
+                incKey(); // force count + results re-fetch
               } catch (error) {
                 console.error("Failed to delete saved contacts:", error);
                 const errorMessage = error?.response?.data?.error || error?.response?.data?.message || error?.message || "Failed to delete saved contacts";
@@ -177,7 +168,7 @@ function LeadRightTopbar({ data, total, totalLoading, isLoading }) {
       return;
     }
 
-    const { checkedItems, decrementSavedCount, clearCheckedItems } = useStore.getState();
+    const { checkedItems, clearCheckedItems, incrementDataRefreshKey } = useStore.getState();
     
     if (checkedItems.length === 0) {
       toast.error("Please select contacts to delete.");
@@ -210,11 +201,8 @@ function LeadRightTopbar({ data, total, totalLoading, isLoading }) {
                 setIsSavedMenuVisible(false);
                 toast.dismiss(toastId);
                 notifyContactDeleted(deletedCount);
-                decrementSavedCount(deletedCount);
                 clearCheckedItems();
-                // Invalidate query to refresh data immediately
-                queryClient.invalidateQueries({ queryKey: ["data"] });
-                queryClient.refetchQueries({ queryKey: ["data"] });
+                incrementDataRefreshKey(); // force count + results re-fetch
               } catch (error) {
                 console.error("Failed to delete saved contacts:", error);
                 const errorMessage = error?.response?.data?.error || error?.response?.data?.message || error?.message || "Failed to delete saved contacts";
@@ -312,7 +300,7 @@ function LeadRightTopbar({ data, total, totalLoading, isLoading }) {
                     {totalLoading ? (
                       <ImSpinner9 className="animate-spin" />
                     ) : (
-                      total?.toLocaleString() ?? 0
+                      counts?.total?.toLocaleString() ?? 0
                     )}
                     )
                   </div>

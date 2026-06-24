@@ -315,7 +315,7 @@ const listController = {
       // Clear Redis caches
       try {
         if (userId) {
-          const searchKeys = await redisClient.keys(`search:v3:${userId}:*`);
+          const searchKeys = await redisClient.keys(`search:v5:${userId}:*`);
           if (searchKeys && searchKeys.length > 0) await redisClient.del(searchKeys);
           await redisClient.del(`savedIds:${userId}`);
         }
