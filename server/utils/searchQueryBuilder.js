@@ -39,7 +39,7 @@ const fieldConfig = {
   country:      { type: "keyword",           esField: "company_country",    transform: toProperCase },
 
   // ── Unified location filter (searches city + state + country + ZIP) ──────
-  location:     { type: "location_search",   esFields: ["company_city", "company_state", "company_country", "company_postal_code", "postal_code"] },
+  location:     { type: "location_search",   esFields: ["company_city", "company_state"] },
 
   // ── Person attributes ────────────────────────────────────────────────────
   emailStatus:  { type: "keyword",           esField: "email_status",       transform: toProperCase },
@@ -47,7 +47,7 @@ const fieldConfig = {
 
   // Job title: stored as plain string 'title' in the flat ES index
   jobTitle:     { type: "match_phrase",      esField: "title",             arrayMode: "should", usePrefix: true },
-  jobFunction:  { type: "match_phrase",      esField: "job_functions.name", arrayMode: "should" },
+  jobFunction:  { type: "keyword",           esField: "job_functions.name", transform: toLower },
 
   // ── Person identifiers ────────────────────────────────────────────────────
   personName:          { type: "match_phrase_prefix", esField: "full_name" },
@@ -58,8 +58,8 @@ const fieldConfig = {
   // ── Company attributes ────────────────────────────────────────────────────
   organizationName:         { type: "wildcard", esField: "company_name.keyword", useKeywordSuffix: false, usePrefix: true },
   organization_name:        { type: "wildcard", esField: "company_name.keyword", useKeywordSuffix: false, usePrefix: true },
-  organizationDomain:       { type: "wildcard", esFields: ["organization_domain", "company_domain", "company_website"], useKeywordSuffix: false, usePrefix: true },
-  organization_domain:      { type: "wildcard", esFields: ["organization_domain", "company_domain", "company_website"], useKeywordSuffix: false, usePrefix: true },
+  organizationDomain:       { type: "wildcard", esFields: ["organization_domain"], useKeywordSuffix: false, usePrefix: true },
+  organization_domain:      { type: "wildcard", esFields: ["organization_domain"], useKeywordSuffix: false, usePrefix: true },
   organizationLinkedinUrl:  { type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false, usePrefix: true, caseInsensitive: true },
   organization_linkedin_url:{ type: "wildcard", esField: "company_linkedin_url", useKeywordSuffix: false, usePrefix: true, caseInsensitive: true },
   personLinkedinUrl:        { type: "wildcard", esField: "linkedin_url", useKeywordSuffix: false, usePrefix: true, caseInsensitive: true },

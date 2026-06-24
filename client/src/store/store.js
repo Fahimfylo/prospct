@@ -289,7 +289,7 @@ const useStore = create((set) => ({
   resetFilters: () =>
     set({
       filters: initialFilters,
-      excludeFilters: initialExcludedFilters,
+      excludedFilters: initialExcludedFilters,
     }),
 
   setInitialFilters: (sharedFilters, sharedExcludedFilters) =>
@@ -336,8 +336,14 @@ const useStore = create((set) => ({
   // Simple client-side counter for Companies page and Lead Profile
   savedCount: 0,
   setSavedCount: (value) => set({ savedCount: value }),
-  incrementSavedCount: (delta = 1) => set((state) => ({ savedCount: state.savedCount + delta })),
-  decrementSavedCount: (delta = 1) => set((state) => ({ savedCount: Math.max(0, state.savedCount - delta) })),
+  incrementSavedCount: (delta = 1) => set((state) => ({ 
+    savedCount: state.savedCount + delta,
+    companyCounts: { ...state.companyCounts, saved: state.companyCounts.saved + delta }
+  })),
+  decrementSavedCount: (delta = 1) => set((state) => ({ 
+    savedCount: Math.max(0, state.savedCount - delta),
+    companyCounts: { ...state.companyCounts, saved: Math.max(0, state.companyCounts.saved - delta) }
+  })),
   resetSavedCount: () => set({ savedCount: 0 }),
 
   // Total saved contacts count (for delete all)

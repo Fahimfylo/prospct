@@ -765,10 +765,10 @@ const searchController = {
         const c = [];
 
         const orgName = toArray(filters.organizationName || filters.company || []).filter(Boolean);
-        if (orgName.length) c.push({ $or: orgName.map(v => ({ $or: [{ normalized_name: { $regex: `^${esc(v)}`, $options: 'i' } }, { sanitized_organization_name_unanalyzed: { $regex: `^${esc(v)}`, $options: 'i' } }] })) });
+        if (orgName.length) c.push({ $or: orgName.map(v => ({ $or: [{ normalized_name: { $regex: `^${esc(v)}` } }, { sanitized_organization_name_unanalyzed: { $regex: `^${esc(v)}` } }] })) });
 
         const domain = toArray(filters.organizationDomain || []).filter(Boolean);
-        if (domain.length) c.push({ $or: domain.map(v => ({ organization_domain: { $regex: `^${esc(v)}`, $options: 'i' } })) });
+        if (domain.length) c.push({ $or: domain.map(v => ({ organization_domain: { $regex: `^${esc(v)}` } })) });
 
         const country = toArray(filters.country || []).filter(Boolean);
         if (country.length) c.push({ organization_hq_location_country: { $in: country } });
@@ -776,12 +776,12 @@ const searchController = {
         const loc = toArray(filters.cityState || filters.location || []).filter(Boolean);
         if (loc.length) {
           const or = [];
-          for (const v of loc) { const p = `^${esc(v)}`; or.push({ organization_hq_location_city: { $regex: p, $options: 'i' } }, { organization_hq_location_state: { $regex: p, $options: 'i' } }); }
+          for (const v of loc) { const p = `^${esc(v)}`; or.push({ organization_hq_location_city: { $regex: p } }, { organization_hq_location_state: { $regex: p } }); }
           c.push({ $or: or });
         }
 
         const zip = toArray(filters.zip || []).filter(Boolean);
-        if (zip.length) c.push({ $or: zip.map(v => ({ organization_hq_location_postal_code: { $regex: `^${esc(v)}`, $options: 'i' } })) });
+        if (zip.length) c.push({ $or: zip.map(v => ({ organization_hq_location_postal_code: { $regex: `^${esc(v)}` } })) });
 
         const ind = toArray(filters.industry || []).filter(Boolean);
         if (ind.length) c.push({ organization_industries: { $in: ind.map(v => v.toLowerCase()) } });
@@ -798,16 +798,16 @@ const searchController = {
         }
 
         const kw = toArray(filters.keywords || []).filter(Boolean);
-        if (kw.length) c.push({ $or: kw.map(v => ({ organization_relevant_keywords: { $regex: esc(v), $options: 'i' } })) });
+        if (kw.length) c.push({ $or: kw.map(v => ({ organization_relevant_keywords: { $regex: esc(v) } })) });
 
         const hasCompany = filters.hasCompany;
         if (hasCompany === true || hasCompany === 'true') {
           c.push({
             $or: [
-              { normalized_name: { $exists: true, $ne: null, $ne: '' } },
-              { sanitized_organization_name_unanalyzed: { $exists: true, $ne: null, $ne: '' } },
-              { organization_name: { $exists: true, $ne: null, $ne: '' } },
-              { organization_domain: { $exists: true, $ne: null, $ne: '' } },
+              { normalized_name: { $exists: true, $nin: [null, ''] } },
+              { sanitized_organization_name_unanalyzed: { $exists: true, $nin: [null, ''] } },
+              { organization_name: { $exists: true, $nin: [null, ''] } },
+              { organization_domain: { $exists: true, $nin: [null, ''] } },
             ]
           });
         }
@@ -824,36 +824,36 @@ const searchController = {
       const buildContactsQuery = () => {
         const c = [];
         const orgName = toArray(filters.organizationName || filters.company || []).filter(Boolean);
-        if (orgName.length) c.push({ $or: orgName.map(v => ({ '_source.organization_name': { $regex: `^${esc(v)}`, $options: 'i' } })) });
+        if (orgName.length) c.push({ $or: orgName.map(v => ({ '_source.organization_name': { $regex: `^${esc(v)}` } })) });
         const domain = toArray(filters.organizationDomain || []).filter(Boolean);
-        if (domain.length) c.push({ $or: domain.map(v => ({ '_source.organization_domain': { $regex: `^${esc(v)}`, $options: 'i' } })) });
+        if (domain.length) c.push({ $or: domain.map(v => ({ '_source.organization_domain': { $regex: `^${esc(v)}` } })) });
         const country = toArray(filters.country || []).filter(Boolean);
         if (country.length) c.push({ '_source.person_location_country': { $in: country } });
         const loc = toArray(filters.cityState || filters.location || []).filter(Boolean);
-        if (loc.length) { const or = []; for (const v of loc) { const p = `^${esc(v)}`; or.push({ '_source.person_location_city': { $regex: p, $options: 'i' } }, { '_source.person_location_state': { $regex: p, $options: 'i' } }); } c.push({ $or: or }); }
+        if (loc.length) { const or = []; for (const v of loc) { const p = `^${esc(v)}`; or.push({ '_source.person_location_city': { $regex: p } }, { '_source.person_location_state': { $regex: p } }); } c.push({ $or: or }); }
         const zip = toArray(filters.zip || []).filter(Boolean);
-        if (zip.length) c.push({ $or: zip.map(v => ({ '_source.person_location_postal_code': { $regex: `^${esc(v)}`, $options: 'i' } })) });
+        if (zip.length) c.push({ $or: zip.map(v => ({ '_source.person_location_postal_code': { $regex: `^${esc(v)}` } })) });
         const ind = toArray(filters.industry || []).filter(Boolean);
         if (ind.length) c.push({ '_source.organization_industries': { $in: ind.map(v => v.toLowerCase()) } });
         const emp = toArray(filters.employeeRange || []).filter(Boolean);
         if (emp.length) { const rc = emp.map(r => { const s = String(r).replace(/\s/g, ''); const cond = {}; if (/andmore/i.test(s) || s.endsWith('+')) { const num = parseInt(s.replace(/andmore/i, '').replace(/\+$/, ''), 10); if (!isNaN(num)) cond.$gte = num; } else if (s.includes('-')) { const p = s.split('-').filter(Boolean); if (p.length === 2) { const mn = parseInt(p[0], 10), mx = parseInt(p[1], 10); if (!isNaN(mn)) cond.$gte = mn; if (!isNaN(mx)) cond.$lte = mx; } } return Object.keys(cond).length ? { '_source.organization_num_current_employees': cond } : null; }).filter(Boolean); if (rc.length) c.push({ $or: rc }); }
         const kw = toArray(filters.keywords || []).filter(Boolean);
-        if (kw.length) c.push({ $or: kw.map(v => ({ '_source.organization_keywords': { $regex: esc(v), $options: 'i' } })) });
+        if (kw.length) c.push({ $or: kw.map(v => ({ '_source.organization_keywords': { $regex: esc(v) } })) });
         const hasCompany = filters.hasCompany;
-        if (hasCompany === true || hasCompany === 'true') { c.push({ $or: [{ '_source.sanitized_organization_name_unanalyzed': { $exists: true, $ne: null, $ne: '' } }, { '_source.organization_name': { $exists: true, $ne: null, $ne: '' } }, { '_source.organization_domain': { $exists: true, $ne: null, $ne: '' } }] }); }
+        if (hasCompany === true || hasCompany === 'true') { c.push({ $or: [{ '_source.sanitized_organization_name_unanalyzed': { $exists: true, $nin: [null, ''] } }, { '_source.organization_name': { $exists: true, $nin: [null, ''] } }, { '_source.organization_domain': { $exists: true, $nin: [null, ''] } }] }); }
         return c.length ? { $and: c } : {};
       };
       const contactsQuery = buildContactsQuery();
 
-      const [contactsTotal, saved] = await Promise.all([
+      const [contactsTotal, saved] = await Promise.allSettled([
         contacts_v5.countDocuments(contactsQuery, { limit: 10001 }),
         SavedCompanies.countDocuments({ userId }),
       ]);
 
       const responseData = {
-        contacts_total: contactsTotal > 10000 ? 10000 : contactsTotal,
+        contacts_total: contactsTotal.status === 'fulfilled' ? (contactsTotal.value > 10000 ? 10000 : contactsTotal.value) : 0,
         companies_total: companiesTotal,
-        saved,
+        saved: saved.status === 'fulfilled' ? saved.value : 0,
       };
 
       await redisClient.set(cacheKey, JSON.stringify(responseData), { EX: 600 }).catch(() => {});

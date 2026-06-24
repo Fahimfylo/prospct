@@ -26,6 +26,9 @@ const savedContactSchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+savedContactSchema.index({ userId: 1 });
+savedContactSchema.index({ userId: 1, contactId: 1 });
+
 const SavedContacts = mongoose.model("SavedContacts", savedContactSchema);
 
 module.exports = SavedContacts;

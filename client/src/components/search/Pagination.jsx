@@ -3,9 +3,9 @@ import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import useStore from "../../store/store";
 import { toast } from "react-toastify";
 
-export default function Pagination({ data, counts, totalLoading }) {
+export default function Pagination({ data, counts, totalLoading, viewType: viewTypeProp }) {
   const { filters, setFilters } = useStore();
-  const viewType = filters.viewType || "total";
+  const viewType = viewTypeProp || filters.viewType || "total";
   const currentPage = filters.currentPage || 1;
   const itemPerPage = filters.limit || 25;
 

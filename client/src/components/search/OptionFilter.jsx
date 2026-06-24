@@ -167,8 +167,6 @@ const OptionFilter = ({
 
   const handleExcludeItemSelect = (item) => {
 
-    handleItemSelect(item);
-
     onSelectExcludeOptions(optionType, item);
 
   };

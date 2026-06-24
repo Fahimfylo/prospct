@@ -168,20 +168,33 @@ const LeadRightSec = ({
   // Count fetch — fires on filter change (excluding pagination)
   useEffect(() => {
     let cancelled = false;
-    setTotalLoading(true);
+    let retries = 0;
+    const MAX_RETRIES = 2;
 
-    fetchCount(countFilters, debouncedExcluded)
-      .then((data) => {
-        if (!cancelled) {
-          setCounts({ total: data.total, saved: data.saved, new: data.new });
-          setTotalLoading(false);
-        }
-      })
-      .catch(() => {
-        if (!cancelled) {
-          setTotalLoading(false);
-        }
-      });
+    const attemptFetch = () => {
+      if (cancelled) return;
+      setTotalLoading(true);
+
+      fetchCount(countFilters, debouncedExcluded)
+        .then((data) => {
+          if (!cancelled) {
+            setCounts({ total: data.total, saved: data.saved, new: data.new });
+            setTotalLoading(false);
+          }
+        })
+        .catch(() => {
+          if (cancelled) return;
+          if (retries < MAX_RETRIES) {
+            retries++;
+            setTimeout(attemptFetch, 1000 * retries);
+          } else {
+            setTotalLoading(false);
+            toast.error("Failed to load count. Results may not reflect total.");
+          }
+        });
+    };
+
+    attemptFetch();
 
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps

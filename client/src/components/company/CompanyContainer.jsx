@@ -211,6 +211,7 @@ function CompanyContainer() {
   const [fetchError, setFetchError] = useState(null);
   const [countData, setCountData] = useState(null);
   const [isCountLoading, setIsCountLoading] = useState(false);
+  const [searchTotal, setSearchTotal] = useState(null);
 
   // Stable filter key for active filters
   const activeFiltersKey = useMemo(
@@ -271,6 +272,7 @@ function CompanyContainer() {
           });
           if (cancelled) return;
           setResults(res.data?.results || []);
+          setSearchTotal(res.data?.counts?.total);
           return;
         }
 
@@ -594,7 +596,9 @@ function CompanyContainer() {
   // Use companies_total from the accurate count endpoint for pagination
   const totalItems = (countData?.companies_total != null && countData?.companies_total > 0)
     ? countData.companies_total
-    : optimizedCompanies.length;
+    : (searchTotal != null && searchTotal > 0)
+      ? searchTotal
+      : optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
   // Compute counts — use the companies index total (actual unique companies).
@@ -612,7 +616,7 @@ function CompanyContainer() {
       ? Math.min(serverSaved, total)
       : 0;
     return { total, saved, new: Math.max(0, total - saved) };
-  }, [totalItems, countData]);
+  }, [totalItems, countData, searchTotal]);
 
   const prevCountsRef = useRef({ total: 0, saved: 0, new: 0 });
 
@@ -710,10 +714,29 @@ function CompanyContainer() {
                 showToastIfPopupDisabled(`${deleted} companies deleted.`);
                 setIsSavedMenuVisible(false);
                 notifyContactDeleted(deleted);
-                decrementSavedCount(deleted);
                 clearCheckedItems();
+
+                setResults([]);
+
+                if (companyFilter === "saved" || companyFilter === "my") {
+                  try {
+                    const listRes = await axios.get(`${BASE_URL}/api/saved-companies/list`, {
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    setResults(listRes.data?.results || listRes.data?.data || []);
+                  } catch {}
+                }
+
+                try {
+                  const countRes = await axios.post(
+                    `${BASE_URL}/api/search/companies-count`,
+                    { filters: { hasCompany: true } },
+                    { headers: { Authorization: `Bearer ${token}` } },
+                  );
+                  setCountData(countRes.data);
+                } catch {}
+
                 queryClient.invalidateQueries({ queryKey: ["companies"] });
-                queryClient.refetchQueries({ queryKey: ["companies"] });
                 queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
                 queryClient.invalidateQueries({ queryKey: ["companies-count"] });
               } catch (err) {
@@ -759,10 +782,30 @@ function CompanyContainer() {
                 showToastIfPopupDisabled(`${deleted} companies deleted.`);
                 setIsSavedMenuVisible(false);
                 notifyContactDeleted(deleted);
-                decrementSavedCount(deleted);
                 clearCheckedItems();
+
+                setResults([]);
+                setCompanyCounts({ total: 0, saved: 0, new: 0 });
+
+                if (companyFilter === "saved" || companyFilter === "my") {
+                  try {
+                    const listRes = await axios.get(`${BASE_URL}/api/saved-companies/list`, {
+                      headers: { Authorization: `Bearer ${token}` },
+                    });
+                    setResults(listRes.data?.results || listRes.data?.data || []);
+                  } catch {}
+                }
+
+                try {
+                  const countRes = await axios.post(
+                    `${BASE_URL}/api/search/companies-count`,
+                    { filters: { hasCompany: true } },
+                    { headers: { Authorization: `Bearer ${token}` } },
+                  );
+                  setCountData(countRes.data);
+                } catch {}
+
                 queryClient.invalidateQueries({ queryKey: ["companies"] });
-                queryClient.refetchQueries({ queryKey: ["companies"] });
                 queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
                 queryClient.invalidateQueries({ queryKey: ["companies-count"] });
               } catch (err) {
@@ -1173,7 +1216,7 @@ function CompanyContainer() {
               saved: computedCounts.saved,
               new: computedCounts.new,
             }}
-            total={computedCounts.total}
+            counts={computedCounts}
             totalLoading={isCountLoading}
             viewType={
               companyFilter === "new"

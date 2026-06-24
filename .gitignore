@@ -6,3 +6,12 @@ client/src/utils/logger.js
 implementation_plan.md
 client/src/search-overhaul.css
 server/scripts/test_upgrade_user.js
+server/check_*.js
+server/create_index*.js
+server/test_*.js
+server/upload_test.js
+server/restart_pm2.js
+server/verify_index.js
+client/dist.zip
+tmp/
+tmp_mongo_check.ps1

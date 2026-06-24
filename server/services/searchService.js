@@ -60,7 +60,7 @@ const toMongoPath = (esField) => {
 };
 
 // ── Build a MongoDB query from the same filters that buildBaseQuery uses ──
-function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
+function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, excludedFilters = {}) {
   const conditions = [];
 
   Object.entries(filters).forEach(([key, values]) => {
@@ -217,6 +217,137 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds) {
     }
   });
 
+  // ── Excluded filters ────────────────────────────────────────────────────
+  Object.entries(excludedFilters).forEach(([key, values]) => {
+    const config = fieldConfig[key];
+    if (!config || !values) return;
+
+    const validValues = (Array.isArray(values) ? values : [values]).filter(
+      (v) => v !== undefined && v !== null && String(v).trim() !== "",
+    );
+    if (validValues.length === 0) return;
+
+    switch (config.type) {
+      case "keyword": {
+        const processed = config.transform
+          ? validValues.map(config.transform)
+          : validValues;
+        const esField = config.esField || key;
+        conditions.push({ [toMongoPath(esField)]: { $nin: processed } });
+        break;
+      }
+      case "wildcard": {
+        const should = [];
+        const targetEsFields = config.esFields || (config.esField ? [config.esField] : [key]);
+        for (const val of validValues) {
+          const q = config.transform ? config.transform(val) : val;
+          let pattern;
+          if (config.useSuffix) {
+            pattern = `${escapeRegex(q)}$`;
+          } else if (config.usePrefix) {
+            pattern = `^${escapeRegex(q)}`;
+          } else {
+            pattern = escapeRegex(q);
+          }
+          const regex = new RegExp(pattern, config.caseInsensitive ? 'i' : '');
+          for (const esField of targetEsFields) {
+            should.push({ [toMongoPath(esField)]: { $not: { $regex: regex } } });
+          }
+        }
+        if (should.length) conditions.push({ $and: should });
+        break;
+      }
+      case "match":
+      case "match_phrase": {
+        const esField = config.esField || key;
+        const should = validValues.map(v => {
+          const pattern = config.usePrefix ? `^${escapeRegex(v)}` : escapeRegex(v);
+          return { [toMongoPath(esField)]: { $not: { $regex: pattern, $options: config.caseInsensitive ? 'i' : '' } } };
+        });
+        conditions.push({ $and: should });
+        break;
+      }
+      case "range": {
+        const esField = config.esField || key;
+        const divider = config.divider || 1;
+        const rangeConditions = validValues.map(range => {
+          if (typeof range === "object") {
+            const cond = {};
+            if (range.gte != null) cond.$gte = Number(range.gte) / divider;
+            if (range.lte != null) cond.$lte = Number(range.lte) / divider;
+            if (range.gt != null) cond.$gt = Number(range.gt) / divider;
+            if (range.lt != null) cond.$lt = Number(range.lt) / divider;
+            return Object.keys(cond).length ? { [toMongoPath(esField)]: cond } : null;
+          }
+          const cleanStr = String(range).replace(/[\$,€£\s]/g, "").trim();
+          if (cleanStr.toUpperCase() === "UNKNOWN") {
+            const kwField = config.rangeKeywordField || `${key}.keyword`;
+            return { [toMongoPath(kwField)]: "Unknown" };
+          }
+          const cond = {};
+          if (cleanStr.includes("andmore")) {
+            cond.$gte = parseNumber(cleanStr.replace("andmore", "")) / divider;
+          } else if (cleanStr.includes("-")) {
+            const parts = cleanStr.split("-").filter(p => p.trim());
+            if (parts.length === 2) {
+              const minVal = parseNumber(parts[0]);
+              const maxVal = parseNumber(parts[1]);
+              if (!Number.isNaN(minVal)) cond.$gte = minVal / divider;
+              if (!Number.isNaN(maxVal)) cond.$lte = maxVal / divider;
+            }
+          } else if (cleanStr.startsWith(">=")) {
+            cond.$gte = parseNumber(cleanStr.slice(2)) / divider;
+          } else if (cleanStr.startsWith("<=")) {
+            cond.$lte = parseNumber(cleanStr.slice(2)) / divider;
+          } else if (cleanStr.startsWith(">")) {
+            cond.$gt = parseNumber(cleanStr.slice(1)) / divider;
+          } else if (cleanStr.startsWith("<")) {
+            cond.$lt = parseNumber(cleanStr.slice(1)) / divider;
+          }
+          Object.keys(cond).forEach(k => { if (Number.isNaN(cond[k])) delete cond[k]; });
+          return Object.keys(cond).length ? { [toMongoPath(esField)]: cond } : null;
+        }).filter(Boolean);
+        if (rangeConditions.length) conditions.push({ $nor: rangeConditions });
+        break;
+      }
+      case "location_search":
+      case "zip_search": {
+        const targetEsFields = config.esFields || [config.esField];
+        const should = [];
+        for (const val of validValues) {
+          const pattern = `^${escapeRegex(val)}`;
+          const orClause = targetEsFields.map(esField => ({
+            [toMongoPath(esField)]: { $not: { $regex: pattern } }
+          }));
+          should.push({ $and: orClause });
+        }
+        if (should.length) conditions.push({ $and: should });
+        break;
+      }
+      case "domain_match": {
+        const esField = config.esField || key;
+        const should = [];
+        for (const val of validValues) {
+          const pattern = `^${escapeRegex(val)}`;
+          should.push(
+            { [toMongoPath(esField)]: { $not: { $regex: pattern } } },
+            { [toMongoPath("company_website")]: { $not: { $regex: pattern } } }
+          );
+        }
+        if (should.length) conditions.push({ $and: should });
+        break;
+      }
+      case "exists": {
+        const targetEsFields = config.esFields || [config.esField];
+        const should = targetEsFields.map(esField => ({
+          [toMongoPath(esField)]: { $exists: false }
+        }));
+        conditions.push({ $and: should });
+        break;
+      }
+    }
+  });
+
   // ── foundedYear ─────────────────────────────────────────────────────────
   if (filters.foundedYear && typeof filters.foundedYear === "object") {
     const { minYear, maxYear } = filters.foundedYear;
@@ -269,7 +400,7 @@ const timed = async (label, fn, timings) => {
 const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debugMode = false, forceRefresh = false }) => {
   // ── Batch mode (cursor-based, no cache, no hydrate) ─────────────────────────
   if (filters.batchMode === true) {
-    const mongoQuery = buildMongoQuery(filters, "total", [], []);
+    const mongoQuery = buildMongoQuery(filters, "total", [], [], excludedFilters);
     if (filters.cursor) {
       mongoQuery._id = { $gt: new mongoose.Types.ObjectId(filters.cursor) };
     }
@@ -339,39 +470,52 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
 
   // ── Phase 2: Saved IDs Hydration (Mongo Metadata) ────────────────────────
   let savedContactIds;
-  await timed("saved_meta_hydration", async () => {
-    const [savedItemDocs, savedContactsDocs] = await Promise.all([
-      SavedItem.find({ userId }).select("contactId").lean(),
-      SavedContacts.find({ userId }).select("contactId").lean(),
-    ]);
-    savedContactIds = Array.from(
-      new Set([
-        ...savedItemDocs.map((item) => String(item.contactId)),
-        ...savedContactsDocs.map((item) => String(item.contactId)),
-      ]),
-    );
-  }, timings);
+  const savedIdsCacheKey = `savedIds:${userId}`;
+  const cachedSavedIds = await redisClient.get(savedIdsCacheKey).catch(() => null);
+  if (cachedSavedIds) {
+    savedContactIds = JSON.parse(cachedSavedIds);
+  } else {
+    await timed("saved_meta_hydration", async () => {
+      const [savedItemDocs, savedContactsDocs] = await Promise.all([
+        SavedItem.find({ userId }).select("contactId").lean(),
+        SavedContacts.find({ userId }).select("contactId").lean(),
+      ]);
+      savedContactIds = Array.from(
+        new Set([
+          ...savedItemDocs.map((item) => String(item.contactId)),
+          ...savedContactsDocs.map((item) => String(item.contactId)),
+        ]),
+      );
+    }, timings);
+    redisClient.set(savedIdsCacheKey, JSON.stringify(savedContactIds), { EX: 300 }).catch(() => {});
+  }
 
   const savedContactIdSet = new Set(savedContactIds);
 
-  // ── Build MongoDB query from filters ────────────────────────────────────
-  const mongoQuery = buildMongoQuery(filters, viewType, savedContactIds, listContactIds);
+  // ── Strip non-filter keys and build MongoDB query ──────────────────────
+  const searchFilterKeys = Object.keys(fieldConfig);
+  const cleanFilters = {};
+  Object.entries(filters).forEach(([key, value]) => {
+    if (searchFilterKeys.includes(key)) cleanFilters[key] = value;
+  });
+  const mongoQuery = buildMongoQuery(cleanFilters, viewType, savedContactIds, listContactIds, excludedFilters);
 
-  console.log("[SEARCH DEBUG] viewType:", viewType, "savedContactIds count:", savedContactIds.length, "listContactIds count:", listContactIds.length);
-  console.log("[SEARCH DEBUG] first 3 savedContactIds:", savedContactIds.slice(0, 3));
-  console.log("[SEARCH DEBUG] mongoQuery:", JSON.stringify(mongoQuery));
-  console.log("[SEARCH DEBUG] page:", page, "limit:", limit);
-  console.log("[SEARCH DEBUG] filters:", JSON.stringify(filters));
+  console.log("[SEARCH] Received filters:", JSON.stringify(cleanFilters));
+  console.log("[SEARCH] Received excludedFilters:", JSON.stringify(excludedFilters));
+  console.log("[SEARCH] Built mongoQuery:", JSON.stringify(mongoQuery));
+  console.log("[SEARCH] mongoQuery empty?:", Object.keys(mongoQuery).length === 0);
+  console.log("[SEARCH] page:", page, "limit:", limit);
 
   let mongoHits;
   await timed("mongo_search", async () => {
     mongoHits = await contacts_v5.find(mongoQuery)
+      .sort({ _id: 1 })
       .skip((page - 1) * limit)
       .limit(limit)
       .lean();
   }, timings);
 
-  console.log("[SEARCH DEBUG] mongoHits count:", mongoHits?.length);
+  console.log("[SEARCH] mongoHits count:", mongoHits?.length);
 
   // ── In-memory is_saved tagging ─────────────────────────────────────────────
   const contacts = mongoHits.map((doc) => ({
@@ -408,14 +552,30 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
 // ── Search Count (separate endpoint, cached) ────────────────────────────────
 
 const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }) => {
-  const hasActiveFilters = Object.keys(filters).filter(k =>
-    !['currentPage','page','limit','viewType','exactCount','sortOrder','appliedSortOrder','selectedRelevances','appliedRelevances'].includes(k)
-  ).some(k => {
-    const v = filters[k];
-    return Array.isArray(v) ? v.length > 0 : v != null && v !== '';
+  const countCacheKey = 'count:' + generateCacheKey(userId, filters, excludedFilters);
+  const cached = await redisClient.get(countCacheKey).catch(() => null);
+  if (cached) {
+    try {
+      const parsed = JSON.parse(cached);
+      return { total: parsed.total, saved: parsed.saved, new: parsed.new, fromCache: true };
+    } catch {
+      return { total: parseInt(cached), saved: 0, new: 0, fromCache: true };
+    }
+  }
+
+  const searchFilterKeys = Object.keys(fieldConfig);
+  const cleanFilters = {};
+  Object.entries(filters).forEach(([key, value]) => {
+    if (searchFilterKeys.includes(key)) cleanFilters[key] = value;
   });
 
-  // ── Resolve list contact IDs ───────────────────────────────────────────
+  const hasActiveFilters = Object.values(cleanFilters).some(v =>
+    Array.isArray(v) ? v.length > 0 : v != null && v !== ''
+  ) || Object.values(excludedFilters).some(v =>
+    Array.isArray(v) ? v.length > 0 : v != null && v !== ''
+  );
+
+  // ── Resolve list contact IDs (use original filters.key, not cleanFilters) ─
   let listContactIds = [];
   if (filters.list && Array.isArray(filters.list) && filters.list.length > 0) {
     const List = require("../models/List");
@@ -438,30 +598,43 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
     ...savedContactsDocs.map(item => String(item.contactId)),
   ]));
 
-  console.log("[COUNT DEBUG] hasActiveFilters:", hasActiveFilters, "savedContactIds count:", savedContactIds.length);
-  console.log("[COUNT DEBUG] first 3 savedContactIds:", savedContactIds.slice(0, 3));
-  console.log("[COUNT DEBUG] filters:", JSON.stringify(filters));
+  console.log("[SEARCH] COUNT hasActiveFilters:", hasActiveFilters, "savedContactIds count:", savedContactIds.length);
+  console.log("[SEARCH] COUNT cleanFilters:", JSON.stringify(cleanFilters));
+  console.log("[SEARCH] COUNT excludedFilters:", JSON.stringify(excludedFilters));
 
   // ── No-filter case: estimatedDocumentCount (instant) ────────────────────
   if (!hasActiveFilters) {
     const total = await getTotalCount();
     const savedCount = await contacts_v5.countDocuments({ _id: { $in: savedContactIds } });
-    console.log("[COUNT DEBUG] no-filter: total:", total, "saved:", savedCount);
+    console.log("[SEARCH] COUNT no-filter: total:", total, "saved:", savedCount);
     return { total, saved: savedCount, new: total - savedCount, fromCache: true };
   }
 
   // ── Build queries for all three viewTypes and count concurrently ──────
-  const totalQuery = buildMongoQuery(filters, "total", savedContactIds, listContactIds);
-  const savedQuery = buildMongoQuery(filters, "saved", savedContactIds, listContactIds);
-  const newQuery = buildMongoQuery(filters, "new", savedContactIds, listContactIds);
+  const totalQuery = buildMongoQuery(cleanFilters, "total", savedContactIds, listContactIds, excludedFilters);
+  const savedQuery = buildMongoQuery(cleanFilters, "saved", savedContactIds, listContactIds, excludedFilters);
+  const newQuery = buildMongoQuery(cleanFilters, "new", savedContactIds, listContactIds, excludedFilters);
 
-  const [total, saved, newCount] = await Promise.all([
-    contacts_v5.countDocuments(totalQuery),
-    contacts_v5.countDocuments(savedQuery),
-    contacts_v5.countDocuments(newQuery),
-  ]);
+  // Individual error handling — one failing query must not kill all three
+  const countTotal  = contacts_v5.countDocuments(totalQuery).catch(err => {
+    console.error("[SEARCH] COUNT total query failed:", err.message);
+    return null;
+  });
+  const countSaved  = contacts_v5.countDocuments(savedQuery).catch(err => {
+    console.error("[SEARCH] COUNT saved query failed:", err.message);
+    return null;
+  });
+  const countNew    = contacts_v5.countDocuments(newQuery).catch(err => {
+    console.error("[SEARCH] COUNT new query failed:", err.message);
+    return null;
+  });
 
-  return { total, saved, new: newCount, fromCache: false };
+  const [total, saved, newCount] = await Promise.all([countTotal, countSaved, countNew]);
+
+  const result = { total, saved, new: newCount, fromCache: false };
+  await redisClient.set(countCacheKey, JSON.stringify({ total, saved, new: newCount }), { EX: 600 }).catch(() => {});
+
+  return result;
 };
 
 
@@ -536,8 +709,8 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
     conditions.push({
       $or: validOrgNames.map(v => ({
         $or: [
-          { normalized_name: { $regex: `^${escapeRegex(v)}`, $options: 'i' } },
-          { sanitized_organization_name_unanalyzed: { $regex: `^${escapeRegex(v)}`, $options: 'i' } },
+          { normalized_name: { $regex: `^${escapeRegex(v)}` } },
+          { sanitized_organization_name_unanalyzed: { $regex: `^${escapeRegex(v)}` } },
         ]
       }))
     });
@@ -550,7 +723,7 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   if (validDomains.length > 0) {
     conditions.push({
       $or: validDomains.map(v => ({
-        organization_domain: { $regex: `^${escapeRegex(v)}`, $options: 'i' }
+        organization_domain: { $regex: `^${escapeRegex(v)}` }
       }))
     });
   }
@@ -572,8 +745,8 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
     for (const val of validLocations) {
       const pattern = `^${escapeRegex(val)}`;
       should.push(
-        { organization_hq_location_city: { $regex: pattern, $options: 'i' } },
-        { organization_hq_location_state: { $regex: pattern, $options: 'i' } },
+        { organization_hq_location_city: { $regex: pattern } },
+        { organization_hq_location_state: { $regex: pattern } },
       );
     }
     conditions.push({ $or: should });
@@ -586,7 +759,7 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   if (validZips.length > 0) {
     conditions.push({
       $or: validZips.map(v => ({
-        organization_hq_location_postal_code: { $regex: `^${escapeRegex(v)}`, $options: 'i' }
+        organization_hq_location_postal_code: { $regex: `^${escapeRegex(v)}` }
       }))
     });
   }
@@ -634,7 +807,7 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   if (validKws.length > 0) {
     conditions.push({
       $or: validKws.map(v => ({
-        organization_relevant_keywords: { $regex: escapeRegex(v), $options: 'i' }
+        organization_relevant_keywords: { $regex: escapeRegex(v) }
       }))
     });
   }
@@ -644,9 +817,9 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   if (hasCompany === true || hasCompany === 'true') {
     conditions.push({
       $or: [
-        { sanitized_organization_name_unanalyzed: { $exists: true, $ne: null, $ne: '' } },
-        { organization_name: { $exists: true, $ne: null, $ne: '' } },
-        { organization_domain: { $exists: true, $ne: null, $ne: '' } },
+        { sanitized_organization_name_unanalyzed: { $exists: true, $nin: [null, ''] } },
+        { organization_name: { $exists: true, $nin: [null, ''] } },
+        { organization_domain: { $exists: true, $nin: [null, ''] } },
       ]
     });
   }
@@ -660,7 +833,6 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
     const [countResult, docs] = await Promise.all([
       CompaniesCache.countDocuments(query),
       CompaniesCache.find(query)
-        .sort({ _id: 1 })
         .skip(skip)
         .limit(limit)
         .lean(),
