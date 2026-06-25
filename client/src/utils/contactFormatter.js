@@ -69,7 +69,11 @@ export const formatContact = (contact) => {
       ? source.keywords
       : Array.isArray(source.keywords)
         ? source.keywords.join(', ')
-        : source.organization_relevant_keywords_str || 'Not Available',
+        : Array.isArray(source.organization_relevant_keywords)
+          ? source.organization_relevant_keywords.join(', ')
+          : typeof source.organization_relevant_keywords === 'string'
+            ? source.organization_relevant_keywords
+            : source.organization_relevant_keywords_str || 'Not Available',
     emailStatus:
       source.emailStatus ||
       source.person_email_status ||
@@ -151,7 +155,11 @@ export const formatCompany = (company) => {
       ? source.keywords
       : Array.isArray(source.keywords)
         ? source.keywords.join(', ')
-        : source.organization_relevant_keywords_str || 'Not Available',
+        : Array.isArray(source.organization_relevant_keywords)
+          ? source.organization_relevant_keywords.join(', ')
+          : typeof source.organization_relevant_keywords === 'string'
+            ? source.organization_relevant_keywords
+            : source.organization_relevant_keywords_str || 'Not Available',
     emailStatus: 'unknown', // Companies don't have individual email status
     
     // Company-specific fields
