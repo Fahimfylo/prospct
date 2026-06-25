@@ -675,7 +675,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   if (filters.batchMode === true) {
     const mongoQuery = buildMongoQuery(filters, "total", [], [], excludedFilters);
     if (filters.cursor) {
-      mongoQuery._id = { $gt: new mongoose.Types.ObjectId(filters.cursor) };
+      mongoQuery._id = { $gt: filters.cursor };
     }
     const mongoHits = await contacts_v5.find(mongoQuery, { _id: 1, _source: 1 })
       .sort({ _id: 1 })
@@ -792,7 +792,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
         if (filters.cursor) {
           const cursorQuery = {
             ...mongoQuery,
-            _id: { $gt: new mongoose.Types.ObjectId(filters.cursor) }
+            _id: { $gt: filters.cursor }
           };
           mongoHits = await contacts_v5
             .find(cursorQuery, { _id: 1, _source: 1 })
@@ -837,7 +837,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
         // regardless of how deep into results we are
         const cursorQuery = {
           ...mongoQuery,
-          _id: { $gt: new mongoose.Types.ObjectId(filters.cursor) }
+          _id: { $gt: filters.cursor }
         };
         mongoHits = await contacts_v5
           .find(cursorQuery, { _id: 1, _source: 1 })
