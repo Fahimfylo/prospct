@@ -877,6 +877,37 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     is_saved: savedContactIdSet.has(String(doc._id)),
   }));
 
+  // ── Enrich contacts with company-level data for missing fields ────────────
+  await timed("company_enrich", async () => {
+    const CompaniesCache = require("../models/CompaniesCache");
+    const orgIds = [];
+    for (const c of contacts) {
+      const oid = c._source?.organization_id;
+      if (oid) orgIds.push('id:' + oid);
+    }
+    if (orgIds.length > 0) {
+      const companies = await CompaniesCache
+        .find({ _id: { $in: orgIds } })
+        .select({ organization_hq_location_postal_code: 1, organization_num_current_employees: 1 })
+        .lean();
+      const companyMap = new Map(companies.map(c => [c._id, c]));
+      for (const c of contacts) {
+        const oid = c._source?.organization_id;
+        if (oid) {
+          const company = companyMap.get('id:' + oid);
+          if (company) {
+            if (c._source.organization_hq_location_postal_code == null && company.organization_hq_location_postal_code != null) {
+              c._source.organization_hq_location_postal_code = company.organization_hq_location_postal_code;
+            }
+            if (c._source.organization_num_current_employees == null && company.organization_num_current_employees != null) {
+              c._source.organization_num_current_employees = company.organization_num_current_employees;
+            }
+          }
+        }
+      }
+    }
+  }, timings);
+
   timings.total = `${(performance.now() - t_total).toFixed(2)}ms`;
   logger.info("[Search] Execution complete", { timings, page, onPage: contacts.length });
 
