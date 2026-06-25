@@ -760,6 +760,43 @@ const searchController = {
       const buildCacheQuery = () => {
         const c = [];
 
+        // Exclude garbage/invalid company names
+        c.push({
+          sanitized_organization_name_unanalyzed: {
+            $nin: [
+              'self employed', 'self-employed', 'selfemployed',
+              'freelance', 'freelancer', 'independent',
+              'none', 'na', 'n/a', 'not applicable',
+              'unknown', 'test', 'individual', 'retired',
+              'student', 'unemployed', '-', '--', '.',
+              'other', 'various', 'private', 'personal'
+            ]
+          }
+        });
+
+        c.push({
+          $expr: {
+            $gte: [
+              { $strLenCP: { $ifNull: ['$sanitized_organization_name_unanalyzed', ''] } },
+              2
+            ]
+          }
+        });
+
+        // Default quality filter: Good+ (score >= 60)
+        const qualityThreshold = parseInt(filters.quality, 10);
+        if (!isNaN(qualityThreshold)) {
+          c.push({ quality_score: { $gte: qualityThreshold } });
+        } else if (filters.quality !== 'all') {
+          c.push({
+            $or: [
+              { quality_score: { $gte: 60 } },
+              { quality_score: { $exists: false } },
+              { organization_domain: { $nin: [null, ''] } }
+            ]
+          });
+        }
+
         const orgName = toArray(filters.organizationName || filters.company || []).filter(Boolean);
         if (orgName.length) c.push({ $or: orgName.map(v => ({ $or: [{ normalized_name: { $gte: v.toLowerCase(), $lt: v.toLowerCase() + '\uffff' } }, { sanitized_organization_name_unanalyzed: { $gte: v.toLowerCase(), $lt: v.toLowerCase() + '\uffff' } }] })) });
 

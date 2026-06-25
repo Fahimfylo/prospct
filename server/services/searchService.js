@@ -967,6 +967,43 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   // ── Build MongoDB query from filters ──────────────────────────────────
   const conditions = [];
 
+  // Exclude garbage/invalid company names
+  conditions.push({
+    sanitized_organization_name_unanalyzed: {
+      $nin: [
+        'self employed', 'self-employed', 'selfemployed',
+        'freelance', 'freelancer', 'independent',
+        'none', 'na', 'n/a', 'not applicable',
+        'unknown', 'test', 'individual', 'retired',
+        'student', 'unemployed', '-', '--', '.',
+        'other', 'various', 'private', 'personal'
+      ]
+    }
+  });
+
+  conditions.push({
+    $expr: {
+      $gte: [
+        { $strLenCP: { $ifNull: ['$sanitized_organization_name_unanalyzed', ''] } },
+        2
+      ]
+    }
+  });
+
+  // Default quality filter: Good+ (score >= 60)
+  const qualityThreshold = parseInt(filters.quality, 10);
+  if (!isNaN(qualityThreshold)) {
+    conditions.push({ quality_score: { $gte: qualityThreshold } });
+  } else if (filters.quality !== 'all') {
+    conditions.push({
+      $or: [
+        { quality_score: { $gte: 60 } },
+        { quality_score: { $exists: false } },
+        { organization_domain: { $nin: [null, ''] } }
+      ]
+    });
+  }
+
   // organizationName / company → normalized_name + sanitized_organization_name_unanalyzed (prefix range)
   const orgNameValues = filters.organizationName || filters.company || [];
   const orgNameArr = Array.isArray(orgNameValues) ? orgNameValues : [orgNameValues];
