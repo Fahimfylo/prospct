@@ -757,7 +757,7 @@ const searchController = {
       const toArray = (v) => Array.isArray(v) ? v : (v != null ? [v] : []);
 
       // Build query against CompaniesCache (deduplicated company-level collection)
-      const buildCacheQuery = () => {
+      const buildCacheQuery = (savedOnly) => {
         const c = [];
 
         // Default quality filter: Good+ (score >= 60)
@@ -804,30 +804,50 @@ const searchController = {
         const kw = toArray(filters.keywords || []).filter(Boolean);
         if (kw.length) c.push({ $or: kw.map(v => ({ organization_relevant_keywords: { $gte: v, $lt: v + '\uffff' } })) });
 
+        if (savedOnly && savedOnly.length > 0) {
+          c.push({ _id: { $in: savedOnly } });
+        }
+
         return c.length ? { $and: c } : {};
       };
 
+      // Load saved company IDs for contextual counts
+      const savedCompanyDocs = await SavedCompanies
+        .find({ userId })
+        .select("companyId")
+        .lean()
+        .catch(() => []);
+      const savedCompanyIds = savedCompanyDocs.map(d => d.companyId);
+
       const cacheQuery = buildCacheQuery();
+      const savedCacheQuery = buildCacheQuery(savedCompanyIds);
+
       const countHint = getCompanyFilterIndex(cacheQuery);
       const countOpts = { maxTimeMS: 10000 };
       if (countHint) countOpts.hint = countHint;
 
-      // Count distinct companies from deduplicated CompaniesCache (10s timeout, null on failure)
-      const companiesTotal = await CompaniesCache
-        .countDocuments(cacheQuery, countOpts)
-        .catch(err => {
-          console.log("[CompanyCount] Count timeout:", err.message);
+      // Run total and saved counts in parallel
+      const [companiesTotal, savedCount] = await Promise.all([
+        CompaniesCache.countDocuments(cacheQuery, countOpts).catch(err => {
+          console.log("[CompanyCount] Total count timeout:", err.message);
           return null;
-        });
+        }),
+        savedCompanyIds.length > 0
+          ? CompaniesCache.countDocuments(savedCacheQuery, countOpts).catch(err => {
+              console.log("[CompanyCount] Saved count timeout:", err.message);
+              return null;
+            })
+          : Promise.resolve(0),
+      ]);
 
-      // Saved count — parallel, fast (single user)
-      const saved = await SavedCompanies
-        .countDocuments({ userId })
-        .catch(() => 0);
+      const newCount = companiesTotal != null && savedCount != null
+        ? Math.max(0, companiesTotal - (savedCount || 0))
+        : null;
 
       const responseData = {
-        companies_total: companiesTotal,
-        saved: saved || 0,
+        total: companiesTotal,
+        saved: savedCount != null ? savedCount : 0,
+        new: newCount,
       };
 
       await redisClient.set(cacheKey, JSON.stringify(responseData), { EX: 600 }).catch(() => {});

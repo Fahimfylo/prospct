@@ -602,21 +602,18 @@ function CompanyContainer() {
   }, [savedItems, companyFilter, companySearchQuery, companyListId, companyActiveFilters]);
 
   const optimizedCompanies = filteredCompanies;
-  // Use companies_total from the accurate count endpoint for pagination
-  const totalItems = (countData?.companies_total != null && countData?.companies_total > 0)
-    ? countData.companies_total
+  // Use total from the accurate count endpoint for pagination
+  const totalItems = (countData?.total != null && countData?.total > 0)
+    ? countData.total
     : (searchTotal != null && searchTotal > 0)
       ? searchTotal
       : optimizedCompanies.length;
   const totalPages = Math.max(1, Math.ceil(totalItems / perPage));
 
-  // Compute counts — use the companies index total (actual unique companies).
-  // Never use contacts_total (it counts individual people, not companies).
-  // Client-side deduplicated count is the fallback when the companies index
-  // returns 0 or a suspiciously low value (e.g. lower than what the client
-  // already found in its fetched sample).
+  // Compute counts — backend now returns contextual { total, saved, new }.
+  // new = total - saved (contextual: only saved companies matching current filters).
   const computedCounts = useMemo(() => {
-    const serverTotal = countData?.companies_total;
+    const serverTotal = countData?.total;
     const total = (serverTotal != null && serverTotal > 0)
       ? Math.max(serverTotal, totalItems)
       : totalItems;
@@ -624,7 +621,11 @@ function CompanyContainer() {
     const saved = serverSaved != null
       ? Math.min(serverSaved, total)
       : 0;
-    return { total, saved, new: Math.max(0, total - saved) };
+    return {
+      total,
+      saved,
+      new: countData?.new != null ? countData.new : Math.max(0, total - saved),
+    };
   }, [totalItems, countData, searchTotal]);
 
   const prevCountsRef = useRef({ total: 0, saved: 0, new: 0 });
