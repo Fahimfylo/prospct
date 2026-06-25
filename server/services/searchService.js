@@ -560,6 +560,104 @@ function getFilterIndex(mongoQuery) {
   return null;
 }
 
+// ── Company index hint helper ─────────────────────────────────────────────────
+// Mirrors getFilterIndex() but for companies_cache (bare field names, no _source.
+// prefix). Returns a MongoDB hint object for the best available index, or null.
+//
+// The companies_cache compound index quality_score_-1__contactCount_-1 is hinted
+// when only quality_score is present (empty search), making it a covered query.
+// Single-field indexes are hinted when their corresponding filter is active.
+function getCompanyFilterIndex(mongoQuery) {
+  if (!mongoQuery || Object.keys(mongoQuery).length === 0)
+    return null;
+
+  const hasMultiFieldOr = (() => {
+    const scan = (v) => {
+      if (!v || typeof v !== 'object') return false;
+      if (Array.isArray(v)) return v.some(scan);
+      for (const k of Object.keys(v)) {
+        if (k === '$or' && Array.isArray(v[k]) && v[k].length > 1) {
+          const orFields = new Set();
+          for (const branch of v[k]) {
+            for (const bk of Object.keys(branch)) {
+              if (!bk.startsWith('$')) orFields.add(bk);
+            }
+          }
+          if (orFields.size > 1) return true;
+        }
+        if (scan(v[k])) return true;
+      }
+      return false;
+    };
+    return scan(mongoQuery);
+  })();
+  if (hasMultiFieldOr) return null;
+
+  const hasNonSelective = (() => {
+    const scan = (v) => {
+      if (!v || typeof v !== 'object') return false;
+      if (Array.isArray(v)) return v.some(scan);
+      for (const k of Object.keys(v)) {
+        if (k === '$exists' || k === '$ne' || k === '$not') return true;
+        if (scan(v[k])) return true;
+      }
+      return false;
+    };
+    return scan(mongoQuery);
+  })();
+  if (hasNonSelective) return null;
+
+  const fields = new Set();
+  const extract = (obj) => {
+    if (!obj || typeof obj !== 'object') return;
+    if (Array.isArray(obj)) { obj.forEach(extract); return; }
+    for (const key of Object.keys(obj)) {
+      if (key.startsWith('$')) continue;
+      if (['$and','$or','$nor'].includes(key)) {
+        extract(obj[key]);
+      } else {
+        fields.add(key);
+      }
+    }
+  };
+  extract(mongoQuery.$and || mongoQuery);
+  if (fields.size === 0) return null;
+
+  const has = (f) => fields.has(f);
+  const Q = 'quality_score';
+
+  // Only quality_score → hint compound index (covered query for { _id: 1 } projection)
+  if (has(Q) && fields.size === 1) {
+    return { quality_score: -1, _contactCount: -1 };
+  }
+
+  // Selective single-field indexes that exist on companies_cache
+  const safeFields = [
+    'organization_hq_location_state',
+    'organization_hq_location_postal_code',
+    'organization_relevant_keywords',
+    'organization_hq_location_country',
+    'sanitized_organization_name_unanalyzed',
+    'normalized_name',
+    'organization_name',
+    'organization_domain',
+    'organization_industries',
+    'organization_num_current_employees',
+    'organization_hq_location_city',
+  ];
+
+  for (const field of safeFields) {
+    if (has(field)) return { [field]: 1 };
+  }
+
+  // Fallback: quality_score compound if quality_score present
+  if (has(Q)) {
+    return { quality_score: -1, _contactCount: -1 };
+  }
+
+  return null;
+}
+
 
 // --------------------------------------------------------------------------
 
@@ -967,41 +1065,12 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   // ── Build MongoDB query from filters ──────────────────────────────────
   const conditions = [];
 
-  // Exclude garbage/invalid company names
-  conditions.push({
-    sanitized_organization_name_unanalyzed: {
-      $nin: [
-        'self employed', 'self-employed', 'selfemployed',
-        'freelance', 'freelancer', 'independent',
-        'none', 'na', 'n/a', 'not applicable',
-        'unknown', 'test', 'individual', 'retired',
-        'student', 'unemployed', '-', '--', '.',
-        'other', 'various', 'private', 'personal'
-      ]
-    }
-  });
-
-  conditions.push({
-    $expr: {
-      $gte: [
-        { $strLenCP: { $ifNull: ['$sanitized_organization_name_unanalyzed', ''] } },
-        2
-      ]
-    }
-  });
-
   // Default quality filter: Good+ (score >= 60)
   const qualityThreshold = parseInt(filters.quality, 10);
   if (!isNaN(qualityThreshold)) {
     conditions.push({ quality_score: { $gte: qualityThreshold } });
   } else if (filters.quality !== 'all') {
-    conditions.push({
-      $or: [
-        { quality_score: { $gte: 60 } },
-        { quality_score: { $exists: false } },
-        { organization_domain: { $nin: [null, ''] } }
-      ]
-    });
+    conditions.push({ quality_score: { $gte: 60 } });
   }
 
   // organizationName / company → normalized_name + sanitized_organization_name_unanalyzed (prefix range)
@@ -1117,34 +1186,56 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
     });
   }
 
-  // hasCompany → require at least one company identifier field
-  const hasCompany = filters.hasCompany;
-  if (hasCompany === true || hasCompany === 'true') {
-    conditions.push({
-      $or: [
-        { sanitized_organization_name_unanalyzed: { $exists: true, $nin: [null, ''] } },
-        { organization_name: { $exists: true, $nin: [null, ''] } },
-        { organization_domain: { $exists: true, $nin: [null, ''] } },
-      ]
-    });
-  }
-
   const query = conditions.length > 0 ? { $and: conditions } : {};
 
-  // ── Execute MongoDB query ────────────────────────────────────────────
-  let totalHits = 0;
+  // ── Execute MongoDB query (two-stage pagination + smart hint) ──────
+  let totalHits = null;
   let companies = [];
   await timed("mongo_company_search", async () => {
-    const [countResult, docs] = await Promise.all([
-      CompaniesCache.countDocuments(query),
-      CompaniesCache.find(query)
+    const hint = getCompanyFilterIndex(query);
+
+    // Count — 10s timeout, null on failure
+    try {
+      const countOpts = { maxTimeMS: 10000 };
+      if (hint) countOpts.hint = hint;
+      totalHits = await CompaniesCache.countDocuments(query, countOpts);
+    } catch (err) {
+      console.log("[CompanySearch] Count timeout:", err.message);
+    }
+
+    // Two-stage pagination
+    if (hint) {
+      try {
+        const pageIds = await CompaniesCache
+          .find(query, { _id: 1 })
+          .skip(skip)
+          .limit(limit)
+          .hint(hint)
+          .batchSize(limit)
+          .maxTimeMS(30000)
+          .lean()
+          .then(docs => docs.map(d => d._id));
+        companies = pageIds.length
+          ? await CompaniesCache.find({ _id: { $in: pageIds } }).lean()
+          : [];
+      } catch (err) {
+        console.log("[CompanySearch] Hint query failed, falling back:", err.message);
+        companies = await CompaniesCache.find(query)
+          .skip(skip).limit(limit).maxTimeMS(120000).lean();
+      }
+    } else {
+      const pageIds = await CompaniesCache
+        .find(query, { _id: 1 })
         .skip(skip)
         .limit(limit)
-        .maxTimeMS(120000)
-        .lean(),
-    ]);
-    totalHits = countResult;
-    companies = docs;
+        .batchSize(limit)
+        .maxTimeMS(30000)
+        .lean()
+        .then(docs => docs.map(d => d._id));
+      companies = pageIds.length
+        ? await CompaniesCache.find({ _id: { $in: pageIds } }).lean()
+        : [];
+    }
   }, timings);
 
   // ── Format results ───────────────────────────────────────────────────

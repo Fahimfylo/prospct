@@ -760,41 +760,12 @@ const searchController = {
       const buildCacheQuery = () => {
         const c = [];
 
-        // Exclude garbage/invalid company names
-        c.push({
-          sanitized_organization_name_unanalyzed: {
-            $nin: [
-              'self employed', 'self-employed', 'selfemployed',
-              'freelance', 'freelancer', 'independent',
-              'none', 'na', 'n/a', 'not applicable',
-              'unknown', 'test', 'individual', 'retired',
-              'student', 'unemployed', '-', '--', '.',
-              'other', 'various', 'private', 'personal'
-            ]
-          }
-        });
-
-        c.push({
-          $expr: {
-            $gte: [
-              { $strLenCP: { $ifNull: ['$sanitized_organization_name_unanalyzed', ''] } },
-              2
-            ]
-          }
-        });
-
         // Default quality filter: Good+ (score >= 60)
         const qualityThreshold = parseInt(filters.quality, 10);
         if (!isNaN(qualityThreshold)) {
           c.push({ quality_score: { $gte: qualityThreshold } });
         } else if (filters.quality !== 'all') {
-          c.push({
-            $or: [
-              { quality_score: { $gte: 60 } },
-              { quality_score: { $exists: false } },
-              { organization_domain: { $nin: [null, ''] } }
-            ]
-          });
+          c.push({ quality_score: { $gte: 60 } });
         }
 
         const orgName = toArray(filters.organizationName || filters.company || []).filter(Boolean);
@@ -833,25 +804,13 @@ const searchController = {
         const kw = toArray(filters.keywords || []).filter(Boolean);
         if (kw.length) c.push({ $or: kw.map(v => ({ organization_relevant_keywords: { $gte: v, $lt: v + '\uffff' } })) });
 
-        const hasCompany = filters.hasCompany;
-        if (hasCompany === true || hasCompany === 'true') {
-          c.push({
-            $or: [
-              { normalized_name: { $exists: true, $nin: [null, ''] } },
-              { sanitized_organization_name_unanalyzed: { $exists: true, $nin: [null, ''] } },
-              { organization_name: { $exists: true, $nin: [null, ''] } },
-              { organization_domain: { $exists: true, $nin: [null, ''] } },
-            ]
-          });
-        }
-
         return c.length ? { $and: c } : {};
       };
 
       const cacheQuery = buildCacheQuery();
 
       // Count distinct companies from the deduplicated CompaniesCache
-      const companiesTotal = await CompaniesCache.countDocuments(cacheQuery);
+      const companiesTotal = await CompaniesCache.countDocuments(cacheQuery, { maxTimeMS: 60000 });
 
       // Contacts total — count from contacts_v5 for reference
       const buildContactsQuery = () => {
@@ -918,7 +877,7 @@ const searchController = {
 
       const result = await executeCompanySearch({
         userId,
-        filters: { ...filters, hasCompany: true },
+        filters,
       });
 
       res.status(200).json(result);

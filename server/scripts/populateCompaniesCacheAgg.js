@@ -224,6 +224,10 @@ async function run() {
   await cacheColl.createIndex({ organization_industries: 1 }, { background: true });
   await cacheColl.createIndex({ organization_num_current_employees: 1 }, { background: true });
   await cacheColl.createIndex({ organization_hq_location_city: 1 }, { background: true });
+  await cacheColl.createIndex({ organization_hq_location_state: 1 }, { background: true });
+  await cacheColl.createIndex({ organization_hq_location_postal_code: 1 }, { background: true });
+  await cacheColl.createIndex({ organization_relevant_keywords: 1 }, { background: true });
+  await cacheColl.createIndex({ quality_score: -1, _contactCount: -1 }, { background: true });
   console.log('All indexes created.');
 
   if (fs.existsSync(CHECKPOINT_FILE)) {
