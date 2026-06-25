@@ -39,7 +39,7 @@ async function run() {
       country:            { $first: '$_source.organization_hq_location_country' },
       city:               { $first: '$_source.organization_hq_location_city' },
       state:              { $first: '$_source.organization_hq_location_state' },
-      zip:                { $first: '$_source.organization_hq_location_postal_code' },
+      zip:                { $first: { $ifNull: ['$_source.organization_hq_location_postal_code', '$_source.zipPostal'] } },
       industries:         { $first: '$_source.organization_industries' },
       employees:          { $first: '$_source.organization_num_current_employees' },
       founded:            { $first: '$_source.organization_founded_year' },

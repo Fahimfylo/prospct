@@ -670,6 +670,85 @@ const timed = async (label, fn, timings) => {
   return result;
 };
 
+// ── Company Data Enrichment (shared by batch and non-batch paths) ────────────
+// Looks up matching companies_cache docs and injects missing
+// organization_hq_location_postal_code / organization_num_current_employees
+// into each contact's _source.  Returns true if any company keys were found.
+//
+// Key resolution order:
+//   1. organization_id         → "id:<orgId>"
+//   2. organization_domain     → "domain:<normalizedDomain>"
+//   3. sanitized_organization_name_unanalyzed → "name:<trimmedLower>"
+async function enrichContactsWithCompanyData(contacts) {
+  const mongoose = require("mongoose");
+  const cacheColl = mongoose.connection.db.collection("companies_cache");
+  const makeDomainKey = (d) => {
+    const domain = String(d).toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+    return domain ? 'domain:' + domain : null;
+  };
+  const makeNameKey = (n) => {
+    const name = String(n).toLowerCase().trim();
+    return name ? 'name:' + name : null;
+  };
+  const companyKeys = [];
+  for (const c of contacts) {
+    const src = c._source;
+    if (!src) continue;
+    if (src.organization_id) {
+      companyKeys.push('id:' + src.organization_id);
+    } else if (src.organization_domain) {
+      const k = makeDomainKey(src.organization_domain);
+      if (k) companyKeys.push(k);
+    } else if (src.sanitized_organization_name_unanalyzed) {
+      const k = makeNameKey(src.sanitized_organization_name_unanalyzed);
+      if (k) companyKeys.push(k);
+    }
+  }
+  // ── Phase 1: Promote admin-import fields to organization_* equivalents ──
+  // This ensures zipPostal / employees are available under the canonical
+  // field names so the aggregation pipeline captures them on the next run.
+  for (const c of contacts) {
+    const src = c._source;
+    if (!src) continue;
+    if (src.organization_hq_location_postal_code == null && src.zipPostal) {
+      src.organization_hq_location_postal_code = src.zipPostal;
+    }
+    if (src.organization_num_current_employees == null && src.employees != null) {
+      src.organization_num_current_employees = src.employees;
+    }
+  }
+
+  // ── Phase 2: Fill missing fields from companies_cache ─────────────────
+  if (companyKeys.length === 0) return true;
+  const companies = await cacheColl
+    .find({ _id: { $in: [...new Set(companyKeys)] } })
+    .project({ organization_hq_location_postal_code: 1, organization_num_current_employees: 1 })
+    .toArray();
+  const companyMap = new Map(companies.map(c => [c._id, c]));
+  for (const c of contacts) {
+    const src = c._source;
+    if (!src) continue;
+    let key = null;
+    if (src.organization_id) {
+      key = 'id:' + src.organization_id;
+    } else if (src.organization_domain) {
+      key = makeDomainKey(src.organization_domain);
+    } else if (src.sanitized_organization_name_unanalyzed) {
+      key = makeNameKey(src.sanitized_organization_name_unanalyzed);
+    }
+    if (!key) continue;
+    const company = companyMap.get(key);
+    if (!company) continue;
+    if (src.organization_num_current_employees == null && company.organization_num_current_employees != null) {
+      src.organization_num_current_employees = company.organization_num_current_employees;
+    }
+    if (src.organization_hq_location_postal_code == null && company.organization_hq_location_postal_code != null) {
+      src.organization_hq_location_postal_code = company.organization_hq_location_postal_code;
+    }
+  }
+  return true;
+}
+
 const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debugMode = false, forceRefresh = false }) => {
   // ── Batch mode (cursor-based, no cache, no hydrate) ─────────────────────────
   if (filters.batchMode === true) {
@@ -686,6 +765,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       _id: String(doc._id),
       _source: doc._source || {},
     }));
+    await enrichContactsWithCompanyData(contacts);
     return {
       results: contacts,
       counts: { onPage: contacts.length },
@@ -879,51 +959,8 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
 
   // ── Enrich contacts with company-level data for missing fields ────────────
   await timed("company_enrich", async () => {
-    const CompaniesCache = require("../models/CompaniesCache");
-    const companyKeys = [];
-    for (const c of contacts) {
-      const src = c._source;
-      if (!src) continue;
-      if (src.organization_id) {
-        companyKeys.push('id:' + src.organization_id);
-      } else if (src.organization_domain) {
-        const domain = String(src.organization_domain).toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
-        companyKeys.push('domain:' + domain);
-      }
-    }
-    if (companyKeys.length > 0) {
-      const companies = await CompaniesCache
-        .find({ _id: { $in: [...new Set(companyKeys)] } })
-        .select({ organization_hq_location_postal_code: 1, organization_num_current_employees: 1 })
-        .lean();
-      const companyMap = new Map(companies.map(c => [c._id, c]));
-      let enriched = 0;
-      for (const c of contacts) {
-        const src = c._source;
-        if (!src) continue;
-        let key = null;
-        if (src.organization_id) {
-          key = 'id:' + src.organization_id;
-        } else if (src.organization_domain) {
-          const domain = String(src.organization_domain).toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
-          key = 'domain:' + domain;
-        }
-        if (!key) continue;
-        const company = companyMap.get(key);
-        if (!company) continue;
-        let changed = false;
-        if (src.organization_hq_location_postal_code == null && company.organization_hq_location_postal_code != null) {
-          src.organization_hq_location_postal_code = company.organization_hq_location_postal_code;
-          changed = true;
-        }
-        if (src.organization_num_current_employees == null && company.organization_num_current_employees != null) {
-          src.organization_num_current_employees = company.organization_num_current_employees;
-          changed = true;
-        }
-        if (changed) enriched++;
-      }
-    } else {
-      // Diagnostic: show first 3 contact _source keys
+    const hadKeys = await enrichContactsWithCompanyData(contacts);
+    if (!hadKeys) {
       for (let i = 0; i < Math.min(3, contacts.length); i++) {
         const s = contacts[i]._source || {};
         console.log("[Enrich] Contact", i, "has org_id:", !!s.organization_id, "org_domain:", !!s.organization_domain);

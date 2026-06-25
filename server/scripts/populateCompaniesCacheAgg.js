@@ -65,7 +65,7 @@ function makeGroupPipeline(matchFilter) {
         organization_hq_location_country: { $first: '$_source.organization_hq_location_country' },
         organization_hq_location_city: { $first: '$_source.organization_hq_location_city' },
         organization_hq_location_state: { $first: '$_source.organization_hq_location_state' },
-        organization_hq_location_postal_code: { $first: '$_source.organization_hq_location_postal_code' },
+        organization_hq_location_postal_code: { $first: { $ifNull: ['$_source.organization_hq_location_postal_code', '$_source.zipPostal'] } },
         organization_industries: { $first: '$_source.organization_industries' },
         organization_num_current_employees: { $first: '$_source.organization_num_current_employees' },
         organization_founded_year: { $first: '$_source.organization_founded_year' },
