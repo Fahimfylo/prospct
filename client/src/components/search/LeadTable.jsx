@@ -553,7 +553,7 @@ const LeadTable = memo(function LeadTable({
                         onMouseEnter={handleMouseEnter}
                         onMouseLeave={handleMouseLeave}
                       >
-                        {selectedEmployeeCount ? selectedEmployeeCount : (item.employees || 'Not Available')}
+                        {selectedEmployeeCount ? selectedEmployeeCount : (item.employees != null ? item.employees : 'Not Available')}
                       </p>
                     </td>
                   )}

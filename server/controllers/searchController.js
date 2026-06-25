@@ -796,7 +796,7 @@ const searchController = {
         }
 
         const kw = toArray(filters.keywords || []).filter(Boolean);
-        if (kw.length) c.push({ $or: kw.map(v => ({ organization_relevant_keywords: { $regex: esc(v) } })) });
+        if (kw.length) c.push({ $or: kw.map(v => ({ organization_relevant_keywords: { $regex: `^${esc(v)}` } })) });
 
         const hasCompany = filters.hasCompany;
         if (hasCompany === true || hasCompany === 'true') {
@@ -836,7 +836,7 @@ const searchController = {
         const emp = toArray(filters.employeeRange || []).filter(Boolean);
         if (emp.length) { const rc = emp.map(r => { const s = String(r).replace(/\s/g, ''); const cond = {}; if (/andmore/i.test(s) || s.endsWith('+')) { const num = parseInt(s.replace(/andmore/i, '').replace(/\+$/, ''), 10); if (!isNaN(num)) cond.$gte = num; } else if (s.includes('-')) { const p = s.split('-').filter(Boolean); if (p.length === 2) { const mn = parseInt(p[0], 10), mx = parseInt(p[1], 10); if (!isNaN(mn)) cond.$gte = mn; if (!isNaN(mx)) cond.$lte = mx; } } return Object.keys(cond).length ? { '_source.organization_num_current_employees': cond } : null; }).filter(Boolean); if (rc.length) c.push({ $or: rc }); }
         const kw = toArray(filters.keywords || []).filter(Boolean);
-        if (kw.length) c.push({ $or: kw.map(v => ({ '_source.organization_keywords': { $regex: esc(v) } })) });
+        if (kw.length) c.push({ $or: kw.map(v => ({ '_source.organization_keywords': { $regex: `^${esc(v)}` } })) });
         const hasCompany = filters.hasCompany;
         if (hasCompany === true || hasCompany === 'true') { c.push({ $or: [{ '_source.sanitized_organization_name_unanalyzed': { $exists: true, $nin: [null, ''] } }, { '_source.organization_name': { $exists: true, $nin: [null, ''] } }, { '_source.organization_domain': { $exists: true, $nin: [null, ''] } }] }); }
         return c.length ? { $and: c } : {};

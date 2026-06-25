@@ -56,6 +56,7 @@ const fetchCount = async (filters, excludedFilters) => {
     `${BASE_URL}/api/search/count`,
     { filters: sanitizedFilters, excludedFilters: sanitizedExcluded },
     {
+      timeout: 15000,
       headers: {
         "Content-Type": "application/json",
         Authorization: `Bearer ${token}`,
@@ -169,7 +170,7 @@ const LeadRightSec = ({
   useEffect(() => {
     let cancelled = false;
     let retries = 0;
-    const MAX_RETRIES = 2;
+    const MAX_RETRIES = 1;
 
     const attemptFetch = () => {
       if (cancelled) return;

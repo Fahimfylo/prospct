@@ -4,8 +4,8 @@ import axios from 'axios'
 import App from './App.jsx'
 import './index.css'
 
-// Default timeout for all axios requests (30s)
-axios.defaults.timeout = 30000;
+// Default timeout for all axios requests (120s — matches MongoDB maxTimeMS)
+axios.defaults.timeout = 120000;
 
 // Global interceptor to inject the user auth token securely
 axios.interceptors.request.use((config) => {

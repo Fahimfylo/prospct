@@ -113,6 +113,14 @@ async function run() {
   // (unique index deferred until Phase 2 completes)
   await cacheColl.createIndex({ normalized_name: 1 }, { background: true });
   await cacheColl.createIndex({ sanitized_organization_name_unanalyzed: 1 }, { background: true });
+  await cacheColl.createIndex({ organization_hq_location_city: 1 }, { background: true });
+  await cacheColl.createIndex({ organization_hq_location_state: 1 }, { background: true });
+  await cacheColl.createIndex({ organization_hq_location_country: 1 }, { background: true });
+  await cacheColl.createIndex({ organization_hq_location_postal_code: 1 }, { background: true });
+  await cacheColl.createIndex({ organization_num_current_employees: 1 }, { background: true });
+  await cacheColl.createIndex({ organization_industries: 1 }, { background: true });
+  await cacheColl.createIndex({ organization_relevant_keywords: 1 }, { background: true });
+  await cacheColl.createIndex({ organization_domain: 1 }, { background: true });
   console.log('  Indexes created');
 
   // ── Phase 2: Normalize names and merge duplicates ────────────────────

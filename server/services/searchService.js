@@ -457,6 +457,10 @@ function getFilterIndex(mongoQuery) {
   // ── Safe-field whitelist  ───────────────────────────────────────────────
   // These fields are indexed AND selective enough that hinting them beats
   // the _id index scan for both shallow and deep pagination.
+  //
+  // WARNING: Only add fields that match ≤ ~100K docs per value. High-density
+  // fields (country, state, seniority, email_status) cause MongoDB to sort
+  // millions of documents in memory, which is slower than an _id index scan.
   const safeFields = new Set([
     '_source.organization_industries',
     '_source.person_location_postal_code',
@@ -464,6 +468,11 @@ function getFilterIndex(mongoQuery) {
     '_source.organization_name',
     '_source.person_email',
     '_source.person_email_domain',
+    '_source.person_title',
+    '_source.organization_num_current_employees',
+    '_source.organization_current_technologies',
+    '_source.organization_keywords',
+    '_source.organization_founded_year',
   ]);
 
   for (const field of fields) {
@@ -492,9 +501,10 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     if (filters.cursor) {
       mongoQuery._id = { $gt: new mongoose.Types.ObjectId(filters.cursor) };
     }
-    const mongoHits = await contacts_v5.find(mongoQuery)
+    const mongoHits = await contacts_v5.find(mongoQuery, { _id: 1, _source: 1 })
       .sort({ _id: 1 })
       .limit(25)
+      .batchSize(25)
       .lean();
     const contacts = mongoHits.map(doc => ({
       _id: String(doc._id),
@@ -607,31 +617,33 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
           .sort({ _id: 1 })
           .skip((page - 1) * limit)
           .limit(limit)
-          .maxTimeMS(120000)
           .hint(hint)
+          .batchSize(limit)
           .lean()
           .then(docs => docs.map(d => d._id));
         // Stage 2: fetch only the 25 (or 50/100) docs for the current page
+        // using _id index (always fast) with projection to reduce payload
         mongoHits = pageIds.length
-          ? await contacts_v5.find({ _id: { $in: pageIds } }).maxTimeMS(120000).lean()
+          ? await contacts_v5.find({ _id: { $in: pageIds } }, { _id: 1, _source: 1 }).batchSize(limit).lean()
           : [];
       } catch (err) {
         // Fallback: sort-memory exceeded or other MongoDB error
         console.log("[SEARCH] Hint query failed, falling back:", err.message);
-        mongoHits = await contacts_v5.find(mongoQuery)
+        mongoHits = await contacts_v5.find(mongoQuery, { _id: 1, _source: 1 })
           .sort({ _id: 1 })
           .skip((page - 1) * limit)
           .limit(limit)
-          .maxTimeMS(120000)
+          .batchSize(limit)
           .lean();
       }
     } else {
       // No filter conditions → full _id scan is fast (all docs match, no fetch per skip entry)
-      mongoHits = await contacts_v5.find(mongoQuery)
+      // Projection { _id: 1, _source: 1 } excludes _index, _type, _score
+      mongoHits = await contacts_v5.find(mongoQuery, { _id: 1, _source: 1 })
         .sort({ _id: 1 })
         .skip((page - 1) * limit)
         .limit(limit)
-        .maxTimeMS(120000)
+        .batchSize(limit)
         .lean();
     }
   }, timings);
@@ -663,8 +675,6 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       mongoIds: mongoHits.slice(0, 10).map(d => String(d._id)),
     };
   }
-
-  await redisClient.set(cacheKey, JSON.stringify(finalResponse), { EX: 300 });
 
   return finalResponse;
 };
@@ -731,32 +741,35 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
     return { total, saved: savedCount, new: total - savedCount, fromCache: true };
   }
 
-  // ── Build queries for all three viewTypes and count concurrently ──────
+  // ── Build queries for total and saved counts ──────────────────────────
+  // newCount is derived as total - saved (avoids expensive $nin query)
   const totalQuery = buildMongoQuery(cleanFilters, "total", savedContactIds, listContactIds, excludedFilters);
   const savedQuery = buildMongoQuery(cleanFilters, "saved", savedContactIds, listContactIds, excludedFilters);
-  const newQuery = buildMongoQuery(cleanFilters, "new", savedContactIds, listContactIds, excludedFilters);
 
-  // Individual error handling — one failing query must not kill all three
+  // Count with hint and shorter timeout (10s) — if it times out, return null
+  const COUNT_TIMEOUT_MS = 10000;
   const mkCountOpts = (q) => {
-    const opts = { maxTimeMS: 120000 };
+    const opts = { maxTimeMS: COUNT_TIMEOUT_MS };
     const hint = getFilterIndex(q);
     if (hint) opts.hint = hint;
     return opts;
   };
-  const countTotal  = contacts_v5.countDocuments(totalQuery, mkCountOpts(totalQuery)).catch(err => {
+  const countTotal = contacts_v5.countDocuments(totalQuery, mkCountOpts(totalQuery)).catch(err => {
     console.error("[SEARCH] COUNT total query failed:", err.message);
     return null;
   });
-  const countSaved  = contacts_v5.countDocuments(savedQuery, mkCountOpts(savedQuery)).catch(err => {
+  const countSaved = contacts_v5.countDocuments(savedQuery, mkCountOpts(savedQuery)).catch(err => {
     console.error("[SEARCH] COUNT saved query failed:", err.message);
     return null;
   });
-  const countNew    = contacts_v5.countDocuments(newQuery, mkCountOpts(newQuery)).catch(err => {
-    console.error("[SEARCH] COUNT new query failed:", err.message);
-    return null;
-  });
 
-  const [total, saved, newCount] = await Promise.all([countTotal, countSaved, countNew]);
+  const [total, saved] = await Promise.all([countTotal, countSaved]);
+
+  // Derive new count from total - saved
+  let newCount = null;
+  if (total !== null && saved !== null) {
+    newCount = Math.max(0, total - saved);
+  }
 
   const result = { total, saved, new: newCount, fromCache: false };
   await redisClient.set(countCacheKey, JSON.stringify({ total, saved, new: newCount }), { EX: 600 }).catch(() => {});
@@ -934,7 +947,7 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   if (validKws.length > 0) {
     conditions.push({
       $or: validKws.map(v => ({
-        organization_relevant_keywords: { $regex: escapeRegex(v) }
+        organization_relevant_keywords: { $regex: `^${escapeRegex(v)}` }
       }))
     });
   }
@@ -962,6 +975,7 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
       CompaniesCache.find(query)
         .skip(skip)
         .limit(limit)
+        .maxTimeMS(120000)
         .lean(),
     ]);
     totalHits = countResult;

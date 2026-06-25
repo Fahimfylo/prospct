@@ -58,6 +58,12 @@ connectDB().then(() => {
   // observeUserCredits(); // Start observing user credit changes
   loadSettingsToCache()
     .catch((err) => console.error("Failed to load system settings:", err));
+
+  // Seed the total contacts cache in Redis after DB is connected
+  const { refreshTotalCount } = require('./utils/totalCountCache');
+  refreshTotalCount()
+    .then(c => console.log('[Cache] Total contacts seeded:', c))
+    .catch(e => console.error('[Cache] Seed failed:', e));
 });
 
 /* -------------------- Validate Critical Environment Variables -------------------- */
@@ -187,12 +193,6 @@ app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 /* -------------------- Start Server -------------------- */
 server.listen(PORT, () => {
 });
-
-// Seed the total contacts cache in Redis on startup
-const { refreshTotalCount } = require('./utils/totalCountCache');
-refreshTotalCount()
-  .then(c => console.log('[Cache] Total contacts seeded:', c))
-  .catch(e => console.error('[Cache] Seed failed:', e));
 
 /* -------------------- Global Error Handler (Zero-Crash) -------------------- */
 // Must be registered AFTER all routes — 4-argument signature tells Express this is error middleware
