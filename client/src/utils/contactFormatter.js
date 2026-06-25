@@ -55,7 +55,7 @@ export const formatContact = (contact) => {
       .toUpperCase()
       .slice(0, 2) || '??',
     location: formatLocation(source),
-    postalCode: source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || source.person_location_postal_code || '',
+    postalCode: source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || source.person_location_postal_code || null,
     // Raw location fields for client-side filtering (MongoDB camelCase + ES fallbacks)
     _locationCity: source.companyCity || source.company_city || source.organization_hq_location_city || '',
     _locationState: source.companyState || source.company_state || source.organization_hq_location_state || '',
@@ -63,7 +63,7 @@ export const formatContact = (contact) => {
     _locationPostalCode: source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || source.person_location_postal_code || '',
     _locationCityWithStateOrCountry: source.organization_hq_location_city_with_state_or_country || '',
     _locationStateWithCountry: source.organization_hq_location_state_with_country || '',
-    employees: source.employeeCount || source.organization_num_current_employees || null,
+    employees: source.employeeCount ?? source.organization_num_current_employees ?? null,
     industry: source.industry || source.organization_industries?.[0] || 'Not Available',
     keywords: typeof source.keywords === 'string'
       ? source.keywords
@@ -149,7 +149,7 @@ export const formatCompany = (company) => {
     _locationPostalCode: source.companyPostalCode || source.company_postal_code || source.organization_hq_location_postal_code || source.person_location_postal_code || '',
     _locationCityWithStateOrCountry: source.organization_hq_location_city_with_state_or_country || '',
     _locationStateWithCountry: source.organization_hq_location_state_with_country || '',
-    employees: source.employeeCount || source.organization_num_current_employees || null,
+    employees: source.employeeCount ?? source.organization_num_current_employees ?? null,
     industry: source.industry || source.organization_industries?.[0] || 'Not Available',
     keywords: typeof source.keywords === 'string'
       ? source.keywords
