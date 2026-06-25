@@ -613,19 +613,37 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       // fetch).  An in-memory _id sort (tens/hundreds of thousands → < 200ms)
       // lets us skip/limit efficiently.
       try {
-        const pageIds = await contacts_v5.find(mongoQuery, { _id: 1 })
-          .sort({ _id: 1 })
-          .skip((page - 1) * limit)
-          .limit(limit)
-          .hint(hint)
-          .batchSize(limit)
-          .lean()
-          .then(docs => docs.map(d => d._id));
-        // Stage 2: fetch only the 25 (or 50/100) docs for the current page
-        // using _id index (always fast) with projection to reduce payload
-        mongoHits = pageIds.length
-          ? await contacts_v5.find({ _id: { $in: pageIds } }, { _id: 1, _source: 1 }).batchSize(limit).lean()
-          : [];
+        if (filters.cursor) {
+          const cursorQuery = {
+            ...mongoQuery,
+            _id: { $gt: new mongoose.Types.ObjectId(filters.cursor) }
+          };
+          mongoHits = await contacts_v5
+            .find(cursorQuery, { _id: 1, _source: 1 })
+            .sort({ _id: 1 })
+            .limit(limit)
+            .hint(hint)
+            .batchSize(limit)
+            .maxTimeMS(30000)
+            .lean();
+        } else {
+          const pageIds = await contacts_v5
+            .find(mongoQuery, { _id: 1 })
+            .sort({ _id: 1 })
+            .skip((page - 1) * limit)
+            .limit(limit)
+            .hint(hint)
+            .batchSize(limit)
+            .maxTimeMS(30000)
+            .lean()
+            .then(docs => docs.map(d => d._id));
+          mongoHits = pageIds.length
+            ? await contacts_v5
+                .find({ _id: { $in: pageIds } }, { _id: 1, _source: 1 })
+                .batchSize(limit)
+                .lean()
+            : [];
+        }
       } catch (err) {
         // Fallback: sort-memory exceeded or other MongoDB error
         console.log("[SEARCH] Hint query failed, falling back:", err.message);
@@ -637,14 +655,40 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
           .lean();
       }
     } else {
-      // No filter conditions → full _id scan is fast (all docs match, no fetch per skip entry)
-      // Projection { _id: 1, _source: 1 } excludes _index, _type, _score
-      mongoHits = await contacts_v5.find(mongoQuery, { _id: 1, _source: 1 })
-        .sort({ _id: 1 })
-        .skip((page - 1) * limit)
-        .limit(limit)
-        .batchSize(limit)
-        .lean();
+      // Two-stage approach (no hint available) with cursor support
+      if (filters.cursor) {
+        // Cursor-based pagination — no skip(), always fast
+        // regardless of how deep into results we are
+        const cursorQuery = {
+          ...mongoQuery,
+          _id: { $gt: new mongoose.Types.ObjectId(filters.cursor) }
+        };
+        mongoHits = await contacts_v5
+          .find(cursorQuery, { _id: 1, _source: 1 })
+          .sort({ _id: 1 })
+          .limit(limit)
+          .batchSize(limit)
+          .maxTimeMS(30000)
+          .lean();
+      } else {
+        // First page — no cursor yet, use two-stage skip
+        // Only page 1 uses skip so it is always fast (skip=0)
+        const pageIds = await contacts_v5
+          .find(mongoQuery, { _id: 1 })
+          .sort({ _id: 1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .batchSize(limit)
+          .maxTimeMS(30000)
+          .lean()
+          .then(docs => docs.map(d => d._id));
+        mongoHits = pageIds.length
+          ? await contacts_v5
+              .find({ _id: { $in: pageIds } }, { _id: 1, _source: 1 })
+              .batchSize(limit)
+              .lean()
+          : [];
+      }
     }
   }, timings);
 
@@ -660,12 +704,16 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   timings.total = `${(performance.now() - t_total).toFixed(2)}ms`;
   logger.info("[Search] Execution complete", { timings, page, onPage: contacts.length });
 
+  const nextCursor = mongoHits.length === limit
+    ? String(mongoHits[mongoHits.length - 1]._id)
+    : null;
+
   const finalResponse = {
     results: contacts,
-    counts: {
-      onPage: contacts.length,
-    },
+    counts: { onPage: contacts.length },
     page,
+    nextCursor,
+    hasMore: mongoHits.length === limit,
   };
 
   if (debugMode) {

@@ -4,10 +4,12 @@ import useStore from "../../store/store";
 import { toast } from "react-toastify";
 
 export default function Pagination({ data, counts, totalLoading, viewType: viewTypeProp }) {
-  const { filters, setFilters } = useStore();
+  const { filters, setFilters, cursorHistory, nextCursor, hasMore, navigateNextPage, navigatePrevPage, goToPage, resetCursorState } = useStore();
   const viewType = viewTypeProp || filters.viewType || "total";
-  const currentPage = filters.currentPage || 1;
   const itemPerPage = filters.limit || 25;
+
+  // Cursor-based: current page is derived from history
+  const currentPage = cursorHistory.length + 1;
 
   const totalData = counts?.[viewType] ?? data?.onPage;
 
@@ -29,19 +31,50 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
     );
   };
 
-  const goToPage = (page) => {
-    if (page < 1 || page > totalPages) return;
-    if (page > maxPageForAlert) {
+  const handleNextPage = () => {
+    if (nextCursor == null) return;
+    if (currentPage >= maxPageForAlert) {
       showAlert();
       return;
     }
-    setFilters("currentPage", page);
+    navigateNextPage();
+  };
+
+  const handlePrevPage = () => {
+    if (cursorHistory.length === 0) return;
+    navigatePrevPage();
+  };
+
+  const goToTargetPage = (page) => {
+    if (page < 1) return;
+    if (page > 1 && page > maxPageForAlert) {
+      showAlert();
+      return;
+    }
+
+    const curPage = cursorHistory.length + 1;
+    if (page === curPage) return;
+
+    if (page > curPage + 1) {
+      // Can't jump forward multiple pages
+      toast.warning("Use Next to navigate to further pages");
+      return;
+    }
+
+    if (page === curPage + 1) {
+      // Navigate forward one page (uses nextCursor)
+      handleNextPage();
+      return;
+    }
+
+    // page < curPage — navigate backwards via cursorHistory
+    goToPage(page);
   };
 
   const handleItemsPerPageChange = (e) => {
     if (isFreePlan) return;
     setFilters("limit", Number(e.target.value));
-    setFilters("currentPage", 1);
+    resetCursorState();
   };
 
   // ─── Windowed page numbers ─────────────────────────────────────────────────
@@ -102,7 +135,7 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
         <div className="flex items-center gap-1 flex-wrap">
           {/* First */}
           <button
-            onClick={() => goToPage(1)}
+            onClick={() => goToTargetPage(1)}
             disabled={currentPage === 1}
             title="First page"
             className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
@@ -112,8 +145,8 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
 
           {/* Prev */}
           <button
-            onClick={() => goToPage(currentPage - 1)}
-            disabled={currentPage === 1}
+            onClick={handlePrevPage}
+            disabled={cursorHistory.length === 0}
             title="Previous page"
             className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
@@ -132,11 +165,13 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
             ) : (
               <button
                 key={page}
-                onClick={() => goToPage(page)}
+                onClick={() => goToTargetPage(page)}
                 className={`min-w-[32px] h-[30px] px-2 text-sm rounded-sm border transition-colors ${
                   page === currentPage
                     ? "bg-blue-500 text-white border-blue-500 font-semibold"
-                    : "border-gray-300 text-gray-600 hover:border-blue-500 hover:text-blue-500"
+                    : page > cursorHistory.length + 2
+                      ? "border-gray-200 text-gray-300 cursor-not-allowed"
+                      : "border-gray-300 text-gray-600 hover:border-blue-500 hover:text-blue-500"
                 }`}
               >
                 {page}
@@ -146,8 +181,8 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
 
           {/* Next */}
           <button
-            onClick={() => goToPage(currentPage + 1)}
-            disabled={currentPage >= totalPages}
+            onClick={handleNextPage}
+            disabled={nextCursor == null}
             title="Next page"
             className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
@@ -156,7 +191,7 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
 
           {/* Last */}
           <button
-            onClick={() => goToPage(totalPages)}
+            onClick={() => goToTargetPage(totalPages)}
             disabled={currentPage >= totalPages}
             title="Last page"
             className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"

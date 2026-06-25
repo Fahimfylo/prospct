@@ -5,6 +5,7 @@ import API_CONFIG from "../utils/apiConstant";
 // Define initial filter state separately for reusability and clarity
 const initialFilters = {
   currentPage: 1,
+  cursor: null,
   limit: 25,
   viewType: "total",
   location: "",
@@ -179,6 +180,51 @@ const useStore = create((set) => ({
 
   excludedFilters: initialExcludedFilters,
 
+  // Cursor-based pagination state
+  cursorHistory: [],
+  nextCursor: null,
+  hasMore: false,
+  resetCursorState: () => set((state) => ({
+    cursorHistory: [],
+    nextCursor: null,
+    hasMore: false,
+    filters: { ...state.filters, cursor: null },
+  })),
+
+  setNextPageInfo: (nextCursor, hasMore) => set({ nextCursor, hasMore }),
+
+  navigateNextPage: () => set((state) => ({
+    cursorHistory: [...state.cursorHistory, state.nextCursor],
+    filters: { ...state.filters, cursor: state.nextCursor },
+  })),
+
+  navigatePrevPage: () => set((state) => {
+    const newHistory = state.cursorHistory.slice(0, -1);
+    return {
+      cursorHistory: newHistory,
+      filters: { ...state.filters, cursor: newHistory.length > 0 ? newHistory[newHistory.length - 1] : null },
+    };
+  }),
+
+  goToPage: (page) => set((state) => {
+    if (page <= 1) {
+      return {
+        cursorHistory: [],
+        filters: { ...state.filters, cursor: null },
+      };
+    }
+    const targetHistoryLength = page - 1;
+    if (targetHistoryLength <= state.cursorHistory.length) {
+      const newHistory = state.cursorHistory.slice(0, targetHistoryLength);
+      const cursorForPage = newHistory.length > 0 ? newHistory[newHistory.length - 1] : null;
+      return {
+        cursorHistory: newHistory,
+        filters: { ...state.filters, cursor: cursorForPage },
+      };
+    }
+    return state;
+  }),
+
   setFilters: (key, item) =>
     set((state) => {
       // Founded Year logic stays the same
@@ -192,7 +238,11 @@ const useStore = create((set) => ({
               maxYear: item.maxYear !== undefined ? item.maxYear : maxYear,
             },
             currentPage: 1,
+            cursor: null,
           },
+          cursorHistory: [],
+          nextCursor: null,
+          hasMore: false,
         };
       }
 
@@ -207,7 +257,11 @@ const useStore = create((set) => ({
               ? currentArray.filter((i) => i !== item)
               : [...currentArray, item],
             currentPage: 1,
+            cursor: null,
           },
+          cursorHistory: [],
+          nextCursor: null,
+          hasMore: false,
         };
       }
 
@@ -218,7 +272,11 @@ const useStore = create((set) => ({
             ...state.filters,
             location: item, // directly set the string input
             currentPage: 1,
+            cursor: null,
           },
+          cursorHistory: [],
+          nextCursor: null,
+          hasMore: false,
         };
       }
 
@@ -244,6 +302,10 @@ const useStore = create((set) => ({
               : [...currentArray, item],
             currentPage: 1,
           },
+          filters: { ...state.filters, currentPage: 1, cursor: null },
+          cursorHistory: [],
+          nextCursor: null,
+          hasMore: false,
         };
       }
 
@@ -255,6 +317,10 @@ const useStore = create((set) => ({
             location: item,
             currentPage: 1,
           },
+          filters: { ...state.filters, currentPage: 1, cursor: null },
+          cursorHistory: [],
+          nextCursor: null,
+          hasMore: false,
         };
       }
 
@@ -271,18 +337,26 @@ const useStore = create((set) => ({
     set((state) => ({
       filters: {
         ...state.filters,
-        [key]: Array.isArray(state.filters[key]) ? [] : "", // Reset array to empty or set to empty string for non-arrays
-        currentPage: 1, // Reset currentPage to 1 if required
+        [key]: Array.isArray(state.filters[key]) ? [] : "",
+        currentPage: 1,
+        cursor: null,
       },
+      cursorHistory: [],
+      nextCursor: null,
+      hasMore: false,
     })),
 
   clearSpecificExcludeFilter: (key) =>
     set((state) => ({
       excludedFilters: {
         ...state.excludedFilters,
-        [key]: Array.isArray(state.excludedFilters[key]) ? [] : "", // Reset array to empty or set to empty string for non-arrays
-        currentPage: 1, // Reset currentPage to 1 if required
+        [key]: Array.isArray(state.excludedFilters[key]) ? [] : "",
+        currentPage: 1,
       },
+      filters: { ...state.filters, currentPage: 1, cursor: null },
+      cursorHistory: [],
+      nextCursor: null,
+      hasMore: false,
     })),
 
   // Reset all filters function
@@ -290,12 +364,18 @@ const useStore = create((set) => ({
     set({
       filters: initialFilters,
       excludedFilters: initialExcludedFilters,
+      cursorHistory: [],
+      nextCursor: null,
+      hasMore: false,
     }),
 
   setInitialFilters: (sharedFilters, sharedExcludedFilters) =>
     set((state) => ({
-      filters: { ...state.filters, ...sharedFilters },
+      filters: { ...state.filters, ...sharedFilters, cursor: null, currentPage: 1 },
       excludedFilters: { ...state.excludedFilters, ...sharedExcludedFilters },
+      cursorHistory: [],
+      nextCursor: null,
+      hasMore: false,
     })),
 
   // LeadRightSec state

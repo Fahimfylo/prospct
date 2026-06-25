@@ -85,6 +85,7 @@ const LeadRightSec = ({
     setVisibleColumns,
     visibleColumns,
     dataRefreshKey,
+    setNextPageInfo,
   } = useStore();
 
   const [visibleEmails, setVisibleEmails] = useState({});
@@ -107,7 +108,7 @@ const LeadRightSec = ({
 
   // Strip pagination fields — count should only refetch on real filter changes
   const countFilters = useMemo(() => {
-    const { currentPage, page, limit, ...rest } = debouncedFilters;
+    const { currentPage, page, limit, cursor, ...rest } = debouncedFilters;
     return rest;
   }, [debouncedFilters]);
 
@@ -151,6 +152,9 @@ const LeadRightSec = ({
 
         if (res.status !== 200) throw new Error("Failed to fetch data");
         setResults(res.data.results || []);
+        if (res.data.nextCursor !== undefined) {
+          setNextPageInfo(res.data.nextCursor, res.data.hasMore ?? false);
+        }
       } catch (err) {
         if (!cancelled) {
           setFetchError(err);
@@ -268,6 +272,7 @@ const LeadRightSec = ({
           // Exclude system fields and layout/relevance settings
           if (
             key === "currentPage" ||
+            key === "cursor" ||
             key === "limit" ||
             key === "viewType" ||
             key === "sortOrder" ||
