@@ -6,19 +6,32 @@ const MONGO_URI = 'mongodb://ProspctAdmin:Prospct.io%40007@127.0.0.1:27017/prosp
 const CHECKPOINT_DIR = '/var/PROSPCT/tmp';
 const CHECKPOINT_FILE = path.join(CHECKPOINT_DIR, 'companies_agg_checkpoint.json');
 
-const CHUNK_SIZE = 500000;
+const CHUNK_SIZE = 1000000;
+
+process.on('unhandledRejection', (err) => {
+  console.error('UNHANDLED REJECTION:', err.stack || err.message || err);
+  process.exit(1);
+});
+process.on('uncaughtException', (err) => {
+  console.error('UNCAUGHT EXCEPTION:', err.stack || err.message || err);
+  process.exit(1);
+});
 
 function dedupKeyExpr() {
+  const toSafeString = (field) => ({
+    $convert: { input: field, to: 'string', onError: '', onNull: '' }
+  });
+
   const domainNormalized = {
     $toLower: {
-      $trim: { input: '$_source.organization_domain' }
+      $trim: { input: toSafeString('$_source.organization_domain') }
     }
   };
 
   return {
     $cond: {
       if: { $ne: [{ $ifNull: ['$_source.organization_id', ''] }, ''] },
-      then: { $concat: ['id:', '$_source.organization_id'] },
+      then: { $concat: ['id:', toSafeString('$_source.organization_id')] },
       else: {
         $cond: {
           if: { $ne: [{ $ifNull: ['$_source.organization_domain', ''] }, ''] },
@@ -26,7 +39,7 @@ function dedupKeyExpr() {
           else: {
             $cond: {
               if: { $ne: [{ $ifNull: ['$_source.sanitized_organization_name_unanalyzed', ''] }, ''] },
-              then: { $concat: ['name:', { $trim: { input: { $toLower: '$_source.sanitized_organization_name_unanalyzed' } } }] },
+              then: { $concat: ['name:', { $trim: { input: { $toLower: toSafeString('$_source.sanitized_organization_name_unanalyzed') } } }] },
               else: null
             }
           }
@@ -101,10 +114,10 @@ async function run() {
   fs.mkdirSync(CHECKPOINT_DIR, { recursive: true });
 
   await mongoose.connect(MONGO_URI, {
-    serverSelectionTimeoutMS: 60000,
-    socketTimeoutMS: 300000,
-    heartbeatFrequencyMS: 60000,
-    connectTimeoutMS: 30000,
+    serverSelectionTimeoutMS: 300000,
+    socketTimeoutMS: 0,
+    heartbeatFrequencyMS: 10000,
+    connectTimeoutMS: 60000,
   });
 
   const db = mongoose.connection.db;

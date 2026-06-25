@@ -16,6 +16,30 @@ const { exportContactsToCsv } = require("../services/exportService");
 
 const { generateCacheKey } = require("../utils/searchQueryBuilder");
 
+// ── Local helpers for suggestion query transforms ──────────────────────────
+const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+const toProperCase = (v) => String(v).replace(/\b\w/g, (c) => c.toUpperCase());
+const toLower = (v) => String(v).toLowerCase();
+
+// Normalize suggestion query: strip whitespace, escape regex special chars,
+// and optionally apply a transform so the result can use indexes (no $options: 'i').
+const prepareSuggestionQuery = (raw, transform) => {
+  const q = (transform ? transform(raw.trim()) : raw.trim());
+  return esc(q);
+};
+
+// Redis cache helper for suggestion endpoints (short TTL — 60s)
+const suggestionCacheKey = (prefix, query) => `suggest:${prefix}:${toLower(query)}`;
+const getSuggestionCache = async (key) => {
+  try {
+    const val = await redisClient.get(key);
+    return val ? JSON.parse(val) : null;
+  } catch { return null; }
+};
+const setSuggestionCache = async (key, data) => {
+  try { await redisClient.set(key, JSON.stringify(data), { EX: 60 }); } catch {}
+};
+
 const searchController = {
 
   // --- Main search (results only, no count) ---
@@ -469,71 +493,53 @@ const searchController = {
 
 
   getCitySuggestions: async (req, res) => {
-
     try {
-
       const { query } = req.query;
-
       if (!query || query.length < 1) {
-
         return res.status(200).json({ suggestions: [] });
-
       }
 
+      const cacheKey = suggestionCacheKey("city", query);
+      const cached = await getSuggestionCache(cacheKey);
+      if (cached) return res.status(200).json({ suggestions: cached });
 
-
-
-
-
-      const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const pattern = esc(query.trim());
-
+      const pattern = prepareSuggestionQuery(query, toProperCase);
       const docs = await contacts_v5.find({
         $or: [
-          { '_source.person_location_city': { $regex: pattern, $options: 'i' } },
-          { '_source.person_location_state': { $regex: pattern, $options: 'i' } },
-          { '_source.person_location_country': { $regex: pattern, $options: 'i' } },
-          { '_source.person_location_postal_code': { $regex: pattern, $options: 'i' } },
+          { '_source.person_location_city': { $regex: `^${pattern}` } },
+          { '_source.person_location_state': { $regex: `^${pattern}` } },
         ]
       }, {
         '_source.person_location_city': 1,
         '_source.person_location_state': 1,
-        '_source.person_location_country': 1,
-        '_source.person_location_postal_code': 1,
       }).limit(100).lean();
 
       const suggestions = [...new Set(docs.flatMap(d =>
-        [d._source?.person_location_city, d._source?.person_location_state, d._source?.person_location_country, d._source?.person_location_postal_code].filter(Boolean)
+        [d._source?.person_location_city, d._source?.person_location_state].filter(Boolean)
       ))].slice(0, 10);
 
-
+      await setSuggestionCache(cacheKey, suggestions);
       res.status(200).json({ suggestions });
 
     } catch (error) {
-
       console.error("Error fetching city suggestions:", error);
-
       res.status(500).json({ error: "Failed to fetch city suggestions" });
-
     }
-
   },
 
 
 
   getCompanyDomainSuggestions: async (req, res) => {
-
     try {
-
       let { query } = req.query;
-
       if (!query || query.length < 2) {
-
         return res.status(200).json({ suggestions: [] });
-
       }
 
-      // Extract domain from full URL if needed
+      const cacheKey = suggestionCacheKey("domain", query);
+      const cached = await getSuggestionCache(cacheKey);
+      if (cached) return res.status(200).json({ suggestions: cached });
+
       const trimmed = query.trim();
       let cleanQuery = trimmed;
       if (trimmed.includes(".") || trimmed.startsWith("http")) {
@@ -550,13 +556,12 @@ const searchController = {
         }
       }
 
-      const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
-      const pattern = esc(cleanQuery);
       const isDomainQuery = cleanQuery.includes(".");
+      const pattern = prepareSuggestionQuery(cleanQuery, isDomainQuery ? null : toLower);
 
       const matchField = isDomainQuery
-        ? [{ '_source.organization_domain': { $regex: pattern, $options: 'i' } }]
-        : [{ '_source.organization_name': { $regex: `^${pattern}`, $options: 'i' } }];
+        ? [{ '_source.organization_domain': { $regex: `^${pattern}` } }]
+        : [{ '_source.organization_name': { $regex: `^${pattern}` } }];
 
       const docs = await contacts_v5.find({
         $or: matchField
@@ -582,35 +587,31 @@ const searchController = {
           employeeCount: 0,
         }));
 
+      await setSuggestionCache(cacheKey, suggestions);
       res.status(200).json({ suggestions });
 
     } catch (error) {
-
       console.error("Error fetching company domain suggestions:", error);
-
       res.status(500).json({ error: "Failed to fetch company domain suggestions" });
-
     }
-
   },
 
 
 
   getKeywordsSuggestions: async (req, res) => {
-
     try {
-
       const { query } = req.query;
-
       if (!query || query.length < 2) {
-
         return res.status(200).json({ suggestions: [] });
-
       }
 
-      const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const cacheKey = suggestionCacheKey("keywords", query);
+      const cached = await getSuggestionCache(cacheKey);
+      if (cached) return res.status(200).json({ suggestions: cached });
+
+      const pattern = prepareSuggestionQuery(query, toLower);
       const docs = await contacts_v5.find({
-        '_source.organization_keywords': { $regex: esc(query), $options: 'i' }
+        '_source.organization_keywords': { $regex: `^${pattern}` }
       }, {
         '_source.organization_keywords': 1,
       }).limit(50).lean();
@@ -619,37 +620,31 @@ const searchController = {
         docs.flatMap(d => Array.isArray(d._source?.organization_keywords) ? d._source.organization_keywords : [])
       )].slice(0, 10);
 
+      await setSuggestionCache(cacheKey, keywords);
       res.status(200).json({ suggestions: keywords });
 
     } catch (error) {
-
       console.error("Error fetching keywords suggestions:", error);
-
       res.status(500).json({ error: "Failed to fetch keywords suggestions" });
-
     }
-
   },
 
 
 
   getIndustrySuggestions: async (req, res) => {
-
     try {
-
       const { query } = req.query;
-
       if (!query || query.length < 2) {
-
         return res.status(200).json({ suggestions: [] });
-
       }
 
+      const cacheKey = suggestionCacheKey("industry", query);
+      const cached = await getSuggestionCache(cacheKey);
+      if (cached) return res.status(200).json({ suggestions: cached });
 
-
-      const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+      const pattern = prepareSuggestionQuery(query, toLower);
       const docs = await contacts_v5.find({
-        '_source.organization_industries': { $regex: esc(query), $options: 'i' }
+        '_source.organization_industries': { $regex: `^${pattern}` }
       }, {
         '_source.organization_industries': 1,
       }).limit(50).lean();
@@ -661,16 +656,13 @@ const searchController = {
         }).filter(Boolean)
       )].slice(0, 10);
 
+      await setSuggestionCache(cacheKey, suggestions);
       res.status(200).json({ suggestions });
 
     } catch (error) {
-
       console.error("Error fetching industry suggestions:", error);
-
       res.status(500).json({ error: "Failed to fetch industry suggestions" });
-
     }
-
   },
 
   getPersonNameSuggestions: async (req, res) => {
@@ -679,11 +671,16 @@ const searchController = {
       if (!query || query.length < 2) {
         return res.status(200).json({ suggestions: [] });
       }
-      const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
+
+      const cacheKey = suggestionCacheKey("name", query);
+      const cached = await getSuggestionCache(cacheKey);
+      if (cached) return res.status(200).json({ suggestions: cached });
+
+      const pattern = prepareSuggestionQuery(query, toProperCase);
       const docs = await contacts_v5.find({
         $or: [
-          { '_source.person_first_name_unanalyzed': { $regex: esc(query), $options: 'i' } },
-          { '_source.person_last_name_unanalyzed': { $regex: esc(query), $options: 'i' } },
+          { '_source.person_first_name_unanalyzed': { $regex: `^${pattern}` } },
+          { '_source.person_last_name_unanalyzed': { $regex: `^${pattern}` } },
         ]
       }, {
         '_source.person_first_name_unanalyzed': 1,
@@ -698,6 +695,7 @@ const searchController = {
         }).filter(Boolean)
       )].slice(0, 10);
 
+      await setSuggestionCache(cacheKey, names);
       res.status(200).json({ suggestions: names });
     } catch (error) {
       console.error("Error fetching name suggestions:", error);

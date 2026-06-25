@@ -8,7 +8,7 @@ const CompaniesCache = require("../models/CompaniesCache");
 const logger = require("../utils/logger");
 const parseNumber = require("../utils/parseNumber");
 const { getTotalCount } = require("../utils/totalCountCache");
-const { generateCacheKey, buildBaseQuery, buildEffectiveQuery, fieldConfig } = require("../utils/searchQueryBuilder");
+const { generateCacheKey, fieldConfig } = require("../utils/searchQueryBuilder");
 
 // ── ES→MongoDB field name mapping ─────────────────────────────────────────
 // Maps ES field names (used in fieldConfig) to the actual MongoDB _source
@@ -59,7 +59,7 @@ const toMongoPath = (esField) => {
   return `_source.${camel}`;
 };
 
-// ── Build a MongoDB query from the same filters that buildBaseQuery uses ──
+// ── Build a MongoDB query from the fieldConfig filter definitions ─────────
 function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, excludedFilters = {}) {
   const conditions = [];
 
@@ -384,6 +384,94 @@ function escapeRegex(str) {
   return String(str).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 }
 
+// ── Index hint helper ──────────────────────────────────────────────────────
+// Returns a MongoDB hint object for the first safe-to-hint indexed field in
+// the query, or null if none exists.
+//
+// A "safe" field is one where a single filter value matches at most ~100k
+// documents — few enough that the in-memory _id sort stays under 100MB.
+// High-density filters (country, state, title) and multi-field $or queries
+// (name, city/state location) are excluded — they are faster with the
+// _id-index-scan path.
+function getFilterIndex(mongoQuery) {
+  if (!mongoQuery || Object.keys(mongoQuery).length === 0) return null;
+
+  // ── Multi-field $or check  ──────────────────────────────────────────────
+  // A hint on a single field would break $or semantics: e.g. for
+  // { $or: [first_name, last_name] }, hinting first_name index would
+  // miss last_name-only matches entirely.
+  const hasMultiFieldOr = (() => {
+    const scan = (v) => {
+      if (!v || typeof v !== 'object') return false;
+      if (Array.isArray(v)) return v.some(scan);
+      for (const k of Object.keys(v)) {
+        if (k === '$or' && Array.isArray(v[k]) && v[k].length > 1) {
+          const orFields = new Set();
+          for (const branch of v[k]) {
+            for (const bk of Object.keys(branch)) {
+              if (bk.startsWith('_source.')) orFields.add(bk);
+            }
+          }
+          if (orFields.size > 1) return true;
+        }
+        if (scan(v[k])) return true;
+      }
+      return false;
+    };
+    return scan(mongoQuery);
+  })();
+  if (hasMultiFieldOr) return null;
+
+  // ── Non-selective operator check  ───────────────────────────────────────
+  // Hinting doesn't help for $exists, $ne, $nin, or $not because these
+  // operators match most (or all) documents anyway.  The in-memory _id sort
+  // would exceed MongoDB's 100 MB limit and trigger an expensive fallback.
+  // The _id-index-scan path already handles these efficiently.
+  const hasNonSelective = (() => {
+    const scan = (v) => {
+      if (!v || typeof v !== 'object') return false;
+      if (Array.isArray(v)) return v.some(scan);
+      for (const k of Object.keys(v)) {
+        if (k === '$exists' || k === '$ne' || k === '$nin' || k === '$not') return true;
+        if (scan(v[k])) return true;
+      }
+      return false;
+    };
+    return scan(mongoQuery);
+  })();
+  if (hasNonSelective) return null;
+
+  // ── Collect every _source.* field referenced in the query ──────────────
+  const fields = new Set();
+  const extract = (obj) => {
+    if (!obj || typeof obj !== 'object') return;
+    if (Array.isArray(obj)) { obj.forEach(extract); return; }
+    for (const key of Object.keys(obj)) {
+      if (key.startsWith('_source.')) fields.add(key);
+      else if (key === '$and' || key === '$or' || key === '$nor') extract(obj[key]);
+    }
+  };
+  extract(mongoQuery.$and || mongoQuery);
+  if (fields.size === 0) return null;
+
+  // ── Safe-field whitelist  ───────────────────────────────────────────────
+  // These fields are indexed AND selective enough that hinting them beats
+  // the _id index scan for both shallow and deep pagination.
+  const safeFields = new Set([
+    '_source.organization_industries',
+    '_source.person_location_postal_code',
+    '_source.person_location_city',
+    '_source.organization_name',
+    '_source.person_email',
+    '_source.person_email_domain',
+  ]);
+
+  for (const field of fields) {
+    if (safeFields.has(field)) return { [field]: 1 };
+  }
+
+  return null; // not safe → let _id index scan handle it
+}
 
 
 // --------------------------------------------------------------------------
@@ -508,11 +596,44 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
 
   let mongoHits;
   await timed("mongo_search", async () => {
-    mongoHits = await contacts_v5.find(mongoQuery)
-      .sort({ _id: 1 })
-      .skip((page - 1) * limit)
-      .limit(limit)
-      .lean();
+    const hint = getFilterIndex(mongoQuery);
+    if (hint) {
+      // Two-stage approach: covered index scan for _id → fetch only page docs.
+      // Stage 1: The hinted index returns matching _id values directly (no doc
+      // fetch).  An in-memory _id sort (tens/hundreds of thousands → < 200ms)
+      // lets us skip/limit efficiently.
+      try {
+        const pageIds = await contacts_v5.find(mongoQuery, { _id: 1 })
+          .sort({ _id: 1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .maxTimeMS(120000)
+          .hint(hint)
+          .lean()
+          .then(docs => docs.map(d => d._id));
+        // Stage 2: fetch only the 25 (or 50/100) docs for the current page
+        mongoHits = pageIds.length
+          ? await contacts_v5.find({ _id: { $in: pageIds } }).maxTimeMS(120000).lean()
+          : [];
+      } catch (err) {
+        // Fallback: sort-memory exceeded or other MongoDB error
+        console.log("[SEARCH] Hint query failed, falling back:", err.message);
+        mongoHits = await contacts_v5.find(mongoQuery)
+          .sort({ _id: 1 })
+          .skip((page - 1) * limit)
+          .limit(limit)
+          .maxTimeMS(120000)
+          .lean();
+      }
+    } else {
+      // No filter conditions → full _id scan is fast (all docs match, no fetch per skip entry)
+      mongoHits = await contacts_v5.find(mongoQuery)
+        .sort({ _id: 1 })
+        .skip((page - 1) * limit)
+        .limit(limit)
+        .maxTimeMS(120000)
+        .lean();
+    }
   }, timings);
 
   console.log("[SEARCH] mongoHits count:", mongoHits?.length);
@@ -616,15 +737,21 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
   const newQuery = buildMongoQuery(cleanFilters, "new", savedContactIds, listContactIds, excludedFilters);
 
   // Individual error handling — one failing query must not kill all three
-  const countTotal  = contacts_v5.countDocuments(totalQuery).catch(err => {
+  const mkCountOpts = (q) => {
+    const opts = { maxTimeMS: 120000 };
+    const hint = getFilterIndex(q);
+    if (hint) opts.hint = hint;
+    return opts;
+  };
+  const countTotal  = contacts_v5.countDocuments(totalQuery, mkCountOpts(totalQuery)).catch(err => {
     console.error("[SEARCH] COUNT total query failed:", err.message);
     return null;
   });
-  const countSaved  = contacts_v5.countDocuments(savedQuery).catch(err => {
+  const countSaved  = contacts_v5.countDocuments(savedQuery, mkCountOpts(savedQuery)).catch(err => {
     console.error("[SEARCH] COUNT saved query failed:", err.message);
     return null;
   });
-  const countNew    = contacts_v5.countDocuments(newQuery).catch(err => {
+  const countNew    = contacts_v5.countDocuments(newQuery, mkCountOpts(newQuery)).catch(err => {
     console.error("[SEARCH] COUNT new query failed:", err.message);
     return null;
   });

@@ -7,8 +7,17 @@ const CHECKPOINT_DIR = '/var/PROSPCT/tmp';
 const CHECKPOINT_FILE = path.join(CHECKPOINT_DIR, 'companies_batch_checkpoint.json');
 
 const BATCH_SIZE = 500000;
-const WRITE_BATCH = 2000;
+const WRITE_BATCH = 5000;
 const LOG_INTERVAL = 50000;
+
+process.on('unhandledRejection', (err) => {
+  console.error('UNHANDLED REJECTION:', err.stack || err.message || err);
+  process.exit(1);
+});
+process.on('uncaughtException', (err) => {
+  console.error('UNCAUGHT EXCEPTION:', err.stack || err.message || err);
+  process.exit(1);
+});
 
 function parseCheckpoint() {
   if (!fs.existsSync(CHECKPOINT_FILE)) return null;
@@ -87,12 +96,12 @@ async function run() {
 
         let dedupKey = null;
         if (src.organization_id) {
-          dedupKey = 'id:' + src.organization_id;
+          dedupKey = 'id:' + String(src.organization_id);
         } else if (src.organization_domain) {
-          const domain = src.organization_domain.toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+          const domain = String(src.organization_domain).toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
           dedupKey = 'domain:' + domain;
         } else if (src.sanitized_organization_name_unanalyzed) {
-          dedupKey = 'name:' + src.sanitized_organization_name_unanalyzed.toLowerCase().trim();
+          dedupKey = 'name:' + String(src.sanitized_organization_name_unanalyzed).toLowerCase().trim();
         } else {
           continue;
         }

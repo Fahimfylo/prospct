@@ -717,6 +717,8 @@ function CompanyContainer() {
                 clearCheckedItems();
 
                 setResults([]);
+                setCountData(null);
+                setCompanyCounts({ total: 0, saved: 0, new: 0 });
 
                 if (companyFilter === "saved" || companyFilter === "my") {
                   try {
@@ -785,6 +787,7 @@ function CompanyContainer() {
                 clearCheckedItems();
 
                 setResults([]);
+                setCountData(null);
                 setCompanyCounts({ total: 0, saved: 0, new: 0 });
 
                 if (companyFilter === "saved" || companyFilter === "my") {
@@ -861,7 +864,7 @@ function CompanyContainer() {
             return (
               <span
                 key={value}
-                className={`text-xs font-medium cursor-pointer px-2 py-1 transition-colors inline-flex items-center gap-1 ${
+                className={`text-sm font-medium cursor-pointer px-2 py-1 transition-colors inline-flex items-center gap-1 ${
                   isActive ? "text-blue-600" : "text-gray-600 hover:text-blue-500"
                 }`}
                 onClick={() => setCompanyFilter(value)}
