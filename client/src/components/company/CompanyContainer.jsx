@@ -88,12 +88,15 @@ function CompanyContainer() {
     selectAllMode,
     setSelectAllMode,
     selectAllFilters,
+    cursorHistory,
+    setNextPageInfo,
+    resetCursorState,
   } = useStore();
 
   const user = useStore((state) => state.user);
   const isFreeUser = !user || !user?.planType || user?.planType === "free" || user?.plan?.name === "Free";
 
-  const page = filters?.currentPage || 1;
+  const page = cursorHistory.length + 1;
   const perPage = filters?.limit || 25;
 
   const BASE_URL = API_CONFIG.API_ENDPOINT;
@@ -273,6 +276,7 @@ function CompanyContainer() {
           if (cancelled) return;
           setResults(res.data?.results || []);
           setSearchTotal(res.data?.counts?.total);
+          setNextPageInfo(res.data?.nextCursor ?? null, (res.data?.results?.length || 0) === perPage);
           return;
         }
 
@@ -311,7 +315,7 @@ function CompanyContainer() {
       try {
         const res = await axios.post(
           `${BASE_URL}/api/search/companies-count`,
-          { filters: { ...countFilters, hasCompany: true } },
+          { filters: { ...countFilters } },
           { headers: { Authorization: `Bearer ${token}` } },
         );
         if (!cancelled) setCountData(res.data);
@@ -325,6 +329,11 @@ function CompanyContainer() {
     fetchCount();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [activeFiltersKey]);
+
+  // Reset cursor pagination when filters change
+  useEffect(() => {
+    resetCursorState();
   }, [activeFiltersKey]);
 
   const savedItems = results;

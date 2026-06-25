@@ -1248,6 +1248,10 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
 
   timings.total = `${(performance.now() - t_total).toFixed(2)}ms`;
 
+  const nextCursor = results.length === limit
+    ? String(companies[companies.length - 1]._id)
+    : null;
+
   const finalResponse = {
     results,
     counts: {
@@ -1255,6 +1259,7 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
       onPage: results.length,
     },
     page,
+    nextCursor,
   };
 
   await redisClient.set(cacheKey, JSON.stringify(finalResponse), { EX: 300 }).catch(() => {});
