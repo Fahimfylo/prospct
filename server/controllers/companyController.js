@@ -253,31 +253,31 @@ const companyController = {
 
       // Build MongoDB filter conditions matching the companies_cache schema
       const conditions = [];
-      const escapeRegex = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
       if (company && typeof company === "string" && company.trim()) {
-        const pattern = escapeRegex(company.trim().toLowerCase());
+        const prefix = company.trim().toLowerCase();
         conditions.push({
           $or: [
-            { sanitized_organization_name_unanalyzed: { $regex: pattern, $options: 'i' } },
-            { organization_name: { $regex: pattern, $options: 'i' } },
+            { sanitized_organization_name_unanalyzed: { $gte: prefix, $lt: prefix + '\uffff' } },
+            { organization_name: { $gte: prefix, $lt: prefix + '\uffff' } },
           ]
         });
       }
 
       if (location && typeof location === "string" && location.trim()) {
-        const pattern = `^${escapeRegex(location.trim().toLowerCase())}`;
+        const prefix = location.trim().toLowerCase();
         conditions.push({
           $or: [
-            { organization_hq_location_city: { $regex: pattern, $options: 'i' } },
-            { organization_hq_location_state: { $regex: pattern, $options: 'i' } },
+            { organization_hq_location_city: { $gte: prefix, $lt: prefix + '\uffff' } },
+            { organization_hq_location_state: { $gte: prefix, $lt: prefix + '\uffff' } },
           ]
         });
       }
 
       if (industry && typeof industry === "string" && industry.trim()) {
+        const prefix = industry.trim().toLowerCase();
         conditions.push({
-          organization_industries: { $regex: escapeRegex(industry.trim()), $options: 'i' }
+          organization_industries: { $gte: prefix, $lt: prefix + '\uffff' }
         });
       }
 
@@ -302,8 +302,9 @@ const companyController = {
       }
 
       if (keywords && typeof keywords === "string" && keywords.trim()) {
+        const prefix = keywords.trim().toLowerCase();
         conditions.push({
-          organization_relevant_keywords: { $regex: escapeRegex(keywords.trim().toLowerCase()), $options: 'i' }
+          organization_relevant_keywords: { $gte: prefix, $lt: prefix + '\uffff' }
         });
       }
 

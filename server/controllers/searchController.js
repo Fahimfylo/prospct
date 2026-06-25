@@ -17,16 +17,8 @@ const { exportContactsToCsv } = require("../services/exportService");
 const { generateCacheKey } = require("../utils/searchQueryBuilder");
 
 // ── Local helpers for suggestion query transforms ──────────────────────────
-const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 const toProperCase = (v) => String(v).replace(/\b\w/g, (c) => c.toUpperCase());
 const toLower = (v) => String(v).toLowerCase();
-
-// Normalize suggestion query: strip whitespace, escape regex special chars,
-// and optionally apply a transform so the result can use indexes (no $options: 'i').
-const prepareSuggestionQuery = (raw, transform) => {
-  const q = (transform ? transform(raw.trim()) : raw.trim());
-  return esc(q);
-};
 
 // Redis cache helper for suggestion endpoints (short TTL — 60s)
 const suggestionCacheKey = (prefix, query) => `suggest:${prefix}:${toLower(query)}`;
@@ -503,11 +495,11 @@ const searchController = {
       const cached = await getSuggestionCache(cacheKey);
       if (cached) return res.status(200).json({ suggestions: cached });
 
-      const pattern = prepareSuggestionQuery(query, toProperCase);
+      const pattern = (toProperCase(query.trim()));
       const docs = await contacts_v5.find({
         $or: [
-          { '_source.person_location_city': { $regex: `^${pattern}` } },
-          { '_source.person_location_state': { $regex: `^${pattern}` } },
+          { '_source.person_location_city': { $gte: pattern, $lt: pattern + '\uffff' } },
+          { '_source.person_location_state': { $gte: pattern, $lt: pattern + '\uffff' } },
         ]
       }, {
         '_source.person_location_city': 1,
@@ -557,11 +549,12 @@ const searchController = {
       }
 
       const isDomainQuery = cleanQuery.includes(".");
-      const pattern = prepareSuggestionQuery(cleanQuery, isDomainQuery ? null : toLower);
+      const rawQuery = cleanQuery.trim();
+      const rangePattern = isDomainQuery ? rawQuery : toLower(rawQuery);
 
       const matchField = isDomainQuery
-        ? [{ '_source.organization_domain': { $regex: `^${pattern}` } }]
-        : [{ '_source.organization_name': { $regex: `^${pattern}` } }];
+        ? [{ '_source.organization_domain': { $gte: rangePattern, $lt: rangePattern + '\uffff' } }]
+        : [{ '_source.organization_name': { $gte: rangePattern, $lt: rangePattern + '\uffff' } }];
 
       const docs = await contacts_v5.find({
         $or: matchField
@@ -609,9 +602,9 @@ const searchController = {
       const cached = await getSuggestionCache(cacheKey);
       if (cached) return res.status(200).json({ suggestions: cached });
 
-      const pattern = prepareSuggestionQuery(query, toLower);
+      const pattern = query.trim().toLowerCase();
       const docs = await contacts_v5.find({
-        '_source.organization_keywords': { $regex: `^${pattern}` }
+        '_source.organization_keywords': { $gte: pattern, $lt: pattern + '\uffff' }
       }, {
         '_source.organization_keywords': 1,
       }).limit(50).lean();
@@ -642,9 +635,9 @@ const searchController = {
       const cached = await getSuggestionCache(cacheKey);
       if (cached) return res.status(200).json({ suggestions: cached });
 
-      const pattern = prepareSuggestionQuery(query, toLower);
+      const pattern = query.trim().toLowerCase();
       const docs = await contacts_v5.find({
-        '_source.organization_industries': { $regex: `^${pattern}` }
+        '_source.organization_industries': { $gte: pattern, $lt: pattern + '\uffff' }
       }, {
         '_source.organization_industries': 1,
       }).limit(50).lean();
@@ -676,13 +669,19 @@ const searchController = {
       const cached = await getSuggestionCache(cacheKey);
       if (cached) return res.status(200).json({ suggestions: cached });
 
-      const pattern = prepareSuggestionQuery(query, toProperCase);
-      const docs = await contacts_v5.find({
-        $or: [
-          { '_source.person_first_name_unanalyzed': { $regex: `^${pattern}` } },
-          { '_source.person_last_name_unanalyzed': { $regex: `^${pattern}` } },
-        ]
-      }, {
+      // Stored names are lowercase — use range query (MongoDB Classic Engine breaks $regex prefix)
+      const input = query.trim().toLowerCase();
+      const words = input.split(/\s+/).filter(Boolean);
+      const matchCond = words.length === 1
+        ? { $or: [
+            { '_source.person_first_name_unanalyzed': { $gte: words[0], $lt: words[0] + '\uffff' } },
+            { '_source.person_last_name_unanalyzed':  { $gte: words[0], $lt: words[0] + '\uffff' } },
+          ]}
+        : { $and: [
+            { '_source.person_first_name_unanalyzed': { $gte: words[0], $lt: words[0] + '\uffff' } },
+            { '_source.person_last_name_unanalyzed':  { $gte: words.slice(1).join(' '), $lt: words.slice(1).join(' ') + '\uffff' } },
+          ]};
+      const docs = await contacts_v5.find(matchCond, {
         '_source.person_first_name_unanalyzed': 1,
         '_source.person_last_name_unanalyzed': 1,
       }).limit(50).lean();
@@ -756,17 +755,16 @@ const searchController = {
       }
 
       const toArray = (v) => Array.isArray(v) ? v : (v != null ? [v] : []);
-      const esc = (s) => String(s).replace(/[.*+?^${}()|[\]\\]/g, '\\$&');
 
       // Build query against CompaniesCache (deduplicated company-level collection)
       const buildCacheQuery = () => {
         const c = [];
 
         const orgName = toArray(filters.organizationName || filters.company || []).filter(Boolean);
-        if (orgName.length) c.push({ $or: orgName.map(v => ({ $or: [{ normalized_name: { $regex: `^${esc(v)}` } }, { sanitized_organization_name_unanalyzed: { $regex: `^${esc(v)}` } }] })) });
+        if (orgName.length) c.push({ $or: orgName.map(v => ({ $or: [{ normalized_name: { $gte: v.toLowerCase(), $lt: v.toLowerCase() + '\uffff' } }, { sanitized_organization_name_unanalyzed: { $gte: v.toLowerCase(), $lt: v.toLowerCase() + '\uffff' } }] })) });
 
         const domain = toArray(filters.organizationDomain || []).filter(Boolean);
-        if (domain.length) c.push({ $or: domain.map(v => ({ organization_domain: { $regex: `^${esc(v)}` } })) });
+        if (domain.length) c.push({ $or: domain.map(v => ({ organization_domain: { $gte: v, $lt: v + '\uffff' } })) });
 
         const country = toArray(filters.country || []).filter(Boolean);
         if (country.length) c.push({ organization_hq_location_country: { $in: country } });
@@ -774,12 +772,12 @@ const searchController = {
         const loc = toArray(filters.cityState || filters.location || []).filter(Boolean);
         if (loc.length) {
           const or = [];
-          for (const v of loc) { const p = `^${esc(v)}`; or.push({ organization_hq_location_city: { $regex: p } }, { organization_hq_location_state: { $regex: p } }); }
+          for (const v of loc) { or.push({ organization_hq_location_city: { $gte: v, $lt: v + '\uffff' } }, { organization_hq_location_state: { $gte: v, $lt: v + '\uffff' } }); }
           c.push({ $or: or });
         }
 
         const zip = toArray(filters.zip || []).filter(Boolean);
-        if (zip.length) c.push({ $or: zip.map(v => ({ organization_hq_location_postal_code: { $regex: `^${esc(v)}` } })) });
+        if (zip.length) c.push({ $or: zip.map(v => ({ organization_hq_location_postal_code: { $gte: v, $lt: v + '\uffff' } })) });
 
         const ind = toArray(filters.industry || []).filter(Boolean);
         if (ind.length) c.push({ organization_industries: { $in: ind.map(v => v.toLowerCase()) } });
@@ -796,7 +794,7 @@ const searchController = {
         }
 
         const kw = toArray(filters.keywords || []).filter(Boolean);
-        if (kw.length) c.push({ $or: kw.map(v => ({ organization_relevant_keywords: { $regex: `^${esc(v)}` } })) });
+        if (kw.length) c.push({ $or: kw.map(v => ({ organization_relevant_keywords: { $gte: v, $lt: v + '\uffff' } })) });
 
         const hasCompany = filters.hasCompany;
         if (hasCompany === true || hasCompany === 'true') {
@@ -822,21 +820,21 @@ const searchController = {
       const buildContactsQuery = () => {
         const c = [];
         const orgName = toArray(filters.organizationName || filters.company || []).filter(Boolean);
-        if (orgName.length) c.push({ $or: orgName.map(v => ({ '_source.organization_name': { $regex: `^${esc(v)}` } })) });
+        if (orgName.length) c.push({ $or: orgName.map(v => ({ '_source.organization_name': { $gte: v.toLowerCase(), $lt: v.toLowerCase() + '\uffff' } })) });
         const domain = toArray(filters.organizationDomain || []).filter(Boolean);
-        if (domain.length) c.push({ $or: domain.map(v => ({ '_source.organization_domain': { $regex: `^${esc(v)}` } })) });
+        if (domain.length) c.push({ $or: domain.map(v => ({ '_source.organization_domain': { $gte: v, $lt: v + '\uffff' } })) });
         const country = toArray(filters.country || []).filter(Boolean);
         if (country.length) c.push({ '_source.person_location_country': { $in: country } });
         const loc = toArray(filters.cityState || filters.location || []).filter(Boolean);
-        if (loc.length) { const or = []; for (const v of loc) { const p = `^${esc(v)}`; or.push({ '_source.person_location_city': { $regex: p } }, { '_source.person_location_state': { $regex: p } }); } c.push({ $or: or }); }
+        if (loc.length) { const or = []; for (const v of loc) { or.push({ '_source.person_location_city': { $gte: v, $lt: v + '\uffff' } }, { '_source.person_location_state': { $gte: v, $lt: v + '\uffff' } }); } c.push({ $or: or }); }
         const zip = toArray(filters.zip || []).filter(Boolean);
-        if (zip.length) c.push({ $or: zip.map(v => ({ '_source.person_location_postal_code': { $regex: `^${esc(v)}` } })) });
+        if (zip.length) c.push({ $or: zip.map(v => ({ '_source.person_location_postal_code': { $gte: v, $lt: v + '\uffff' } })) });
         const ind = toArray(filters.industry || []).filter(Boolean);
         if (ind.length) c.push({ '_source.organization_industries': { $in: ind.map(v => v.toLowerCase()) } });
         const emp = toArray(filters.employeeRange || []).filter(Boolean);
         if (emp.length) { const rc = emp.map(r => { const s = String(r).replace(/\s/g, ''); const cond = {}; if (/andmore/i.test(s) || s.endsWith('+')) { const num = parseInt(s.replace(/andmore/i, '').replace(/\+$/, ''), 10); if (!isNaN(num)) cond.$gte = num; } else if (s.includes('-')) { const p = s.split('-').filter(Boolean); if (p.length === 2) { const mn = parseInt(p[0], 10), mx = parseInt(p[1], 10); if (!isNaN(mn)) cond.$gte = mn; if (!isNaN(mx)) cond.$lte = mx; } } return Object.keys(cond).length ? { '_source.organization_num_current_employees': cond } : null; }).filter(Boolean); if (rc.length) c.push({ $or: rc }); }
         const kw = toArray(filters.keywords || []).filter(Boolean);
-        if (kw.length) c.push({ $or: kw.map(v => ({ '_source.organization_keywords': { $regex: `^${esc(v)}` } })) });
+        if (kw.length) c.push({ $or: kw.map(v => ({ '_source.organization_keywords': { $gte: v, $lt: v + '\uffff' } })) });
         const hasCompany = filters.hasCompany;
         if (hasCompany === true || hasCompany === 'true') { c.push({ $or: [{ '_source.sanitized_organization_name_unanalyzed': { $exists: true, $nin: [null, ''] } }, { '_source.organization_name': { $exists: true, $nin: [null, ''] } }, { '_source.organization_domain': { $exists: true, $nin: [null, ''] } }] }); }
         return c.length ? { $and: c } : {};

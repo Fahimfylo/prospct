@@ -82,7 +82,6 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           setSavedContactData(source);
           if (source?.person_email || source?.email) {
             setShowEmail(true);
-            setIsAlreadySavedWithEmail(true);
           }
           if (source?.person_phone || source?.phone) {
             setShowPhone(true);
@@ -134,9 +133,15 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
     setSaving(true);
     try {
-      const hasEmail = item._source?.person_email || item.person_email;
-      const hasPhone = item._source?.person_phone || item.person_phone;
+      const hasEmail = item._source?.person_email || item._source?.email || item.person_email || item?.email;
+      const hasPhone = item._source?.person_phone || item._source?.phone || item.person_phone || item?.phone;
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+
+      await axios.post(
+        `${BASE_URL}/api/saved/add`,
+        { savedItems: [contactId], listNames: [selectedList] },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
 
       await deductCredit({ type: "export", quantity: 1 });
 
@@ -149,11 +154,6 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         markCreditRevealed(contactId, "phone");
       }
 
-      await axios.post(
-        `${BASE_URL}/api/saved/add`,
-        { savedItems: [contactId], listNames: [selectedList] },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
       showToastIfPopupDisabled("Contact added to list successfully.");
       setDropdownOpen(false);
       setSelectedList(null);
@@ -211,31 +211,31 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
     }
 
     const contactId = item._id || item._source?._id || item._source?.person_email;
-    const hasEmail = item._source?.person_email || item.person_email;
-    const hasPhone = item._source?.person_phone || item.person_phone;
+    const hasEmail = item._source?.person_email || item._source?.email || item.person_email || item?.email;
+    const hasPhone = item._source?.person_phone || item._source?.phone || item.person_phone || item?.phone;
 
     setLoadingEmail(true);
     setLoadingPhone(true);
     try {
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
 
-      if (!isCreditRevealed(contactId, "email") && hasEmail) {
+      await axios.post(
+        `${BASE_URL}/api/saved/add`,
+        { savedItems: [contactId], listNames: [] },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      if (hasEmail && !isCreditRevealed(contactId, "email")) {
         await deductCredit({ type: "email", quantity: 1 });
         markCreditRevealed(contactId, "email");
       }
-      if (!isCreditRevealed(contactId, "phone") && hasPhone) {
+      if (hasPhone && !isCreditRevealed(contactId, "phone")) {
         await deductCredit({ type: "phone", quantity: 1 });
         markCreditRevealed(contactId, "phone");
       }
 
       setShowEmail(true);
       setShowPhone(true);
-
-      await axios.post(
-        `${BASE_URL}/api/saved/add`,
-        { savedItems: [contactId], listNames: [] },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
 
       useStore.getState().incrementDataRefreshKey();
       localStorage.removeItem("savedContactsCache");
@@ -275,9 +275,19 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
     setSavingAndShowingEmail(true);
     try {
-      const hasEmail = item._source?.person_email || item.person_email;
-      const hasPhone = item._source?.person_phone || item.person_phone;
+      const hasEmail = item._source?.person_email || item._source?.email || item.person_email || item?.email;
+      const hasPhone = item._source?.person_phone || item._source?.phone || item.person_phone || item?.phone;
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+
+      const saveResponse = await axios.post(
+        `${BASE_URL}/api/saved/add`,
+        { savedItems: [contactId], listNames: [] },
+        { headers: { Authorization: `Bearer ${token}` } },
+      );
+
+      if (saveResponse.data?.inserted > 0) {
+        useStore.getState().incrementDataRefreshKey();
+      }
 
       await deductCredit({ type: "export", quantity: 1 });
 
@@ -290,15 +300,6 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         markCreditRevealed(contactId, "phone");
       }
 
-      const saveResponse = await axios.post(
-        `${BASE_URL}/api/saved/add`,
-        { savedItems: [contactId], listNames: [] },
-        { headers: { Authorization: `Bearer ${token}` } },
-      );
-
-      if (saveResponse.data?.inserted > 0) {
-        useStore.getState().incrementDataRefreshKey();
-      }
       localStorage.removeItem("savedContactsCache");
       if (queryClient) {
         queryClient.invalidateQueries({ queryKey: ["data"] });
@@ -328,8 +329,8 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
                 .slice(0, 2)
                 .toUpperCase();*/
 
-  const initials = item?._source.organization_name
-    ? item._source.organization_name.slice(0, 2).toUpperCase()
+  const initials = (item?._source?.organization_name || item?.company)
+    ? (item._source?.organization_name || item.company).slice(0, 2).toUpperCase()
     : "NA";
 
   return (
@@ -344,7 +345,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           <div className="flex items-center gap-3 mb-2">
             <div className="relative w-10 h-10 flex-shrink-0">
               <img
-                src={`https://ui-avatars.com/api/?name=${encodeURIComponent(item?._source?.person_name || "Not Available")}&background=random`}
+                src={`https://ui-avatars.com/api/?name=${encodeURIComponent(item?._source?.person_name || item?.name || "Not Available")}&background=random`}
                 alt="Avatar"
                 className="w-full h-full rounded-full object-cover"
                 onError={(e) => {
@@ -353,17 +354,17 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
                 }}
               />
               <div className="hidden items-center justify-center w-full h-full bg-blue-100 text-blue-600 rounded-full font-bold text-sm">
-                {(item?._source?.person_name || "Not Available").charAt(0).toUpperCase()}
+                {(item?._source?.person_name || item?.name || "Not Available").charAt(0).toUpperCase()}
               </div>
             </div>
             <div className="user-name text-xl font-semibold">
-              {item?._source?.person_name || "Not Available"}
+              {item?._source?.person_name || item?.name || "Not Available"}
             </div>
           </div>
 
           {/* User Title */}
           <div className="user-title text-sm text-gray-700 mb-2">
-            {item?._source?.person_title || "Not Available"}
+            {item?._source?.person_title || item?.title || "Not Available"}
           </div>
 
           {/* Location */}
@@ -401,7 +402,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
               {viewType === "saved" ? (
                 isCreditRevealed(contactId, "email") ? (
                   <span className="text-sm text-gray-500">
-                    {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || "Not Found"}
+                    {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || item?._source?.email || item?.email || "Not Found"}
                   </span>
                 ) : (
                   <span
@@ -422,7 +423,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
                 <ClipLoader color="#0570B9" size={18} />
               ) : (
                 <span className="text-sm text-gray-500">
-                  {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || "Not Found"}
+                  {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || item?._source?.email || item?.email || "Not Found"}
                 </span>
               )}
             </div>
@@ -438,7 +439,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
               {viewType === "saved" ? (
                 isCreditRevealed(contactId, "phone") ? (
                   <span className="text-sm text-gray-500">
-                    {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || "Not Found"}
+                    {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || item?._source?.phone || item?.phone || "Not Found"}
                   </span>
                 ) : (
                   <span
@@ -459,7 +460,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
                 <ClipLoader color="#0570B9" size={18} />
               ) : (
                 <span className="text-sm text-gray-500">
-                  {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || "Not Found"}
+                  {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || item?._source?.phone || item?.phone || "Not Found"}
                 </span>
               )}
             </div>
@@ -542,9 +543,9 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           <div className="font-semibold text-sm my-3">Companies</div>
           <div className="flex items-center mb-5">
             <div className="relative w-9 h-9 flex-shrink-0">
-              {(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationDomain) && (
+              {(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationWebsite || item?.organizationDomain) && (
                 <img
-                  src={getCompanyLogo(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationDomain)}
+                  src={getCompanyLogo(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationWebsite || item?.organizationDomain)}
                   alt={item?.company || item?._source?.organization_name || "Company logo"}
                   className="w-full h-full rounded-full object-contain border border-gray-100 bg-white"
                   onError={(e) => {
@@ -556,20 +557,20 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
                 />
               )}
               <div
-                className={`${getCompanyLogo(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationDomain) ? 'hidden' : 'flex'} rounded-full w-full h-full bg-blue-600 font-semibold text-white items-center justify-center text-center`}
+                className={`${getCompanyLogo(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationWebsite || item?.organizationDomain) ? 'hidden' : 'flex'} rounded-full w-full h-full bg-blue-600 font-semibold text-white items-center justify-center text-center`}
               >
                 {initials}
               </div>
             </div>
             <div className="ml-3">
               <div className="font-semibold hover:text-blue-500 cursor-pointer">
-                {item?._source?.organization_name || "Not Available"}
+                {item?._source?.organization_name || item?.company || "Not Available"}
               </div>
               <Link
-                to={item?._source?.organization_website_url || "#"}
+                to={item?._source?.organization_website_url || item?.organizationWebsite || "#"}
                 className="text-blue-500 hover:underline"
               >
-                {item?._source?.organization_website_url || "Not Available"}
+                {item?._source?.organization_website_url || item?.organizationWebsite || "Not Available"}
               </Link>
             </div>
           </div>
@@ -578,7 +579,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           <div className="flex items-center ml-3 mb-2">
             <div className="w-4"><FaBriefcase className="text-gray-400" /></div>
             <div className="ml-3 text-sm">
-              {item?._source?.person_title || "Not Available"}
+              {item?._source?.person_title || item?.title || "Not Available"}
             </div>
           </div>
           <div className="flex items-center ml-3 mb-2">

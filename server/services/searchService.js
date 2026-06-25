@@ -86,18 +86,17 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, exc
         const targetEsFields = config.esFields || (config.esField ? [config.esField] : [key]);
         for (const val of validValues) {
           const q = config.transform ? config.transform(val) : val;
-          // Prefix regex (^) uses indexes; substring regex forces collection scan.
-          // Filters with usePrefix: true are autocomplete-style (city, company, email, etc.)
-          // where users type the beginning of a value — prefix match suffices.
-          // Filters with useSuffix: true anchor to end ($) for suffix matching (e.g. email domain).
-          let pattern;
-          if (config.useSuffix) {
-            pattern = `${escapeRegex(q)}$`;
-          } else if (config.usePrefix) {
-            pattern = `^${escapeRegex(q)}`;
-          } else {
-            pattern = escapeRegex(q);
+          if (config.usePrefix) {
+            const prefix = String(config.caseInsensitive ? q.toLowerCase() : q);
+            for (const esField of targetEsFields) {
+              should.push({ [toMongoPath(esField)]: { $gte: prefix, $lt: prefix + '\uffff' } });
+            }
+            continue;
           }
+          // Non-prefix wildcard (substring/suffix): no current filter uses this path.
+          // $regex is broken by Classic Engine (forceClassicEngine) — returns 0.
+          // If a new filter needs this, convert to $expr: { $regexMatch: ... }.
+          const pattern = config.useSuffix ? `${escapeRegex(q)}$` : escapeRegex(q);
           const regex = new RegExp(pattern, config.caseInsensitive ? 'i' : '');
           for (const esField of targetEsFields) {
             should.push({ [toMongoPath(esField)]: { $regex: regex } });
@@ -110,10 +109,15 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, exc
       case "match_phrase": {
         const esField = config.esField || key;
         const should = validValues.map(v => {
-          const pattern = config.usePrefix ? `^${escapeRegex(v)}` : escapeRegex(v);
-          const mongoQuery = { $regex: pattern };
-          if (config.caseInsensitive) mongoQuery.$options = 'i';
-          return { [toMongoPath(esField)]: mongoQuery };
+          if (config.usePrefix) {
+            const prefix = String(config.caseInsensitive ? v.toLowerCase() : v);
+            return { [toMongoPath(esField)]: { $gte: prefix, $lt: prefix + '\uffff' } };
+          }
+          // Non-prefix match/match_phrase (substring): no current filter uses this path.
+          // $regex is broken by Classic Engine — returns 0.
+          const query = { $regex: escapeRegex(v) };
+          if (config.caseInsensitive) query.$options = 'i';
+          return { [toMongoPath(esField)]: query };
         });
         conditions.push({ $or: should });
         break;
@@ -122,15 +126,29 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, exc
         const esField = config.esField || key;
         if (validValues[0].length > 2) {
           if (esField === "full_name") {
-            const prefix = `^${escapeRegex(validValues[0])}`;
-            conditions.push({
-              $or: [
-                { '_source.person_first_name_unanalyzed': { $regex: prefix } },
-                { '_source.person_last_name_unanalyzed':  { $regex: prefix } },
-              ]
-            });
+            const input = validValues[0].trim().toLowerCase();
+            const words = input.split(/\s+/).filter(Boolean);
+            if (words.length === 1) {
+              conditions.push({
+                $or: [
+                  { '_source.person_first_name_unanalyzed': { $gte: words[0], $lt: words[0] + '\uffff' } },
+                  { '_source.person_last_name_unanalyzed':  { $gte: words[0], $lt: words[0] + '\uffff' } },
+                ]
+              });
+            } else {
+              const firstPrefix = words[0];
+              const lastPrefix = words.slice(1).join(' ');
+              const andClauses = [
+                { '_source.person_first_name_unanalyzed': { $gte: firstPrefix, $lt: firstPrefix + '\uffff' } },
+              ];
+              if (lastPrefix) {
+                andClauses.push({ '_source.person_last_name_unanalyzed': { $gte: lastPrefix, $lt: lastPrefix + '\uffff' } });
+              }
+              conditions.push({ $and: andClauses });
+            }
           } else {
-            conditions.push({ [toMongoPath(esField)]: { $regex: `^${escapeRegex(validValues[0])}` } });
+            const pattern = validValues[0].trim().toLowerCase();
+            conditions.push({ [toMongoPath(esField)]: { $gte: pattern, $lt: pattern + '\uffff' } });
           }
         }
         break;
@@ -183,10 +201,9 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, exc
         const targetEsFields = config.esFields || [config.esField];
         const should = [];
         for (const val of validValues) {
-          // Prefix regex — location/zip autocomplete searches are always prefix-based
-          const pattern = `^${escapeRegex(val)}`;
+          const prefix = val;
           const orClause = targetEsFields.map(esField => ({
-            [toMongoPath(esField)]: { $regex: pattern }
+            [toMongoPath(esField)]: { $gte: prefix, $lt: prefix + '\uffff' }
           }));
           should.push({ $or: orClause });
         }
@@ -197,10 +214,10 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, exc
         const esField = config.esField || key;
         const should = [];
         for (const val of validValues) {
-          const pattern = `^${escapeRegex(val)}`;
+          const prefix = val;
           should.push(
-            { [toMongoPath(esField)]: { $regex: pattern } },
-            { [toMongoPath("company_website")]: { $regex: pattern } }
+            { [toMongoPath(esField)]: { $gte: prefix, $lt: prefix + '\uffff' } },
+            { [toMongoPath("company_website")]: { $gte: prefix, $lt: prefix + '\uffff' } }
           );
         }
         if (should.length) conditions.push({ $or: should });
@@ -241,14 +258,16 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, exc
         const targetEsFields = config.esFields || (config.esField ? [config.esField] : [key]);
         for (const val of validValues) {
           const q = config.transform ? config.transform(val) : val;
-          let pattern;
-          if (config.useSuffix) {
-            pattern = `${escapeRegex(q)}$`;
-          } else if (config.usePrefix) {
-            pattern = `^${escapeRegex(q)}`;
-          } else {
-            pattern = escapeRegex(q);
+          if (config.usePrefix) {
+            const prefix = String(config.caseInsensitive ? q.toLowerCase() : q);
+            for (const esField of targetEsFields) {
+              should.push({ [toMongoPath(esField)]: { $not: { $gte: prefix, $lt: prefix + '\uffff' } } });
+            }
+            continue;
           }
+          // Non-prefix wildcard (substring/suffix): no current filter uses this path.
+          // $regex is broken by Classic Engine — returns 0.
+          const pattern = config.useSuffix ? `${escapeRegex(q)}$` : escapeRegex(q);
           const regex = new RegExp(pattern, config.caseInsensitive ? 'i' : '');
           for (const esField of targetEsFields) {
             should.push({ [toMongoPath(esField)]: { $not: { $regex: regex } } });
@@ -261,8 +280,13 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, exc
       case "match_phrase": {
         const esField = config.esField || key;
         const should = validValues.map(v => {
-          const pattern = config.usePrefix ? `^${escapeRegex(v)}` : escapeRegex(v);
-          return { [toMongoPath(esField)]: { $not: { $regex: pattern, $options: config.caseInsensitive ? 'i' : '' } } };
+          if (config.usePrefix) {
+            const prefix = String(config.caseInsensitive ? v.toLowerCase() : v);
+            return { [toMongoPath(esField)]: { $not: { $gte: prefix, $lt: prefix + '\uffff' } } };
+          }
+          // Non-prefix match/match_phrase (substring): no current filter uses this path.
+          // $regex is broken by Classic Engine — returns 0.
+          return { [toMongoPath(esField)]: { $not: { $regex: escapeRegex(v), $options: config.caseInsensitive ? 'i' : '' } } };
         });
         conditions.push({ $and: should });
         break;
@@ -315,9 +339,8 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, exc
         const targetEsFields = config.esFields || [config.esField];
         const should = [];
         for (const val of validValues) {
-          const pattern = `^${escapeRegex(val)}`;
           const orClause = targetEsFields.map(esField => ({
-            [toMongoPath(esField)]: { $not: { $regex: pattern } }
+            [toMongoPath(esField)]: { $not: { $gte: val, $lt: val + '\uffff' } }
           }));
           should.push({ $and: orClause });
         }
@@ -328,10 +351,9 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, exc
         const esField = config.esField || key;
         const should = [];
         for (const val of validValues) {
-          const pattern = `^${escapeRegex(val)}`;
           should.push(
-            { [toMongoPath(esField)]: { $not: { $regex: pattern } } },
-            { [toMongoPath("company_website")]: { $not: { $regex: pattern } } }
+            { [toMongoPath(esField)]: { $not: { $gte: val, $lt: val + '\uffff' } } },
+            { [toMongoPath("company_website")]: { $not: { $gte: val, $lt: val + '\uffff' } } }
           );
         }
         if (should.length) conditions.push({ $and: should });
@@ -394,12 +416,10 @@ function escapeRegex(str) {
 // (name, city/state location) are excluded — they are faster with the
 // _id-index-scan path.
 function getFilterIndex(mongoQuery) {
-  if (!mongoQuery || Object.keys(mongoQuery).length === 0) return null;
+  if (!mongoQuery || Object.keys(mongoQuery).length === 0) 
+    return null;
 
-  // ── Multi-field $or check  ──────────────────────────────────────────────
-  // A hint on a single field would break $or semantics: e.g. for
-  // { $or: [first_name, last_name] }, hinting first_name index would
-  // miss last_name-only matches entirely.
+  // Multi-field $or check — hinting breaks $or semantics
   const hasMultiFieldOr = (() => {
     const scan = (v) => {
       if (!v || typeof v !== 'object') return false;
@@ -422,17 +442,14 @@ function getFilterIndex(mongoQuery) {
   })();
   if (hasMultiFieldOr) return null;
 
-  // ── Non-selective operator check  ───────────────────────────────────────
-  // Hinting doesn't help for $exists, $ne, $nin, or $not because these
-  // operators match most (or all) documents anyway.  The in-memory _id sort
-  // would exceed MongoDB's 100 MB limit and trigger an expensive fallback.
-  // The _id-index-scan path already handles these efficiently.
+  // Non-selective operator check
   const hasNonSelective = (() => {
     const scan = (v) => {
       if (!v || typeof v !== 'object') return false;
       if (Array.isArray(v)) return v.some(scan);
       for (const k of Object.keys(v)) {
-        if (k === '$exists' || k === '$ne' || k === '$nin' || k === '$not') return true;
+        if (k === '$exists' || k === '$ne' || 
+            k === '$nin' || k === '$not') return true;
         if (scan(v[k])) return true;
       }
       return false;
@@ -441,27 +458,84 @@ function getFilterIndex(mongoQuery) {
   })();
   if (hasNonSelective) return null;
 
-  // ── Collect every _source.* field referenced in the query ──────────────
+  // Collect all _source.* fields in the query
   const fields = new Set();
   const extract = (obj) => {
     if (!obj || typeof obj !== 'object') return;
     if (Array.isArray(obj)) { obj.forEach(extract); return; }
     for (const key of Object.keys(obj)) {
       if (key.startsWith('_source.')) fields.add(key);
-      else if (key === '$and' || key === '$or' || key === '$nor') extract(obj[key]);
+      else if (['$and','$or','$nor'].includes(key)) 
+        extract(obj[key]);
     }
   };
   extract(mongoQuery.$and || mongoQuery);
   if (fields.size === 0) return null;
 
-  // ── Safe-field whitelist  ───────────────────────────────────────────────
-  // These fields are indexed AND selective enough that hinting them beats
-  // the _id index scan for both shallow and deep pagination.
-  //
-  // WARNING: Only add fields that match ≤ ~100K docs per value. High-density
-  // fields (country, state, seniority, email_status) cause MongoDB to sort
-  // millions of documents in memory, which is slower than an _id index scan.
-  const safeFields = new Set([
+  const has = (f) => fields.has(f);
+  const C  = '_source.person_location_country';
+  const S  = '_source.person_seniority';
+  const E  = '_source.person_email_status_cd';
+  const I  = '_source.organization_industries';
+  const CI = '_source.person_location_city';
+  const ST = '_source.person_location_state';
+
+  // ── Compound indexes (most specific first) ──────────────────────
+  
+  // 4-field: country+seniority+email_status+industries
+  if (has(C) && has(S) && has(E) && has(I)) {
+    return {
+      '_source.person_location_country': 1,
+      '_source.person_seniority': 1,
+      '_source.person_email_status_cd': 1,
+      '_source.organization_industries': 1
+    };
+  }
+
+  // 3-field: city+state+country
+  if (has(CI) && has(ST) && has(C)) {
+    return {
+      '_source.person_location_city': 1,
+      '_source.person_location_state': 1,
+      '_source.person_location_country': 1
+    };
+  }
+
+  // 2-field using prefix of 4-field compound:
+  // country+seniority — use the 4-field index as prefix
+  if (has(C) && has(S)) {
+    return {
+      '_source.person_location_country': 1,
+      '_source.person_seniority': 1,
+      '_source.person_email_status_cd': 1,
+      '_source.organization_industries': 1
+    };
+  }
+
+  // country+email_status — use 4-field index as prefix
+  if (has(C) && has(E)) {
+    return {
+      '_source.person_location_country': 1,
+      '_source.person_seniority': 1,
+      '_source.person_email_status_cd': 1,
+      '_source.organization_industries': 1
+    };
+  }
+
+  // city+state — use city+state+country as prefix
+  if (has(CI) && has(ST)) {
+    return {
+      '_source.person_location_city': 1,
+      '_source.person_location_state': 1,
+      '_source.person_location_country': 1
+    };
+  }
+
+  // ── Single-field safe indexes ───────────────────────────────────
+  // Only fields selective enough that hinting beats _id scan.
+  // High-density fields (country, state, seniority, email_status)
+  // excluded from single-field hints — too many matches per value.
+  const safeFields = [
     '_source.organization_industries',
     '_source.person_location_postal_code',
     '_source.person_location_city',
@@ -473,13 +547,17 @@ function getFilterIndex(mongoQuery) {
     '_source.organization_current_technologies',
     '_source.organization_keywords',
     '_source.organization_founded_year',
-  ]);
+    '_source.organization_domain',
+    '_source.person_first_name_unanalyzed',
+    '_source.person_last_name_unanalyzed',
+    '_source.sanitized_organization_name_unanalyzed',
+  ];
 
-  for (const field of fields) {
-    if (safeFields.has(field)) return { [field]: 1 };
+  for (const field of safeFields) {
+    if (has(field)) return { [field]: 1 };
   }
 
-  return null; // not safe → let _id index scan handle it
+  return null;
 }
 
 
@@ -889,29 +967,32 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   // ── Build MongoDB query from filters ──────────────────────────────────
   const conditions = [];
 
-  // organizationName / company → normalized_name + sanitized_organization_name_unanalyzed (prefix regex)
+  // organizationName / company → normalized_name + sanitized_organization_name_unanalyzed (prefix range)
   const orgNameValues = filters.organizationName || filters.company || [];
   const orgNameArr = Array.isArray(orgNameValues) ? orgNameValues : [orgNameValues];
   const validOrgNames = orgNameArr.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
   if (validOrgNames.length > 0) {
     conditions.push({
-      $or: validOrgNames.map(v => ({
-        $or: [
-          { normalized_name: { $regex: `^${escapeRegex(v)}` } },
-          { sanitized_organization_name_unanalyzed: { $regex: `^${escapeRegex(v)}` } },
-        ]
-      }))
+      $or: validOrgNames.map(v => {
+        const prefix = v.toLowerCase();
+        return {
+          $or: [
+            { normalized_name: { $gte: prefix, $lt: prefix + '\uffff' } },
+            { sanitized_organization_name_unanalyzed: { $gte: prefix, $lt: prefix + '\uffff' } },
+          ]
+        };
+      })
     });
   }
 
-  // organizationDomain → organization_domain (prefix regex)
+  // organizationDomain → organization_domain (prefix range)
   const domainValues = filters.organizationDomain || [];
   const domainArr = Array.isArray(domainValues) ? domainValues : [domainValues];
   const validDomains = domainArr.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
   if (validDomains.length > 0) {
     conditions.push({
       $or: validDomains.map(v => ({
-        organization_domain: { $regex: `^${escapeRegex(v)}` }
+        organization_domain: { $gte: v, $lt: v + '\uffff' }
       }))
     });
   }
@@ -924,30 +1005,29 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
     conditions.push({ organization_hq_location_country: { $in: validCountries } });
   }
 
-  // cityState / location → prefix regex OR on city and state
+  // cityState / location → prefix range OR on city and state
   const locationValues = filters.cityState || filters.location || [];
   const locationArr = Array.isArray(locationValues) ? locationValues : [locationValues];
   const validLocations = locationArr.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
   if (validLocations.length > 0) {
     const should = [];
     for (const val of validLocations) {
-      const pattern = `^${escapeRegex(val)}`;
       should.push(
-        { organization_hq_location_city: { $regex: pattern } },
-        { organization_hq_location_state: { $regex: pattern } },
+        { organization_hq_location_city: { $gte: val, $lt: val + '\uffff' } },
+        { organization_hq_location_state: { $gte: val, $lt: val + '\uffff' } },
       );
     }
     conditions.push({ $or: should });
   }
 
-  // zip → prefix regex on organization_hq_location_postal_code
+  // zip → prefix range on organization_hq_location_postal_code
   const zipValues = filters.zip || [];
   const zipArr = Array.isArray(zipValues) ? zipValues : [zipValues];
   const validZips = zipArr.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
   if (validZips.length > 0) {
     conditions.push({
       $or: validZips.map(v => ({
-        organization_hq_location_postal_code: { $regex: `^${escapeRegex(v)}` }
+        organization_hq_location_postal_code: { $gte: v, $lt: v + '\uffff' }
       }))
     });
   }
@@ -988,14 +1068,14 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
     if (rangeConditions.length) conditions.push({ $or: rangeConditions });
   }
 
-  // keywords → regex on organization_relevant_keywords
+  // keywords → prefix range on organization_relevant_keywords
   const kwValues = filters.keywords || [];
   const kwArr = Array.isArray(kwValues) ? kwValues : [kwValues];
   const validKws = kwArr.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
   if (validKws.length > 0) {
     conditions.push({
       $or: validKws.map(v => ({
-        organization_relevant_keywords: { $regex: `^${escapeRegex(v)}` }
+        organization_relevant_keywords: { $gte: v, $lt: v + '\uffff' }
       }))
     });
   }
