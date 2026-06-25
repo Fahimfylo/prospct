@@ -880,30 +880,56 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   // ── Enrich contacts with company-level data for missing fields ────────────
   await timed("company_enrich", async () => {
     const CompaniesCache = require("../models/CompaniesCache");
-    const orgIds = [];
+    const companyKeys = [];
     for (const c of contacts) {
-      const oid = c._source?.organization_id;
-      if (oid) orgIds.push('id:' + oid);
+      const src = c._source;
+      if (!src) continue;
+      if (src.organization_id) {
+        companyKeys.push('id:' + src.organization_id);
+      } else if (src.organization_domain) {
+        const domain = String(src.organization_domain).toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+        companyKeys.push('domain:' + domain);
+      }
     }
-    if (orgIds.length > 0) {
+    if (companyKeys.length > 0) {
       const companies = await CompaniesCache
-        .find({ _id: { $in: orgIds } })
+        .find({ _id: { $in: [...new Set(companyKeys)] } })
         .select({ organization_hq_location_postal_code: 1, organization_num_current_employees: 1 })
         .lean();
       const companyMap = new Map(companies.map(c => [c._id, c]));
+      let enriched = 0;
       for (const c of contacts) {
-        const oid = c._source?.organization_id;
-        if (oid) {
-          const company = companyMap.get('id:' + oid);
-          if (company) {
-            if (c._source.organization_hq_location_postal_code == null && company.organization_hq_location_postal_code != null) {
-              c._source.organization_hq_location_postal_code = company.organization_hq_location_postal_code;
-            }
-            if (c._source.organization_num_current_employees == null && company.organization_num_current_employees != null) {
-              c._source.organization_num_current_employees = company.organization_num_current_employees;
-            }
-          }
+        const src = c._source;
+        if (!src) continue;
+        let key = null;
+        if (src.organization_id) {
+          key = 'id:' + src.organization_id;
+        } else if (src.organization_domain) {
+          const domain = String(src.organization_domain).toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+          key = 'domain:' + domain;
         }
+        if (!key) continue;
+        const company = companyMap.get(key);
+        if (!company) continue;
+        let changed = false;
+        if (src.organization_hq_location_postal_code == null && company.organization_hq_location_postal_code != null) {
+          src.organization_hq_location_postal_code = company.organization_hq_location_postal_code;
+          changed = true;
+        }
+        if (src.organization_num_current_employees == null && company.organization_num_current_employees != null) {
+          src.organization_num_current_employees = company.organization_num_current_employees;
+          changed = true;
+        }
+        if (changed) enriched++;
+      }
+    } else {
+      // Diagnostic: show first 3 contact _source keys
+      for (let i = 0; i < Math.min(3, contacts.length); i++) {
+        const s = contacts[i]._source || {};
+        console.log("[Enrich] Contact", i, "has org_id:", !!s.organization_id, "org_domain:", !!s.organization_domain);
+        console.log("[Enrich] Contact", i, "_source keys sample:", Object.keys(s).slice(0, 10));
+        console.log("[Enrich] Contact", i, "postal:", s.organization_hq_location_postal_code);
+        console.log("[Enrich] Contact", i, "employees:", s.organization_num_current_employees);
       }
     }
   }, timings);

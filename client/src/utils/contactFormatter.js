@@ -55,15 +55,15 @@ export const formatContact = (contact) => {
       .toUpperCase()
       .slice(0, 2) || '??',
     location: formatLocation(source),
-    postalCode: source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || source.person_location_postal_code || null,
+    postalCode: source.zipPostal || source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || source.person_location_postal_code || null,
     // Raw location fields for client-side filtering (MongoDB camelCase + ES fallbacks)
     _locationCity: source.companyCity || source.company_city || source.organization_hq_location_city || '',
     _locationState: source.companyState || source.company_state || source.organization_hq_location_state || '',
     _locationCountry: source.companyCountry || source.company_country || source.organization_hq_location_country || '',
-    _locationPostalCode: source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || source.person_location_postal_code || '',
+    _locationPostalCode: source.zipPostal || source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || source.person_location_postal_code || '',
     _locationCityWithStateOrCountry: source.organization_hq_location_city_with_state_or_country || '',
     _locationStateWithCountry: source.organization_hq_location_state_with_country || '',
-    employees: source.employeeCount ?? source.organization_num_current_employees ?? null,
+    employees: source.employees ?? source.employeeCount ?? source.organization_num_current_employees ?? null,
     industry: source.industry || source.organization_industries?.[0] || 'Not Available',
     keywords: typeof source.keywords === 'string'
       ? source.keywords
@@ -141,15 +141,15 @@ export const formatCompany = (company) => {
       .toUpperCase()
       .slice(0, 2) || '??',
     location: formatLocation(source),
-    postalCode: source.companyPostalCode || source.company_postal_code || source.organization_hq_location_postal_code || source.person_location_postal_code || '',
+    postalCode: source.zipPostal || source.companyPostalCode || source.company_postal_code || source.organization_hq_location_postal_code || source.person_location_postal_code || null,
     // Raw location fields for client-side filtering
     _locationCity: source.companyCity || source.company_city || source.organization_hq_location_city || '',
     _locationState: source.companyState || source.company_state || source.organization_hq_location_state || '',
     _locationCountry: source.companyCountry || source.company_country || source.organization_hq_location_country || '',
-    _locationPostalCode: source.companyPostalCode || source.company_postal_code || source.organization_hq_location_postal_code || source.person_location_postal_code || '',
+    _locationPostalCode: source.zipPostal || source.companyPostalCode || source.company_postal_code || source.organization_hq_location_postal_code || source.person_location_postal_code || '',
     _locationCityWithStateOrCountry: source.organization_hq_location_city_with_state_or_country || '',
     _locationStateWithCountry: source.organization_hq_location_state_with_country || '',
-    employees: source.employeeCount ?? source.organization_num_current_employees ?? null,
+    employees: source.employees ?? source.employeeCount ?? source.organization_num_current_employees ?? null,
     industry: source.industry || source.organization_industries?.[0] || 'Not Available',
     keywords: typeof source.keywords === 'string'
       ? source.keywords
@@ -188,7 +188,7 @@ const formatLocation = (source) => {
   const city = source.companyCity || source.company_city || source.organization_hq_location_city || '';
   const state = source.companyState || source.company_state || source.organization_hq_location_state || '';
   const country = source.companyCountry || source.company_country || source.organization_hq_location_country || '';
-  const postalCode = source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || source.person_location_postal_code || '';
+  const postalCode = source.zipPostal || source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || source.person_location_postal_code || '';
   const cityWithStateOrCountry = source.organization_hq_location_city_with_state_or_country || '';
   const stateWithCountry = source.organization_hq_location_state_with_country || '';
   
