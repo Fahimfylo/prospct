@@ -10,7 +10,7 @@ const SavedContacts = require("../models/SavedContacts");
 
 const redisClient = require("../redisClient");
 
-const { executeSearch, executeSearchCount, executeCompanySearch } = require("../services/searchService");
+const { executeSearch, executeSearchCount, executeCompanySearch, getCompanyFilterIndex } = require("../services/searchService");
 
 const { exportContactsToCsv } = require("../services/exportService");
 
@@ -808,44 +808,26 @@ const searchController = {
       };
 
       const cacheQuery = buildCacheQuery();
+      const countHint = getCompanyFilterIndex(cacheQuery);
+      const countOpts = { maxTimeMS: 10000 };
+      if (countHint) countOpts.hint = countHint;
 
-      // Count distinct companies from the deduplicated CompaniesCache
-      const companiesTotal = await CompaniesCache.countDocuments(cacheQuery, { maxTimeMS: 60000 });
+      // Count distinct companies from deduplicated CompaniesCache (10s timeout, null on failure)
+      const companiesTotal = await CompaniesCache
+        .countDocuments(cacheQuery, countOpts)
+        .catch(err => {
+          console.log("[CompanyCount] Count timeout:", err.message);
+          return null;
+        });
 
-      // Contacts total — count from contacts_v5 for reference
-      const buildContactsQuery = () => {
-        const c = [];
-        const orgName = toArray(filters.organizationName || filters.company || []).filter(Boolean);
-        if (orgName.length) c.push({ $or: orgName.map(v => ({ '_source.organization_name': { $gte: v.toLowerCase(), $lt: v.toLowerCase() + '\uffff' } })) });
-        const domain = toArray(filters.organizationDomain || []).filter(Boolean);
-        if (domain.length) c.push({ $or: domain.map(v => ({ '_source.organization_domain': { $gte: v, $lt: v + '\uffff' } })) });
-        const country = toArray(filters.country || []).filter(Boolean);
-        if (country.length) c.push({ '_source.person_location_country': { $in: country } });
-        const loc = toArray(filters.cityState || filters.location || []).filter(Boolean);
-        if (loc.length) { const or = []; for (const v of loc) { or.push({ '_source.person_location_city': { $gte: v, $lt: v + '\uffff' } }, { '_source.person_location_state': { $gte: v, $lt: v + '\uffff' } }); } c.push({ $or: or }); }
-        const zip = toArray(filters.zip || []).filter(Boolean);
-        if (zip.length) c.push({ $or: zip.map(v => ({ '_source.person_location_postal_code': { $gte: v, $lt: v + '\uffff' } })) });
-        const ind = toArray(filters.industry || []).filter(Boolean);
-        if (ind.length) c.push({ '_source.organization_industries': { $in: ind.map(v => v.toLowerCase()) } });
-        const emp = toArray(filters.employeeRange || []).filter(Boolean);
-        if (emp.length) { const rc = emp.map(r => { const s = String(r).replace(/\s/g, ''); const cond = {}; if (/andmore/i.test(s) || s.endsWith('+')) { const num = parseInt(s.replace(/andmore/i, '').replace(/\+$/, ''), 10); if (!isNaN(num)) cond.$gte = num; } else if (s.includes('-')) { const p = s.split('-').filter(Boolean); if (p.length === 2) { const mn = parseInt(p[0], 10), mx = parseInt(p[1], 10); if (!isNaN(mn)) cond.$gte = mn; if (!isNaN(mx)) cond.$lte = mx; } } return Object.keys(cond).length ? { '_source.organization_num_current_employees': cond } : null; }).filter(Boolean); if (rc.length) c.push({ $or: rc }); }
-        const kw = toArray(filters.keywords || []).filter(Boolean);
-        if (kw.length) c.push({ $or: kw.map(v => ({ '_source.organization_keywords': { $gte: v, $lt: v + '\uffff' } })) });
-        const hasCompany = filters.hasCompany;
-        if (hasCompany === true || hasCompany === 'true') { c.push({ $or: [{ '_source.sanitized_organization_name_unanalyzed': { $exists: true, $nin: [null, ''] } }, { '_source.organization_name': { $exists: true, $nin: [null, ''] } }, { '_source.organization_domain': { $exists: true, $nin: [null, ''] } }] }); }
-        return c.length ? { $and: c } : {};
-      };
-      const contactsQuery = buildContactsQuery();
-
-      const [contactsTotal, saved] = await Promise.allSettled([
-        contacts_v5.countDocuments(contactsQuery, { limit: 10001 }),
-        SavedCompanies.countDocuments({ userId }),
-      ]);
+      // Saved count — parallel, fast (single user)
+      const saved = await SavedCompanies
+        .countDocuments({ userId })
+        .catch(() => 0);
 
       const responseData = {
-        contacts_total: contactsTotal.status === 'fulfilled' ? (contactsTotal.value > 10000 ? 10000 : contactsTotal.value) : 0,
         companies_total: companiesTotal,
-        saved: saved.status === 'fulfilled' ? saved.value : 0,
+        saved: saved || 0,
       };
 
       await redisClient.set(cacheKey, JSON.stringify(responseData), { EX: 600 }).catch(() => {});

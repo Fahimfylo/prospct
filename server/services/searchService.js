@@ -1267,4 +1267,4 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   return finalResponse;
 };
 
-module.exports = { executeSearch, executeSearchCount, executeCompanySearch };
+module.exports = { executeSearch, executeSearchCount, executeCompanySearch, getCompanyFilterIndex };
