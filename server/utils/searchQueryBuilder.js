@@ -11,7 +11,7 @@ const generateCacheKey = (userId, filters, excludedFilters) => {
       })
       .join("|");
   };
-  return `search:v6:${userId}:${normalizeObj(filters)}:${normalizeObj(excludedFilters)}`;
+  return `search:v7:${userId}:${normalizeObj(filters)}:${normalizeObj(excludedFilters)}`;
 };
 
 const toProperCase = (v) => String(v).replace(/\b\w/g, (c) => c.toUpperCase());

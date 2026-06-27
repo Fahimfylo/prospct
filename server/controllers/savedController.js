@@ -103,11 +103,15 @@ const savedController = {
 
       // Clear Redis caches
       try {
-        const pattern = `search:v5:${userId}:*`;
-        const keys = await redisClient.keys(pattern);
-        if (keys && keys.length > 0) {
-          await redisClient.del(keys);
-          console.log(`[SAVED CONTROLLER] 🗑️ Redis cache cleared: ${keys.length} keys`);
+        const searchPattern = `search:v7:${userId}:*`;
+        const searchKeys = await redisClient.keys(searchPattern);
+        if (searchKeys && searchKeys.length > 0) {
+          await redisClient.del(searchKeys);
+        }
+        const countPattern = `count:search:v7:${userId}:*`;
+        const countKeys = await redisClient.keys(countPattern);
+        if (countKeys && countKeys.length > 0) {
+          await redisClient.del(countKeys);
         }
         await redisClient.del(`savedIds:${userId}`);
       } catch (cacheError) {
@@ -179,9 +183,12 @@ const savedController = {
 
       // Clear Redis caches (non-critical, don't fail if this fails)
       try {
-        const pattern = `search:v5:${userId}:*`;
-        const keys = await redisClient.keys(pattern);
-        if (keys && keys.length > 0) await redisClient.del(keys);
+        const searchPattern = `search:v7:${userId}:*`;
+        const searchKeys = await redisClient.keys(searchPattern);
+        if (searchKeys && searchKeys.length > 0) await redisClient.del(searchKeys);
+        const countPattern = `count:search:v7:${userId}:*`;
+        const countKeys = await redisClient.keys(countPattern);
+        if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
         await redisClient.del(`savedIds:${userId}`);
       } catch (cacheError) {
         console.error("[Delete Controller] Failed to clear Redis cache:", cacheError);
@@ -212,9 +219,12 @@ const savedController = {
 
       // Clear Redis caches (non-critical, don't fail if this fails)
       try {
-        const pattern = `search:v5:${userId}:*`;
-        const keys = await redisClient.keys(pattern);
-        if (keys && keys.length > 0) await redisClient.del(keys);
+        const searchPattern = `search:v7:${userId}:*`;
+        const searchKeys = await redisClient.keys(searchPattern);
+        if (searchKeys && searchKeys.length > 0) await redisClient.del(searchKeys);
+        const countPattern = `count:search:v7:${userId}:*`;
+        const countKeys = await redisClient.keys(countPattern);
+        if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
         await redisClient.del(`savedIds:${userId}`);
       } catch (cacheError) {
         console.error("[DeleteAll] Failed to clear Redis cache:", cacheError);

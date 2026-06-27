@@ -2,6 +2,7 @@ import SelectOptions from "./SelectOptions";
 import { useState, useRef, useEffect } from "react";
 import useStore from "../../store/store.js";
 
+import { ImSpinner9 } from "react-icons/im";
 import { FolderUp, ChevronDown, Save, Download } from "lucide-react";
 import axios from "axios";
 import { toast } from "react-toastify";
@@ -10,7 +11,7 @@ import API_CONFIG from "../../utils/apiConstant";
 const FREE_USER_PAGES = 3;
 const FREE_USER_LIMIT = 75;
 
-function LeadSelectBar({ data, counts }) {
+function LeadSelectBar({ data, counts, totalLoading }) {
   const BASE_URL = API_CONFIG.API_ENDPOINT;
   const user = useStore((state) => state.user);
   const isFreeUser = !user || !user?.planType || user?.planType === "free" || user?.plan?.name === "Free";
@@ -281,9 +282,9 @@ function LeadSelectBar({ data, counts }) {
         />
         {(checkedItems.length > 0 || selectAllMode) && (
           <div className="ml-2">
-            <p className="text-sm">
+            <p className="text-sm flex items-center gap-1">
               {selectAllMode
-                ? `${(data?.counts?.[viewType] || 0).toLocaleString()} Selected`
+                ? (totalLoading ? <ImSpinner9 className="animate-spin" /> : `${(data?.counts?.[viewType] || 0).toLocaleString()} Selected`)
                 : `${checkedItems.length} Selected`}
             </p>
           </div>
@@ -327,8 +328,8 @@ function LeadSelectBar({ data, counts }) {
           <span>
             <Save size={17} className="mr-2" />
           </span>
-          <span>
-            Save leads{selectAllMode ? ` (${(data?.counts?.[viewType] || 0).toLocaleString()})` : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+          <span className="flex items-center gap-1">
+            Save leads{selectAllMode ? (totalLoading ? <ImSpinner9 className="animate-spin" /> : ` (${(data?.counts?.[viewType] || 0).toLocaleString()})`) : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
           </span>
         </button>
       )}
@@ -346,8 +347,8 @@ function LeadSelectBar({ data, counts }) {
           <span>
             <FolderUp size={17} className="mr-2" />
           </span>
-          <span>
-            Export leads{selectAllMode ? ` (${(data?.counts?.[viewType] || 0).toLocaleString()})` : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+          <span className="flex items-center gap-1">
+            Export leads{selectAllMode ? (totalLoading ? <ImSpinner9 className="animate-spin" /> : ` (${(data?.counts?.[viewType] || 0).toLocaleString()})`) : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
           </span>
         </button>
       )}
@@ -377,8 +378,8 @@ function LeadSelectBar({ data, counts }) {
           <span>
             <Download size={17} className="mr-2" />
           </span>
-          <span>
-            Export All ({(counts?.saved ?? 0).toLocaleString()})
+          <span className="flex items-center gap-1">
+            Export All{totalLoading ? <ImSpinner9 className="animate-spin" /> : ` (${(counts?.saved ?? 0).toLocaleString()})`}
           </span>
         </button>
       )}

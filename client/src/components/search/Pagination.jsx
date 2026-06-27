@@ -1,4 +1,5 @@
 import { GoTriangleLeft, GoTriangleRight } from "react-icons/go";
+import { ImSpinner9 } from "react-icons/im";
 import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import useStore from "../../store/store";
 import { toast } from "react-toastify";
@@ -123,11 +124,15 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
           {!isFreePlan && <option value={100}>100</option>}
         </select>
         <span>per page</span>
-        {totalData !== undefined && (
+        {totalLoading ? (
+          <span className="ml-2 text-xs text-gray-400">
+            <ImSpinner9 className="animate-spin inline" /> loading...
+          </span>
+        ) : totalData !== undefined ? (
           <span className="ml-2 text-xs text-gray-400">
             {totalData.toLocaleString()} results
           </span>
-        )}
+        ) : null}
       </div>
 
       {/* Page navigation */}

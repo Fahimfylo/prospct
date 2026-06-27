@@ -15,6 +15,7 @@ import useCreditDeduction from "../../hooks/useCreditDeduction";
 import { useSearchParams } from "react-router-dom";
 import { formatContacts } from "../../utils/contactFormatter";
 import { saveRecentSearch } from "../../services/searchServices";
+import EmptyPage from "../common/EmptyPage";
 import { useDebounce } from "../../hooks/useDebounce";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
@@ -81,11 +82,15 @@ const LeadRightSec = ({
      Renders first 25 rows immediately, loads more in background.
   =============================== */
   const [rows, setRows] = useState([]);
-  const [isLoadingFirst, setIsLoadingFirst] = useState(false);
+  const [isLoadingFirst, setIsLoadingFirst] = useState(true);
+  const [isRefreshing, setIsRefreshing] = useState(false);
   const [isLoadingMore, setIsLoadingMore] = useState(false);
   const [nextBatchCursor, setNextBatchCursor] = useState(null);
   const [hasMoreBatch, setHasMoreBatch] = useState(false);
   const [fetchError, setFetchError] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
+  const lastResults = useRef([]);
+  const hasLoadedOnce = useRef(false);
 
   /* ===============================
      DEBOUNCED FILTERS
@@ -103,12 +108,22 @@ const LeadRightSec = ({
     let cancelled = false;
 
     const fetchInitialBatch = async () => {
-      setIsLoadingFirst(true);
-      setRows([]);
-      setNextBatchCursor(null);
-      setHasMoreBatch(false);
+      const isFirst = !hasLoadedOnce.current;
+
+      if (isFirst) {
+        setIsLoadingFirst(true);
+        setRows([]);
+        setNextBatchCursor(null);
+        setHasMoreBatch(false);
+        setCounts({ total: null, saved: null, new: null });
+      } else {
+        setIsRefreshing(true);
+        setRows([]);
+        setNextBatchCursor(null);
+        setHasMoreBatch(false);
+      }
       setFetchError(null);
-      setCounts({ total: null, saved: null, new: null });
+      setTotalLoading(true);
 
       const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(debouncedFilters, debouncedExcluded);
@@ -128,6 +143,7 @@ const LeadRightSec = ({
           setRows(batchData.results || []);
           setNextBatchCursor(batchData.nextCursor ?? null);
           setHasMoreBatch(batchData.hasMore ?? false);
+          lastResults.current = batchData.results || [];
         } else {
           // Fallback: regular search endpoint
           const fallbackRes = await fetch(`${BASE_URL}/api/search`, { method: "POST", headers, body });
@@ -136,6 +152,7 @@ const LeadRightSec = ({
             setRows(data.results || []);
             setNextBatchCursor(data.nextCursor ?? null);
             setHasMoreBatch(data.hasMore ?? false);
+            lastResults.current = data.results || [];
           }
         }
 
@@ -145,10 +162,12 @@ const LeadRightSec = ({
         } else {
           setCounts({ total: null, saved: null, new: null });
         }
+
+        if (!cancelled) hasLoadedOnce.current = true;
       } catch (err) {
         if (!cancelled) setFetchError(err);
       } finally {
-        if (!cancelled) setIsLoadingFirst(false);
+        if (!cancelled) { setIsLoadingFirst(false); setIsRefreshing(false); setTotalLoading(false); }
       }
     };
 
@@ -202,8 +221,8 @@ const LeadRightSec = ({
 
   // Derive isDataLoading from batch loading state
   useEffect(() => {
-    setIsDataLoading(isLoadingFirst || isLoadingMore);
-  }, [isLoadingFirst, isLoadingMore, setIsDataLoading]);
+    setIsDataLoading(isLoadingFirst || isLoadingMore || isRefreshing);
+  }, [isLoadingFirst, isLoadingMore, isRefreshing, setIsDataLoading]);
 
   /* ===============================
      DATA OBJECT
@@ -530,11 +549,25 @@ const LeadRightSec = ({
   return (
     <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden right-company-section flex flex-col h-full">
       <LeadRightTopbar data={data} counts={counts} totalLoading={totalLoading} isLoading={isLoadingFirst} />
-      <LeadSelectBar data={data} counts={counts} />
+      <LeadSelectBar data={data} counts={counts} totalLoading={totalLoading} />
 
       <div className="lead-table-div flex-1 overflow-x-auto overflow-y-auto border border-gray-300 rounded-lg relative bg-white shadow-sm min-h-0 no-y-scrollbar">
-        {isLoadingFirst ? (
+        {isRefreshing && (
+          <div className="absolute top-0 left-0 right-0 h-0.5 bg-blue-100 z-10">
+            <div className="h-full bg-blue-500 w-1/3 animate-pulse" />
+          </div>
+        )}
+        {isLoadingFirst || (rows.length === 0 && filters.viewType !== debouncedFilters?.viewType) ? (
           <LeadTableSkeleton />
+        ) : rows.length === 0 && !isRefreshing ? (
+          <EmptyPage
+            title={filters.viewType === "saved" ? "No saved contacts" : "No results found"}
+            description={
+              filters.viewType === "saved"
+                ? "Contacts you save will appear here."
+                : "Try adjusting your filters or search terms."
+            }
+          />
         ) : (
           <>
             <LeadTable

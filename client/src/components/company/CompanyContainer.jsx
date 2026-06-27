@@ -1,7 +1,7 @@
 import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
-import { useQueryClient } from "@tanstack/react-query";
+
 import { PulseLoader } from "react-spinners";
 import { toast } from "react-toastify";
 import { FaLink, FaFacebookF } from "react-icons/fa";
@@ -100,7 +100,6 @@ function CompanyContainer() {
   const perPage = filters?.limit || 25;
 
   const BASE_URL = API_CONFIG.API_ENDPOINT;
-  const queryClient = useQueryClient();
 
   const [isSavedMenuVisible, setIsSavedMenuVisible] = useState(false);
   const savedMenuRef = useRef(null);
@@ -215,6 +214,7 @@ function CompanyContainer() {
   const [countData, setCountData] = useState(null);
   const [isCountLoading, setIsCountLoading] = useState(false);
   const [searchTotal, setSearchTotal] = useState(null);
+  const [refreshKey, setRefreshKey] = useState(0);
 
   // Stable filter key for active filters
   const activeFiltersKey = useMemo(
@@ -296,9 +296,9 @@ function CompanyContainer() {
     fetchData();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [companyFilter, companySearchQuery, companyListId, activeFiltersKey, page, perPage]);
+  }, [companyFilter, companySearchQuery, companyListId, activeFiltersKey, page, perPage, refreshKey]);
 
-  // Fetch counts — fires on active filter changes
+  // Fetch counts — fires on active filter changes or refresh
   useEffect(() => {
     let cancelled = false;
 
@@ -329,7 +329,7 @@ function CompanyContainer() {
     fetchCount();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeFiltersKey]);
+  }, [activeFiltersKey, refreshKey]);
 
   // Reset cursor pagination when filters change
   useEffect(() => {
@@ -726,31 +726,11 @@ function CompanyContainer() {
                 notifyContactDeleted(deleted);
                 clearCheckedItems();
 
-                setResults([]);
-                setCountData(null);
-                setCompanyCounts({ total: 0, saved: 0, new: 0 });
-
                 if (companyFilter === "saved" || companyFilter === "my") {
-                  try {
-                    const listRes = await axios.get(`${BASE_URL}/api/saved-companies/list`, {
-                      headers: { Authorization: `Bearer ${token}` },
-                    });
-                    setResults(listRes.data?.results || listRes.data?.data || []);
-                  } catch {}
+                  setResults([]);
                 }
 
-                try {
-                  const countRes = await axios.post(
-                    `${BASE_URL}/api/search/companies-count`,
-                    { filters: { hasCompany: true } },
-                    { headers: { Authorization: `Bearer ${token}` } },
-                  );
-                  setCountData(countRes.data);
-                } catch {}
-
-                queryClient.invalidateQueries({ queryKey: ["companies"] });
-                queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
-                queryClient.invalidateQueries({ queryKey: ["companies-count"] });
+                setRefreshKey(prev => prev + 1);
               } catch (err) {
                 toast.error(err.response?.data?.message || "Failed to delete.");
               }
@@ -796,31 +776,11 @@ function CompanyContainer() {
                 notifyContactDeleted(deleted);
                 clearCheckedItems();
 
-                setResults([]);
-                setCountData(null);
-                setCompanyCounts({ total: 0, saved: 0, new: 0 });
-
                 if (companyFilter === "saved" || companyFilter === "my") {
-                  try {
-                    const listRes = await axios.get(`${BASE_URL}/api/saved-companies/list`, {
-                      headers: { Authorization: `Bearer ${token}` },
-                    });
-                    setResults(listRes.data?.results || listRes.data?.data || []);
-                  } catch {}
+                  setResults([]);
                 }
 
-                try {
-                  const countRes = await axios.post(
-                    `${BASE_URL}/api/search/companies-count`,
-                    { filters: { hasCompany: true } },
-                    { headers: { Authorization: `Bearer ${token}` } },
-                  );
-                  setCountData(countRes.data);
-                } catch {}
-
-                queryClient.invalidateQueries({ queryKey: ["companies"] });
-                queryClient.invalidateQueries({ queryKey: ["savedCompanies"] });
-                queryClient.invalidateQueries({ queryKey: ["companies-count"] });
+                setRefreshKey(prev => prev + 1);
               } catch (err) {
                 toast.error(err.response?.data?.message || "Failed to delete all.");
               }

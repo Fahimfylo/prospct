@@ -806,9 +806,43 @@ async function enrichContactsWithCompanyData(contacts) {
 }
 
 const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debugMode = false, forceRefresh = false }) => {
-  // ── Batch mode (cursor-based, no cache, no hydrate) ─────────────────────────
+  // ── Batch mode (cursor-based, no cache) ────────────────────────────────────
   if (filters.batchMode === true) {
-    const mongoQuery = buildMongoQuery(filters, "total", [], [], excludedFilters);
+    // Resolve saved contact IDs (needed for viewType filtering)
+    let batchSavedContactIds;
+    const batchSavedIdsCacheKey = `savedIds:${userId}`;
+    const batchCachedSavedIds = await redisClient.get(batchSavedIdsCacheKey).catch(() => null);
+    if (batchCachedSavedIds) {
+      batchSavedContactIds = JSON.parse(batchCachedSavedIds);
+    } else {
+      const [savedItemDocs, savedContactsDocs] = await Promise.all([
+        SavedItem.find({ userId }).select("contactId").lean(),
+        SavedContacts.find({ userId }).select("contactId").lean(),
+      ]);
+      batchSavedContactIds = Array.from(
+        new Set([
+          ...savedItemDocs.map((item) => String(item.contactId)),
+          ...savedContactsDocs.map((item) => String(item.contactId)),
+        ]),
+      );
+      redisClient.set(batchSavedIdsCacheKey, JSON.stringify(batchSavedContactIds), { EX: 300 }).catch(() => {});
+    }
+    const batchSavedContactIdSet = new Set(batchSavedContactIds);
+
+    // Resolve list contact IDs if list filter is present
+    let batchListContactIds = [];
+    if (filters.list && Array.isArray(filters.list) && filters.list.length > 0) {
+      const List = require("../models/List");
+      const lists = await List.find({ userId, name: { $in: filters.list } }).select("_id").lean();
+      const listIds = lists.map(l => l._id);
+      if (listIds.length > 0) {
+        const savedContacts = await SavedContacts.find({ userId, listIds: { $in: listIds } }).select("contactId").lean();
+        batchListContactIds = savedContacts.map(sc => sc.contactId);
+      }
+    }
+
+    const batchViewType = (filters.viewType || "total").toLowerCase();
+    const mongoQuery = buildMongoQuery(filters, batchViewType, batchSavedContactIds, batchListContactIds, excludedFilters);
     if (filters.cursor) {
       mongoQuery._id = { $gt: filters.cursor };
     }
@@ -821,6 +855,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     const contacts = mongoHits.map(doc => ({
       _id: String(doc._id),
       _source: doc._source || {},
+      is_saved: batchSavedContactIdSet.has(String(doc._id)),
     }));
     await enrichContactsWithCompanyData(contacts);
     return {
