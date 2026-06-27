@@ -57,7 +57,7 @@ const Exports = () => {
   const deductCreditMutation = useMutation({
     mutationFn: deductCredits,
     onSuccess: async (data, variables) => {
-      console.log(`[EXPORTS] 💳 Credit deduction success: type=${variables.type}, quantity=${variables.quantity}, remaining=${data?.remaining?.total}`);
+      // console.log(`[EXPORTS] 💳 Credit deduction success: type=${variables.type}, quantity=${variables.quantity}, remaining=${data?.remaining?.total}`);
       await useStore.getState().refreshUser();
     },
     onError: (error) => {
@@ -90,19 +90,19 @@ const Exports = () => {
       toast.error("Export timed out.");
     }, EXPORT_TIMEOUT_MS);
 
-    console.groupCollapsed(`[EXPORTS] ▶️ exportHandler() — ${new Date().toISOString()}`);
+    // console.groupCollapsed(`[EXPORTS] ▶️ exportHandler() — ${new Date().toISOString()}`);
 
     try {
       const quantity = checkedItems.length;
 
-      console.log("[EXPORTS] Input state:", {
-        quantity,
-        viewType: filters?.viewType,
-        selectAllMode,
-        exportFormat,
-        propertyOption,
-        customFilename,
-      });
+      // console.log("[EXPORTS] Input state:", {
+      //   quantity,
+      //   viewType: filters?.viewType,
+      //   selectAllMode,
+      //   exportFormat,
+      //   propertyOption,
+      //   customFilename,
+      // });
 
       if (!quantity || quantity <= 0) {
         console.error("[EXPORTS] ❌ Invalid quantity:", quantity);
@@ -138,37 +138,37 @@ const Exports = () => {
       const phoneCreditsNeeded = quantity - alreadyRevealedPhone;
       const isSavedView = filters?.viewType === "saved";
 
-      console.log("[EXPORTS] 💰 Credit calculation:", {
-        totalItems: quantity,
-        alreadyRevealedEmail,
-        alreadyRevealedPhone,
-        emailCreditsNeeded: isSavedView ? 0 : emailCreditsNeeded,
-        phoneCreditsNeeded: isSavedView ? 0 : phoneCreditsNeeded,
-        exportCreditsNeeded: quantity,
-        isSavedView,
-      });
+      // console.log("[EXPORTS] 💰 Credit calculation:", {
+      //   totalItems: quantity,
+      //   alreadyRevealedEmail,
+      //   alreadyRevealedPhone,
+      //   emailCreditsNeeded: isSavedView ? 0 : emailCreditsNeeded,
+      //   phoneCreditsNeeded: isSavedView ? 0 : phoneCreditsNeeded,
+      //   exportCreditsNeeded: quantity,
+      //   isSavedView,
+      // });
 
       // Export credits — always deduct
-      console.log(`[EXPORTS] 💳 Deducting export credits: quantity=${quantity}`);
+      // console.log(`[EXPORTS] 💳 Deducting export credits: quantity=${quantity}`);
       await deductCreditMutation.mutateAsync({ type: "export", quantity });
 
       // Email credits — skip if already saved (deducted during save)
       if (!isSavedView && emailCreditsNeeded > 0) {
-        console.log(`[EXPORTS] 💳 Deducting email credits: quantity=${emailCreditsNeeded}`);
+        // console.log(`[EXPORTS] 💳 Deducting email credits: quantity=${emailCreditsNeeded}`);
         await deductCreditMutation.mutateAsync({ type: "email", quantity: emailCreditsNeeded });
       }
 
       // Phone credits — skip if already saved (deducted during save)
       if (!isSavedView && phoneCreditsNeeded > 0) {
-        console.log(`[EXPORTS] 💳 Deducting phone credits: quantity=${phoneCreditsNeeded}`);
+        // console.log(`[EXPORTS] 💳 Deducting phone credits: quantity=${phoneCreditsNeeded}`);
         await deductCreditMutation.mutateAsync({ type: "phone", quantity: phoneCreditsNeeded });
       }
 
       // Step 3: Proceed with server-side export
-      console.log("[EXPORTS] 🌐 Calling server export endpoint...", {
-        idsCount: ids.length,
-        exportOption: propertyOption,
-      });
+      // console.log("[EXPORTS] 🌐 Calling server export endpoint...", {
+      //   idsCount: ids.length,
+      //   exportOption: propertyOption,
+      // });
       const response = await fetch(`${BASE_URL}/api/search/export`, {
         method: "POST",
         headers: {
@@ -196,7 +196,7 @@ const Exports = () => {
       }
 
       const blob = await response.blob();
-      console.log("[EXPORTS] ✅ Server export response received:", { blobSize: blob.size, blobType: blob.type });
+      // console.log("[EXPORTS] ✅ Server export response received:", { blobSize: blob.size, blobType: blob.type });
 
       const blobUrl = window.URL.createObjectURL(blob);
       const anchor = document.createElement("a");
@@ -206,10 +206,10 @@ const Exports = () => {
         : `Prospct Export_${Date.now()}.${exportFormat.toLowerCase()}`;
       anchor.download = filename;
       anchor.click();
-      console.log("[EXPORTS] ✅ Download triggered:", { filename });
+      // console.log("[EXPORTS] ✅ Download triggered:", { filename });
 
       setExportLeadsVisible(false);
-      console.log("[EXPORTS] ✅ exportHandler completed successfully");
+      // console.log("[EXPORTS] ✅ exportHandler completed successfully");
     } catch (error) {
       const errData = error?.response?.data || {};
       console.error("[EXPORTS] ❌ exportHandler failed:", {
@@ -242,7 +242,7 @@ const Exports = () => {
       }
       console.warn("[EXPORTS] ⚠️ WARNING: Credits may have been partially deducted before this failure — no rollback in place");
     } finally {
-      console.groupEnd();
+      // console.groupEnd();
       setIsExporting(false);
     }
   };

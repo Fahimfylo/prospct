@@ -148,7 +148,7 @@ export default function SaveLeads() {
   const saveItemsMutation = useMutation({
     mutationFn: saveItemToDatabase,
     onSuccess: (data, variables) => {
-      console.log(`[SAVE LEADS] ✅ DB save success: ${variables.savedItems.length} items, upserted=${data?.inserted}, modified=${data?.modified}`);
+      // console.log(`[SAVE LEADS] ✅ DB save success: ${variables.savedItems.length} items, upserted=${data?.inserted}, modified=${data?.modified}`);
     },
     onError: (error) => {
       console.error("[SAVE LEADS] ❌ DB save failed:", {
@@ -164,15 +164,15 @@ export default function SaveLeads() {
     if (isSaving) return;
     setIsSaving(true);
 
-    console.groupCollapsed(`[SAVE LEADS] ▶️ handleConfirm() — ${new Date().toISOString()}`);
-    console.log("[SAVE LEADS] Input state:", {
-      totalChecked: checkedItems?.length,
-      selectAllMode,
-      selectedList,
-      checkedTabs,
-      exportFormat,
-      customFilename,
-    });
+    // console.groupCollapsed(`[SAVE LEADS] ▶️ handleConfirm() — ${new Date().toISOString()}`);
+    // console.log("[SAVE LEADS] Input state:", {
+    //   totalChecked: checkedItems?.length,
+    //   selectAllMode,
+    //   selectedList,
+    //   checkedTabs,
+    //   exportFormat,
+    //   customFilename,
+    // });
 
     try {
       if (checkedTabs.list && selectedList.length === 0) {
@@ -185,9 +185,9 @@ export default function SaveLeads() {
         const missingLists = selectedList.filter(
           (name) => !lists.some((item) => item.name === name),
         );
-        console.log("[SAVE LEADS] 📋 List check:", { selectedList, missingLists, existingCount: lists.length });
+        // console.log("[SAVE LEADS] 📋 List check:", { selectedList, missingLists, existingCount: lists.length });
         for (const listName of missingLists) {
-          console.log(`[SAVE LEADS] 📝 Creating list: "${listName}"`);
+          // console.log(`[SAVE LEADS] 📝 Creating list: "${listName}"`);
           await saveList(listName);
           showToastIfPopupDisabled(`List "${listName}" created.`);
           notifyListCreated(listName);
@@ -208,7 +208,7 @@ export default function SaveLeads() {
           return hasId && hasData;
         });
 
-        console.log("[SAVE LEADS] Item validation:", { total: checkedItems.length, valid: validItems.length, invalid: checkedItems.length - validItems.length });
+        // console.log("[SAVE LEADS] Item validation:", { total: checkedItems.length, valid: validItems.length, invalid: checkedItems.length - validItems.length });
 
         if (validItems.length > 0) {
           // Sort ascending by _id so saved data is in chronological order
@@ -219,34 +219,34 @@ export default function SaveLeads() {
           const emailCreditsNeeded = validItems.length - alreadyRevealedEmail;
           const phoneCreditsNeeded = validItems.length - alreadyRevealedPhone;
 
-          console.log("[SAVE LEADS] 💰 Credit calculation:", {
-            totalItems: validItems.length,
-            alreadyRevealedEmail,
-            alreadyRevealedPhone,
-            emailCreditsNeeded,
-            phoneCreditsNeeded,
-            exportCreditsNeeded: checkedTabs.export ? validItems.length : 0,
-          });
+          // console.log("[SAVE LEADS] 💰 Credit calculation:", {
+          //   totalItems: validItems.length,
+          //   alreadyRevealedEmail,
+          //   alreadyRevealedPhone,
+          //   emailCreditsNeeded,
+          //   phoneCreditsNeeded,
+          //   exportCreditsNeeded: checkedTabs.export ? validItems.length : 0,
+          // });
 
           if (checkedTabs.export) {
-            console.log(`[SAVE LEADS] 💳 Deducting export credits: quantity=${validItems.length}`);
+            // console.log(`[SAVE LEADS] 💳 Deducting export credits: quantity=${validItems.length}`);
             await deductCredit({ type: "export", quantity: validItems.length });
           }
           if (emailCreditsNeeded > 0) {
-            console.log(`[SAVE LEADS] 💳 Deducting email credits: quantity=${emailCreditsNeeded}`);
+            // console.log(`[SAVE LEADS] 💳 Deducting email credits: quantity=${emailCreditsNeeded}`);
             await deductCredit({ type: "email", quantity: emailCreditsNeeded });
           }
           if (phoneCreditsNeeded > 0) {
-            console.log(`[SAVE LEADS] 💳 Deducting phone credits: quantity=${phoneCreditsNeeded}`);
+            // console.log(`[SAVE LEADS] 💳 Deducting phone credits: quantity=${phoneCreditsNeeded}`);
             await deductCredit({ type: "phone", quantity: phoneCreditsNeeded });
           }
 
-          console.log("[SAVE LEADS] 💾 Saving to DB...");
+          // console.log("[SAVE LEADS] 💾 Saving to DB...");
           const saveResult = await saveItemsMutation.mutateAsync({
             savedItems: itemIds,
             listNames: selectedList,
           });
-          console.log("[SAVE LEADS] 💾 DB save result:", saveResult);
+          // console.log("[SAVE LEADS] 💾 DB save result:", saveResult);
 
           useStore.getState().incrementDataRefreshKey();
           queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
@@ -286,7 +286,7 @@ export default function SaveLeads() {
               : `saved_leads_${Date.now()}.${exportFormat.toLowerCase()}`;
             const fieldsToExport = exportPropertyType === "all" ? [] : exportColumns;
 
-            console.log("[SAVE LEADS] 📄 Exporting CSV:", { rows: mappedExportData.length, fileName, fields: fieldsToExport.length || "all" });
+            // console.log("[SAVE LEADS] 📄 Exporting CSV:", { rows: mappedExportData.length, fileName, fields: fieldsToExport.length || "all" });
             exportToCSV(mappedExportData, fileName, fieldsToExport);
             notifyExport(validItems.length, exportFormat);
           }
@@ -300,7 +300,7 @@ export default function SaveLeads() {
       handleClose();
       setSelectedList([]);
       clearCheckedItems();
-      console.log("[SAVE LEADS] ✅ handleConfirm completed successfully");
+      // console.log("[SAVE LEADS] ✅ handleConfirm completed successfully");
     } catch (err) {
       const errResponse = err?.response?.data || {};
       console.error("[SAVE LEADS] ❌ handleConfirm failed:", {
@@ -315,7 +315,7 @@ export default function SaveLeads() {
       }
       console.warn("[SAVE LEADS] ⚠️ WARNING: Credits may have been deducted before this failure — no rollback in place");
     } finally {
-      console.groupEnd();
+      // console.groupEnd();
       setIsSaving(false);
     }
   };

@@ -9,7 +9,7 @@ const useCreditDeduction = () => {
   const mutation = useMutation({
     mutationFn: deductCredits,
     onSuccess: async (data, variables) => {
-      console.log(`[CREDIT DEDUCTION] ✅ Success: type=${variables.type}, quantity=${variables.quantity}, remaining=${data?.remaining?.total}`);
+      // console.log(`[CREDIT DEDUCTION] ✅ Success: type=${variables.type}, quantity=${variables.quantity}, remaining=${data?.remaining?.total}`);
       await refreshUser();
     },
     onError: (error) => {
@@ -28,9 +28,9 @@ const useCreditDeduction = () => {
 
   // function to trigger the mutation
   const deductCredit = async ({ type, quantity }) => {
-    console.log(`[CREDIT DEDUCTION] ▶️ Starting: type=${type}, quantity=${quantity}`);
+    // console.log(`[CREDIT DEDUCTION] ▶️ Starting: type=${type}, quantity=${quantity}`);
     const result = await mutation.mutateAsync({ type, quantity });
-    console.log(`[CREDIT DEDUCTION] ✔️ Completed: type=${type}, quantity=${quantity}`);
+    // console.log(`[CREDIT DEDUCTION] ✔️ Completed: type=${type}, quantity=${quantity}`);
     return result;
   };
 

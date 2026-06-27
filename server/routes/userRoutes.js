@@ -18,7 +18,7 @@ router.put("/update/:userId", adminMiddleware, userController.updateUser);
 router.put("/update", adminMiddleware, userController.updateUserWithField);
 router.post(
   "/upload-profile-picture/:userId",
-  adminMiddleware,
+  authMiddleware,
   imageUpload.single("photo"),
   userController.uploadProfilePicture,
 );

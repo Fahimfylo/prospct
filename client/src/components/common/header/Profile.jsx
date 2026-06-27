@@ -145,7 +145,7 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
 
     setIsUploading(true);
     try {
-      const res = await uploadProfilePicture(file);
+      const res = await uploadProfilePicture(file, resolvedUserId);
       if (res.user) setUser(res.user);
 
       toast.success("Profile picture updated", {

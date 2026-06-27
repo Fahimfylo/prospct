@@ -382,12 +382,12 @@ export const updateUserProfile = async (userId, userData) => {
   }
 };
 
-export const uploadProfilePicture = async (file) => {
+export const uploadProfilePicture = async (file, userId) => {
   try {
     const formData = new FormData();
     formData.append("photo", file);
 
-    const response = await axios.post(`${BASE_URL}/api/users/upload-profile-picture`, formData, {
+    const response = await axios.post(`${BASE_URL}/api/users/upload-profile-picture/${userId}`, formData, {
       headers: {
         Authorization: `Bearer ${localStorage.getItem("userAccessToken")}`,
       },
