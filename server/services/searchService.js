@@ -482,13 +482,20 @@ function getFilterIndex(mongoQuery) {
 
   // ── Compound indexes (most specific first) ──────────────────────
   
-  // 4-field: country+seniority+email_status+industries
-  if (has(C) && has(S) && has(E) && has(I)) {
+  // 3-field: country+seniority+email_status
+  if (has(C) && has(S) && has(E)) {
     return {
       '_source.person_location_country': 1,
       '_source.person_seniority': 1,
-      '_source.person_email_status_cd': 1,
-      '_source.organization_industries': 1
+      '_source.person_email_status_cd': 1
+    };
+  }
+
+  // 2-field: industry+country
+  if (has(I) && has(C)) {
+    return {
+      '_source.organization_industries': 1,
+      '_source.person_location_country': 1
     };
   }
 
@@ -498,27 +505,6 @@ function getFilterIndex(mongoQuery) {
       '_source.person_location_city': 1,
       '_source.person_location_state': 1,
       '_source.person_location_country': 1
-    };
-  }
-
-  // 2-field using prefix of 4-field compound:
-  // country+seniority — use the 4-field index as prefix
-  if (has(C) && has(S)) {
-    return {
-      '_source.person_location_country': 1,
-      '_source.person_seniority': 1,
-      '_source.person_email_status_cd': 1,
-      '_source.organization_industries': 1
-    };
-  }
-
-  // country+email_status — use 4-field index as prefix
-  if (has(C) && has(E)) {
-    return {
-      '_source.person_location_country': 1,
-      '_source.person_seniority': 1,
-      '_source.person_email_status_cd': 1,
-      '_source.organization_industries': 1
     };
   }
 
@@ -658,40 +644,38 @@ const timed = async (label, fn, timings) => {
 // ── Company Data Enrichment (shared by batch and non-batch paths) ────────────
 // Looks up matching companies_cache docs and injects missing
 // organization_hq_location_postal_code / organization_num_current_employees
-// into each contact's _source.  Returns true if any company keys were found.
+// into each contact's _source.
 //
-// Key resolution order:
-//   1. organization_id         → "id:<orgId>"
-//   2. organization_domain     → "domain:<normalizedDomain>"
-//   3. sanitized_organization_name_unanalyzed → "name:<trimmedLower>"
+// Match order:
+//   1. sanitized_organization_name_unanalyzed (exact)
+//   2. organization_name / companyName (raw name, exact)
+//   3. normalized_name (after suffix stripping & cleanup)
+//   4. organization_domain (normalized consistently)
+const LEGAL_SUFFIXES_ENRICH = [
+  /\s*,?\s*inc\.?\s*$/i, /\s*,?\s*llc\.?\s*$/i, /\s*,?\s*ltd\.?\s*$/i,
+  /\s*,?\s*limited\s*$/i, /\s*,?\s*corp\.?\s*$/i, /\s*,?\s*corporation\s*$/i,
+  /\s*,?\s*co\.?\s*$/i, /\s*,?\s*company\s*$/i, /\s*,?\s*plc\.?\s*$/i,
+  /\s*,?\s*gmbh\s*$/i, /\s*,?\s*lp\.?\s*$/i, /\s*,?\s*llp\.?\s*$/i,
+  /\s*,?\s*llc\s*$/i, /\s*,?\s*inc\s*$/i, /\s*,?\s*ltd\s*$/i,
+  /\s*,?\s*corp\s*$/i, /\s*,?\s*co\s*$/i,
+];
+function normalizeCompanyNameForEnrich(name) {
+  if (!name || typeof name !== 'string') return null;
+  let s = name.trim();
+  if (s === '' || s.toLowerCase() === '[missing]') return null;
+  s = s.toLowerCase();
+  for (const re of LEGAL_SUFFIXES_ENRICH) s = s.replace(re, '');
+  s = s.replace(/[.,;:'"()]/g, '').replace(/&/g, 'and').replace(/\s+/g, ' ').trim();
+  return s.length > 0 ? s : null;
+}
+const normalizeDomain = (d) => {
+  return String(d).toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
+};
 async function enrichContactsWithCompanyData(contacts) {
   const mongoose = require("mongoose");
   const cacheColl = mongoose.connection.db.collection("companies_cache");
-  const makeDomainKey = (d) => {
-    const domain = String(d).toLowerCase().replace(/^https?:\/\//, '').replace(/^www\./, '').replace(/\/+$/, '');
-    return domain ? 'domain:' + domain : null;
-  };
-  const makeNameKey = (n) => {
-    const name = String(n).toLowerCase().trim();
-    return name ? 'name:' + name : null;
-  };
-  const companyKeys = [];
-  for (const c of contacts) {
-    const src = c._source;
-    if (!src) continue;
-    if (src.organization_id) {
-      companyKeys.push('id:' + src.organization_id);
-    } else if (src.organization_domain) {
-      const k = makeDomainKey(src.organization_domain);
-      if (k) companyKeys.push(k);
-    } else if (src.sanitized_organization_name_unanalyzed) {
-      const k = makeNameKey(src.sanitized_organization_name_unanalyzed);
-      if (k) companyKeys.push(k);
-    }
-  }
+
   // ── Phase 1: Promote admin-import fields to organization_* equivalents ──
-  // This ensures zipPostal / employees are available under the canonical
-  // field names so the aggregation pipeline captures them on the next run.
   for (const c of contacts) {
     const src = c._source;
     if (!src) continue;
@@ -703,34 +687,121 @@ async function enrichContactsWithCompanyData(contacts) {
     }
   }
 
-  // ── Phase 2: Fill missing fields from companies_cache ─────────────────
-  if (companyKeys.length === 0) return true;
-  const companies = await cacheColl
-    .find({ _id: { $in: [...new Set(companyKeys)] } })
-    .project({ organization_hq_location_postal_code: 1, organization_num_current_employees: 1 })
-    .toArray();
-  const companyMap = new Map(companies.map(c => [c._id, c]));
+  // ── Collect actual field values from contacts ──
+  const sanitizedNames = [];
+  const rawNames = [];
+  const domains = [];
   for (const c of contacts) {
     const src = c._source;
     if (!src) continue;
-    let key = null;
-    if (src.organization_id) {
-      key = 'id:' + src.organization_id;
-    } else if (src.organization_domain) {
-      key = makeDomainKey(src.organization_domain);
-    } else if (src.sanitized_organization_name_unanalyzed) {
-      key = makeNameKey(src.sanitized_organization_name_unanalyzed);
+    if (src.sanitized_organization_name_unanalyzed) {
+      sanitizedNames.push(src.sanitized_organization_name_unanalyzed);
     }
-    if (!key) continue;
-    const company = companyMap.get(key);
+    const rawName = src.organization_name || src.companyName;
+    if (rawName) rawNames.push(rawName);
+    if (src.organization_domain) {
+      domains.push(normalizeDomain(src.organization_domain));
+    }
+  }
+
+  if (sanitizedNames.length === 0 && rawNames.length === 0 && domains.length === 0) return true;
+
+  // ── Query companies_cache by actual fields ──
+  const orConditions = [];
+  if (sanitizedNames.length > 0) {
+    orConditions.push({ sanitized_organization_name_unanalyzed: { $in: [...new Set(sanitizedNames)] } });
+  }
+  if (rawNames.length > 0) {
+    orConditions.push({ organization_name: { $in: [...new Set(rawNames)] } });
+    const normalizedSet = new Set();
+    for (const n of rawNames) {
+      const norm = normalizeCompanyNameForEnrich(n);
+      if (norm) normalizedSet.add(norm);
+    }
+    if (normalizedSet.size > 0) {
+      orConditions.push({ normalized_name: { $in: [...normalizedSet] } });
+    }
+  }
+  if (domains.length > 0) {
+    orConditions.push({ organization_domain: { $in: [...new Set(domains)] } });
+  }
+
+  const companies = await cacheColl
+    .find({ $or: orConditions })
+    .project({
+      organization_hq_location_postal_code: 1,
+      organization_num_current_employees: 1,
+      sanitized_organization_name_unanalyzed: 1,
+      normalized_name: 1,
+      organization_name: 1,
+      organization_domain: 1,
+    })
+    .toArray();
+
+  // ── Build lookup maps ──
+  const sanitizedNameMap = new Map();
+  const rawNameMap = new Map();
+  const normalizedNameMap = new Map();
+  const domainMap = new Map();
+  for (const company of companies) {
+    if (company.sanitized_organization_name_unanalyzed) {
+      sanitizedNameMap.set(company.sanitized_organization_name_unanalyzed, company);
+    }
+    if (company.organization_name) {
+      rawNameMap.set(company.organization_name, company);
+    }
+    if (company.normalized_name) {
+      normalizedNameMap.set(company.normalized_name, company);
+    }
+    if (company.organization_domain) {
+      domainMap.set(normalizeDomain(company.organization_domain), company);
+    }
+  }
+
+  // ── Phase 2: Fill missing fields from companies_cache ──
+  let matchedCount = 0;
+  let postalFilled = 0;
+  for (const c of contacts) {
+    const src = c._source;
+    if (!src) continue;
+    let company = null;
+
+    // 1. Try sanitized organization name (exact)
+    if (src.sanitized_organization_name_unanalyzed) {
+      company = sanitizedNameMap.get(src.sanitized_organization_name_unanalyzed);
+    }
+
+    // 2. Try raw organization_name
+    if (!company) {
+      const rawName = src.organization_name || src.companyName;
+      if (rawName) company = rawNameMap.get(rawName);
+    }
+
+    // 3. Try normalized_name (after suffix stripping)
+    if (!company) {
+      const rawName = src.organization_name || src.companyName;
+      if (rawName) {
+        const norm = normalizeCompanyNameForEnrich(rawName);
+        if (norm) company = normalizedNameMap.get(norm);
+      }
+    }
+
+    // 4. Try domain (normalized consistently)
+    if (!company && src.organization_domain) {
+      company = domainMap.get(normalizeDomain(src.organization_domain));
+    }
+
     if (!company) continue;
+    matchedCount++;
     if (src.organization_num_current_employees == null && company.organization_num_current_employees != null) {
       src.organization_num_current_employees = company.organization_num_current_employees;
     }
     if (src.organization_hq_location_postal_code == null && company.organization_hq_location_postal_code != null) {
       src.organization_hq_location_postal_code = company.organization_hq_location_postal_code;
+      postalFilled++;
     }
   }
+  console.log('[EnrichDebug] matched:', matchedCount, '/', contacts.length, 'contacts, postal filled:', postalFilled);
   return true;
 }
 
@@ -857,9 +928,8 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     const execStage1 = (q, hintVal) => {
       let qb = contacts_v5
         .find(q, { _id: 1 })
-        .sort({ _id: 1 })
+        .sort(hintVal || { _id: 1 })
         .batchSize(limit)
-        .allowDiskUse()
         .maxTimeMS(30000);
       if (filters.cursor) {
         qb = qb.find({ ...q, _id: { $gt: filters.cursor } });
@@ -877,7 +947,12 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       idDocs = await execStage1(mongoQuery, hint);
     } catch (err) {
       console.log("[SEARCH] Stage 1 failed, retrying without hint:", err.message);
-      idDocs = await execStage1(mongoQuery, null);
+      try {
+        idDocs = await execStage1(mongoQuery, null);
+      } catch (err2) {
+        console.log("[SEARCH] Stage 1 retry also failed, returning empty:", err2.message);
+        idDocs = [];
+      }
     }
 
     if (idDocs.length === 0) {
@@ -918,6 +993,57 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     }
   }, timings);
 
+  // ── Fallback: Direct companies_cache zip lookup for unmatched contacts ──
+  const contactsMissingZip = contacts.filter(c => {
+    const src = c._source;
+    return src && !src.organization_hq_location_postal_code && (src.companyName || src.organization_name);
+  });
+  if (contactsMissingZip.length > 0) {
+    const companyNames = [...new Set(contactsMissingZip.map(c => c._source.companyName || c._source.organization_name).filter(Boolean))];
+    if (companyNames.length > 0) {
+      const cacheColl = mongoose.connection.db.collection("companies_cache");
+      const zipCacheEntries = await cacheColl.find({
+        $or: [
+          { organization_name: { $in: companyNames } },
+          { normalized_name: { $in: companyNames.map(n => normalizeCompanyNameForEnrich(n)).filter(Boolean) } },
+        ]
+      }).project({
+        organization_hq_location_postal_code: 1,
+        organization_name: 1,
+        normalized_name: 1,
+      }).toArray();
+
+      const zipByOrgName = new Map();
+      const zipByNormName = new Map();
+      for (const entry of zipCacheEntries) {
+        if (entry.organization_name) zipByOrgName.set(entry.organization_name, entry.organization_hq_location_postal_code);
+        if (entry.normalized_name) zipByNormName.set(entry.normalized_name, entry.organization_hq_location_postal_code);
+      }
+
+      let fallbackFilled = 0;
+      for (const c of contactsMissingZip) {
+        const src = c._source;
+        const name = src.companyName || src.organization_name;
+        if (!name) continue;
+        let zip = zipByOrgName.get(name);
+        if (!zip) {
+          const norm = normalizeCompanyNameForEnrich(name);
+          if (norm) zip = zipByNormName.get(norm);
+        }
+        if (zip) {
+          src.organization_hq_location_postal_code = zip;
+          fallbackFilled++;
+        }
+      }
+      console.log('[ZipFallback] cache entries found:', zipCacheEntries.length, 'for', companyNames.length, 'names, filled:', fallbackFilled, 'contacts');
+      if (zipCacheEntries.length === 0 || fallbackFilled === 0) {
+        console.log('[ZipFallback] sample contact names:', companyNames.slice(0, 10));
+        console.log('[ZipFallback] cache entry names:', zipCacheEntries.map(c => ({ org: c.organization_name, norm: c.normalized_name, zip: c.organization_hq_location_postal_code })));
+        console.log('[ZipFallback] sample contact normalized:', companyNames.slice(0, 5).map(n => ({ raw: n, norm: normalizeCompanyNameForEnrich(n) })));
+      }
+    }
+  }
+
   timings.total = `${(performance.now() - t_total).toFixed(2)}ms`;
   logger.info("[Search] Execution complete", { timings, page, onPage: contacts.length });
 
@@ -940,6 +1066,12 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       mongoIds: mongoHits.slice(0, 10).map(d => String(d._id)),
     };
   }
+
+  await redisClient.set(
+    cacheKey,
+    JSON.stringify(finalResponse),
+    { EX: 120 }
+  ).catch(() => {});
 
   return finalResponse;
 };
@@ -1259,7 +1391,7 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
           .limit(limit)
           .batchSize(limit)
           .allowDiskUse()
-          .maxTimeMS(30000);
+        .maxTimeMS(120000);
         if (useSkip) {
           qb = qb.skip(skip);
         }

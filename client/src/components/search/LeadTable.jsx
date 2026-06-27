@@ -541,7 +541,7 @@ const LeadTable = memo(function LeadTable({
                         onMouseEnter={handleMouseEnter}
                         onMouseLeave={handleMouseLeave}
                       >
-                        {item.postalCode ?? 'Not Available'}
+                        {item._locationPostalCode || item.postalCode || "Not Available"}
                       </p>
                     </td>
                   )}

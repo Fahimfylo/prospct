@@ -51,6 +51,16 @@ contactsV5Schema.index(
   { "_source.person_location_city": 1, "_source.person_location_state": 1, "_source.person_location_country": 1 },
   { background: true },
 );
+// Country + Seniority + Email status compound (common multi-filter combo)
+contactsV5Schema.index(
+  { "_source.person_location_country": 1, "_source.person_seniority": 1, "_source.person_email_status_cd": 1 },
+  { background: true },
+);
+// Industry + Country compound (common industry + country filter)
+contactsV5Schema.index(
+  { "_source.organization_industries": 1, "_source.person_location_country": 1 },
+  { background: true },
+);
 // Job functions (nested path used by jobFunction filter)
 contactsV5Schema.index({ "_source.job_functions.name": 1 }, { background: true });
 

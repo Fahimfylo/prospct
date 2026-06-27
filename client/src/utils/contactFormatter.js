@@ -16,7 +16,7 @@ export const isValidUrl = (url) => {
 export const formatContact = (contact) => {
   // Support both MongoDB _source (camelCase) and ElasticSearch hits (snake_case)
   const source = contact._source || contact || {};
-  
+
   // Build full name from MongoDB firstName/lastName, with ES snake_case fallback
   const mongoName = [source.firstName, source.lastName].filter(Boolean).join(' ');
   const personName = mongoName || source.person_name || source.full_name || '';

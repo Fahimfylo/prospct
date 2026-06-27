@@ -3,6 +3,7 @@ import axios from "axios";
 import { useQueryClient } from "@tanstack/react-query";
 import Cookies from "js-cookie";
 import LeadTable from "./LeadTable";
+import LeadTableSkeleton from "./LeadTableSkeleton";
 import Pagination from "./Pagination";
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
@@ -48,29 +49,6 @@ const sanitizeForFeatureGates = (filters, excludedFilters) => {
   return { sanitizedFilters, sanitizedExcluded };
 };
 
-const fetchCount = async (filters, excludedFilters) => {
-  const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-  const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(filters, excludedFilters);
-
-  const response = await axios.post(
-    `${BASE_URL}/api/search/count`,
-    { filters: sanitizedFilters, excludedFilters: sanitizedExcluded },
-    {
-      timeout: 15000,
-      headers: {
-        "Content-Type": "application/json",
-        Authorization: `Bearer ${token}`,
-      },
-    },
-  );
-
-  if (response.status !== 200) {
-    throw new Error("Failed to fetch count");
-  }
-
-  return response.data;
-};
-
 const LeadRightSec = ({
   handleMouseEnter,
   handleMouseLeave,
@@ -85,7 +63,6 @@ const LeadRightSec = ({
     setVisibleColumns,
     visibleColumns,
     dataRefreshKey,
-    setNextPageInfo,
   } = useStore();
 
   const [visibleEmails, setVisibleEmails] = useState({});
@@ -100,129 +77,147 @@ const LeadRightSec = ({
   const queryClient = useQueryClient();
 
   /* ===============================
+     BATCH SEARCH STATE
+     Renders first 25 rows immediately, loads more in background.
+  =============================== */
+  const [rows, setRows] = useState([]);
+  const [isLoadingFirst, setIsLoadingFirst] = useState(false);
+  const [isLoadingMore, setIsLoadingMore] = useState(false);
+  const [nextBatchCursor, setNextBatchCursor] = useState(null);
+  const [hasMoreBatch, setHasMoreBatch] = useState(false);
+  const [fetchError, setFetchError] = useState(null);
+
+  /* ===============================
      DEBOUNCED FILTERS
-     Prevents firing a search on every filter toggle.
   =============================== */
   const debouncedFilters = useDebounce(filters, 300);
   const debouncedExcluded = useDebounce(excludedFilters, 300);
 
-  // Strip pagination fields — count should only refetch on real filter changes
-  const countFilters = useMemo(() => {
-    const { currentPage, page, limit, cursor, ...rest } = debouncedFilters;
-    return rest;
-  }, [debouncedFilters]);
-
-  const countFilterKey = useMemo(
-    () => JSON.stringify({ f: countFilters, e: debouncedExcluded, p: debouncedFilters.currentPage, r: dataRefreshKey }),
-    [countFilters, debouncedExcluded, debouncedFilters.currentPage, dataRefreshKey],
-  );
-
-  /* ===============================
-     RESULTS STATE (paginated)
-  =============================== */
-  const [results, setResults] = useState([]);
-  const [isLoading, setIsLoading] = useState(false);
-  const [fetchError, setFetchError] = useState(null);
-
-  // Filter key that includes pagination fields and dataRefreshKey (incremented on delete)
   const resultsFilterKey = useMemo(
     () => JSON.stringify({ f: debouncedFilters, e: debouncedExcluded, r: dataRefreshKey }),
     [debouncedFilters, debouncedExcluded, dataRefreshKey],
   );
 
-  // Fetch results — fires on any filter or pagination change
+  // Fetch first batch + count in parallel; auto-load more batches in background
   useEffect(() => {
     let cancelled = false;
 
-    const fetchData = async () => {
-      setIsLoading(true);
+    const fetchInitialBatch = async () => {
+      setIsLoadingFirst(true);
+      setRows([]);
+      setNextBatchCursor(null);
+      setHasMoreBatch(false);
       setFetchError(null);
+      setCounts({ total: null, saved: null, new: null });
 
       const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(debouncedFilters, debouncedExcluded);
+      const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
+      const body = JSON.stringify({ filters: sanitizedFilters, excludedFilters: sanitizedExcluded });
 
       try {
-        const res = await axios.post(
-          `${BASE_URL}/api/search`,
-          { filters: sanitizedFilters, excludedFilters: sanitizedExcluded },
-          { headers: { Authorization: `Bearer ${token}` } },
-        );
+        const [batchRes, countRes] = await Promise.all([
+          fetch(`${BASE_URL}/api/search/batch`, { method: "POST", headers, body }),
+          fetch(`${BASE_URL}/api/search/count`, { method: "POST", headers, body }),
+        ]);
 
         if (cancelled) return;
 
-        if (res.status !== 200) throw new Error("Failed to fetch data");
-        setResults(res.data.results || []);
-        if (res.data.nextCursor !== undefined) {
-          setNextPageInfo(res.data.nextCursor, res.data.hasMore ?? false);
+        if (batchRes.ok) {
+          const batchData = await batchRes.json();
+          setRows(batchData.results || []);
+          setNextBatchCursor(batchData.nextCursor ?? null);
+          setHasMoreBatch(batchData.hasMore ?? false);
+        } else {
+          // Fallback: regular search endpoint
+          const fallbackRes = await fetch(`${BASE_URL}/api/search`, { method: "POST", headers, body });
+          if (fallbackRes.ok) {
+            const data = await fallbackRes.json();
+            setRows(data.results || []);
+            setNextBatchCursor(data.nextCursor ?? null);
+            setHasMoreBatch(data.hasMore ?? false);
+          }
+        }
+
+        if (countRes.ok) {
+          const countData = await countRes.json();
+          setCounts({ total: countData.total, saved: countData.saved, new: countData.new });
+        } else {
+          setCounts({ total: null, saved: null, new: null });
         }
       } catch (err) {
-        if (!cancelled) {
-          setFetchError(err);
-        }
+        if (!cancelled) setFetchError(err);
       } finally {
-        if (!cancelled) setIsLoading(false);
+        if (!cancelled) setIsLoadingFirst(false);
       }
     };
 
-    fetchData();
-
+    fetchInitialBatch();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultsFilterKey]);
 
-  // Count fetch — fires on filter change (excluding pagination)
+  // Auto-load more batches after first batch, up to 100 rows
+  const loadMoreBatch = useRef(null);
   useEffect(() => {
-    let cancelled = false;
-    let retries = 0;
-    const MAX_RETRIES = 1;
+    loadMoreBatch.current = async () => {
+      if (isLoadingMore || !nextBatchCursor) return;
+      setIsLoadingMore(true);
 
-    const attemptFetch = () => {
-      if (cancelled) return;
-      setTotalLoading(true);
+      const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+      const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(debouncedFilters, debouncedExcluded);
+      const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
 
-      fetchCount(countFilters, debouncedExcluded)
-        .then((data) => {
-          if (!cancelled) {
-            setCounts({ total: data.total, saved: data.saved, new: data.new });
-            setTotalLoading(false);
-          }
-        })
-        .catch(() => {
-          if (cancelled) return;
-          if (retries < MAX_RETRIES) {
-            retries++;
-            setTimeout(attemptFetch, 1000 * retries);
-          } else {
-            setTotalLoading(false);
-            toast.error("Failed to load count. Results may not reflect total.");
-          }
+      try {
+        const res = await fetch(`${BASE_URL}/api/search/batch/next`, {
+          method: "POST",
+          headers,
+          body: JSON.stringify({
+            filters: sanitizedFilters,
+            excludedFilters: sanitizedExcluded,
+            cursor: nextBatchCursor,
+          }),
         });
+        if (res.ok) {
+          const data = await res.json();
+          setRows(prev => [...prev, ...(data.results || [])]);
+          setNextBatchCursor(data.nextCursor ?? null);
+          setHasMoreBatch(data.hasMore ?? false);
+        }
+      } catch {
+        // silent
+      } finally {
+        setIsLoadingMore(false);
+      }
     };
+  });
 
-    attemptFetch();
-
-    return () => { cancelled = true; };
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [countFilterKey]);
-
-  // Derive isDataLoading from results loading state
+  // Auto-trigger loading more when first batch arrives
   useEffect(() => {
-    setIsDataLoading(isLoading);
-  }, [isLoading, setIsDataLoading]);
+    if (!isLoadingFirst && hasMoreBatch && nextBatchCursor && rows.length < 100) {
+      loadMoreBatch.current();
+    }
+    // eslint-disable-next-line react-hooks/exhaustive-deps
+  }, [isLoadingFirst, resultsFilterKey]);
+
+  // Derive isDataLoading from batch loading state
+  useEffect(() => {
+    setIsDataLoading(isLoadingFirst || isLoadingMore);
+  }, [isLoadingFirst, isLoadingMore, setIsDataLoading]);
 
   /* ===============================
      DATA OBJECT
      (preserves { results, counts } shape for children)
-  =============================== */
+   =============================== */
   const data = useMemo(() => ({
-    results,
+    results: rows,
     counts: {
-      onPage: results.length,
-      all: counts.total ?? results.length,
-      saved: counts.saved ?? results.length,
-      new: counts.new ?? results.length,
+      onPage: rows.length,
+      all: counts.total ?? rows.length,
+      saved: counts.saved ?? rows.length,
+      new: counts.new ?? rows.length,
     },
-  }), [results, counts]);
+  }), [rows, counts]);
 
   const recentSearchKeyRef = useRef(null);
   const currentShareIdRef = useRef(null);
@@ -416,8 +411,8 @@ const LeadRightSec = ({
   =============================== */
   
   const formattedContacts = useMemo(
-    () => (results.length > 0 ? formatContacts(results) : []),
-    [results]
+    () => (rows.length > 0 ? formatContacts(rows) : []),
+    [rows]
   );
 
   // Apply sorting based on appliedRelevances
@@ -484,7 +479,7 @@ const LeadRightSec = ({
   const handleRevealContact = async (id) => {
     setLoadingItemId(id);
 
-    const existingItem = results.find((item) => item._id === id);
+    const existingItem = rows.find((item) => item._id === id);
     const src = existingItem?._source || {};
     const hasEmail = src.email || src.person_email || existingItem?.email || existingItem?.person_email;
     const hasPhone = src.mobilePhone || src.person_phone || src.phone || existingItem?.mobilePhone || existingItem?.person_phone;
@@ -534,28 +529,43 @@ const LeadRightSec = ({
 
   return (
     <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden right-company-section flex flex-col h-full">
-      <LeadRightTopbar data={data} counts={counts} totalLoading={totalLoading} isLoading={isLoading} />
+      <LeadRightTopbar data={data} counts={counts} totalLoading={totalLoading} isLoading={isLoadingFirst} />
       <LeadSelectBar data={data} counts={counts} />
 
       <div className="lead-table-div flex-1 overflow-x-auto overflow-y-auto border border-gray-300 rounded-lg relative bg-white shadow-sm min-h-0 no-y-scrollbar">
-        <LeadTable
-          handleMouseEnter={handleMouseEnter}
-          handleMouseLeave={handleMouseLeave}
-          data={sortedContacts}
-          error={fetchError}
-          isLoading={isLoading}
-          isEmailVisible={visibleEmails}
-          onEmailClick={handleRevealContact}
-          isPhoneVisible={visiblePhoneNumber}
-          onPhoneClick={handleRevealContact}
-          viewType={filters.viewType}
-          loadingItemId={loadingItemId || isCreditDeducting}
-          setDataItem={setDataItem}
-          showEmailStatus={filters.emailStatus?.length > 0}
-        />
+        {isLoadingFirst ? (
+          <LeadTableSkeleton />
+        ) : (
+          <>
+            <LeadTable
+              handleMouseEnter={handleMouseEnter}
+              handleMouseLeave={handleMouseLeave}
+              data={sortedContacts}
+              error={fetchError}
+              isLoading={false}
+              isEmailVisible={visibleEmails}
+              onEmailClick={handleRevealContact}
+              isPhoneVisible={visiblePhoneNumber}
+              onPhoneClick={handleRevealContact}
+              viewType={filters.viewType}
+              loadingItemId={loadingItemId || isCreditDeducting}
+              setDataItem={setDataItem}
+              showEmailStatus={filters.emailStatus?.length > 0}
+            />
+            {isLoadingMore && (
+              <div className="flex items-center justify-center py-4 text-sm text-gray-500 border-t border-gray-200">
+                <svg className="w-5 h-5 mr-2 animate-spin" fill="none" viewBox="0 0 24 24">
+                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                </svg>
+                Loading more results...
+              </div>
+            )}
+          </>
+        )}
       </div>
 
-      <Pagination data={data?.counts} counts={counts} totalLoading={totalLoading} />
+      <Pagination data={data?.counts} counts={counts} totalLoading={!!(isLoadingFirst || totalLoading)} />
     </div>
   );
 };

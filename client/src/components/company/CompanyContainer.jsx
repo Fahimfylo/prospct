@@ -4,7 +4,7 @@ import Cookies from "js-cookie";
 import { useQueryClient } from "@tanstack/react-query";
 import { PulseLoader } from "react-spinners";
 import { toast } from "react-toastify";
-import { FaLinkedinIn, FaLink, FaFacebookF } from "react-icons/fa";
+import { FaLink, FaFacebookF } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
 import { Save, Download, MoreVertical, Trash2, ChevronDown } from "lucide-react";
 import SocialLink from "../common/SocialLink";
@@ -1176,11 +1176,6 @@ function CompanyContainer() {
                             url={company.organizationWebsite || company.organizationDomain}
                             icon={FaLink}
                             size={17}
-                          />
-                          <SocialLink
-                            url={company.organizationLinkedin}
-                            icon={FaLinkedinIn}
-                            size={19}
                           />
                           <SocialLink
                             url={company.organizationFacebook}

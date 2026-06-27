@@ -30,7 +30,7 @@ const SocialLink = ({ url, icon: Icon, size = 17, className = "" }) => {
     >
       <Icon
         size={size}
-        className={`text-gray-400 transition-colors delay-75 cursor-pointer hover:text-blue-500 ${className}`}
+        className={`text-blue-500 cursor-pointer ${className}`}
       />
     </a>
   );
