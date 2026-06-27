@@ -12,6 +12,7 @@ function Header() {
   const [searchQuery, setSearchQuery] = useState("");
   const [isProfileVisible, setProfileVisible] = useState(false);
   const [isNotificationVisible, setNotificationVisible] = useState(false);
+  const [avatarError, setAvatarError] = useState(false);
 
   const { user, setFilters, notificationPrefs, unreadCount, resetUnread } = useStore();
   const navigate = useNavigate();
@@ -37,6 +38,10 @@ function Header() {
       applySearchFilters();
     }
   };
+
+  useEffect(() => {
+    if (user?.profilePicture) setAvatarError(false);
+  }, [user?.profilePicture]);
 
   const handleMenuClick = (event) => {
     event.stopPropagation();
@@ -168,17 +173,14 @@ function Header() {
             />
           </Link>
 
-          {user?.profilePicture ? (
+          {user?.profilePicture && !avatarError ? (
             <img
               id="profileButton"
               src={user.profilePicture.startsWith("http") ? user.profilePicture : `${API_CONFIG.API_ENDPOINT}${user.profilePicture}`}
               alt="Profile"
               className="w-[23px] h-[23px] rounded-full cursor-pointer object-cover border border-slate-600"
               onClick={handleToggleProfile}
-              onError={(e) => {
-                e.target.style.display = 'none';
-                // Fallback would show the background or we could handle it better
-              }}
+              onError={() => setAvatarError(true)}
             />
           ) : (
             <CircleUser

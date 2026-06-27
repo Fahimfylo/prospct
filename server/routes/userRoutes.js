@@ -14,7 +14,7 @@ router.get("/:userId", adminMiddleware, userController.getUserById);
 router.post("/addUser", adminMiddleware, userController.addUser);
 router.post("/delete", adminMiddleware, userController.deleteAllUsers);
 router.delete("/delete/:userId", adminMiddleware, userController.deleteUser);
-router.put("/update/:userId", adminMiddleware, userController.updateUser);
+router.put("/update/:userId", authMiddleware, userController.updateUser);
 router.put("/update", adminMiddleware, userController.updateUserWithField);
 router.post(
   "/upload-profile-picture/:userId",

@@ -85,7 +85,7 @@ const emailVerificationController = {
       }
 
       // Construct full public URL for Debounce API
-      const serverBaseUrl = process.env.SERVER_BASE_URL || "https://server.prospct.io";
+      const serverBaseUrl = process.env.SERVER_BASE_URL || "https://app.prospct.io";
       const publicFileUrl = `${serverBaseUrl}/${file.filePath}`;
 
       // Debug: Log the URL being sent to Debounce

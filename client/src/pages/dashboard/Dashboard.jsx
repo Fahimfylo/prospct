@@ -303,11 +303,19 @@ const Dashboard = () => {
               {/* User Info Card */}
               <div className="w-full md:w-[48%] lg:w-[49%] xl:w-[305px] bg-white border border-gray-300 rounded-md p-6 flex flex-col md:mb-0 lg:mb-0 xl:mb-4 mb-4">
                 <div className="flex items-center pb-5 mb-5 border-b border-gray-300">
-                  <img
-                    src="/logo/Profile-Icon-2.jpg"
-                    alt=""
-                    className="w-12 h-12 rounded-full"
-                  />
+                  {user?.profilePicture ? (
+                    <img
+                      src={user.profilePicture.startsWith("http") ? user.profilePicture : API_CONFIG.API_ENDPOINT + user.profilePicture}
+                      alt=""
+                      className="w-12 h-12 rounded-full object-cover"
+                    />
+                  ) : (
+                    <img
+                      src="/logo/Profile-Icon-2.jpg"
+                      alt=""
+                      className="w-12 h-12 rounded-full"
+                    />
+                  )}
                   <div className="ml-4">
                     <div className="text-sm font-semibold text-gray-400">
                       Welcome

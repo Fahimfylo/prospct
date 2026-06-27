@@ -513,7 +513,7 @@ const userController = {
         return res.status(400).json({ message: "No file uploaded" });
       }
 
-      // Save the relative URL to the profile picture
+      // Save only the relative path — client constructs the absolute URL per environment
       const profilePictureUrl = `/uploads/images/${file.filename}`;
 
       // Atomic update
