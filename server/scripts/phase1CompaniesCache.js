@@ -47,6 +47,8 @@ async function run() {
       website:            { $first: '$_source.organization_website_url' },
       revenue:            { $first: '$_source.organization_revenue_in_thousands_int' },
       keywords:           { $first: '$_source.organization_relevant_keywords' },
+      facebook:           { $first: '$_source.organization_facebook_url' },
+      twitter:            { $first: '$_source.organization_twitter_url' },
     }},
     { $project: {
       _id: 0,
@@ -64,6 +66,8 @@ async function run() {
       organization_website_url:    '$website',
       organization_revenue_in_thousands_int: '$revenue',
       organization_relevant_keywords: '$keywords',
+      organization_facebook_url: '$facebook',
+      organization_twitter_url: '$twitter',
       _contactCount: '$contactCount',
     }},
     { $merge: { into: 'companies_cache', whenMatched: 'replace', whenNotMatched: 'insert' } },

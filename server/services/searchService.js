@@ -564,34 +564,10 @@ function getFilterIndex(mongoQuery) {
 // Mirrors getFilterIndex() but for companies_cache (bare field names, no _source.
 // prefix). Returns a MongoDB hint object for the best available index, or null.
 //
-// The companies_cache compound index quality_score_-1__contactCount_-1 is hinted
-// when only quality_score is present (empty search), making it a covered query.
 // Single-field indexes are hinted when their corresponding filter is active.
 function getCompanyFilterIndex(mongoQuery) {
   if (!mongoQuery || Object.keys(mongoQuery).length === 0)
-    return null;
-
-  const hasMultiFieldOr = (() => {
-    const scan = (v) => {
-      if (!v || typeof v !== 'object') return false;
-      if (Array.isArray(v)) return v.some(scan);
-      for (const k of Object.keys(v)) {
-        if (k === '$or' && Array.isArray(v[k]) && v[k].length > 1) {
-          const orFields = new Set();
-          for (const branch of v[k]) {
-            for (const bk of Object.keys(branch)) {
-              if (!bk.startsWith('$')) orFields.add(bk);
-            }
-          }
-          if (orFields.size > 1) return true;
-        }
-        if (scan(v[k])) return true;
-      }
-      return false;
-    };
-    return scan(mongoQuery);
-  })();
-  if (hasMultiFieldOr) return null;
+    return { _id: 1 };
 
   const hasNonSelective = (() => {
     const scan = (v) => {
@@ -612,10 +588,9 @@ function getCompanyFilterIndex(mongoQuery) {
     if (!obj || typeof obj !== 'object') return;
     if (Array.isArray(obj)) { obj.forEach(extract); return; }
     for (const key of Object.keys(obj)) {
-      if (key.startsWith('$')) continue;
       if (['$and','$or','$nor'].includes(key)) {
         extract(obj[key]);
-      } else {
+      } else if (!key.startsWith('$')) {
         fields.add(key);
       }
     }
@@ -626,10 +601,25 @@ function getCompanyFilterIndex(mongoQuery) {
   const has = (f) => fields.has(f);
   const Q = 'quality_score';
 
-  // Only quality_score → hint compound index (covered query for { _id: 1 } projection)
-  if (has(Q) && fields.size === 1) {
+  // Compound: quality_score + filter field
+  if (has(Q) && has('organization_hq_location_country'))
+    return { quality_score: -1, organization_hq_location_country: 1 };
+  if (has(Q) && has('organization_industries'))
+    return { quality_score: -1, organization_industries: 1 };
+  if (has(Q) && has('organization_num_current_employees'))
+    return { quality_score: -1, organization_num_current_employees: 1 };
+  if (has(Q) && has('organization_hq_location_city'))
+    return { quality_score: -1, organization_hq_location_city: 1 };
+  if (has(Q) && has('organization_hq_location_state'))
+    return { quality_score: -1, organization_hq_location_state: 1 };
+  if (has(Q) && has('organization_hq_location_postal_code'))
+    return { quality_score: -1, organization_hq_location_postal_code: 1 };
+  if (has(Q) && has('organization_relevant_keywords'))
+    return { quality_score: -1, organization_relevant_keywords: 1 };
+
+  // quality_score alone → use existing compound with _contactCount
+  if (has(Q))
     return { quality_score: -1, _contactCount: -1 };
-  }
 
   // Selective single-field indexes that exist on companies_cache
   const safeFields = [
@@ -648,11 +638,6 @@ function getCompanyFilterIndex(mongoQuery) {
 
   for (const field of safeFields) {
     if (has(field)) return { [field]: 1 };
-  }
-
-  // Fallback: quality_score compound if quality_score present
-  if (has(Q)) {
-    return { quality_score: -1, _contactCount: -1 };
   }
 
   return null;
@@ -758,6 +743,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     }
     const mongoHits = await contacts_v5.find(mongoQuery, { _id: 1, _source: 1 })
       .sort({ _id: 1 })
+      .allowDiskUse()
       .limit(25)
       .batchSize(25)
       .lean();
@@ -863,88 +849,49 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   let mongoHits;
   await timed("mongo_search", async () => {
     const hint = getFilterIndex(mongoQuery);
-    if (hint) {
-      // Two-stage approach: covered index scan for _id → fetch only page docs.
-      // Stage 1: The hinted index returns matching _id values directly (no doc
-      // fetch).  An in-memory _id sort (tens/hundreds of thousands → < 200ms)
-      // lets us skip/limit efficiently.
-      try {
-        if (filters.cursor) {
-          const cursorQuery = {
-            ...mongoQuery,
-            _id: { $gt: filters.cursor }
-          };
-          mongoHits = await contacts_v5
-            .find(cursorQuery, { _id: 1, _source: 1 })
-            .sort({ _id: 1 })
-            .limit(limit)
-            .hint(hint)
-            .batchSize(limit)
-            .maxTimeMS(30000)
-            .lean();
-        } else {
-          const pageIds = await contacts_v5
-            .find(mongoQuery, { _id: 1 })
-            .sort({ _id: 1 })
-            .skip((page - 1) * limit)
-            .limit(limit)
-            .hint(hint)
-            .batchSize(limit)
-            .maxTimeMS(30000)
-            .lean()
-            .then(docs => docs.map(d => d._id));
-          mongoHits = pageIds.length
-            ? await contacts_v5
-                .find({ _id: { $in: pageIds } }, { _id: 1, _source: 1 })
-                .batchSize(limit)
-                .lean()
-            : [];
-        }
-      } catch (err) {
-        // Fallback: sort-memory exceeded or other MongoDB error
-        console.log("[SEARCH] Hint query failed, falling back:", err.message);
-        mongoHits = await contacts_v5.find(mongoQuery, { _id: 1, _source: 1 })
-          .sort({ _id: 1 })
-          .skip((page - 1) * limit)
-          .limit(limit)
-          .batchSize(limit)
-          .lean();
-      }
-    } else {
-      // Two-stage approach (no hint available) with cursor support
+
+    // ── Stage 1: Fetch only _id for matching, sorted documents ─────────────
+    // Fetches just the _id field (lightweight) for all matching docs, then
+    // applies sort/skip/limit. This keeps data transfer minimal compared to
+    // pulling _source for every matched document that gets skipped.
+    const execStage1 = (q, hintVal) => {
+      let qb = contacts_v5
+        .find(q, { _id: 1 })
+        .sort({ _id: 1 })
+        .batchSize(limit)
+        .allowDiskUse()
+        .maxTimeMS(30000);
       if (filters.cursor) {
-        // Cursor-based pagination — no skip(), always fast
-        // regardless of how deep into results we are
-        const cursorQuery = {
-          ...mongoQuery,
-          _id: { $gt: filters.cursor }
-        };
-        mongoHits = await contacts_v5
-          .find(cursorQuery, { _id: 1, _source: 1 })
-          .sort({ _id: 1 })
-          .limit(limit)
-          .batchSize(limit)
-          .maxTimeMS(30000)
-          .lean();
+        qb = qb.find({ ...q, _id: { $gt: filters.cursor } });
       } else {
-        // First page — no cursor yet, use two-stage skip
-        // Only page 1 uses skip so it is always fast (skip=0)
-        const pageIds = await contacts_v5
-          .find(mongoQuery, { _id: 1 })
-          .sort({ _id: 1 })
-          .skip((page - 1) * limit)
-          .limit(limit)
-          .batchSize(limit)
-          .maxTimeMS(30000)
-          .lean()
-          .then(docs => docs.map(d => d._id));
-        mongoHits = pageIds.length
-          ? await contacts_v5
-              .find({ _id: { $in: pageIds } }, { _id: 1, _source: 1 })
-              .batchSize(limit)
-              .lean()
-          : [];
+        qb = qb.skip((page - 1) * limit);
+        if (!hintVal) hintVal = { _id: 1 };
       }
+      qb = qb.limit(limit);
+      if (hintVal) qb = qb.hint(hintVal);
+      return qb.lean();
+    };
+
+    let idDocs;
+    try {
+      idDocs = await execStage1(mongoQuery, hint);
+    } catch (err) {
+      console.log("[SEARCH] Stage 1 failed, retrying without hint:", err.message);
+      idDocs = await execStage1(mongoQuery, null);
+    }
+
+    if (idDocs.length === 0) {
+      mongoHits = [];
+    } else {
+      // ── Stage 2: Fetch full _source for only the page's _id values ──────
+      const pageIds = idDocs.map(d => d._id);
+      const fullDocs = await contacts_v5
+        .find({ _id: { $in: pageIds } }, { _id: 1, _source: 1 })
+        .lean();
+
+      // Reconstruct in the correct order (preserve Stage 1 sort order)
+      const docMap = new Map(fullDocs.map(d => [String(d._id), d]));
+      mongoHits = pageIds.map(id => docMap.get(String(id))).filter(Boolean);
     }
   }, timings);
 
@@ -1038,14 +985,22 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
   }
 
   // ── Resolve saved contact IDs (needed for all three counts) ────────────
-  const [savedItemDocs, savedContactsDocs] = await Promise.all([
-    SavedItem.find({ userId }).select("contactId").lean(),
-    SavedContacts.find({ userId }).select("contactId").lean(),
-  ]);
-  const savedContactIds = Array.from(new Set([
-    ...savedItemDocs.map(item => String(item.contactId)),
-    ...savedContactsDocs.map(item => String(item.contactId)),
-  ]));
+  let savedContactIds;
+  const savedIdsCacheKey = `savedIds:${userId}`;
+  const cachedSavedIds = await redisClient.get(savedIdsCacheKey).catch(() => null);
+  if (cachedSavedIds) {
+    savedContactIds = JSON.parse(cachedSavedIds);
+  } else {
+    const [savedItemDocs, savedContactsDocs] = await Promise.all([
+      SavedItem.find({ userId }).select("contactId").lean(),
+      SavedContacts.find({ userId }).select("contactId").lean(),
+    ]);
+    savedContactIds = Array.from(new Set([
+      ...savedItemDocs.map(item => String(item.contactId)),
+      ...savedContactsDocs.map(item => String(item.contactId)),
+    ]));
+    redisClient.set(savedIdsCacheKey, JSON.stringify(savedContactIds), { EX: 300 }).catch(() => {});
+  }
 
   console.log("[SEARCH] COUNT hasActiveFilters:", hasActiveFilters, "savedContactIds count:", savedContactIds.length);
   console.log("[SEARCH] COUNT cleanFilters:", JSON.stringify(cleanFilters));
@@ -1297,38 +1252,27 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
       console.log("[CompanySearch] Count timeout:", err.message);
     }
 
-    // Two-stage pagination
-    if (hint) {
-      try {
-        const pageIds = await CompaniesCache
-          .find(query, { _id: 1 })
-          .skip(skip)
+    try {
+      const execCompanyStage1 = async (q, hintVal, useSkip) => {
+        let qb = CompaniesCache
+          .find(q)
           .limit(limit)
-          .hint(hint)
           .batchSize(limit)
-          .maxTimeMS(30000)
-          .lean()
-          .then(docs => docs.map(d => d._id));
-        companies = pageIds.length
-          ? await CompaniesCache.find({ _id: { $in: pageIds } }).lean()
-          : [];
-      } catch (err) {
-        console.log("[CompanySearch] Hint query failed, falling back:", err.message);
-        companies = await CompaniesCache.find(query)
-          .skip(skip).limit(limit).maxTimeMS(120000).lean();
-      }
-    } else {
-      const pageIds = await CompaniesCache
-        .find(query, { _id: 1 })
-        .skip(skip)
-        .limit(limit)
-        .batchSize(limit)
-        .maxTimeMS(30000)
-        .lean()
-        .then(docs => docs.map(d => d._id));
-      companies = pageIds.length
-        ? await CompaniesCache.find({ _id: { $in: pageIds } }).lean()
-        : [];
+          .allowDiskUse()
+          .maxTimeMS(30000);
+        if (useSkip) {
+          qb = qb.skip(skip);
+        }
+        if (hintVal) qb = qb.hint(hintVal);
+        return qb.lean();
+      };
+
+      const companyHint = hint;
+      companies = await execCompanyStage1(query, companyHint, true);
+    } catch (err) {
+      console.log("[CompanySearch] Hint query failed, falling back:", err.message);
+      companies = await CompaniesCache.find(query)
+        .skip(skip).limit(limit).allowDiskUse().maxTimeMS(120000).lean();
     }
   }, timings);
 

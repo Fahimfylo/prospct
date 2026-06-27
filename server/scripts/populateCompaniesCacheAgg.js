@@ -73,6 +73,8 @@ function makeGroupPipeline(matchFilter) {
         organization_linkedin_url: { $first: '$_source.organization_linkedin_url' },
         organization_revenue_in_thousands_int: { $first: '$_source.organization_revenue_in_thousands_int' },
         organization_relevant_keywords: { $first: '$_source.organization_relevant_keywords' },
+        organization_facebook_url: { $first: '$_source.organization_facebook_url' },
+        organization_twitter_url: { $first: '$_source.organization_twitter_url' },
       },
     },
     {
@@ -95,6 +97,8 @@ function makeGroupPipeline(matchFilter) {
         organization_linkedin_url: 1,
         organization_revenue_in_thousands_int: 1,
         organization_relevant_keywords: 1,
+        organization_facebook_url: 1,
+        organization_twitter_url: 1,
       },
     },
     {

@@ -74,6 +74,8 @@ async function run() {
       website:            { $first: '$_source.organization_website_url' },
       revenue:            { $first: '$_source.organization_revenue_in_thousands_int' },
       keywords:           { $first: '$_source.organization_relevant_keywords' },
+      facebook:           { $first: '$_source.organization_facebook_url' },
+      twitter:            { $first: '$_source.organization_twitter_url' },
     }},
     { $project: {
       _id: 0,
@@ -91,6 +93,8 @@ async function run() {
       organization_website_url:    '$website',
       organization_revenue_in_thousands_int: '$revenue',
       organization_relevant_keywords: '$keywords',
+      organization_facebook_url: '$facebook',
+      organization_twitter_url: '$twitter',
       _contactCount: '$contactCount',
     }},
     { $merge: { into: 'companies_cache', whenMatched: 'replace', whenNotMatched: 'insert' } },
@@ -157,6 +161,8 @@ async function run() {
       organization_website_url: currentGroup.organization_website_url,
       organization_revenue_in_thousands_int: currentGroup.organization_revenue_in_thousands_int,
       organization_relevant_keywords: currentGroup.organization_relevant_keywords,
+      organization_facebook_url: currentGroup.organization_facebook_url,
+      organization_twitter_url: currentGroup.organization_twitter_url,
       _contactCount: currentGroup._contactCount,
     };
     if (knownAliases.length > 0) doc.aliases = knownAliases;
@@ -206,6 +212,8 @@ async function run() {
         organization_website_url: 1,
         organization_revenue_in_thousands_int: 1,
         organization_relevant_keywords: 1,
+        organization_facebook_url: 1,
+        organization_twitter_url: 1,
         _contactCount: 1,
       },
       batchSize: 10000,
@@ -251,6 +259,8 @@ async function run() {
         organization_website_url: doc.organization_website_url || null,
         organization_revenue_in_thousands_int: doc.organization_revenue_in_thousands_int || null,
         organization_relevant_keywords: doc.organization_relevant_keywords || null,
+        organization_facebook_url: doc.organization_facebook_url || null,
+        organization_twitter_url: doc.organization_twitter_url || null,
         _contactCount: doc._contactCount || 1,
       };
       knownAliases = normalized !== rawName.toLowerCase().trim() ? [rawName] : [];
@@ -272,6 +282,8 @@ async function run() {
       if (!currentGroup.organization_website_url && doc.organization_website_url) currentGroup.organization_website_url = doc.organization_website_url;
       if (!currentGroup.organization_revenue_in_thousands_int && doc.organization_revenue_in_thousands_int) currentGroup.organization_revenue_in_thousands_int = doc.organization_revenue_in_thousands_int;
       if (!currentGroup.organization_relevant_keywords && doc.organization_relevant_keywords) currentGroup.organization_relevant_keywords = doc.organization_relevant_keywords;
+      if (!currentGroup.organization_facebook_url && doc.organization_facebook_url) currentGroup.organization_facebook_url = doc.organization_facebook_url;
+      if (!currentGroup.organization_twitter_url && doc.organization_twitter_url) currentGroup.organization_twitter_url = doc.organization_twitter_url;
     }
   }
 

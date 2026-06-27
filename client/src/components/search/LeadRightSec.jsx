@@ -103,8 +103,8 @@ const LeadRightSec = ({
      DEBOUNCED FILTERS
      Prevents firing a search on every filter toggle.
   =============================== */
-  const debouncedFilters = useDebounce(filters, 0);
-  const debouncedExcluded = useDebounce(excludedFilters, 0);
+  const debouncedFilters = useDebounce(filters, 300);
+  const debouncedExcluded = useDebounce(excludedFilters, 300);
 
   // Strip pagination fields — count should only refetch on real filter changes
   const countFilters = useMemo(() => {
