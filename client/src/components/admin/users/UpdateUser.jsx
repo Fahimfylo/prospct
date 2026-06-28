@@ -129,19 +129,19 @@ export default function UpdateUser() {
         selectedPlan: value,
         credits: {
           emailCredits: {
-            ...prev.credits.emailCredits,
+            current: String(selectedPlan.features.emailCredits?.max || 0),
             max: String(selectedPlan.features.emailCredits?.max || 0),
           },
           phoneCredits: {
-            ...prev.credits.phoneCredits,
+            current: String(selectedPlan.features.phoneCredits?.max || 0),
             max: String(selectedPlan.features.phoneCredits?.max || 0),
           },
           verificationCredits: {
-            ...prev.credits.verificationCredits,
+            current: String(selectedPlan.features.verificationCredits?.max || 0),
             max: String(selectedPlan.features.verificationCredits?.max || 0),
           },
           exportCredits: {
-            ...prev.credits.exportCredits,
+            current: String(selectedPlan.features.exportCredits?.max || 0),
             max: String(selectedPlan.features.exportCredits?.max || 0),
           },
         },

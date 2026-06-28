@@ -318,7 +318,7 @@ const userController = {
 
     // Security: IDOR & Privilege Escalation protection
     const authUser = req.admin || req.user;
-    if (authUser.role !== "admin" && String(authUser._id) !== String(userId)) {
+    if (authUser.role?.toLowerCase() !== "admin" && String(authUser._id) !== String(userId)) {
       logger.error(
         `IDOR attempt: User ${authUser._id} tried to update profile of ${userId} at ${new Date().toISOString()}`,
       );

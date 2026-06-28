@@ -16,14 +16,15 @@ const adminMiddleware = (req, res, next) => {
   try {
     const decoded = jwt.verify(token, process.env.JWT_SECRET);
     // ✅ CRITICAL FIX: Enforce that this is an ADMIN token, not a regular user token
-    if (decoded.role !== "admin") {
+    const adminRole = decoded.role?.toLowerCase();
+    if (adminRole !== "admin") {
       return res.status(403).json({ message: "Access Denied: Admin role required" });
     }
 
     // Attach decoded admin info to the request object
     req.admin = {
-      _id: decoded.userId || decoded._id || decoded.id,
-      userId: decoded.userId || decoded._id || decoded.id,
+      _id: decoded.userId || decoded._id || decoded.id || decoded.sub,
+      userId: decoded.userId || decoded._id || decoded.id || decoded.sub,
       role: decoded.role,
     };
 

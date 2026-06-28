@@ -219,7 +219,7 @@ const authController = {
 
       // Issue full access token
       const accessToken = jwt.sign(
-        { sub: account._id, role: account.role },
+        { sub: account._id, userId: account._id, role: account.role },
         process.env.JWT_SECRET,
         { expiresIn: "30d" }
       );
@@ -288,7 +288,7 @@ const authController = {
 
       // Generate JWT with role
       const accessToken = jwt.sign(
-        { sub: account._id, role: account.role },
+        { sub: account._id, userId: account._id, role: account.role },
         process.env.JWT_SECRET,
         { expiresIn: "30d" }
       );
@@ -355,7 +355,7 @@ const authController = {
 
       // Generate JWT with role
       const accessToken = jwt.sign(
-        { sub: account._id, role: account.role },
+        { sub: account._id, userId: account._id, role: account.role },
         process.env.JWT_SECRET,
         { expiresIn: "30d" }
       );
@@ -434,7 +434,7 @@ const authController = {
 
       if (hoursRemaining < 24) {
         const newToken = jwt.sign(
-          { sub: account._id, role: account.role },
+          { sub: account._id, userId: account._id, role: account.role },
           process.env.JWT_SECRET,
           { expiresIn: "30d" }
         );
@@ -580,7 +580,7 @@ const authController = {
 
       // Issue JWT
       const accessToken = jwt.sign(
-        { sub: account._id, role: account.role },
+        { sub: account._id, userId: account._id, role: account.role },
         process.env.JWT_SECRET,
         { expiresIn: "30d" }
       );
@@ -744,7 +744,7 @@ const authController = {
 
       // Issue JWT
       const accessToken = jwt.sign(
-        { sub: account._id, role: account.role },
+        { sub: account._id, userId: account._id, role: account.role },
         process.env.JWT_SECRET,
         { expiresIn: "30d" }
       );
@@ -800,7 +800,7 @@ const authController = {
       }
 
       const accessToken = jwt.sign(
-        { sub: account._id, role: account.role },
+        { sub: account._id, userId: account._id, role: account.role },
         process.env.JWT_SECRET,
         { expiresIn: "30d" }
       );

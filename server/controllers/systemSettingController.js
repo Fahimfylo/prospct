@@ -203,6 +203,7 @@ exports.updateSettings = async (req, res) => {
       "smtpSecure",
       "smtpUser",
       "smtpPass",
+      "smtpFrom",
         "receiverEmail",
 
     ];

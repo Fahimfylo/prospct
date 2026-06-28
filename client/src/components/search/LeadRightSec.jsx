@@ -94,7 +94,7 @@ const LeadRightSec = ({
 
   /* ===============================
      DEBOUNCED FILTERS
-  =============================== */
+   =============================== */
   const debouncedFilters = useDebounce(filters, 300);
   const debouncedExcluded = useDebounce(excludedFilters, 300);
 
@@ -102,6 +102,8 @@ const LeadRightSec = ({
     () => JSON.stringify({ f: debouncedFilters, e: debouncedExcluded, r: dataRefreshKey }),
     [debouncedFilters, debouncedExcluded, dataRefreshKey],
   );
+
+  const completedKeyRef = useRef(null);
 
   // Fetch first batch + count in parallel; auto-load more batches in background
   useEffect(() => {
@@ -167,7 +169,7 @@ const LeadRightSec = ({
       } catch (err) {
         if (!cancelled) setFetchError(err);
       } finally {
-        if (!cancelled) { setIsLoadingFirst(false); setIsRefreshing(false); setTotalLoading(false); }
+        if (!cancelled) { completedKeyRef.current = resultsFilterKey; setIsLoadingFirst(false); setIsRefreshing(false); setTotalLoading(false); }
       }
     };
 
@@ -544,7 +546,7 @@ const LeadRightSec = ({
 
   /* ===============================
      UI
-  =============================== */
+   =============================== */
 
   return (
     <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden right-company-section flex flex-col h-full">
@@ -559,7 +561,7 @@ const LeadRightSec = ({
         )}
         {isLoadingFirst || (rows.length === 0 && filters.viewType !== debouncedFilters?.viewType) ? (
           <LeadTableSkeleton />
-        ) : rows.length === 0 && !isRefreshing ? (
+        ) : rows.length === 0 && !isRefreshing && completedKeyRef.current === resultsFilterKey ? (
           <EmptyPage
             title={filters.viewType === "saved" ? "No saved contacts" : "No results found"}
             description={
@@ -575,7 +577,7 @@ const LeadRightSec = ({
               handleMouseLeave={handleMouseLeave}
               data={sortedContacts}
               error={fetchError}
-              isLoading={false}
+              isLoading={isLoadingFirst || isRefreshing}
               isEmailVisible={visibleEmails}
               onEmailClick={handleRevealContact}
               isPhoneVisible={visiblePhoneNumber}

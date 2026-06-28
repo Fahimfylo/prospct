@@ -90,19 +90,19 @@ export default function AddUser() {
         selectedPlan: value,
         credits: {
           emailCredits: {
-            ...prev.credits.emailCredits,
+            current: selectedPlan.features.emailCredits?.max || 0,
             max: selectedPlan.features.emailCredits?.max || 0,
           },
           phoneCredits: {
-            ...prev.credits.phoneCredits,
+            current: selectedPlan.features.phoneCredits?.max || 0,
             max: selectedPlan.features.phoneCredits?.max || 0,
           },
           verificationCredits: {
-            ...prev.credits.verificationCredits,
+            current: selectedPlan.features.verificationCredits?.max || 0,
             max: selectedPlan.features.verificationCredits?.max || 0,
           },
           exportCredits: {
-            ...prev.credits.exportCredits,
+            current: selectedPlan.features.exportCredits?.max || 0,
             max: selectedPlan.features.exportCredits?.max || 0,
           },
         },

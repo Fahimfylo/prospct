@@ -51,7 +51,19 @@ const sendOtpEmail = async (to, otp, firstName) => {
     const mailOptions = {
       from: fromAddress,
       to,
+      replyTo: "support@prospct.io",
       subject: "Verify your Prospct account",
+      text: `Hi ${firstName || "there"},
+
+Thanks for signing up! Use this code to verify your email address:
+
+${otp}
+
+This code expires in 10 minutes.
+
+If you didn't create a Prospct account, you can safely ignore this email.
+
+© ${new Date().getFullYear()} Prospct. All rights reserved.`,
       html: `
       <!DOCTYPE html>
       <html lang="en">
