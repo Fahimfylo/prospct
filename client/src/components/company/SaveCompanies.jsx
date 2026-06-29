@@ -202,11 +202,11 @@ export default function SaveCompanies() {
 
           if (!hasId || !hasData) {
             // console.warn("[SaveCompanies] Filtering out invalid item:", {
-              hasId,
-              hasData,
-              _id: item._id,
-              sourceKeys: Object.keys(src),
-            });
+            //   hasId,
+            //   hasData,
+            //   _id: item._id,
+            //   sourceKeys: Object.keys(src),
+            // });
           }
 
           return hasId && hasData;
