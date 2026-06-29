@@ -537,6 +537,7 @@ function getFilterIndex(mongoQuery) {
     '_source.person_first_name_unanalyzed',
     '_source.person_last_name_unanalyzed',
     '_source.sanitized_organization_name_unanalyzed',
+    '_source.person_location_country',
   ];
 
   for (const field of safeFields) {
@@ -1190,14 +1191,20 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
   const totalQuery = buildMongoQuery(cleanFilters, "total", savedContactIds, listContactIds, excludedFilters);
   const savedQuery = buildMongoQuery(cleanFilters, "saved", savedContactIds, listContactIds, excludedFilters);
 
-  // Count with hint and shorter timeout (10s) — if it times out, return null
-  const COUNT_TIMEOUT_MS = 10000;
+  // Count with hint and longer timeout (30s) — if it times out, return null
+  // Always force a hint to bypass MongoDB's multiplanner.
+  const COUNT_TIMEOUT_MS = 30000;
   const mkCountOpts = (q) => {
     const opts = { maxTimeMS: COUNT_TIMEOUT_MS };
     const hint = getFilterIndex(q);
-    if (hint) opts.hint = hint;
+    if (hint) {
+      opts.hint = hint;
+    } else {
+      opts.hint = { _id: 1 };
+    }
     return opts;
   };
+  const tCountStart = Date.now();
   const countTotal = contacts_v5.countDocuments(totalQuery, mkCountOpts(totalQuery)).catch(err => {
     console.error("[SEARCH] COUNT total query failed:", err.message);
     return null;
@@ -1208,6 +1215,7 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
   });
 
   const [total, saved] = await Promise.all([countTotal, countSaved]);
+  const countDuration = Date.now() - tCountStart;
 
   // Derive new count from total - saved
   let newCount = null;
@@ -1215,8 +1223,12 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
     newCount = Math.max(0, total - saved);
   }
 
+  console.log("[SEARCH] COUNT", { total, saved, new: newCount, duration: countDuration + "ms", hintUsed: getFilterIndex(totalQuery) ? Object.keys(getFilterIndex(totalQuery)) : "{ _id: 1 }" });
+
   const result = { total, saved, new: newCount, fromCache: false };
-  await redisClient.set(countCacheKey, JSON.stringify({ total, saved, new: newCount }), { EX: 600 }).catch(() => {});
+  if (total !== null && saved !== null) {
+    await redisClient.set(countCacheKey, JSON.stringify({ total, saved, new: newCount }), { EX: 600 }).catch(() => {});
+  }
 
   return result;
 };

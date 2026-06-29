@@ -134,10 +134,8 @@ const LeadRightSec = ({
       const body = JSON.stringify({ filters: sanitizedFilters, excludedFilters: sanitizedExcluded });
 
       try {
-        const [batchRes, countRes] = await Promise.all([
-          fetch(`${BASE_URL}/api/search/batch`, { method: "POST", headers, body }),
-          fetch(`${BASE_URL}/api/search/count`, { method: "POST", headers, body }),
-        ]);
+        // 1. Fetch batch first — show table as soon as results arrive
+        const batchRes = await fetch(`${BASE_URL}/api/search/batch`, { method: "POST", headers, body });
 
         if (cancelled) return;
 
@@ -161,18 +159,34 @@ const LeadRightSec = ({
           }
         }
 
-        if (countRes.ok) {
-          const countData = await countRes.json();
-          setCounts({ total: countData.total, saved: countData.saved, new: countData.new });
-        } else {
-          setCounts({ total: null, saved: null, new: null });
+        // Show table immediately — don't wait for count
+        if (!cancelled) {
+          hasLoadedOnce.current = true;
+          completedKeyRef.current = resultsFilterKey;
+          setIsLoadingFirst(false);
+          setIsRefreshing(false);
         }
 
-        if (!cancelled) hasLoadedOnce.current = true;
+        // 2. Fetch count in background — table already visible
+        fetch(`${BASE_URL}/api/search/count`, { method: "POST", headers, body })
+          .then(async (countRes) => {
+            if (cancelled) return;
+            if (countRes.ok) {
+              const countData = await countRes.json();
+              setCounts({ total: countData.total, saved: countData.saved, new: countData.new });
+            } else {
+              setCounts({ total: null, saved: null, new: null });
+            }
+          })
+          .catch(() => {
+            if (!cancelled) setCounts({ total: null, saved: null, new: null });
+          })
+          .finally(() => {
+            if (!cancelled) setTotalLoading(false);
+          });
       } catch (err) {
         if (!cancelled) setFetchError(err);
-      } finally {
-        if (!cancelled) { completedKeyRef.current = resultsFilterKey; setIsLoadingFirst(false); setIsRefreshing(false); setTotalLoading(false); }
+        if (!cancelled) setTotalLoading(false);
       }
     };
 
