@@ -64,6 +64,7 @@ const LeadRightSec = ({
     setVisibleColumns,
     visibleColumns,
     dataRefreshKey,
+    setNextPageInfo,
   } = useStore();
 
   const [visibleEmails, setVisibleEmails] = useState({});
@@ -145,6 +146,7 @@ const LeadRightSec = ({
           setRows(batchData.results || []);
           setNextBatchCursor(batchData.nextCursor ?? null);
           setHasMoreBatch(batchData.hasMore ?? false);
+          setNextPageInfo(batchData.nextCursor ?? null, batchData.hasMore ?? false);
           lastResults.current = batchData.results || [];
         } else {
           // Fallback: regular search endpoint
@@ -154,6 +156,7 @@ const LeadRightSec = ({
             setRows(data.results || []);
             setNextBatchCursor(data.nextCursor ?? null);
             setHasMoreBatch(data.hasMore ?? false);
+            setNextPageInfo(data.nextCursor ?? null, data.hasMore ?? false);
             lastResults.current = data.results || [];
           }
         }
@@ -215,11 +218,11 @@ const LeadRightSec = ({
 
   // Auto-trigger loading more when first batch arrives
   useEffect(() => {
-    if (!isLoadingFirst && hasMoreBatch && nextBatchCursor && rows.length < 100) {
+    const targetCount = filters.limit || 25;
+    if (!isLoadingFirst && hasMoreBatch && nextBatchCursor && rows.length < targetCount) {
       loadMoreBatch.current();
     }
-    // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [isLoadingFirst, resultsFilterKey]);
+  }, [isLoadingFirst, isLoadingMore, resultsFilterKey, rows, filters.limit]);
 
   // Derive isDataLoading from batch loading state
   useEffect(() => {

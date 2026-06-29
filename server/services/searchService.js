@@ -849,8 +849,8 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     const mongoHits = await contacts_v5.find(mongoQuery, { _id: 1, _source: 1 })
       .sort({ _id: 1 })
       .allowDiskUse()
-      .limit(25)
-      .batchSize(25)
+      .limit(filters.limit || 25)
+      .batchSize(filters.limit || 25)
       .lean();
     const contacts = mongoHits.map(doc => ({
       _id: String(doc._id),
@@ -862,8 +862,8 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       results: contacts,
       counts: { onPage: contacts.length },
       page: 1,
-      hasMore: contacts.length === 25,
-      nextCursor: String(contacts[contacts.length - 1]?._id),
+      hasMore: contacts.length === (filters.limit || 25),
+      nextCursor: contacts.length > 0 ? String(contacts[contacts.length - 1]._id) : null,
     };
   }
 
@@ -961,6 +961,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     // applies sort/skip/limit. This keeps data transfer minimal compared to
     // pulling _source for every matched document that gets skipped.
     const execStage1 = (q, hintVal) => {
+      console.log('[STAGE1] Starting with hint:', JSON.stringify(hint), 'query:', JSON.stringify(mongoQuery), 'page:', page);
       let qb = contacts_v5
         .find(q, { _id: 1 })
         .sort(hintVal || { _id: 1 })
@@ -977,6 +978,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       return qb.lean();
     };
 
+    let s1Start = Date.now();
     let idDocs;
     try {
       idDocs = await execStage1(mongoQuery, hint);
@@ -989,12 +991,14 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
         idDocs = [];
       }
     }
+    console.log('[STAGE1] Got', idDocs.length, 'ids in', Date.now() - s1Start, 'ms');
 
     if (idDocs.length === 0) {
       mongoHits = [];
     } else {
       // ── Stage 2: Fetch full _source for only the page's _id values ──────
       const pageIds = idDocs.map(d => d._id);
+      console.log('[STAGE2] Fetching', pageIds.length, 'docs by _id');
       const fullDocs = await contacts_v5
         .find({ _id: { $in: pageIds } }, { _id: 1, _source: 1 })
         .lean();

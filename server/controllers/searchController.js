@@ -154,7 +154,6 @@ const searchController = {
 
       filters.cursor = cursor;
       filters.batchMode = true;
-      filters.limit = 25;
 
       const result = await executeSearch({ userId, filters, excludedFilters });
 
