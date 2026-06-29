@@ -185,13 +185,11 @@ const useCheckout = ({
 
       if (currentRedirectMode === PAYMENT_REDIRECT_MODES.SAME_TAB) {
         const result = await stripe.redirectToCheckout({ sessionId: data.id });
-        if (result.error) // console.error(result.error.message);
       } else {
         if (data.url) {
           openPaymentUrl(data.url, currentRedirectMode, { windowName: "StripeCheckout" });
         } else {
           const result = await stripe.redirectToCheckout({ sessionId: data.id });
-          if (result.error) // console.error(result.error.message);
         }
       }
     } catch (err) {
