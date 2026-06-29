@@ -104,11 +104,11 @@ export default function AdminSettings() {
       await checkApis();
     } catch (err) {
       // console.error("[AdminSettings] Error fetching settings:", {
-        message: err.message,
-        status: err.response?.status,
-        data: err.response?.data,
-        config: err.config
-      });
+      //   message: err.message,
+      //   status: err.response?.status,
+      //   data: err.response?.data,
+      //   config: err.config
+      // });
       toast.error("Failed to load settings");
     } finally {
       setLoading(false);
