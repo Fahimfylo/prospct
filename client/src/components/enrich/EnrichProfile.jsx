@@ -54,7 +54,7 @@ export default function EnrichProfile({ contact }) {
         showToastIfPopupDisabled("Contact saved successfully!");
       }
     } catch (error) {
-      console.error("Error saving contact:", error);
+      // console.error("Error saving contact:", error);
       const message =
         error.response?.data?.error || error.message || "Failed to save contact";
       toast.error(message);

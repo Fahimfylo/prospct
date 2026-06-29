@@ -821,9 +821,14 @@ const searchController = {
       const cacheQuery = buildCacheQuery();
       const savedCacheQuery = buildCacheQuery(savedCompanyIds);
 
+      console.log("[CompanyCount] Received filters:", JSON.stringify(filters));
+      console.log("[CompanyCount] Built cacheQuery:", JSON.stringify(cacheQuery));
+
       const countHint = getCompanyFilterIndex(cacheQuery);
       const countOpts = { maxTimeMS: 10000 };
       if (countHint) countOpts.hint = countHint;
+
+      const tCountStart = Date.now();
 
       // Run total and saved counts in parallel
       const [companiesTotal, savedCount] = await Promise.all([
@@ -842,6 +847,8 @@ const searchController = {
       const newCount = companiesTotal != null && savedCount != null
         ? Math.max(0, companiesTotal - (savedCount || 0))
         : null;
+
+      console.log("[CompanyCount]", { total: companiesTotal, saved: savedCount, new: newCount, duration: (Date.now() - tCountStart) + "ms", hint: countHint ? Object.keys(countHint) : "none" });
 
       const responseData = {
         total: companiesTotal,

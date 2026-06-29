@@ -70,7 +70,7 @@ const ExportCompanies = () => {
   const deductCreditMutation = useMutation({
     mutationFn: deductCredits,
     onSuccess: () => refreshUser(),
-    onError: (error) => console.error("Credit deduction error:", error),
+    onError: (error) => // console.error("Credit deduction error:", error),
   });
 
   useEffect(() => {
@@ -91,7 +91,7 @@ const ExportCompanies = () => {
     try {
       const quantity = checkedItems.length;
       if (!quantity || quantity <= 0) {
-        console.error("[ExportCompanies] Invalid quantity:", quantity);
+        // console.error("[ExportCompanies] Invalid quantity:", quantity);
         toast.error("No items selected for export");
         setIsExporting(false);
         return;
@@ -202,7 +202,7 @@ const ExportCompanies = () => {
       clearTimeout(timeoutId);
       if (!response.ok) {
         const errorText = await response.text();
-        console.error("[ExportCompanies] Export failed:", response.status, errorText);
+        // console.error("[ExportCompanies] Export failed:", response.status, errorText);
         throw new Error(`Export failed: ${response.status}`);
       }
       const blob = await response.blob();
@@ -221,7 +221,7 @@ const ExportCompanies = () => {
       queryClient.refetchQueries({ queryKey: ["companies"] });
       localStorage.removeItem("companiesCache");
     } catch (error) {
-      console.error("[ExportCompanies] Export error:", error);
+      // console.error("[ExportCompanies] Export error:", error);
       toast.error(error.message || "Export failed");
     } finally {
       setIsExporting(false);

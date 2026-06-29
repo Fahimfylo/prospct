@@ -143,9 +143,9 @@ export default function SaveCompanies() {
     onSuccess: (data) => {
     },
     onError: (error) => {
-      console.error("Save companies to database failed:", error);
-      console.error("[SaveCompanies] Error response:", error?.response);
-      console.error("[SaveCompanies] Error status:", error?.response?.status);
+      // console.error("Save companies to database failed:", error);
+      // console.error("[SaveCompanies] Error response:", error?.response);
+      // console.error("[SaveCompanies] Error status:", error?.response?.status);
       toast.error(error?.response?.data?.message || "Failed to save companies.");
     },
   });
@@ -201,7 +201,7 @@ export default function SaveCompanies() {
           const hasData = src.organization_name || src.company || src.company_name;
 
           if (!hasId || !hasData) {
-            console.warn("[SaveCompanies] Filtering out invalid item:", {
+            // console.warn("[SaveCompanies] Filtering out invalid item:", {
               hasId,
               hasData,
               _id: item._id,
@@ -293,7 +293,7 @@ export default function SaveCompanies() {
       setSelectedList([]);
       clearCheckedItems();
     } catch (err) {
-      console.error("Confirm save failed:", err);
+      // console.error("Confirm save failed:", err);
       if (err.response?.data?.error !== "INSUFFICIENT_FUNDS") {
         toast.error(err.response?.data?.message || err.message || "Unable to complete save");
       }

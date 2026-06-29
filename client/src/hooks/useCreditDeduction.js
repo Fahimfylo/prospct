@@ -14,7 +14,7 @@ const useCreditDeduction = () => {
     },
     onError: (error) => {
       const errData = error?.response?.data || {};
-      console.error(`[CREDIT DEDUCTION] ❌ Failed:`, {
+      // console.error(`[CREDIT DEDUCTION] ❌ Failed:`, {
         error: errData.error,
         message: errData.message,
         details: errData.details,

@@ -55,7 +55,7 @@ function BulkVerification() {
         });
         setUploadedFiles(response.data);
       } catch (error) {
-        console.error("Error fetching files:", error);
+        // console.error("Error fetching files:", error);
       } finally {
         setIsLoading(false);
       }
@@ -95,7 +95,7 @@ function BulkVerification() {
       );
       toast.success("File deleted successfully");
     } catch (error) {
-      console.error("Error removing file:", error);
+      // console.error("Error removing file:", error);
       toast.error(error.response?.data?.message || "Failed to delete file. Please try again.");
     } finally {
       setIsDeleting(null);
@@ -145,7 +145,7 @@ function BulkVerification() {
         toast.error("File upload failed");
       }
     } catch (error) {
-      console.error("Error uploading file:", error);
+      // console.error("Error uploading file:", error);
       toast.error(error.response?.data?.message || "An error occurred during the upload.");
     } finally {
       setIsUploading(false);
@@ -210,7 +210,7 @@ function BulkVerification() {
         }
       });
     } catch (error) {
-      console.error("Error during bulk verification:", error);
+      // console.error("Error during bulk verification:", error);
       toast.error(error.response?.data?.message || "Failed to start verification. Please try again.");
 
       // Reset file status on error

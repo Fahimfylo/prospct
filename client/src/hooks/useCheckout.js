@@ -145,7 +145,7 @@ const useCheckout = ({
         });
       }
     } catch (err) {
-      console.error("[FastSpring] Secure checkout failed:", err);
+      // console.error("[FastSpring] Secure checkout failed:", err);
       const msg = err?.response?.data?.message || err.message || "FastSpring checkout failed";
       toast.error(msg);
       addNotification({
@@ -185,13 +185,13 @@ const useCheckout = ({
 
       if (currentRedirectMode === PAYMENT_REDIRECT_MODES.SAME_TAB) {
         const result = await stripe.redirectToCheckout({ sessionId: data.id });
-        if (result.error) console.error(result.error.message);
+        if (result.error) // console.error(result.error.message);
       } else {
         if (data.url) {
           openPaymentUrl(data.url, currentRedirectMode, { windowName: "StripeCheckout" });
         } else {
           const result = await stripe.redirectToCheckout({ sessionId: data.id });
-          if (result.error) console.error(result.error.message);
+          if (result.error) // console.error(result.error.message);
         }
       }
     } catch (err) {

@@ -1420,6 +1420,10 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
 
   const query = conditions.length > 0 ? { $and: conditions } : {};
 
+  console.log("[CompanySearch] Received filters:", JSON.stringify(filters));
+  console.log("[CompanySearch] Built query:", JSON.stringify(query));
+  console.log("[CompanySearch] page:", page, "limit:", limit);
+
   // ── Execute MongoDB query (two-stage pagination + smart hint) ──────
   let totalHits = null;
   let companies = [];
@@ -1437,6 +1441,7 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
 
     try {
       const execCompanyStage1 = async (q, hintVal, useSkip) => {
+        console.log('[CompanySearch STAGE1] Starting with hint:', JSON.stringify(hintVal), 'query:', JSON.stringify(q), 'page:', page);
         let qb = CompaniesCache
           .find(q)
           .limit(limit)
@@ -1451,13 +1456,17 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
       };
 
       const companyHint = hint;
+      let s1Start = Date.now();
       companies = await execCompanyStage1(query, companyHint, true);
+      console.log('[CompanySearch STAGE1] Got', companies.length, 'companies in', Date.now() - s1Start, 'ms');
     } catch (err) {
       console.log("[CompanySearch] Hint query failed, falling back:", err.message);
       companies = await CompaniesCache.find(query)
         .skip(skip).limit(limit).allowDiskUse().maxTimeMS(120000).lean();
     }
   }, timings);
+
+  console.log("[CompanySearch] companies count:", companies.length, "totalHits:", totalHits);
 
   // ── Format results ───────────────────────────────────────────────────
   const results = companies.map((doc) => ({

@@ -88,7 +88,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           }
         }
       } catch (error) {
-        console.error("Failed to check saved status:", error);
+        // console.error("Failed to check saved status:", error);
       }
     };
 
@@ -159,7 +159,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
       setSelectedList(null);
       refetch();
     } catch (err) {
-      console.error(err);
+      // console.error(err);
       toast.error(err.response?.data?.message || "Failed to add contact to list");
     } finally {
       setSaving(false);
@@ -192,7 +192,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
       setIsCreateListModalOpen(false);
       refetch();
     } catch (err) {
-      console.error(err);
+      // console.error(err);
       toast.error(err.response?.data?.message || "Failed to create list");
     }
   };
@@ -244,7 +244,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
       }
     } catch (error) {
-      console.error(error);
+      // console.error(error);
       const errorMessage = error.response?.data?.message || error.response?.data?.error || "Failed to reveal contact";
       toast.error(errorMessage);
     } finally {
@@ -309,7 +309,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
       setShowEmail(true);
       setShowPhone(true);
     } catch (err) {
-      console.error(err);
+      // console.error(err);
       const errorMessage = err.response?.data?.message || err.response?.data?.error || "Failed to save and show";
       toast.error(errorMessage);
     } finally {

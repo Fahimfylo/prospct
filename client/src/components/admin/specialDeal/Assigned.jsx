@@ -239,7 +239,7 @@ export default function Assigned() {
       }
       setError("");
     } catch (err) {
-      console.error("Error fetching data:", err);
+      // console.error("Error fetching data:", err);
       setError("Failed to load data.");
     } finally {
       setLoading(false);

@@ -89,7 +89,7 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
         }
       }
     } catch (err) {
-      console.error("toggle save failed", err);
+      // console.error("toggle save failed", err);
       const msg = err.response?.data?.error || err.message || "Operation failed";
       toast.error(msg);
     }
@@ -108,7 +108,7 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
         notifyRecentToSaved("Custom Search");
       }
     } catch (error) {
-      console.error("save failed", error);
+      // console.error("save failed", error);
       const msg = error.response?.data?.error || error.message || "Unable to save search";
       toast.error(msg);
     }
