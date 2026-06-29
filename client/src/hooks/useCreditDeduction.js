@@ -15,11 +15,11 @@ const useCreditDeduction = () => {
     onError: (error) => {
       const errData = error?.response?.data || {};
       // console.error(`[CREDIT DEDUCTION] ❌ Failed:`, {
-        error: errData.error,
-        message: errData.message,
-        details: errData.details,
-        requestPayload: error?.config?.data,
-      });
+        // error: errData.error,
+        // message: errData.message,
+        // details: errData.details,
+        // requestPayload: error?.config?.data,
+      // });
       if (errData.error === "INSUFFICIENT_FUNDS") {
         toast.error("Insufficient credits. Please upgrade your plan.");
       }

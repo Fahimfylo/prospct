@@ -62,11 +62,11 @@ const Exports = () => {
     },
     onError: (error) => {
       // console.error("[EXPORTS] 💳 Credit deduction error:", {
-        error: error?.response?.data?.error,
-        message: error?.response?.data?.message,
-        details: error?.response?.data?.details,
-        status: error?.response?.status,
-      });
+        // error: error?.response?.data?.error,
+        // message: error?.response?.data?.message,
+        // details: error?.response?.data?.details,
+        // status: error?.response?.status,
+      // });
     },
   });
 
@@ -213,11 +213,11 @@ const Exports = () => {
     } catch (error) {
       const errData = error?.response?.data || {};
       // console.error("[EXPORTS] ❌ exportHandler failed:", {
-        error: errData.error || error.message,
-        message: errData.message,
-        details: errData.details,
-        status: error?.response?.status || error?.status,
-        stack: error?.stack?.split("\n").slice(0, 3).join("\n"),
+        // error: errData.error || error.message,
+        // message: errData.message,
+        // details: errData.details,
+        // status: error?.response?.status || error?.status,
+        // stack: error?.stack?.split("\n").slice(0, 3).join("\n"),
       });
 
       if (errData.error === "INSUFFICIENT_FUNDS" && errData.details) {

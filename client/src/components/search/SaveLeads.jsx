@@ -152,10 +152,10 @@ export default function SaveLeads() {
     },
     onError: (error) => {
       // console.error("[SAVE LEADS] ❌ DB save failed:", {
-        status: error?.response?.status,
-        data: error?.response?.data,
-        message: error?.message,
-      });
+        // status: error?.response?.status,
+        // data: error?.response?.data,
+        // message: error?.message,
+      // });
       toast.error(error?.response?.data?.message || "Failed to save leads.");
     },
   });
@@ -304,11 +304,11 @@ export default function SaveLeads() {
     } catch (err) {
       const errResponse = err?.response?.data || {};
       // console.error("[SAVE LEADS] ❌ handleConfirm failed:", {
-        error: errResponse.error || err.message,
-        message: errResponse.message,
-        details: errResponse.details,
-        status: err?.response?.status,
-        stack: err?.stack?.split("\n").slice(0, 3).join("\n"),
+        // error: errResponse.error || err.message,
+        // message: errResponse.message,
+        // details: errResponse.details,
+        // status: err?.response?.status,
+        // stack: err?.stack?.split("\n").slice(0, 3).join("\n"),
       });
       if (errResponse.error !== "INSUFFICIENT_FUNDS") {
         toast.error(errResponse.message || err.message || "Unable to complete save");
