@@ -307,6 +307,7 @@ function LeadSelectBar({ data, counts, totalLoading }) {
               onApplySelection={handleApplySelection}
               onClearCheckedItems={handleClearAllCheckBox}
               totalCount={data?.counts?.[viewType] || 0}
+              onPageCount={data?.results?.length || 0}
               onSelectAllPeople={handleSelectAllPeople}
               isFreeUser={isFreeUser}
             />

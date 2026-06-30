@@ -924,6 +924,7 @@ function CompanyContainer() {
                 onClearCheckedItems={handleClearAllCheckBox}
                 hideAdvanceOptions
                 totalCount={companyCounts?.total || 0}
+                onPageCount={results.length}
                 onSelectAllPeople={handleSelectAllPeople}
                 isFreeUser={isFreeUser}
               />

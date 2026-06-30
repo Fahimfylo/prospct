@@ -4,15 +4,18 @@ import { ChevronsLeft, ChevronsRight } from "lucide-react";
 import useStore from "../../store/store";
 import { toast } from "react-toastify";
 
-export default function Pagination({ data, counts, totalLoading, viewType: viewTypeProp }) {
+export default function Pagination({ data, counts, totalLoading, viewType: viewTypeProp, usePageMode }) {
   const { filters, setFilters, cursorHistory, nextCursor, hasMore, navigateNextPage, navigatePrevPage, goToPage, resetCursorState } = useStore();
   const viewType = viewTypeProp || filters.viewType || "total";
   const itemPerPage = filters.limit || 25;
 
   // Cursor-based: current page is derived from history
-  const currentPage = cursorHistory.length + 1;
+  // Page-based: current page comes from filters.currentPage
+  const currentPage = usePageMode ? (filters.currentPage || 1) : (cursorHistory.length + 1);
 
-  const totalData = counts?.[viewType] ?? data?.onPage;
+  const totalData = usePageMode
+    ? (data?.total ?? 0)
+    : (counts?.[viewType] ?? data?.onPage);
 
   // Safety guard: NaN/undefined → 1
   const totalForPaging = totalData ?? 1;
@@ -33,6 +36,10 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
   };
 
   const handleNextPage = () => {
+    if (usePageMode) {
+      setFilters("currentPage", currentPage + 1);
+      return;
+    }
     if (nextCursor == null) return;
     if (currentPage >= maxPageForAlert) {
       showAlert();
@@ -42,6 +49,11 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
   };
 
   const handlePrevPage = () => {
+    if (usePageMode) {
+      if (currentPage <= 1) return;
+      setFilters("currentPage", currentPage - 1);
+      return;
+    }
     if (cursorHistory.length === 0) return;
     navigatePrevPage();
   };
@@ -50,6 +62,11 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
     if (page < 1) return;
     if (page > 1 && page > maxPageForAlert) {
       showAlert();
+      return;
+    }
+
+    if (usePageMode) {
+      setFilters("currentPage", page);
       return;
     }
 
@@ -75,7 +92,11 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
   const handleItemsPerPageChange = (e) => {
     if (isFreePlan) return;
     setFilters("limit", Number(e.target.value));
-    resetCursorState();
+    if (usePageMode) {
+      setFilters("currentPage", 1);
+    } else {
+      resetCursorState();
+    }
   };
 
   // ─── Windowed page numbers ─────────────────────────────────────────────────
@@ -151,7 +172,7 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
           {/* Prev */}
           <button
             onClick={handlePrevPage}
-            disabled={cursorHistory.length === 0}
+            disabled={usePageMode ? currentPage <= 1 : cursorHistory.length === 0}
             title="Previous page"
             className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
@@ -174,9 +195,11 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
                 className={`min-w-[32px] h-[30px] px-2 text-sm rounded-sm border transition-colors ${
                   page === currentPage
                     ? "bg-blue-500 text-white border-blue-500 font-semibold"
-                    : page > cursorHistory.length + 2
-                      ? "border-gray-200 text-gray-300 cursor-not-allowed"
-                      : "border-gray-300 text-gray-600 hover:border-blue-500 hover:text-blue-500"
+                    : usePageMode
+                      ? "border-gray-300 text-gray-600 hover:border-blue-500 hover:text-blue-500"
+                      : page > cursorHistory.length + 2
+                        ? "border-gray-200 text-gray-300 cursor-not-allowed"
+                        : "border-gray-300 text-gray-600 hover:border-blue-500 hover:text-blue-500"
                 }`}
               >
                 {page}
@@ -187,7 +210,7 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
           {/* Next */}
           <button
             onClick={handleNextPage}
-            disabled={nextCursor == null}
+            disabled={usePageMode ? currentPage >= totalPages : nextCursor == null}
             title="Next page"
             className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >

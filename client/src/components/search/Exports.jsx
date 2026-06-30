@@ -218,7 +218,7 @@ const Exports = () => {
         // details: errData.details,
         // status: error?.response?.status || error?.status,
         // stack: error?.stack?.split("\n").slice(0, 3).join("\n"),
-      });
+      // });
 
       if (errData.error === "INSUFFICIENT_FUNDS" && errData.details) {
         const user = useStore.getState().user;

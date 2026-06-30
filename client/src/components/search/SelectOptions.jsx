@@ -13,6 +13,7 @@ export default function SelectOptions({
   onClearCheckedItems,
   hideAdvanceOptions,
   totalCount = 0,
+  onPageCount = 0,
   onSelectAllPeople,
   isFreeUser,
 }) {
@@ -30,7 +31,7 @@ export default function SelectOptions({
         className="px-4 py-2 transition-colors delay-75 border-b rounded-t-sm cursor-pointer hover:bg-blue-500 hover:text-white"
         onClick={onSelectAllCheckBox}
       >
-        Select this page
+        Select this page ({onPageCount})
       </div>
       <div
         onClick={onSelectAllPeople}

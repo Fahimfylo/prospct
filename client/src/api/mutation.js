@@ -25,11 +25,10 @@ export const registerUser = async (user) => {
 };
 
 // Save Items to the Database
-export const saveItemToDatabase = async ({ savedItems, listNames = [] }) => {
-  // items: 5a04eef4f3e5bb609538b9fb
+export const saveItemToDatabase = async ({ savedItems, listNames = [], filters } = {}) => {
   const response = await axios.post(
     `${BASE_URL}/api/saved/add`,
-    { savedItems, listNames },
+    { savedItems, listNames, filters },
     {
       headers: {
         "Content-Type": "application/json",

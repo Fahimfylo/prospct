@@ -257,7 +257,7 @@ function ContactsContainer() {
           "Keywords",
         ];
 
-  const columns = [...baseColumns, "Created at", "Source"];
+  const columns = [...baseColumns];
 
 
   const allChecked =
@@ -289,7 +289,7 @@ function ContactsContainer() {
 
   return (
     <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden flex flex-col h-full">
-      <div className="flex-1 overflow-x-auto overflow-y-auto border border-gray-300 rounded-lg relative bg-white shadow-sm min-h-0">
+      <div className="flex-1 overflow-x-auto overflow-y-auto border border-gray-300 rounded-lg relative bg-white shadow-sm min-h-0 no-y-scrollbar">
         <table className="w-full text-left text-gray-800" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
             className="text-xs bg-white border-b sticky top-0 z-30"
@@ -396,20 +396,10 @@ function ContactsContainer() {
                             <span className="truncate block">{contact.location}</span>
                           </td>
                         );
-                      case "Created at":
+                      case "Zip/Postal":
                         return (
-                          <td key={column} className={cellClass}>
-                            <span className="truncate block">
-                              {contact.createdAt
-                                ? new Date(contact.createdAt).toLocaleString()
-                                : "—"}
-                            </span>
-                          </td>
-                        );
-                      case "Source":
-                        return (
-                          <td key={column} className={cellClass} title={contact.source}>
-                            <span className="truncate block">{contact.source || "—"}</span>
+                          <td key={column} className={cellClass} title={contact.postalCode}>
+                            <span className="truncate block">{contact.postalCode || "—"}</span>
                           </td>
                         );
                       case "Status":
@@ -478,7 +468,7 @@ function ContactsContainer() {
         </table>
       </div>
 
-      {paginationData.total > 0 && <Pagination data={paginationData} />}
+      {paginationData.total > 0 && <Pagination data={paginationData} usePageMode={true} />}
       <EditColumns />
       <ExportContacts />
     </div>

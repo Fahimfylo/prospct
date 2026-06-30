@@ -251,7 +251,7 @@ const LeadRightSec = ({
     results: rows,
     counts: {
       onPage: rows.length,
-      all: counts.total ?? rows.length,
+      total: counts.total ?? rows.length,
       saved: counts.saved ?? rows.length,
       new: counts.new ?? rows.length,
     },

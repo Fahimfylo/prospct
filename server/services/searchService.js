@@ -858,14 +858,23 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       _source: doc._source || {},
       is_saved: batchSavedContactIdSet.has(String(doc._id)),
     }));
-    await enrichContactsWithCompanyData(contacts);
-    return {
+    const response = {
       results: contacts,
       counts: { onPage: contacts.length },
       page: 1,
       hasMore: contacts.length === (filters.limit || 25),
       nextCursor: contacts.length > 0 ? String(contacts[contacts.length - 1]._id) : null,
     };
+
+    setImmediate(async () => {
+      try {
+        await enrichContactsWithCompanyData(contacts);
+      } catch (e) {
+        console.error('[Enrich] Background enrich failed:', e.message);
+      }
+    });
+
+    return response;
   }
 
   const t_total = performance.now();
@@ -1019,71 +1028,6 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     is_saved: savedContactIdSet.has(String(doc._id)),
   }));
 
-  // ── Enrich contacts with company-level data for missing fields ────────────
-  await timed("company_enrich", async () => {
-    const hadKeys = await enrichContactsWithCompanyData(contacts);
-    if (!hadKeys) {
-      for (let i = 0; i < Math.min(3, contacts.length); i++) {
-        const s = contacts[i]._source || {};
-        console.log("[Enrich] Contact", i, "has org_id:", !!s.organization_id, "org_domain:", !!s.organization_domain);
-        console.log("[Enrich] Contact", i, "_source keys sample:", Object.keys(s).slice(0, 10));
-        console.log("[Enrich] Contact", i, "postal:", s.organization_hq_location_postal_code);
-        console.log("[Enrich] Contact", i, "employees:", s.organization_num_current_employees);
-      }
-    }
-  }, timings);
-
-  // ── Fallback: Direct companies_cache zip lookup for unmatched contacts ──
-  const contactsMissingZip = contacts.filter(c => {
-    const src = c._source;
-    return src && !src.organization_hq_location_postal_code && (src.companyName || src.organization_name);
-  });
-  if (contactsMissingZip.length > 0) {
-    const companyNames = [...new Set(contactsMissingZip.map(c => c._source.companyName || c._source.organization_name).filter(Boolean))];
-    if (companyNames.length > 0) {
-      const cacheColl = mongoose.connection.db.collection("companies_cache");
-      const zipCacheEntries = await cacheColl.find({
-        $or: [
-          { organization_name: { $in: companyNames } },
-          { normalized_name: { $in: companyNames.map(n => normalizeCompanyNameForEnrich(n)).filter(Boolean) } },
-        ]
-      }).project({
-        organization_hq_location_postal_code: 1,
-        organization_name: 1,
-        normalized_name: 1,
-      }).toArray();
-
-      const zipByOrgName = new Map();
-      const zipByNormName = new Map();
-      for (const entry of zipCacheEntries) {
-        if (entry.organization_name) zipByOrgName.set(entry.organization_name, entry.organization_hq_location_postal_code);
-        if (entry.normalized_name) zipByNormName.set(entry.normalized_name, entry.organization_hq_location_postal_code);
-      }
-
-      let fallbackFilled = 0;
-      for (const c of contactsMissingZip) {
-        const src = c._source;
-        const name = src.companyName || src.organization_name;
-        if (!name) continue;
-        let zip = zipByOrgName.get(name);
-        if (!zip) {
-          const norm = normalizeCompanyNameForEnrich(name);
-          if (norm) zip = zipByNormName.get(norm);
-        }
-        if (zip) {
-          src.organization_hq_location_postal_code = zip;
-          fallbackFilled++;
-        }
-      }
-      console.log('[ZipFallback] cache entries found:', zipCacheEntries.length, 'for', companyNames.length, 'names, filled:', fallbackFilled, 'contacts');
-      if (zipCacheEntries.length === 0 || fallbackFilled === 0) {
-        console.log('[ZipFallback] sample contact names:', companyNames.slice(0, 10));
-        console.log('[ZipFallback] cache entry names:', zipCacheEntries.map(c => ({ org: c.organization_name, norm: c.normalized_name, zip: c.organization_hq_location_postal_code })));
-        console.log('[ZipFallback] sample contact normalized:', companyNames.slice(0, 5).map(n => ({ raw: n, norm: normalizeCompanyNameForEnrich(n) })));
-      }
-    }
-  }
-
   timings.total = `${(performance.now() - t_total).toFixed(2)}ms`;
   logger.info("[Search] Execution complete", { timings, page, onPage: contacts.length });
 
@@ -1112,6 +1056,74 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     JSON.stringify(finalResponse),
     { EX: 120 }
   ).catch(() => {});
+
+  // Enrich in background — does not block response
+  setImmediate(async () => {
+    try {
+      await enrichContactsWithCompanyData(contacts);
+
+      // Update cache with enriched data
+      const enrichedResponse = { ...finalResponse, results: contacts };
+      await redisClient.set(cacheKey, JSON.stringify(enrichedResponse), { EX: 120 }).catch(() => {});
+    } catch (e) {
+      console.error('[Enrich] Failed:', e.message);
+    }
+
+    // ── Fallback: Direct companies_cache zip lookup for unmatched contacts ──
+    try {
+      const contactsMissingZip = contacts.filter(c => {
+        const src = c._source;
+        return src && !src.organization_hq_location_postal_code && (src.companyName || src.organization_name);
+      });
+      if (contactsMissingZip.length > 0) {
+        const companyNames = [...new Set(contactsMissingZip.map(c => c._source.companyName || c._source.organization_name).filter(Boolean))];
+        if (companyNames.length > 0) {
+          const cacheColl = mongoose.connection.db.collection("companies_cache");
+          const zipCacheEntries = await cacheColl.find({
+            $or: [
+              { organization_name: { $in: companyNames } },
+              { normalized_name: { $in: companyNames.map(n => normalizeCompanyNameForEnrich(n)).filter(Boolean) } },
+            ]
+          }).project({
+            organization_hq_location_postal_code: 1,
+            organization_name: 1,
+            normalized_name: 1,
+          }).toArray();
+
+          const zipByOrgName = new Map();
+          const zipByNormName = new Map();
+          for (const entry of zipCacheEntries) {
+            if (entry.organization_name) zipByOrgName.set(entry.organization_name, entry.organization_hq_location_postal_code);
+            if (entry.normalized_name) zipByNormName.set(entry.normalized_name, entry.organization_hq_location_postal_code);
+          }
+
+          let fallbackFilled = 0;
+          for (const c of contactsMissingZip) {
+            const src = c._source;
+            const name = src.companyName || src.organization_name;
+            if (!name) continue;
+            let zip = zipByOrgName.get(name);
+            if (!zip) {
+              const norm = normalizeCompanyNameForEnrich(name);
+              if (norm) zip = zipByNormName.get(norm);
+            }
+            if (zip) {
+              src.organization_hq_location_postal_code = zip;
+              fallbackFilled++;
+            }
+          }
+          console.log('[ZipFallback] cache entries found:', zipCacheEntries.length, 'for', companyNames.length, 'names, filled:', fallbackFilled, 'contacts');
+          if (zipCacheEntries.length === 0 || fallbackFilled === 0) {
+            console.log('[ZipFallback] sample contact names:', companyNames.slice(0, 10));
+            console.log('[ZipFallback] cache entry names:', zipCacheEntries.map(c => ({ org: c.organization_name, norm: c.normalized_name, zip: c.organization_hq_location_postal_code })));
+            console.log('[ZipFallback] sample contact normalized:', companyNames.slice(0, 5).map(n => ({ raw: n, norm: normalizeCompanyNameForEnrich(n) })));
+          }
+        }
+      }
+    } catch (e) {
+      console.error('[ZipFallback] Failed:', e.message);
+    }
+  });
 
   return finalResponse;
 };
@@ -1191,16 +1203,13 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
   const totalQuery = buildMongoQuery(cleanFilters, "total", savedContactIds, listContactIds, excludedFilters);
   const savedQuery = buildMongoQuery(cleanFilters, "saved", savedContactIds, listContactIds, excludedFilters);
 
-  // Count with hint and longer timeout (30s) — if it times out, return null
-  // Always force a hint to bypass MongoDB's multiplanner.
-  const COUNT_TIMEOUT_MS = 30000;
+  // Count with hint and timeout — if it times out, return null
+  const COUNT_TIMEOUT_MS = 5000;
   const mkCountOpts = (q) => {
     const opts = { maxTimeMS: COUNT_TIMEOUT_MS };
     const hint = getFilterIndex(q);
     if (hint) {
       opts.hint = hint;
-    } else {
-      opts.hint = { _id: 1 };
     }
     return opts;
   };
@@ -1497,4 +1506,4 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   return finalResponse;
 };
 
-module.exports = { executeSearch, executeSearchCount, executeCompanySearch, getCompanyFilterIndex };
+module.exports = { executeSearch, executeSearchCount, executeCompanySearch, getCompanyFilterIndex, buildMongoQuery };

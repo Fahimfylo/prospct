@@ -70,7 +70,7 @@ const ExportCompanies = () => {
   const deductCreditMutation = useMutation({
     mutationFn: deductCredits,
     onSuccess: () => refreshUser(),
-    onError: (error) => // console.error("Credit deduction error:", error),
+    onError: () => {},
   });
 
   useEffect(() => {

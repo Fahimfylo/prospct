@@ -36,6 +36,7 @@ export default function SaveLeads() {
     getRevealedCounts,
     selectAllMode,
     selectAllFilters,
+    filters: storeFilters,
   } = useStore();
 
   const { deductCredit } = useCreditDeduction();
@@ -194,13 +195,21 @@ export default function SaveLeads() {
         }
       }
 
-      if (selectAllMode && (!checkedItems || checkedItems.length === 0)) {
-        // console.warn("[SAVE LEADS] ⚠️ selectAllMode active but checkedItems empty");
-        toast.error("Select at least one page of items before saving all.");
-        return;
-      }
+      if (selectAllMode) {
+        const saveResult = await saveItemsMutation.mutateAsync({
+          filters: storeFilters,
+          listNames: selectedList,
+        });
+        const totalSaved = (saveResult?.inserted || 0) + (saveResult?.modified || 0);
 
-      if (checkedItems && checkedItems.length > 0) {
+        useStore.getState().incrementDataRefreshKey();
+        queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
+        localStorage.removeItem("savedContactsCache");
+        refetchLists();
+
+        notifySave(totalSaved, selectedList);
+        showToastIfPopupDisabled("Save leads confirmed.");
+      } else if (checkedItems && checkedItems.length > 0) {
         const validItems = checkedItems.filter((item) => {
           const hasId = item && item._id && typeof item._id === "string" && item._id.length > 0;
           const src = item?._source || item || {};
@@ -309,7 +318,7 @@ export default function SaveLeads() {
         // details: errResponse.details,
         // status: err?.response?.status,
         // stack: err?.stack?.split("\n").slice(0, 3).join("\n"),
-      });
+      // });
       if (errResponse.error !== "INSUFFICIENT_FUNDS") {
         toast.error(errResponse.message || err.message || "Unable to complete save");
       }
