@@ -115,16 +115,13 @@ const LeadRightSec = ({
 
       if (isFirst) {
         setIsLoadingFirst(true);
-        setRows([]);
-        setNextBatchCursor(null);
-        setHasMoreBatch(false);
-        setCounts({ total: null, saved: null, new: null });
       } else {
         setIsRefreshing(true);
-        setRows([]);
-        setNextBatchCursor(null);
-        setHasMoreBatch(false);
       }
+      setRows([]);
+      setNextBatchCursor(null);
+      setHasMoreBatch(false);
+      setCounts({ total: null, saved: null, new: null });
       setFetchError(null);
       setTotalLoading(true);
 

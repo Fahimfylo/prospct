@@ -43,7 +43,7 @@ const fieldConfig = {
   seniority:    { type: "keyword",           esField: "seniority",      transform: toLower },
 
   // Job title: stored as plain string 'title' in the flat ES index
-  jobTitle:     { type: "match_phrase",      esField: "title",             arrayMode: "should", usePrefix: true },
+  jobTitle:     { type: "keyword",           esField: "title" },
   jobFunction:  { type: "keyword",           esField: "job_functions.name", transform: toLower },
 
   // ── Person identifiers ────────────────────────────────────────────────────
@@ -67,8 +67,8 @@ const fieldConfig = {
   industry:     { type: "keyword", esField: "industry", transform: toLower, useKeywordSuffix: false },
   // technologies is an array of lowercase slug strings (e.g. "gmail", "asp_net")
   technologies: { type: "keyword",  esField: "technologies",   transform: toLower, useKeywordSuffix: false },
-  // keywords is the organization's keyword array (needs substring match)
-  keywords:     { type: "match",    esField: "keywords",        operator: "and", usePrefix: true, useKeywordSuffix: false },
+  // keywords is the organization's keyword array — exact $in match
+  keywords:     { type: "keyword",  esField: "keywords",        transform: toLower, useKeywordSuffix: false },
 
   // ── Numeric ranges ────────────────────────────────────────────────────────
   // employee_count is the numeric headcount field confirmed in the ES index

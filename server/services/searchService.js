@@ -119,7 +119,8 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, exc
           if (config.caseInsensitive) query.$options = 'i';
           return { [toMongoPath(esField)]: query };
         });
-        conditions.push({ $or: should });
+        if (should.length === 1) conditions.push(should[0]);
+        else conditions.push({ $or: should });
         break;
       }
       case "match_phrase_prefix": {
@@ -419,28 +420,20 @@ function getFilterIndex(mongoQuery) {
   if (!mongoQuery || Object.keys(mongoQuery).length === 0) 
     return null;
 
-  // Multi-field $or check — hinting breaks $or semantics
-  const hasMultiFieldOr = (() => {
+  // $or check — hinting breaks $or semantics (single-field or multi-field)
+  const hasOr = (() => {
     const scan = (v) => {
       if (!v || typeof v !== 'object') return false;
       if (Array.isArray(v)) return v.some(scan);
       for (const k of Object.keys(v)) {
-        if (k === '$or' && Array.isArray(v[k]) && v[k].length > 1) {
-          const orFields = new Set();
-          for (const branch of v[k]) {
-            for (const bk of Object.keys(branch)) {
-              if (bk.startsWith('_source.')) orFields.add(bk);
-            }
-          }
-          if (orFields.size > 1) return true;
-        }
+        if (k === '$or' && Array.isArray(v[k]) && v[k].length > 1) return true;
         if (scan(v[k])) return true;
       }
       return false;
     };
     return scan(mongoQuery);
   })();
-  if (hasMultiFieldOr) return null;
+  if (hasOr) return null;
 
   // Non-selective operator check
   const hasNonSelective = (() => {
@@ -1204,7 +1197,7 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
   const savedQuery = buildMongoQuery(cleanFilters, "saved", savedContactIds, listContactIds, excludedFilters);
 
   // Count with hint and timeout — if it times out, return null
-  const COUNT_TIMEOUT_MS = 5000;
+  const COUNT_TIMEOUT_MS = 10000;
   const mkCountOpts = (q) => {
     const opts = { maxTimeMS: COUNT_TIMEOUT_MS };
     const hint = getFilterIndex(q);
@@ -1227,16 +1220,16 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
   const countDuration = Date.now() - tCountStart;
 
   // Derive new count from total - saved
-  let newCount = null;
-  if (total !== null && saved !== null) {
-    newCount = Math.max(0, total - saved);
-  }
+  const resolvedSaved = saved ?? 0;
+  let newCount = total !== null ? Math.max(0, total - resolvedSaved) : null;
 
   console.log("[SEARCH] COUNT", { total, saved, new: newCount, duration: countDuration + "ms", hintUsed: getFilterIndex(totalQuery) ? Object.keys(getFilterIndex(totalQuery)) : "{ _id: 1 }" });
 
   const result = { total, saved, new: newCount, fromCache: false };
   if (total !== null && saved !== null) {
     await redisClient.set(countCacheKey, JSON.stringify({ total, saved, new: newCount }), { EX: 600 }).catch(() => {});
+  } else if (total !== null) {
+    await redisClient.set(countCacheKey, JSON.stringify({ total, saved: 0, new: total }), { EX: 600 }).catch(() => {});
   }
 
   return result;
