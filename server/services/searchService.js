@@ -378,12 +378,7 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, exc
     if (minYear) cond.$gte = parseInt(minYear, 10);
     if (maxYear) cond.$lte = parseInt(maxYear, 10);
     if (Object.keys(cond).length) {
-      conditions.push({
-        $or: [
-          { [toMongoPath("founded_year")]: cond },
-          { [toMongoPath("organization_founded_year")]: cond },
-        ]
-      });
+      conditions.push({ [toMongoPath("organization_founded_year")]: cond });
     }
   }
 
@@ -434,6 +429,21 @@ function getFilterIndex(mongoQuery) {
     return scan(mongoQuery);
   })();
   if (hasOr) return null;
+
+  // _id: $in check — _id index is more selective than any other hint
+  const hasIdIn = (() => {
+    const scan = (v) => {
+      if (!v || typeof v !== 'object') return false;
+      if (Array.isArray(v)) return v.some(scan);
+      for (const k of Object.keys(v)) {
+        if (k === '_id' && v[k] && v[k].$in) return true;
+        if (scan(v[k])) return true;
+      }
+      return false;
+    };
+    return scan(mongoQuery);
+  })();
+  if (hasIdIn) return null;
 
   // Non-selective operator check
   const hasNonSelective = (() => {
@@ -946,7 +956,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   const searchFilterKeys = Object.keys(fieldConfig);
   const cleanFilters = {};
   Object.entries(filters).forEach(([key, value]) => {
-    if (searchFilterKeys.includes(key)) cleanFilters[key] = value;
+    if (searchFilterKeys.includes(key) || key === 'foundedYear') cleanFilters[key] = value;
   });
   const mongoQuery = buildMongoQuery(cleanFilters, viewType, savedContactIds, listContactIds, excludedFilters);
 
@@ -1140,7 +1150,7 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
   const searchFilterKeys = Object.keys(fieldConfig);
   const cleanFilters = {};
   Object.entries(filters).forEach(([key, value]) => {
-    if (searchFilterKeys.includes(key)) cleanFilters[key] = value;
+    if (searchFilterKeys.includes(key) || key === 'foundedYear') cleanFilters[key] = value;
   });
 
   const hasActiveFilters = Object.values(cleanFilters).some(v =>
@@ -1198,7 +1208,7 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
   const savedQuery = buildMongoQuery(cleanFilters, "saved", savedContactIds, listContactIds, excludedFilters);
 
   // Count with hint and timeout — if it times out, return null
-  const COUNT_TIMEOUT_MS = 10000;
+  const COUNT_TIMEOUT_MS = 30000;
   const mkCountOpts = (q) => {
     const opts = { maxTimeMS: COUNT_TIMEOUT_MS };
     const hint = getFilterIndex(q);
