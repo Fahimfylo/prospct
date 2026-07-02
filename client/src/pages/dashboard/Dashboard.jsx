@@ -335,7 +335,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Email credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {emailCredits.current}
+                      {emailCredits.max - emailCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {emailCredits.max}
@@ -345,7 +345,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Phone credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {phoneCredits.current}
+                      {phoneCredits.max - phoneCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {phoneCredits.max}
@@ -355,7 +355,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Export credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {exportCredits.current}
+                      {exportCredits.max - exportCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {exportCredits.max}
@@ -365,7 +365,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Verification credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {verificationCredits.current}
+                      {verificationCredits.max - verificationCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {verificationCredits.max}

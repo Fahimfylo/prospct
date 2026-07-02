@@ -54,12 +54,7 @@ const LeadTable = memo(function LeadTable({
     useStore();
 
   const handleCheckboxChange = (item) => {
-    // Only toggle if item has valid _id AND actual data
-    const hasId = item && item._id && typeof item._id === "string" && item._id.length > 0;
-    const src = item?._source || item || {};
-    const hasData = src.person_name || src.organization_name || src.person_email;
-
-    if (hasId && hasData) {
+    if (item && item._id) {
       toggleCheckedItems(item);
     }
   };
