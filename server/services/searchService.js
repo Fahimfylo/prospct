@@ -1153,9 +1153,11 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
     if (searchFilterKeys.includes(key) || key === 'foundedYear') cleanFilters[key] = value;
   });
 
-  const hasActiveFilters = Object.values(cleanFilters).some(v =>
-    Array.isArray(v) ? v.length > 0 : v != null && v !== ''
-  ) || Object.values(excludedFilters).some(v =>
+  const hasActiveFilters = Object.values(cleanFilters).some(v => {
+    if (Array.isArray(v)) return v.length > 0;
+    if (typeof v === 'object' && v !== null) return Object.values(v).some(x => x != null && x !== '');
+    return v != null && v !== '';
+  }) || Object.values(excludedFilters).some(v =>
     Array.isArray(v) ? v.length > 0 : v != null && v !== ''
   );
 
