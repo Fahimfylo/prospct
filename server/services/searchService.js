@@ -531,6 +531,7 @@ function getFilterIndex(mongoQuery) {
     '_source.person_last_name_unanalyzed',
     '_source.sanitized_organization_name_unanalyzed',
     '_source.person_location_country',
+    '_source.person_email_status_cd',
   ];
 
   for (const field of safeFields) {
