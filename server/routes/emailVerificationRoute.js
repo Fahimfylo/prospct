@@ -34,4 +34,10 @@ router.post(
   emailVerificationController.bulkEmailVerify
 );
 
+router.get(
+  "/download/:id",
+  authMiddleware,
+  emailVerificationController.downloadResults
+);
+
 module.exports = router;

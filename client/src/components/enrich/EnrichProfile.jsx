@@ -75,47 +75,82 @@ export default function EnrichProfile({ contact }) {
   };
 
   return (
-    <div className="w-full mt-4 p-4 bg-white border-b border-gray-200 shadow">
-      <div>
-        <div className="flex justify-between">
-          <div className="flex">
-            <div className="flex justify-center items-center">
-              <div className="rounded-full w-10 h-10 bg-gray-700 flex font-semibold text-white items-center justify-center text-center">
-                {employees != null ? employees : "—"}
-              </div>
+    <div className="w-full bg-white border border-gray-100 rounded-2xl shadow-xl shadow-gray-100/50 overflow-hidden">
+      <div className="p-5">
+        <div className="flex items-start justify-between gap-4">
+          <div className="flex items-center gap-3 min-w-0">
+            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-sm shadow-sm shrink-0">
+              {initials || (company ? company.charAt(0).toUpperCase() : "—")}
             </div>
-
-            <div className="ml-2">
-              <div className="text-lg font-semibold text-gray-700">
+            <div className="min-w-0">
+              <h3 className="font-semibold text-sm text-gray-900 truncate">
                 {company || "—"}
-              </div>
-              <div className="text-gray-700 text-sm">
+              </h3>
+              <p className="text-xs text-gray-500 truncate mt-0.5">
                 {organizationWebsite || "—"}
-              </div>
+              </p>
             </div>
           </div>
 
-          <button
-            type="button"
-            onClick={handleEmployeesClick}
-            className="w-48 h-10 border border-gray-300 text-sm bg-white text-gray-600 rounded-sm"
-          >
-            {employees != null ? `+${employees} employees found` : "Employees"}
-          </button>
+          <div className="flex gap-2 shrink-0">
+            <button
+              type="button"
+              onClick={handleEmployeesClick}
+              className="h-9 px-3 text-[10px] font-semibold text-gray-700 bg-white border border-gray-200 rounded-xl hover:bg-gray-50 active:bg-gray-100 transition-all duration-150 shadow-sm flex items-center gap-1.5"
+            >
+              <svg className="w-3.5 h-3.5 text-gray-500" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M17 20h5v-2a3 3 0 00-5.356-1.857M17 20H7m10 0v-2c0-.656-.126-1.283-.356-1.857M7 20H2v-2a3 3 0 015.356-1.857M7 20v-2c0-.656.126-1.283.356-1.857m0 0a5.002 5.002 0 019.288 0M15 7a3 3 0 11-6 0 3 3 0 016 0z" />
+              </svg>
+              {employees != null ? `+${employees} employees` : "Employees"}
+            </button>
+            <button
+              type="button"
+              onClick={handleSaveClick}
+              disabled={isSaving}
+              className="h-9 px-3 text-[10px] font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-xl transition-all duration-150 shadow-sm shadow-blue-500/10 flex items-center gap-1.5 disabled:opacity-60"
+            >
+              {isSaving ? (
+                <>
+                  <svg className="animate-spin h-3.5 w-3.5" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                    <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                    <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                  </svg>
+                  Saving...
+                </>
+              ) : (
+                <>
+                  <svg className="w-3.5 h-3.5" fill="none" stroke="currentColor" viewBox="0 0 24 24">
+                    <path strokeLinecap="round" strokeLinejoin="round" strokeWidth="2" d="M5 5a2 2 0 012-2h10a2 2 0 012 2v16l-7-3.5L5 21V5z" />
+                  </svg>
+                  Save
+                </>
+              )}
+            </button>
+          </div>
         </div>
-      </div>
 
-      <div className="border-t p-4 mt-3">
-        <div className="text-sm font-semibold text-gray-700 mb-5">
-          General Information
-        </div>
-        <div className="mb-5 flex">
-          <div className="text-sm font-semibold text-gray-500">Industry</div>
-          <div className="ml-8 text-gray-700">{industry || "—"}</div>
-        </div>
-        <div className="mb-5 flex">
-          <div className="text-sm font-semibold text-gray-500">Keywords</div>
-          <div className="ml-8 text-gray-700">{keywords || "—"}</div>
+        <div className="border-t border-gray-100 mt-4 pt-4">
+          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
+            General Information
+          </h4>
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
+            <div className="flex items-start gap-2">
+              <span className="text-[11px] font-medium text-gray-500 whitespace-nowrap min-w-[60px]">
+                Industry
+              </span>
+              <span className="text-xs text-gray-800 font-medium">
+                {industry || "—"}
+              </span>
+            </div>
+            <div className="flex items-start gap-2">
+              <span className="text-[11px] font-medium text-gray-500 whitespace-nowrap min-w-[60px]">
+                Keywords
+              </span>
+              <span className="text-xs text-gray-800 font-medium">
+                {keywords || "—"}
+              </span>
+            </div>
+          </div>
         </div>
       </div>
     </div>

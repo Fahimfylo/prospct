@@ -183,7 +183,7 @@ const EnrichPage = () => {
 
   return (
     <MainLayout>
-      <div id="enrich-section">
+      <section id="enrich-section" className="">
         <nav className="flex px-4 py-3 bg-white border-b border-gray-200 shadow section-nav">
           <div
             id="second-section-header"
@@ -193,97 +193,95 @@ const EnrichPage = () => {
           </div>
         </nav>
 
-        <div className="w-4/6 p-8 mx-auto mt-12 bg-white rounded-md shadow-md custom-form-container">
-          <div className="flex flex-col enrich-types md:flex-row">
-            <div
-              id="lead-form-tab"
-              className={`custom-tabs-tab cursor-pointer flex items-center p-3 text-gray-700 ${
-                activeTab === "lead"
-                  ? "border-b-2 border-blue-600 text-gray-900"
-                  : ""
-              }`}
-              onClick={() => setActiveTab("lead")}
-            >
-              <div className="flex items-center custom-tab-content">
-                <MdGroupAdd
-                  size="23"
-                  className="mr-2 text-lg text-blue-600 fa-solid fa-users"
-                />
-                Find lead
+        <div className="container flex-col items-center justify-center w-3/4 p-5 mx-auto space-y-6 lg:flex">
+          <div className="w-full bg-white border border-gray-100 rounded-2xl shadow-xl shadow-gray-100/50 overflow-hidden">
+            <div className="flex flex-col p-3 sm:p-6 bg-white">
+              <div className="flex items-center justify-between mb-1">
+                <h2 className="sm:text-lg font-semibold tracking-tight text-gray-900">
+                  Contact Enrichment
+                </h2>
               </div>
-            </div>
-            <div
-              id="company-form-tab"
-              className={`custom-tabs-tab cursor-pointer flex items-center p-3 text-gray-700 ${
-                activeTab === "company"
-                  ? "border-b-2 border-blue-600 text-gray-900"
-                  : ""
-              }`}
-              onClick={() => setActiveTab("company")}
-            >
-              <div className="flex items-center custom-tab-content">
-                <HiBuildingOffice2
-                  size="23"
-                  className="mr-2 text-lg text-blue-600 fas fa-building"
-                />
-                Find company
+              <p className="mb-4 text-xs leading-relaxed text-gray-600">
+                Look up professional profiles by name, company, LinkedIn, or email.
+              </p>
+
+              <div className="flex flex-col enrich-types md:flex-row border-b border-gray-100 pb-3 mb-4">
+                <div
+                  id="lead-form-tab"
+                  className={`cursor-pointer flex items-center px-3 py-2 text-xs font-semibold transition-all duration-150 ${
+                    activeTab === "lead"
+                      ? "border-b-2 border-blue-600 text-gray-900 -mb-[13px]"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                  onClick={() => setActiveTab("lead")}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <MdGroupAdd size="16" className={activeTab === "lead" ? "text-blue-400" : "text-gray-400"} />
+                    Find lead
+                  </div>
+                </div>
+                <div
+                  id="company-form-tab"
+                  className={`cursor-pointer flex items-center px-3 py-2 text-xs font-semibold transition-all duration-150 ${
+                    activeTab === "company"
+                      ? "border-b-2 border-blue-600 text-gray-900 -mb-[13px]"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                  onClick={() => setActiveTab("company")}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <HiBuildingOffice2 size="16" className={activeTab === "company" ? "text-blue-600" : "text-gray-400"} />
+                    Find company
+                  </div>
+                </div>
+                <div
+                  id="lurl-form-tab"
+                  className={`cursor-pointer flex items-center px-3 py-2 text-xs font-semibold transition-all duration-150 ${
+                    activeTab === "lurl"
+                      ? "border-b-2 border-blue-600 text-gray-900 -mb-[13px]"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                  onClick={() => setActiveTab("lurl")}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <HiLink size="16" className={activeTab === "lurl" ? "text-blue-600" : "text-gray-400"} />
+                    Find by LinkedIn URL
+                  </div>
+                </div>
+                <div
+                  id="email-form-tab"
+                  className={`cursor-pointer flex items-center px-3 py-2 text-xs font-semibold transition-all duration-150 ${
+                    activeTab === "email"
+                      ? "border-b-2 border-blue-600 text-gray-900 -mb-[13px]"
+                      : "text-gray-500 hover:text-gray-700"
+                  }`}
+                  onClick={() => setActiveTab("email")}
+                >
+                  <div className="flex items-center gap-1.5">
+                    <MdEmail size="16" className={activeTab === "email" ? "text-blue-600" : "text-gray-400"} />
+                    Email lookup
+                  </div>
+                </div>
               </div>
-            </div>
-            <div
-              id="lurl-form-tab"
-              className={`custom-tabs-tab cursor-pointer flex items-center p-3 text-gray-700 ${
-                activeTab === "lurl"
-                  ? "border-b-2 border-blue-600 text-gray-900"
-                  : ""
-              }`}
-              onClick={() => setActiveTab("lurl")}
-            >
-              <div className="flex items-center custom-tab-content">
-                <HiLink
-                  size="23"
-                  className="mr-2 text-lg text-blue-600 fas fa-link"
-                />
-                Find by LinkedIn URL
-              </div>
-            </div>
-            <div
-              id="email-form-tab"
-              className={`custom-tabs-tab cursor-pointer flex items-center p-3 text-gray-700 ${
-                activeTab === "email"
-                  ? "border-b-2 border-blue-600 text-gray-900"
-                  : ""
-              }`}
-              onClick={() => setActiveTab("email")}
-            >
-              <div className="flex items-center custom-tab-content">
-                <MdEmail
-                  size="23"
-                  className="mr-2 text-lg text-blue-600 fas fa-envelope"
-                />
-                Email lookup
-              </div>
-            </div>
-          </div>
-          <hr className="" />
           {activeTab === "lead" && (
             <form
               id="lead-form"
               onSubmit={handleFindLead}
-              className="items-center justify-between my-5 enrich-sec-form md:flex"
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
             >
               <input
-                className="box-border w-2/5 h-10 p-3 mr-2 border border-gray-300 rounded-sm lead-box"
+                className="flex-1 h-10 px-3 border border-gray-200 rounded-xl text-xs text-gray-800 placeholder-gray-500 bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                 value={leadName}
                 onChange={(e) => setLeadName(e.target.value)}
                 type="text"
                 name="name"
                 placeholder="Enter lead name"
               />
-              <span className="inline-flex items-center h-10 p-2 mx-2 text-lg text-gray-500 bg-gray-100 border border-gray-200 rounded-md at">
+              <span className="inline-flex items-center justify-center h-10 px-2 text-xs text-gray-500 bg-gray-100 border border-gray-200 rounded-xl shrink-0">
                 @
               </span>
               <input
-                className="box-border w-2/5 h-10 p-3 mr-2 border border-gray-300 rounded-sm lead-box"
+                className="flex-1 h-10 px-3 border border-gray-200 rounded-xl text-xs text-gray-800 placeholder-gray-500 bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                 value={leadDomain}
                 onChange={(e) => setLeadDomain(e.target.value)}
                 type="text"
@@ -292,7 +290,7 @@ const EnrichPage = () => {
               />
               <button
                 type="submit"
-                className="mt-2 text-white bg-blue-600 rounded-sm cursor-pointer lead-btn h-9 w-28 md:mt-0"
+                className="h-9 px-5 font-semibold text-[13px] text-white bg-blue-500 hover:bg-blue-600 active:bg-blue-700 rounded-xl transition-all duration-200 flex items-center justify-center shadow-sm shadow-blue-500/20 shrink-0"
               >
                 Find Lead
               </button>
@@ -301,23 +299,22 @@ const EnrichPage = () => {
           {activeTab === "company" && (
             <div
               id="company-form"
-              className="relative items-center justify-between block my-5 enrich-sec-form md:flex"
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
               ref={suggestionRef}
             >
-              <div className="relative w-full">
+              <div className="relative flex-1">
                 <input
-                  className="box-border w-full h-10 p-3 mr-2 border border-gray-300 rounded-md other-box"
+                  className="w-full h-10 px-3 border border-gray-200 rounded-xl text-xs text-gray-800 placeholder-gray-500 bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                   value={companyName}
                   onChange={(e) => setCompanyName(e.target.value)}
                   type="text"
                   name="name"
                   placeholder="Enter company name"
                 />
-                {/* Company suggestions dropdown */}
                 {showSuggestions && companySuggestions.length > 0 && (
-                  <div className="absolute z-50 w-full mt-1 bg-white border border-gray-300 rounded shadow-lg max-h-60 overflow-y-auto">
+                  <div className="absolute z-50 w-full mt-1 bg-white border border-gray-200 rounded-xl shadow-lg max-h-60 overflow-y-auto">
                     {loadingSuggestions ? (
-                      <div className="p-2 text-sm text-gray-500">Loading...</div>
+                      <div className="p-3 text-xs text-gray-500">Loading...</div>
                     ) : (
                       companySuggestions.map((item, index) => {
                         const itemName = typeof item === 'string' ? item : item.name;
@@ -326,12 +323,12 @@ const EnrichPage = () => {
                         return (
                           <div
                             key={index}
-                            className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
+                            className="px-3 py-2 text-xs cursor-pointer hover:bg-blue-50 text-gray-700 border-b border-gray-50 last:border-b-0"
                             onClick={() => handleSuggestionClick(item)}
                           >
                             <div className="font-medium">{capitalizedItemName}</div>
                             {itemDomain && (
-                              <div className="text-xs text-gray-500">{itemDomain}</div>
+                              <div className="text-[11px] text-gray-500">{itemDomain}</div>
                             )}
                           </div>
                         );
@@ -343,7 +340,7 @@ const EnrichPage = () => {
               <button
                 type="button"
                 onClick={handleFindCompany}
-                className="mt-2 text-white bg-blue-600 rounded-sm cursor-pointer lead-btn h-9 w-36 md:mt-0"
+                className="h-9 px-5 font-semibold text-[13px] text-white bg-blue-500 hover:bg-blue-600 active:bg-blue-700 rounded-xl transition-all duration-200 flex items-center justify-center shadow-sm shadow-blue-500/20 shrink-0"
               >
                 Find Company
               </button>
@@ -352,10 +349,10 @@ const EnrichPage = () => {
           {activeTab === "lurl" && (
             <div
               id="Lurl-form"
-              className="items-center justify-between block my-5 enrich-sec-form md:flex"
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
             >
               <input
-                className="box-border w-full h-10 p-3 mr-2 border border-gray-300 rounded-sm other-box"
+                className="flex-1 h-10 px-3 border border-gray-200 rounded-xl text-xs text-gray-800 placeholder-gray-500 bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                 value={linkedinUrl}
                 onChange={(e) => setLinkedinUrl(e.target.value)}
                 type="text"
@@ -365,7 +362,7 @@ const EnrichPage = () => {
               <button
                 type="button"
                 onClick={handleFindLinkedIn}
-                className="mt-2 text-white bg-blue-600 rounded-sm cursor-pointer lead-btn h-9 w-28 md:mt-0"
+                className="h-9 px-5 font-semibold text-[13px] text-white bg-blue-500 hover:bg-blue-600 active:bg-blue-700 rounded-xl transition-all duration-200 flex items-center justify-center shadow-sm shadow-blue-500/20 shrink-0"
               >
                 Find URL
               </button>
@@ -374,10 +371,10 @@ const EnrichPage = () => {
           {activeTab === "email" && (
             <div
               id="email-form"
-              className="items-center justify-between block my-5 enrich-sec-form md:flex"
+              className="flex flex-col sm:flex-row items-stretch sm:items-center gap-3"
             >
               <input
-                className="box-border w-full h-10 p-3 mr-2 border border-gray-300 rounded-sm other-box"
+                className="flex-1 h-10 px-3 border border-gray-200 rounded-xl text-xs text-gray-800 placeholder-gray-500 bg-gray-50/50 focus:bg-white focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all"
                 value={email}
                 onChange={(e) => setEmail(e.target.value)}
                 type="text"
@@ -387,41 +384,41 @@ const EnrichPage = () => {
               <button
                 type="button"
                 onClick={handleFindEmail}
-                className="mt-2 text-white bg-blue-600 rounded-sm cursor-pointer lead-btn h-9 w-28 md:mt-0"
+                className="h-9 px-5 font-semibold text-[13px] text-white bg-blue-500 hover:bg-blue-600 active:bg-blue-700 rounded-xl transition-all duration-200 flex items-center justify-center shadow-sm shadow-blue-500/20 shrink-0"
               >
                 Find Email
               </button>
             </div>
           )}
-        </div>
+            </div>
+          </div>
 
-
-
-      </div>
-
-      <div className="flex w-full justify-center">
-        <div className="w-full max-w-3xl">
+      <div className="w-full mt-6">
           {error && (
-            <div className="mb-4 p-3 text-sm text-red-700 bg-red-50 border border-red-200 rounded">
+            <div className="mb-4 px-4 py-3 text-xs font-medium text-red-700 bg-red-50 border border-red-200 rounded-xl">
               {error}
             </div>
           )}
           {isLoading && (
-            <div className="mb-4 p-4 text-center text-sm text-gray-700 bg-gray-50 rounded">
+            <div className="mb-4 px-4 py-3 text-xs font-medium text-gray-600 bg-gray-50 border border-gray-100 rounded-xl flex items-center gap-2">
+              <svg className="animate-spin h-4 w-4 text-blue-600" xmlns="http://www.w3.org/2000/svg" fill="none" viewBox="0 0 24 24">
+                <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+              </svg>
               Searching, please wait...
             </div>
           )}
           {!isLoading && !enrichedContact && (
-            <div className="mb-4 p-4 text-center text-sm text-gray-600 bg-gray-50 rounded">
-              Enter a lookup value and click “Find” to see a lead profile.
+            <div className="mb-4 px-4 py-6 text-center text-xs text-gray-500 bg-gray-50 border border-gray-100 rounded-xl">
+              Enter a lookup value and click "Find" to see a lead profile.
             </div>
           )}
           {enrichedContact && (
             <EnrichProfile contact={enrichedContact} />
           )}
-        </div>
       </div>
-
+        </div>
+        </section>
     </MainLayout>
   );
 };

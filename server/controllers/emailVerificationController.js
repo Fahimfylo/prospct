@@ -217,6 +217,53 @@ const emailVerificationController = {
       res.status(500).json(err);
     }
   },
+
+  downloadResults: async (req, res) => {
+    try {
+      const file = await BulkEmailFile.findById(req.params.id);
+      if (!file) {
+        return res.status(404).json({ message: "File not found" });
+      }
+      if (file.user.toString() !== req.user.userId.toString()) {
+        return res.status(401).json({ message: "Unauthorized" });
+      }
+
+      const { filePath } = file;
+      if (!filePath) {
+        return res.status(404).json({ message: "No file path available" });
+      }
+
+      const fileName = `results-${file.fileName || "verified"}`;
+
+      if (filePath.startsWith("uploads/")) {
+        const fullPath = path.join(__dirname, "..", filePath);
+        if (!fs.existsSync(fullPath)) {
+          return res.status(404).json({ message: "File not found on server" });
+        }
+        res.setHeader("Content-Type", "text/csv");
+        res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+        fs.createReadStream(fullPath).pipe(res);
+      } else if (filePath.startsWith("http")) {
+        const dlResponse = await axios({
+          method: "GET",
+          url: filePath,
+          responseType: "stream",
+          headers: {
+            "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+            "Accept": "text/csv,text/plain,*/*",
+          },
+        });
+        res.setHeader("Content-Type", dlResponse.headers["content-type"] || "text/csv");
+        res.setHeader("Content-Disposition", `attachment; filename="${fileName}"`);
+        dlResponse.data.pipe(res);
+      } else {
+        return res.status(400).json({ message: "Invalid file path format" });
+      }
+    } catch (err) {
+      console.error("Error downloading results:", err.message);
+      res.status(500).json({ message: "Failed to download file" });
+    }
+  },
 };
 
 module.exports = emailVerificationController;

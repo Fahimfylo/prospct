@@ -1,5 +1,7 @@
 const Queue = require("bull");
 const axios = require("axios");
+const fs = require("fs");
+const path = require("path");
 const BulkEmailFile = require("../models/BulkEmailFile");
 const { emitVerificationUpdate } = require("../utils/socket");
 
@@ -24,8 +26,8 @@ emailVerificationQueue.on("error", (err) => {
 const pollVerificationStatus = async (
   listId,
   apiKey,
-  maxRetries = 20,
-  retryDelay = 200000
+  maxRetries = 60,
+  retryDelay = 10000
 ) => {
   const debounce_status_api_url = `https://bulk.debounce.io/v1/status/?list_id=${listId}&api=${apiKey}`;
 
@@ -119,12 +121,55 @@ emailVerificationQueue.process(1, async (job, done) => {
     );
 
     if (verificationResult) {
-      // Emit the real-time status update
-      emitVerificationUpdate(fileId, "completed");
+      // Download the Debounce results file locally instead of relying on their download link
+      let newPath = null;
+      if (verificationResult.download_link) {
+        try {
+          const dlResponse = await axios({
+            method: "GET",
+            url: verificationResult.download_link,
+            responseType: "stream",
+            headers: {
+              "User-Agent": "Mozilla/5.0 (Windows NT 10.0; Win64; x64) AppleWebKit/537.36",
+              "Accept": "text/csv,text/plain,*/*",
+            },
+          });
+          const resultsDir = path.join(__dirname, "..", "uploads", "csv");
+          if (!fs.existsSync(resultsDir)) fs.mkdirSync(resultsDir, { recursive: true });
+          const destPath = path.join(resultsDir, `results-${fileId}.csv`);
+          const writer = fs.createWriteStream(destPath);
+          dlResponse.data.pipe(writer);
+          await new Promise((resolve, reject) => {
+            writer.on("finish", resolve);
+            writer.on("error", reject);
+          });
+          const stats = fs.statSync(destPath);
+          if (stats.size > 50) {
+            newPath = `uploads/csv/results-${fileId}.csv`;
+          } else {
+            console.error("[Verify] Downloaded file too small (" + stats.size + " bytes), keeping Debounce link");
+          }
+        } catch (dlErr) {
+          console.error("Failed to download Debounce results:", dlErr.message);
+        }
+      }
+
+      const finalPath = newPath || verificationResult.download_link;
+      if (!finalPath) {
+        console.error("[Verify] No download_link from Debounce, marking as failed");
+        emitVerificationUpdate(fileId, "failed");
+        await BulkEmailFile.findByIdAndUpdate(fileId, { status: "failed" });
+        done(new Error("No download_link received from Debounce"));
+        return;
+      }
+
       await BulkEmailFile.findByIdAndUpdate(fileId, {
-        filePath: verificationResult.download_link,
+        filePath: finalPath,
         status: "completed",
       });
+
+      // Emit after DB is updated so the frontend receives the correct filePath
+      emitVerificationUpdate(fileId, "completed", finalPath);
       done(null, verificationResult);
     } else {
       emitVerificationUpdate(fileId, "failed");

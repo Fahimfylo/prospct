@@ -33,10 +33,9 @@ const initSocket = (server) => {
 const getIO = () => io;
 
 // Emit events for real-time updates
-const emitVerificationUpdate = (fileId, status) => {
+const emitVerificationUpdate = (fileId, status, filePath = null) => {
   if (io) {
-    // Emit the status update to the specific room (fileId)
-    io.to(fileId).emit("verificationUpdate", { status });
+    io.to(fileId).emit("verificationUpdate", { status, filePath });
   }
 };
 
