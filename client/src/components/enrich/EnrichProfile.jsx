@@ -44,11 +44,17 @@ export default function EnrichProfile({ contact }) {
       return;
     }
 
+    const isPerson = name && name !== "Not Available" && name !== "";
+
     setIsSaving(true);
     try {
       const token = localStorage.getItem("userAccessToken");
+      const endpoint = isPerson
+        ? `${BASE_URL}/api/saved/add`
+        : `${BASE_URL}/api/saved-companies/add`;
+
       const response = await axios.post(
-        `${BASE_URL}/api/saved/add`,
+        endpoint,
         {
           savedItems: [{ _id }],
           listNames: [],
@@ -61,12 +67,14 @@ export default function EnrichProfile({ contact }) {
       );
 
       if (response.status === 200) {
-        showToastIfPopupDisabled("Contact saved successfully!");
+        showToastIfPopupDisabled(
+          isPerson ? "Contact saved successfully!" : "Company saved successfully!",
+        );
       }
     } catch (error) {
       // console.error("Error saving contact:", error);
       const message =
-        error.response?.data?.error || error.message || "Failed to save contact";
+        error.response?.data?.error || error.message || "Failed to save";
       toast.error(message);
     } finally {
       setIsSaving(false);
@@ -130,7 +138,7 @@ export default function EnrichProfile({ contact }) {
               type="button"
               onClick={handleSaveClick}
               disabled={isSaving}
-              className="h-9 px-3 text-[10px] font-semibold text-white bg-blue-600 hover:bg-blue-700 active:bg-blue-800 rounded-xl transition-all duration-150 shadow-sm shadow-blue-500/10 flex items-center gap-1.5 disabled:opacity-60"
+              className="h-9 px-4 text-xs font-semibold text-white bg-green-500 hover:bg-green-600 active:bg-green-700 rounded-xl transition-all duration-200 flex items-center gap-1.5 shadow-sm shadow-green-500/20 disabled:opacity-60"
             >
               {isSaving ? (
                 <>
@@ -153,25 +161,35 @@ export default function EnrichProfile({ contact }) {
         </div>
 
         <div className="border-t border-gray-100 mt-4 pt-4">
-          <h4 className="text-xs font-semibold text-gray-500 uppercase tracking-wider mb-3">
+          <h4 className="text-sm font-semibold text-gray-500 uppercase tracking-wider mb-3">
             General Information
           </h4>
-          <div className="grid grid-cols-1 sm:grid-cols-2 gap-3">
-            <div className="flex items-start gap-2">
-              <span className="text-[11px] font-medium text-gray-500 whitespace-nowrap min-w-[60px]">
+          <div className="grid grid-cols-1 sm:grid-cols-2 gap-4">
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-medium text-gray-500">
                 Industry
               </span>
-              <span className="text-xs text-gray-800 font-medium">
+              <span className="text-sm text-gray-800 font-semibold">
                 {industry || "—"}
               </span>
             </div>
-            <div className="flex items-start gap-2">
-              <span className="text-[11px] font-medium text-gray-500 whitespace-nowrap min-w-[60px]">
+            <div className="flex flex-col gap-1">
+              <span className="text-sm font-medium text-gray-500">
                 Keywords
               </span>
-              <span className="text-xs text-gray-800 font-medium">
-                {keywords || "—"}
-              </span>
+              <div className="flex flex-wrap gap-1.5">
+                {keywords && keywords.length > 0
+                  ? keywords.split(",").map((kw, i) => (
+                      <span
+                        key={i}
+                        className="inline-flex items-center px-2.5 py-1 text-xs font-medium text-blue-700 bg-blue-50 border border-blue-100 rounded-lg"
+                      >
+                        {kw.trim()}
+                      </span>
+                    ))
+                  : <span className="text-sm text-gray-800 font-semibold">—</span>
+                }
+              </div>
             </div>
           </div>
         </div>
