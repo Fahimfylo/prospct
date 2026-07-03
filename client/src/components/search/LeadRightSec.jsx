@@ -514,6 +514,14 @@ const LeadRightSec = ({
   const handleRevealContact = async (id) => {
     setLoadingItemId(id);
 
+    setVisibleEmails((prev) => ({ ...prev, [id]: true }));
+    setVisiblePhoneNumber((prev) => ({ ...prev, [id]: true }));
+    setCounts(prev => ({
+      total: prev.total,
+      saved: (prev.saved ?? 0) + 1,
+      new: Math.max(0, (prev.new ?? 0) - 1),
+    }));
+
     const existingItem = rows.find((item) => item._id === id);
     const src = existingItem?._source || {};
     const hasEmail = src.email || src.person_email || existingItem?.email || existingItem?.person_email;
@@ -524,32 +532,37 @@ const LeadRightSec = ({
     try {
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
 
+      const promises = [];
+
       if (!isCreditRevealed(id, "email") && hasEmail) {
-        await deductCredit({ type: "email", quantity: 1 });
-        markCreditRevealed(id, "email");
+        promises.push(
+          deductCredit({ type: "email", quantity: 1 }).then(() => markCreditRevealed(id, "email")),
+        );
       }
       if (!isCreditRevealed(id, "phone") && hasPhone) {
-        await deductCredit({ type: "phone", quantity: 1 });
-        markCreditRevealed(id, "phone");
+        promises.push(
+          deductCredit({ type: "phone", quantity: 1 }).then(() => markCreditRevealed(id, "phone")),
+        );
+      }
+      if ((hasEmail || hasPhone) && !isCreditRevealed(id, "export")) {
+        promises.push(
+          deductCredit({ type: "export", quantity: 1 }).then(() => markCreditRevealed(id, "export")),
+        );
       }
 
-      setVisibleEmails((prev) => ({
-        ...prev,
-        [id]: true,
-      }));
-      setVisiblePhoneNumber((prev) => ({
-        ...prev,
-        [id]: true,
-      }));
-
-      await axios.post(
-        `${BASE_URL}/api/saved/add`,
-        { savedItems: [id], listNames: [] },
-        { headers: { Authorization: `Bearer ${token}` } },
+      promises.push(
+        axios.post(
+          `${BASE_URL}/api/saved/add`,
+          { savedItems: [id], listNames: [] },
+          { headers: { Authorization: `Bearer ${token}` } },
+        ),
       );
 
-      useStore.getState().incrementDataRefreshKey();
-      queryClient.invalidateQueries({ queryKey: ["data"] });
+      await Promise.all([
+        ...promises,
+        new Promise(resolve => setTimeout(resolve, 100)),
+      ]);
+
       queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
     } catch (error) {
       toast.error(error?.response?.data?.message);

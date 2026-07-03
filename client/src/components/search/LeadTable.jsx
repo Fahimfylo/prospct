@@ -461,10 +461,14 @@ const LeadTable = memo(function LeadTable({
                             className="flex flex-col items-start gap-0.5"
                           >
                             <span className="flex items-center px-2 py-1 text-sm font-medium text-gray-700 border border-gray-300 rounded-sm show-email-btn">
-                              <MailCheck
-                                size={16}
-                                className="mr-[7px] text-blue-600 text-[14px]"
-                              />
+                              {loadingItemId === item._id ? (
+                                <svg className="animate-spin mr-[7px] text-blue-600" width="16" height="16" viewBox="0 0 24 24" fill="none">
+                                  <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                                  <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                                </svg>
+                              ) : (
+                                <MailCheck size={16} className="mr-[7px] text-blue-600 text-[14px]" />
+                              )}
                               <span>Show email</span>
                             </span>
                             {showEmailStatus && <EmailStatusBadge status={item.emailStatus} />}
@@ -507,10 +511,14 @@ const LeadTable = memo(function LeadTable({
                           }}
                           className="flex items-center px-2 py-1 text-sm font-medium text-gray-700 border border-gray-300 rounded-sm show-email-btn"
                         >
-                          <PhoneOutgoing
-                            size={16}
-                            className="mr-[7px] text-blue-600 text-[14px]"
-                          />
+                          {loadingItemId === item._id ? (
+                            <svg className="animate-spin mr-[7px] text-blue-600" width="16" height="16" viewBox="0 0 24 24" fill="none">
+                              <circle className="opacity-25" cx="12" cy="12" r="10" stroke="currentColor" strokeWidth="4" />
+                              <path className="opacity-75" fill="currentColor" d="M4 12a8 8 0 018-8V0C5.373 0 0 5.373 0 12h4z" />
+                            </svg>
+                          ) : (
+                            <PhoneOutgoing size={16} className="mr-[7px] text-blue-600 text-[14px]" />
+                          )}
                           <span>Show phone</span>
                         </button>
                       )}
