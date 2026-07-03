@@ -240,8 +240,8 @@ function SingleVerification() {
           className="flex flex-col h-full justify-between"
         >
           <div>
-            <div className="flex items-center justify-between mb-1">
-              <h2 className="sm:text-lg font-semibold tracking-tight text-gray-900">
+            <div className="flex items-center justify-between mb-2">
+              <h2 className="sm:text-lg lg:text-[20px] font-semibold tracking-tight text-gray-900">
                 Quick Email Verifier
               </h2>
               {emailList.length > 0 && (
@@ -250,7 +250,7 @@ function SingleVerification() {
                 </span>
               )}
             </div>
-            <p className="mb-4 text-xs leading-relaxed text-gray-600">
+            <p className="mb-4 text-xs font-medium text-gray-600">
               Enter emails to check authenticity. Each verified email consumes{" "}
               <span className="font-medium text-gray-800">1 credit</span>. Paste
               up to 20 emails separated by spaces, commas, semicolons, or line
@@ -411,12 +411,9 @@ function SingleVerification() {
               className="w-32 h-32 object-contain opacity-90"
             />
           </div>
-          <h3 className="mb-1 text-sm font-bold text-gray-900">
+          <h3 className="mb-1 font-semibold text-gray-900">
             No verified emails yet
           </h3>
-          <p className="text-xs text-gray-500 max-w-xs leading-relaxed">
-            Input up to 20 emails on the left panel to scan metrics instantly.
-          </p>
         </div>
       )}
     </div>

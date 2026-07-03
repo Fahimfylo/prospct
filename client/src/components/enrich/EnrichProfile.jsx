@@ -28,6 +28,16 @@ export default function EnrichProfile({ contact }) {
   const [isSaving, setIsSaving] = useState(false);
   const BASE_URL = API_CONFIG.API_ENDPOINT;
 
+  // Derive domain for favicon logo (same pattern as search pages)
+  const rawDomain = organizationWebsite || company;
+  const cleanDomain = rawDomain
+    ? rawDomain.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0].split('?')[0].toLowerCase().replace(/[^a-z0-9.-]/g, '')
+    : null;
+  const logoDomain = cleanDomain && cleanDomain.includes('.')
+    ? cleanDomain.replace(/\.+$/, '')
+    : (company ? company.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com' : null);
+  const logoSrc = logoDomain ? `https://www.google.com/s2/favicons?domain=${logoDomain}&sz=64` : null;
+
   const handleSaveClick = async () => {
     if (!contact || !_id) {
       toast.error("No contact data to save");
@@ -79,8 +89,21 @@ export default function EnrichProfile({ contact }) {
       <div className="p-5">
         <div className="flex items-start justify-between gap-4">
           <div className="flex items-center gap-3 min-w-0">
-            <div className="w-12 h-12 rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 flex items-center justify-center text-white font-bold text-sm shadow-sm shrink-0">
-              {initials || (company ? company.charAt(0).toUpperCase() : "—")}
+            <div className="relative w-12 h-12 shrink-0">
+              {logoSrc && (
+                <img
+                  src={logoSrc}
+                  alt={`${company} logo`}
+                  className="w-full h-full object-contain rounded-xl bg-white border border-gray-100"
+                  onError={(e) => {
+                    e.currentTarget.style.display = "none";
+                    e.currentTarget.nextElementSibling.style.display = "flex";
+                  }}
+                />
+              )}
+              <div className={`${logoSrc ? 'hidden' : 'flex'} w-full h-full rounded-xl bg-gradient-to-br from-blue-500 to-blue-700 items-center justify-center text-white font-bold text-sm shadow-sm`}>
+                {initials || (company ? company.charAt(0).toUpperCase() : "—")}
+              </div>
             </div>
             <div className="min-w-0">
               <h3 className="font-semibold text-sm text-gray-900 truncate">
