@@ -20,7 +20,7 @@ function CompanyHeader() {
   };
 
   return (
-    <nav className="flex items-center justify-between px-4 py-3 bg-white border-b border-gray-200 shadow">
+    <nav className="flex items-center justify-between px-4 py-3 bg-white border-b border-gray-200 shadow-sm">
       <div
         id="second-section-header"
         className="hidden text-xl font-semibold lg:flex"

@@ -2,11 +2,10 @@ import { useEffect, useMemo, useRef, useState, useCallback } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 
-import { PulseLoader } from "react-spinners";
 import { toast } from "react-toastify";
-import { FaLink, FaFacebookF } from "react-icons/fa";
+import { FaLink, FaLinkedinIn, FaFacebookF } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
-import { Save, Download, MoreVertical, Trash2, ChevronDown } from "lucide-react";
+import { Save, Download, MoreVertical, Trash2, ChevronDown, ChevronsUpDown } from "lucide-react";
 import SocialLink from "../common/SocialLink";
 import { ImSpinner9 } from "react-icons/im";
 
@@ -15,6 +14,7 @@ import Pagination from "../search/Pagination";
 import EditCompanyColumns from "./EditCompanyColumns";
 import ExportContacts from "../contact/ExportContacts";
 import EmptyPage from "../common/EmptyPage";
+import CompanyTableSkeleton from "./CompanyTableSkeleton";
 import SaveCompanies from "./SaveCompanies";
 import ExportCompanies from "./ExportCompanies";
 
@@ -490,115 +490,7 @@ function CompanyContainer() {
       return true;
     });
 
-    // Deduplicate companies using domain first (most reliable), then normalized name.
-    // Also selects the record with the most complete data per company.
-    //
-    // To prevent cross-bucket duplicates (e.g. contact X with domain "hackneys.net" and
-    // contact Y with no domain but name "Hackneys.net" ending up in separate buckets),
-    // domain entries also record their normalized name so the name-based fallback can
-    // check whether it should merge into a domain entry.
-    const seenDomains = new Map();
-    const domainToName = new Map(); // normalizedName → cleanDomain
-    const seenNames = new Map();
-    const dedupBuffer = [];
-
-    afterFilter.forEach((company) => {
-      const orgName = company.company || company.company_name || company.organization_name || company.organization;
-      const rawDomain = company.organizationDomain || company.organizationWebsite || null;
-
-      // Extract clean domain
-      let cleanDomain = null;
-      if (rawDomain && typeof rawDomain === 'string' && rawDomain !== '#' && rawDomain !== 'Not Available') {
-        try {
-          const urlStr = rawDomain.startsWith('http') ? rawDomain : `https://${rawDomain}`;
-          cleanDomain = new URL(urlStr).hostname.replace(/^www\./, '').toLowerCase();
-        } catch {
-          const match = rawDomain.match(/(?:https?:\/\/)?(?:www\.)?([^/?]+)/i);
-          if (match) cleanDomain = match[1].replace(/^www\./, '').toLowerCase();
-        }
-      }
-
-      // Normalize company name — strip legal suffixes FIRST, then extract domain prefix
-      // so "hackneys.net", "Hackneys.net", "hackneys.net Inc." all yield "hackneys".
-      let normalizedName = null;
-      if (orgName && typeof orgName === 'string') {
-        let s = orgName.trim().toLowerCase();
-        // 1. Strip legal suffixes (same logic as normalizeCompanyName)
-        LEGAL_SUFFIXES.forEach(regex => { s = s.replace(regex, ""); });
-        // 2. If result is a bare domain (contains dot, no spaces), extract before the dot
-        if (s.includes('.') && !s.includes(' ')) {
-          const parts = s.split('.');
-          // Skip common subdomain prefixes like "www"
-          s = ['www', 'mail', 'app', 'api'].includes(parts[0]) && parts.length > 1 ? parts[1] : parts[0];
-        }
-        // 3. Apply punctuation / whitespace cleanup (same as normalizeCompanyName)
-        s = s.replace(/[.,;:'"()]/g, "").replace(/\s+/g, " ").replace(/&/g, "and").trim();
-        normalizedName = s.length > 0 ? s : null;
-      }
-
-      // Score how complete this record is (higher = better)
-      const score = (company.organizationDomain ? 2 : 0) +
-                    (company.organizationWebsite ? 1 : 0) +
-                    (parseInt(company.employees, 10) > 0 ? 1 : 0) +
-                    (company.industry && company.industry !== 'Not Available' ? 1 : 0) +
-                    (company.keywords && company.keywords !== 'Not Available' ? 1 : 0);
-
-      // Domain-based dedup (primary, most reliable)
-      if (cleanDomain) {
-        const existing = seenDomains.get(cleanDomain);
-        if (existing !== undefined) {
-          if (score > dedupBuffer[existing]._score) {
-            dedupBuffer[existing] = { ...company, _score: score };
-          }
-          return;
-        }
-
-        // If a name-based entry with the same normalized name already exists,
-        // merge into it and register the domain for future domain matches.
-        if (normalizedName && seenNames.has(normalizedName)) {
-          const existingIdx = seenNames.get(normalizedName);
-          if (score > dedupBuffer[existingIdx]._score) {
-            dedupBuffer[existingIdx] = { ...company, _score: score };
-          }
-          seenDomains.set(cleanDomain, existingIdx);
-          return;
-        }
-
-        seenDomains.set(cleanDomain, dedupBuffer.length);
-        if (normalizedName) {
-          domainToName.set(normalizedName, cleanDomain);
-        }
-        dedupBuffer.push({ ...company, _score: score });
-        return;
-      }
-
-      // Name-based dedup (fallback)
-      if (!normalizedName) return;
-
-      // Check if this normalized name matches a domain-based entry (cross-bucket merge)
-      const matchedDomain = domainToName.get(normalizedName);
-      if (matchedDomain !== undefined) {
-        const existingIdx = seenDomains.get(matchedDomain);
-        if (score > dedupBuffer[existingIdx]._score) {
-          dedupBuffer[existingIdx] = { ...company, _score: score };
-        }
-        return;
-      }
-
-      const existing = seenNames.get(normalizedName);
-      if (existing !== undefined) {
-        if (score > dedupBuffer[existing]._score) {
-          dedupBuffer[existing] = { ...company, _score: score };
-        }
-        return;
-      }
-      seenNames.set(normalizedName, dedupBuffer.length);
-      dedupBuffer.push({ ...company, _score: score });
-    });
-
-    const deduplicated = dedupBuffer.map(({ _score, ...rest }) => rest);
-
-    return deduplicated;
+    return afterFilter;
   }, [savedItems, companyFilter, companySearchQuery, companyListId, companyActiveFilters]);
 
   const optimizedCompanies = filteredCompanies;
@@ -821,7 +713,7 @@ function CompanyContainer() {
 
   return (
     <div className="w-full min-w-0 px-3 md:px-4 mt-3 flex flex-col h-full">
-      <div className="flex-1 flex flex-col border border-gray-300 bg-white shadow-sm min-h-0 overflow-hidden">
+      <div className="flex-1 flex flex-col border border-gray-300 bg-white shadow-sm min-h-0 overflow-hidden rounded-lg">
         <div className="flex-shrink-0 flex items-center gap-4 px-4 py-2 border-b border-gray-200">
         {/* New / Total / Saved filter tabs — inline flex row, no border */}
         <div className="flex items-center gap-1">
@@ -1013,12 +905,9 @@ function CompanyContainer() {
       </div>
 
       {/* Table wrapper */}
-      <div className="flex-1 overflow-x-auto overflow-y-auto min-h-0 border-t border-gray-200 no-y-scrollbar">
+      <div className="flex-1 overflow-x-auto overflow-y-auto min-h-0 border-t border-gray-200 no-y-scrollbar relative">
         {isLoading ? (
-          <div className="flex flex-col items-center justify-center py-12">
-            <PulseLoader color="#123abc" size={12} />
-            <span className="mt-4 text-gray-500 font-medium">Loading companies...</span>
-          </div>
+          <CompanyTableSkeleton />
         ) : isCompanyEmpty ? (
           <div className="flex items-center justify-center h-full">
             <EmptyPage
@@ -1032,7 +921,7 @@ function CompanyContainer() {
             className="text-xs bg-white border-b sticky top-0 z-30"
           >
             <tr className="bg-gray-50">
-              <th className="w-12 py-3 px-3 text-center border-b">
+              <th className="w-12 py-3 px-3 text-center border-b border-gray-200">
                 {/* Checkbox removed - use Select Page button above */}
               </th>
 
@@ -1041,13 +930,16 @@ function CompanyContainer() {
                   key={col.key}
                   className={`py-3 px-5 text-start font-semibold text-gray-600 ${col.width} ${index === 0 ? 'sticky left-0 bg-gray-50 z-40 border-b border-gray-200' : 'border-b border-gray-200'}`}
                 >
-                  {col.label}
+                  <div className="flex items-center">
+                    <span>{col.label}</span>
+                    <ChevronsUpDown size={14} className="ml-1 text-gray-500" />
+                  </div>
                 </th>
               ))}
             </tr>
           </thead>
 
-          <tbody className="divide-y divide-gray-200">
+          <tbody className="divide-y divide-gray-200 bg-white">
             {fetchError && (
               <tr>
                 <td colSpan={visibleColumnDefs.length + 1} className="text-center py-12 text-red-600 font-medium">
@@ -1108,7 +1000,7 @@ function CompanyContainer() {
               };
 
               return (
-                <tr key={company._id} className="text-sm hover:bg-gray-50 transition-colors">
+                <tr key={company._id} className="text-sm hover:bg-gray-50 group transition-colors">
                   <td className="text-center py-4 px-5 border-b border-gray-200">
                     <input
                       type="checkbox"
@@ -1120,16 +1012,21 @@ function CompanyContainer() {
                   {visibleColumnDefs.map((col, index) => (
                     <td
                       key={col.key}
-                      className={`py-4 px-5 border-b border-gray-200 ${index === 0 ? 'sticky left-0 bg-white z-20 border-b border-gray-200' : ''}`}
+                      className={`py-4 px-5 border-b border-gray-200 ${index === 0 ? 'sticky left-0 bg-white group-hover:bg-gray-50 z-20 border-b border-gray-200' : ''}`}
                     >
                       {col.key === "company" ? (
                         <div className="flex items-center">
-                          <div className="relative w-8 h-8 flex-shrink-0">
+                          <div className="relative w-6 h-6 flex-shrink-0">
                             {renderLogo()}
                           </div>
-                          <span className="ml-2 truncate">
-                            {company.company && company.company.length > 8 ? company.company.substring(0, 8) + '...' : (company.company || "—")}
-                          </span>
+                          <div className="ml-2 overflow-hidden">
+                            <div className="truncate w-36 font-semibold">
+                              {company.company || "—"}
+                            </div>
+                            <div className="text-xs text-gray-500 truncate w-36">
+                              {company.organizationDomain || ""}
+                            </div>
+                          </div>
                         </div>
                       ) : col.key === "links" ? (
                         <div className="flex items-center gap-2">
@@ -1137,6 +1034,11 @@ function CompanyContainer() {
                             url={company.organizationWebsite || company.organizationDomain}
                             icon={FaLink}
                             size={17}
+                          />
+                          <SocialLink
+                            url={company.organizationLinkedin}
+                            icon={FaLinkedinIn}
+                            size={19}
                           />
                           <SocialLink
                             url={company.organizationFacebook}
