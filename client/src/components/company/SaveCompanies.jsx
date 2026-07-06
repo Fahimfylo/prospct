@@ -141,11 +141,13 @@ export default function SaveCompanies() {
   const saveItemsMutation = useMutation({
     mutationFn: saveCompaniesToDatabase,
     onSuccess: (data) => {
+      console.log("[SAVE COMPANIES] Mutation success:", data);
     },
     onError: (error) => {
-      // console.error("Save companies to database failed:", error);
-      // console.error("[SaveCompanies] Error response:", error?.response);
-      // console.error("[SaveCompanies] Error status:", error?.response?.status);
+      console.error("[SAVE COMPANIES] Mutation failed:", error);
+      console.error("[SAVE COMPANIES] Error response:", error?.response);
+      console.error("[SAVE COMPANIES] Error status:", error?.response?.status);
+      console.error("[SAVE COMPANIES] Error data:", error?.response?.data);
       toast.error(error?.response?.data?.message || "Failed to save companies.");
     },
   });
@@ -219,9 +221,33 @@ export default function SaveCompanies() {
               await deductCredit({ type: "export", quantity: validItems.length });
             }
 
+            if (selectAllMode) {
+              console.log("[SAVE COMPANIES] selectAllMode active");
+              console.log("[SAVE COMPANIES] selectAllFilters:", JSON.parse(JSON.stringify(selectAllFilters)));
+              console.log("[SAVE COMPANIES] validItems length:", validItems.length);
+            } else {
+              console.log("[SAVE COMPANIES] saving checked items:", validItems.length);
+            }
+
+            const selectAllFiltersForServer = selectAllMode
+              ? (() => {
+                  const s = { ...(selectAllFilters?.companyActiveFilters || {}) };
+                  if (selectAllFilters?.companySearchQuery) {
+                    s.company = selectAllFilters.companySearchQuery;
+                  }
+                  return s;
+                })()
+              : undefined;
+
+            if (selectAllMode) {
+              console.log("[SAVE COMPANIES] selectAllFiltersForServer:", JSON.parse(JSON.stringify(selectAllFiltersForServer)));
+              console.log("[SAVE COMPANIES] filters keys:", Object.keys(selectAllFiltersForServer || {}));
+              console.log("[SAVE COMPANIES] payload to server:", JSON.parse(JSON.stringify({ filters: selectAllFiltersForServer, listNames: selectedList })));
+            }
+
             const result = await saveItemsMutation.mutateAsync(
               selectAllMode
-                ? { filters: selectAllFilters, listNames: selectedList }
+                ? { savedItems: validItems, filters: selectAllFiltersForServer, listNames: selectedList }
                 : { savedItems: validItems, listNames: selectedList }
             );
             const savedCount = selectAllMode ? (result?.inserted || 0) + (result?.modified || 0) : validItems.length;
@@ -233,8 +259,9 @@ export default function SaveCompanies() {
             queryClient.invalidateQueries({ queryKey: ["companies-count"] });
             localStorage.removeItem("savedCompaniesCache");
             localStorage.removeItem("companiesCache");
+            useStore.getState().incrementDataRefreshKey();
 
-            notifySave(validItems.length, selectedList);
+            notifySave(savedCount, selectedList);
           }
 
           // Only download export file if "export" tab is checked

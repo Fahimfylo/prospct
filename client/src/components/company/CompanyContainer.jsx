@@ -91,6 +91,7 @@ function CompanyContainer() {
     cursorHistory,
     setNextPageInfo,
     resetCursorState,
+    dataRefreshKey,
   } = useStore();
 
   const user = useStore((state) => state.user);
@@ -329,7 +330,7 @@ function CompanyContainer() {
     fetchCount();
     return () => { cancelled = true; };
     // eslint-disable-next-line react-hooks/exhaustive-deps
-  }, [activeFiltersKey, refreshKey]);
+  }, [activeFiltersKey, refreshKey, dataRefreshKey]);
 
   // Reset cursor pagination when filters change
   useEffect(() => {
@@ -622,6 +623,12 @@ function CompanyContainer() {
                   setResults([]);
                 }
 
+                setCompanyCounts(prev => ({
+                  ...prev,
+                  saved: Math.max(0, (prev?.saved || 0) - deleted),
+                  new: (prev?.total || 0) - Math.max(0, (prev?.saved || 0) - deleted),
+                }));
+
                 setRefreshKey(prev => prev + 1);
               } catch (err) {
                 toast.error(err.response?.data?.message || "Failed to delete.");
@@ -671,6 +678,12 @@ function CompanyContainer() {
                 if (companyFilter === "saved" || companyFilter === "my") {
                   setResults([]);
                 }
+
+                setCompanyCounts({
+                  total: companyCounts?.total || 0,
+                  saved: 0,
+                  new: companyCounts?.total || 0,
+                });
 
                 setRefreshKey(prev => prev + 1);
               } catch (err) {

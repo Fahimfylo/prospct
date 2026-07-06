@@ -3,127 +3,141 @@ const SavedCompanies = require("../models/SavedCompanies");
 const Contacts_V5 = require("../models/Contacts");
 const User = require("../models/User");
 const List = require("../models/List");
+const CompaniesCache = require("../models/CompaniesCache");
 const redisClient = require("../redisClient");
-const esClient = require("../config/elasticsearch");
 
-async function fetchCompaniesByFilters(esClient, filters) {
-  const baseQuery = {
-    bool: {
-      should: [
-        { exists: { field: "company_name" } },
-        { exists: { field: "organization_name" } }
-      ],
-      minimum_should_match: 1,
-      filter: []
-    }
-  };
+async function fetchCompaniesByFilters(filters) {
+  const conditions = [];
 
   const toArray = (v) => Array.isArray(v) ? v : (v != null ? [v] : []);
 
   if (filters.organizationName || filters.company) {
     const companyFilter = filters.organizationName || filters.company;
     const values = toArray(companyFilter);
-    const should = values.flatMap(v => [
-      { wildcard: { "company_name": { value: `*${v}*` } } },
-      { wildcard: { "company_name.keyword": { value: `*${v}*` } } }
-    ]);
-    baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+    const valid = values.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+    if (valid.length > 0) {
+      conditions.push({
+        $or: valid.map(v => {
+          const prefix = String(v).toLowerCase();
+          return {
+            $or: [
+              { normalized_name: { $gte: prefix, $lt: prefix + '\uffff' } },
+              { sanitized_organization_name_unanalyzed: { $gte: prefix, $lt: prefix + '\uffff' } },
+            ]
+          };
+        })
+      });
+    }
   }
 
   if (filters.organizationDomain) {
     const values = toArray(filters.organizationDomain);
-    const should = values.flatMap(v => [
-      { wildcard: { "company_domain.keyword": { value: `*${v}*` } } },
-      { wildcard: { "company_website": { value: `*${v}*` } } }
-    ]);
-    baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+    const valid = values.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+    if (valid.length > 0) {
+      conditions.push({
+        $or: valid.map(v => ({
+          organization_domain: { $gte: v, $lt: v + '\uffff' }
+        }))
+      });
+    }
   }
 
   if (filters.industry) {
     const values = toArray(filters.industry);
-    const should = values.flatMap(v => [
-      { wildcard: { "industry.keyword": { value: `*${v}*`, case_insensitive: true } } }
-    ]);
-    baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+    const valid = values.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+    if (valid.length > 0) {
+      conditions.push({
+        organization_industries: { $in: valid.map(v => String(v).toLowerCase()) }
+      });
+    }
   }
 
-  if (filters.location) {
-    const values = toArray(filters.location);
-    const should = values.flatMap(v => [
-      { wildcard: { "company_city": { value: `*${v}*` } } },
-      { wildcard: { "company_state": { value: `*${v}*` } } },
-      { wildcard: { "company_country": { value: `*${v}*` } } },
-    ]);
-    baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+  if (filters.location || filters.cityState) {
+    const locValues = toArray(filters.location || filters.cityState);
+    const valid = locValues.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+    if (valid.length > 0) {
+      const should = [];
+      for (const val of valid) {
+        should.push(
+          { organization_hq_location_city: { $gte: val, $lt: val + '\uffff' } },
+          { organization_hq_location_state: { $gte: val, $lt: val + '\uffff' } },
+        );
+      }
+      conditions.push({ $or: should });
+    }
   }
 
-  if (filters.hasCompany === true || filters.hasCompany === "true") {
-    baseQuery.bool.filter.push({ exists: { field: "company_name" } });
+  if (filters.country) {
+    const values = toArray(filters.country);
+    const valid = values.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+    if (valid.length > 0) {
+      conditions.push({ organization_hq_location_country: { $in: valid } });
+    }
   }
 
-  const uniqueCompanies = new Map();
-  let afterKey = null;
-  let hasMore = true;
-  let iterations = 0;
-  const MAX_ITERATIONS = 200;
+  if (filters.zip) {
+    const values = toArray(filters.zip);
+    const valid = values.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+    if (valid.length > 0) {
+      conditions.push({
+        $or: valid.map(v => ({
+          organization_hq_location_postal_code: { $gte: v, $lt: v + '\uffff' }
+        }))
+      });
+    }
+  }
 
-  while (hasMore && iterations < MAX_ITERATIONS) {
-    iterations++;
-      const response = await esClient.search({
-        index: "contacts_search",
-        size: 0,
-        body: {
-          query: baseQuery,
-          aggs: {
-            companies: {
-              composite: {
-                size: 100000,
-                sources: [
-                  { by_domain: { terms: { field: "company_domain.keyword", missing_bucket: true } } },
-                  { by_id: { terms: { field: "organization_id.keyword", missing_bucket: true } } },
-                  { by_name: { terms: { field: "company_name.keyword", missing_bucket: true } } }
-                ],
-                ...(afterKey ? { after: afterKey } : {})
-              },
-              aggs: {
-                sample: {
-                  top_hits: { size: 1, _source: true }
-                }
-              }
-            }
+  if (filters.employeeRange || filters.employees) {
+    const empValues = toArray(filters.employeeRange || filters.employees);
+    const valid = empValues.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+    if (valid.length > 0) {
+      const rangeConditions = valid.map(range => {
+        const cleanStr = String(range).replace(/\s/g, "");
+        const cond = {};
+        if (/andmore/i.test(cleanStr) || cleanStr.endsWith("+")) {
+          const numStr = cleanStr.replace(/andmore/i, "").replace(/\+$/, "");
+          const num = parseInt(numStr, 10);
+          if (!Number.isNaN(num)) cond.$gte = num;
+        } else if (cleanStr.includes("-")) {
+          const parts = cleanStr.split("-").filter(p => p.trim());
+          if (parts.length === 2) {
+            const minVal = parseInt(parts[0], 10);
+            const maxVal = parseInt(parts[1], 10);
+            if (!Number.isNaN(minVal)) cond.$gte = minVal;
+            if (!Number.isNaN(maxVal)) cond.$lte = maxVal;
           }
         }
-      });
-
-      const buckets = response.aggregations?.companies?.buckets || [];
-
-      buckets.forEach(bucket => {
-        const domain = bucket.key.by_domain;
-        const id = bucket.key.by_id;
-        const name = bucket.key.by_name;
-        const dedupKey = domain && domain !== "[missing]"
-          ? `domain:${domain.toLowerCase()}`
-          : id && id !== "[missing]"
-            ? `id:${id}`
-            : name && name !== "[missing]"
-              ? `name:${name.toLowerCase()}`
-              : null;
-
-        if (dedupKey && !uniqueCompanies.has(dedupKey)) {
-          const hit = bucket.sample?.hits?.hits?.[0];
-          uniqueCompanies.set(dedupKey, {
-            _id: hit?._id,
-            _source: hit?._source || {},
-            companyId: id || domain || name,
-          });
-        }
-      });
-
-    afterKey = response.aggregations?.companies?.after_key;
-    hasMore = !!afterKey && buckets.length === 100000;
+        return Object.keys(cond).length ? { organization_num_current_employees: cond } : null;
+      }).filter(Boolean);
+      if (rangeConditions.length) conditions.push({ $or: rangeConditions });
+    }
   }
 
-  return Array.from(uniqueCompanies.values());
+  if (filters.keywords) {
+    const values = toArray(filters.keywords);
+    const valid = values.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+    if (valid.length > 0) {
+      conditions.push({
+        $or: valid.map(v => ({
+          organization_relevant_keywords: { $gte: v, $lt: v + '\uffff' }
+        }))
+      });
+    }
+  }
+
+  const query = conditions.length > 0 ? { $and: conditions } : {};
+
+  const companies = await CompaniesCache.find(query)
+    .limit(10000)
+    .allowDiskUse()
+    .maxTimeMS(120000)
+    .lean();
+
+  return companies.map((doc) => ({
+    _id: String(doc._id),
+    _source: doc,
+    companyId: String(doc._id),
+  }));
 }
 
 const savedCompaniesController = {
@@ -132,21 +146,35 @@ const savedCompaniesController = {
     const { savedItems, listNames = [], filters } = req.body;
     const userId = req.workspaceOwner;
 
+    console.log("[SAVE COMPANIES SRV] addSavedCompanies called");
+    console.log("[SAVE COMPANIES SRV] savedItems:", savedItems ? `Array(${savedItems.length})` : "undefined");
+    console.log("[SAVE COMPANIES SRV] listNames:", listNames);
+    console.log("[SAVE COMPANIES SRV] filters:", JSON.stringify(filters));
+    console.log("[SAVE COMPANIES SRV] filters keys:", filters ? Object.keys(filters) : "no filters");
+    console.log("[SAVE COMPANIES SRV] filters keys length:", filters ? Object.keys(filters).length : 0);
+
     if (!userId) {
       return res.status(400).json({ error: "User ID is required" });
     }
 
     try {
-      // If filters provided, fetch all matching companies from ES
+      // Use savedItems from client if provided (exact items selected from table)
+      // Fall back to fetchCompaniesByFilters if only filters are sent
       let itemsToSave = [];
-      if (filters && Object.keys(filters).length > 0) {
-        const companies = await fetchCompaniesByFilters(esClient, filters);
-        itemsToSave = companies;
-      } else if (savedItems) {
+      if (savedItems && savedItems.length > 0) {
         itemsToSave = Array.isArray(savedItems) ? savedItems : [savedItems];
+        console.log("[SAVE COMPANIES SRV] using savedItems directly, count:", itemsToSave.length);
+      } else if (filters && Object.keys(filters).length > 0) {
+        console.log("[SAVE COMPANIES SRV] fetching companies by filters...");
+        const companies = await fetchCompaniesByFilters(filters);
+        console.log("[SAVE COMPANIES SRV] fetchCompaniesByFilters returned:", companies?.length || 0, "companies");
+        itemsToSave = companies;
+        console.log("[SAVE COMPANIES SRV] first item sample:", itemsToSave?.[0] ? JSON.stringify(itemsToSave[0]).slice(0, 300) : "empty");
       }
 
+      console.log("[SAVE COMPANIES SRV] total itemsToSave:", itemsToSave.length);
       if (itemsToSave.length === 0) {
+        console.log("[SAVE COMPANIES SRV] no items to save, returning 400");
         return res.status(400).json({ error: "No valid items to save" });
       }
       // Step 1: If lists are provided, create or fetch them
@@ -204,12 +232,17 @@ const savedCompaniesController = {
         }
       }
 
-      // Clear Redis cache
+      // Clear Redis caches
       try {
-        const pattern = `companies:v2:${userId}:*`;
-        const keys = await redisClient.keys(pattern);
-        if (keys && keys.length > 0) {
-          await redisClient.del(keys);
+        const companiesPattern = `companies:v2:${userId}:*`;
+        const companiesKeys = await redisClient.keys(companiesPattern);
+        if (companiesKeys && companiesKeys.length > 0) {
+          await redisClient.del(companiesKeys);
+        }
+        const countPattern = `company:count:${userId}:*`;
+        const countKeys = await redisClient.keys(countPattern);
+        if (countKeys && countKeys.length > 0) {
+          await redisClient.del(countKeys);
         }
       } catch (cacheError) {
         console.error("Failed to clear companies cache after saving items:", cacheError);
@@ -273,11 +306,14 @@ const savedCompaniesController = {
       });
 
 
-      // Clear Redis cache (non-critical, don't fail if this fails)
+      // Clear Redis caches (non-critical, don't fail if this fails)
       try {
-        const pattern = `companies:v2:${userId}:*`;
-        const keys = await redisClient.keys(pattern);
-        if (keys && keys.length > 0) await redisClient.del(keys);
+        const companiesPattern = `companies:v2:${userId}:*`;
+        const companiesKeys = await redisClient.keys(companiesPattern);
+        if (companiesKeys && companiesKeys.length > 0) await redisClient.del(companiesKeys);
+        const countPattern = `company:count:${userId}:*`;
+        const countKeys = await redisClient.keys(countPattern);
+        if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
       } catch (cacheError) {
         console.error("[Delete Companies Controller] Failed to clear Redis cache:", cacheError);
         // Continue anyway - cache clearing is non-critical
@@ -305,11 +341,14 @@ const savedCompaniesController = {
       // Delete all saved companies for this user from SavedCompanies only
       const savedCompaniesResult = await SavedCompanies.deleteMany({ userId });
 
-      // Clear Redis cache (non-critical, don't fail if this fails)
+      // Clear Redis caches (non-critical, don't fail if this fails)
       try {
-        const pattern = `companies:v2:${userId}:*`;
-        const keys = await redisClient.keys(pattern);
-        if (keys && keys.length > 0) await redisClient.del(keys);
+        const companiesPattern = `companies:v2:${userId}:*`;
+        const companiesKeys = await redisClient.keys(companiesPattern);
+        if (companiesKeys && companiesKeys.length > 0) await redisClient.del(companiesKeys);
+        const countPattern = `company:count:${userId}:*`;
+        const countKeys = await redisClient.keys(countPattern);
+        if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
       } catch (cacheError) {
         console.error("[DeleteAll Companies] Failed to clear Redis cache:", cacheError);
         // Continue anyway - cache clearing is non-critical
