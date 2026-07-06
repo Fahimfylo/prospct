@@ -20,28 +20,18 @@ contactsV5Schema.index({ "_source.person_email_status_cd": 1 }, { background: tr
 contactsV5Schema.index({ "_source.organization_industries": 1 }, { background: true });
 contactsV5Schema.index({ "_source.person_seniority": 1 }, { background: true });
 contactsV5Schema.index({ "_source.person_location_country": 1 }, { background: true });
-contactsV5Schema.index({ "_source.person_gender": 1 }, { background: true });
-contactsV5Schema.index({ "_source.organization_current_technologies": 1 }, { background: true });
 // Wildcard/prefix search fields (used with $regex ^)
 contactsV5Schema.index({ "_source.organization_name": 1 }, { background: true });
-contactsV5Schema.index({ "_source.person_first_name_unanalyzed": 1 }, { background: true });
-contactsV5Schema.index({ "_source.person_last_name_unanalyzed": 1 }, { background: true });
 contactsV5Schema.index({ "_source.person_email": 1 }, { background: true });
 contactsV5Schema.index({ "_source.person_location_city": 1 }, { background: true });
-contactsV5Schema.index({ "_source.person_location_state": 1 }, { background: true });
 contactsV5Schema.index({ "_source.person_title": 1 }, { background: true });
 // Range fields
 contactsV5Schema.index({ "_source.organization_num_current_employees": 1 }, { background: true });
-contactsV5Schema.index({ "_source.organization_revenue_in_thousands_int": 1 }, { background: true });
 contactsV5Schema.index({ "_source.organization_founded_year": 1 }, { background: true });
 // Company/link fields
 contactsV5Schema.index({ "_source.organization_domain": 1 }, { background: true });
-contactsV5Schema.index({ "_source.person_linkedin_url": 1 }, { background: true });
-contactsV5Schema.index({ "_source.organization_linkedin_url": 1 }, { background: true });
 // Postal code
 contactsV5Schema.index({ "_source.person_location_postal_code": 1 }, { background: true });
-// Website
-contactsV5Schema.index({ "_source.organization_website_url": 1 }, { background: true });
 // Email domain (exact $in match — dedicated indexed field for fast domain filtering)
 contactsV5Schema.index({ "_source.person_email_domain": 1 }, { background: true });
 // Keywords (prefix regex — usePrefix: true now enables index usage)
@@ -59,6 +49,16 @@ contactsV5Schema.index(
 // Industry + Country compound (common industry + country filter)
 contactsV5Schema.index(
   { "_source.organization_industries": 1, "_source.person_location_country": 1 },
+  { background: true },
+);
+// Country + City compound (country + city without requiring state)
+contactsV5Schema.index(
+  { "_source.person_location_country": 1, "_source.person_location_city": 1 },
+  { background: true },
+);
+// Country + Title compound (country + job title — the multi-filter timeout offender)
+contactsV5Schema.index(
+  { "_source.person_location_country": 1, "_source.person_title": 1 },
   { background: true },
 );
 // Job functions (nested path used by jobFunction filter)

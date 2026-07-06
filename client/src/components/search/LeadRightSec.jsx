@@ -100,8 +100,8 @@ const LeadRightSec = ({
   const debouncedExcluded = useDebounce(excludedFilters, 300);
 
   const resultsFilterKey = useMemo(
-    () => JSON.stringify({ f: debouncedFilters, e: debouncedExcluded, r: dataRefreshKey }),
-    [debouncedFilters, debouncedExcluded, dataRefreshKey],
+    () => JSON.stringify({ f: debouncedFilters, e: debouncedExcluded, r: dataRefreshKey, retry: refreshKey }),
+    [debouncedFilters, debouncedExcluded, dataRefreshKey, refreshKey],
   );
 
   const completedKeyRef = useRef(null);
@@ -118,12 +118,16 @@ const LeadRightSec = ({
       } else {
         setIsRefreshing(true);
       }
+      loadBatchCountRef.current = 0;
       setRows([]);
       setNextBatchCursor(null);
       setHasMoreBatch(false);
-      setCounts({ total: null, saved: null, new: null });
       setFetchError(null);
-      setTotalLoading(true);
+      const isPageNav = !!filters.cursor;
+      if (!isPageNav) {
+        setCounts({ total: null, saved: null, new: null });
+        setTotalLoading(true);
+      }
 
       const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(debouncedFilters, debouncedExcluded);
@@ -144,19 +148,10 @@ const LeadRightSec = ({
           setNextPageInfo(batchData.nextCursor ?? null, batchData.hasMore ?? false);
           lastResults.current = batchData.results || [];
         } else {
-          // Fallback: regular search endpoint
-          const fallbackRes = await fetch(`${BASE_URL}/api/search`, { method: "POST", headers, body });
-          if (fallbackRes.ok) {
-            const data = await fallbackRes.json();
-            setRows(data.results || []);
-            setNextBatchCursor(data.nextCursor ?? null);
-            setHasMoreBatch(data.hasMore ?? false);
-            setNextPageInfo(data.nextCursor ?? null, data.hasMore ?? false);
-            lastResults.current = data.results || [];
-          }
+          setFetchError(new Error(`Batch fetch failed: ${batchRes.status}`));
         }
 
-        // Show table immediately — don't wait for count
+        // Show table immediately — don't wait for count (keep spinner until count arrives)
         if (!cancelled) {
           hasLoadedOnce.current = true;
           completedKeyRef.current = resultsFilterKey;
@@ -164,23 +159,48 @@ const LeadRightSec = ({
           setIsRefreshing(false);
         }
 
-        // 2. Fetch count in background — table already visible
-        fetch(`${BASE_URL}/api/search/count`, { method: "POST", headers, body })
-          .then(async (countRes) => {
-            if (cancelled) return;
-            if (countRes.ok) {
-              const countData = await countRes.json();
-              setCounts({ total: countData.total, saved: countData.saved, new: countData.new });
-            } else {
-              setCounts({ total: null, saved: null, new: null });
-            }
-          })
-          .catch(() => {
-            if (!cancelled) setCounts({ total: null, saved: null, new: null });
-          })
-          .finally(() => {
-            if (!cancelled) setTotalLoading(false);
-          });
+        // 2. Fetch count in background — retry up to 7x at 5s intervals
+        //    to pick up the Redis-cached result from the background count job
+        if (!filters.cursor) {
+          const retryCount = { current: 0 };
+          const doFetchCount = () => {
+            fetch(`${BASE_URL}/api/search/count`, { method: "POST", headers, body })
+              .then(async (countRes) => {
+                if (cancelled) return;
+                let newCounts;
+                if (countRes.ok) {
+                  const countData = await countRes.json();
+                  if (countData.total !== null) {
+                    newCounts = { total: countData.total, saved: countData.saved, new: countData.new };
+                  } else if (retryCount.current < 7) {
+                    retryCount.current += 1;
+                    setTimeout(doFetchCount, 5000);
+                    return;
+                  } else {
+                    newCounts = { total: null, saved: null, new: null };
+                  }
+                } else {
+                  newCounts = { total: null, saved: null, new: null };
+                }
+                if (!cancelled) {
+                  setCounts(newCounts);
+                  setTotalLoading(false);
+                }
+              })
+              .catch(() => {
+                if (!cancelled) {
+                  if (retryCount.current < 7) {
+                    retryCount.current += 1;
+                    setTimeout(doFetchCount, 5000);
+                  } else {
+                    setCounts({ total: null, saved: null, new: null });
+                    setTotalLoading(false);
+                  }
+                }
+              });
+          };
+          doFetchCount();
+        }
       } catch (err) {
         if (!cancelled) setFetchError(err);
         if (!cancelled) setTotalLoading(false);
@@ -192,11 +212,14 @@ const LeadRightSec = ({
     // eslint-disable-next-line react-hooks/exhaustive-deps
   }, [resultsFilterKey]);
 
-  // Auto-load more batches after first batch, up to 100 rows
+  // Auto-load more batches after first batch, up to 4 batches (100 rows)
   const loadMoreBatch = useRef(null);
+  const loadBatchCountRef = useRef(0);
+  const loadingMoreGuardRef = useRef(false);
   useEffect(() => {
     loadMoreBatch.current = async () => {
-      if (isLoadingMore || !nextBatchCursor) return;
+      if (isLoadingMore || !nextBatchCursor || loadingMoreGuardRef.current) return;
+      loadingMoreGuardRef.current = true;
       setIsLoadingMore(true);
 
       const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
@@ -218,10 +241,15 @@ const LeadRightSec = ({
           setRows(prev => [...prev, ...(data.results || [])]);
           setNextBatchCursor(data.nextCursor ?? null);
           setHasMoreBatch(data.hasMore ?? false);
+        } else {
+          setHasMoreBatch(false);
+          setNextBatchCursor(null);
         }
       } catch {
-        // silent
+        setHasMoreBatch(false);
+        setNextBatchCursor(null);
       } finally {
+        loadingMoreGuardRef.current = false;
         setIsLoadingMore(false);
       }
     };
@@ -229,8 +257,10 @@ const LeadRightSec = ({
 
   // Auto-trigger loading more when first batch arrives
   useEffect(() => {
-    const targetCount = filters.limit || 25;
-    if (!isLoadingFirst && hasMoreBatch && nextBatchCursor && rows.length < targetCount) {
+    if (isLoadingFirst || !hasMoreBatch || !nextBatchCursor) return;
+    const targetCount = Math.min(filters.limit || 25, 100);
+    if (rows.length < targetCount && loadBatchCountRef.current < 4) {
+      loadBatchCountRef.current += 1;
       loadMoreBatch.current();
     }
   }, [isLoadingFirst, isLoadingMore, resultsFilterKey, rows, filters.limit]);
@@ -588,6 +618,20 @@ const LeadRightSec = ({
         )}
         {isLoadingFirst || (rows.length === 0 && filters.viewType !== debouncedFilters?.viewType) ? (
           <LeadTableSkeleton />
+        ) : fetchError ? (
+          <div className="flex flex-col items-center justify-center h-full text-gray-500">
+            <p className="mb-2 text-sm">Search failed — the query timed out.</p>
+            <p className="mb-4 text-xs text-gray-400">Try a more specific filter or try again.</p>
+            <button
+              onClick={() => {
+                setFetchError(null);
+                setRefreshKey(k => k + 1);
+              }}
+              className="px-4 py-2 text-sm text-white bg-blue-500 rounded hover:bg-blue-600 transition-colors"
+            >
+              Retry
+            </button>
+          </div>
         ) : rows.length === 0 && !isRefreshing && completedKeyRef.current === resultsFilterKey ? (
           <EmptyPage
             title={filters.viewType === "saved" ? "No saved contacts" : "No results found"}

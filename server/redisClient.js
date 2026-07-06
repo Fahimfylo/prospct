@@ -106,6 +106,30 @@ const safeClient = {
             console.error('Redis del error:', err.message);
         }
     },
+    exists: async (key) => {
+        if (!client.isOpen || hasGivenUp) return 0;
+        try { return await client.exists(key); } catch { return 0; }
+    },
+    sCard: async (key) => {
+        if (!client.isOpen || hasGivenUp) return 0;
+        try { return await client.sCard(key); } catch { return 0; }
+    },
+    sAdd: async (key, members) => {
+        if (!client.isOpen || hasGivenUp) return;
+        try { return await client.sAdd(key, members); } catch { }
+    },
+    sInterStore: async (dest, key1, key2) => {
+        if (!client.isOpen || hasGivenUp) return;
+        try { return await client.sInterStore(dest, key1, key2); } catch { }
+    },
+    expire: async (key, ttl) => {
+        if (!client.isOpen || hasGivenUp) return;
+        try { return await client.expire(key, ttl); } catch { }
+    },
+    info: async (section) => {
+        if (!client.isOpen || hasGivenUp) return '';
+        try { return await client.info(section); } catch { return ''; }
+    },
     isOpen: () => client.isOpen && !hasGivenUp,
     connect: () => client.connect(),
     on: (...args) => client.on(...args),

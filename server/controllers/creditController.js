@@ -51,8 +51,6 @@ const creditsController = {
         });
       }
 
-      console.log(`[CREDIT DEDUCTION] ▶️ Deduction: userId=${userId}, type=${type}, quantity=${quantity}`);
-
       // 2. ADVISORY BALANCE CHECK (not atomic — the atomic check is in findOneAndUpdate $gte)
       const user = await User.findById(userId).select(`credits.${creditField}`);
       if (!user) {
@@ -64,7 +62,6 @@ const creditsController = {
       }
 
       const currentBalance = user.credits[creditField]?.current || 0;
-      console.log(`[CREDIT DEDUCTION] Balance check: ${creditField}.current=${currentBalance}, needed=${quantity}`);
 
       if (currentBalance < quantity) {
         console.warn(`[CREDIT DEDUCTION] ⚠️ Insufficient funds: type=${type}, have=${currentBalance}, need=${quantity}`);
@@ -84,7 +81,6 @@ const creditsController = {
       // findOneAndUpdate is atomic at the document level — the $gte ensures
       // we never go negative even under concurrent requests
       const fieldPath = `credits.${creditField}.current`;
-      console.log(`[CREDIT DEDUCTION] Atomic update: fieldPath=${fieldPath}, decrement=${quantity}`);
       const updatedUser = await User.findOneAndUpdate(
         { _id: userId, [fieldPath]: { $gte: quantity } },
         { $inc: { [fieldPath]: -quantity } },
@@ -115,8 +111,6 @@ const creditsController = {
       } catch (ledgerError) {
         console.error(`[CREDIT DEDUCTION] ⚠️ Ledger write failed (deduction succeeded):`, ledgerError.message);
       }
-
-      console.log(`[CREDIT DEDUCTION] ✅ Success: type=${type}, deducted=${quantity}, remaining=${newBalance}`);
 
       res.status(200).json({ 
         message: "Credits deducted successfully", 

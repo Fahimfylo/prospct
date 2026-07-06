@@ -13,6 +13,10 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
   // Page-based: current page comes from filters.currentPage
   const currentPage = usePageMode ? (filters.currentPage || 1) : (cursorHistory.length + 1);
 
+  const isTotalKnown = usePageMode
+    ? (data?.total != null)
+    : (counts?.[viewType] != null && !totalLoading);
+
   const totalData = usePageMode
     ? (data?.total ?? 0)
     : (counts?.[viewType] ?? data?.onPage);
@@ -23,9 +27,16 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
     ? Math.ceil(totalForPaging / itemPerPage)
     : 1;
 
+  // Progressive pagination: when total is unknown, show pages we've visited
+  const progressivePages = isTotalKnown
+    ? totalPages
+    : hasMore
+      ? cursorHistory.length + 2
+      : cursorHistory.length + 1;
+
   const { user } = useStore();
   const isFreePlan = user?.plan?.name?.toLowerCase() === "free";
-  const maxPageForAlert = isFreePlan ? 3 : totalPages;
+  const maxPageForAlert = isFreePlan ? 3 : progressivePages;
 
   // ──────────────────────────────────────────────────────────────────────────
 
@@ -101,12 +112,13 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
 
   // ─── Windowed page numbers ─────────────────────────────────────────────────
   const getPageNumbers = () => {
-    const delta = 2; // pages to show on each side of current
+    const delta = 2;
     const range = [];
     const rangeWithDots = [];
+    const lastPage = progressivePages;
 
     const start = Math.max(1, currentPage - delta);
-    const end = Math.min(totalPages, currentPage + delta);
+    const end = Math.min(lastPage, currentPage + delta);
 
     for (let i = start; i <= end; i++) range.push(i);
 
@@ -117,9 +129,9 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
 
     rangeWithDots.push(...range);
 
-    if (end < totalPages) {
-      if (end < totalPages - 1) rangeWithDots.push("...");
-      rangeWithDots.push(totalPages);
+    if (end < lastPage) {
+      if (end < lastPage - 1) rangeWithDots.push("...");
+      rangeWithDots.push(lastPage);
     }
 
     return rangeWithDots;
@@ -145,7 +157,9 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
           {!isFreePlan && <option value={100}>100</option>}
         </select>
         <span>per page</span>
-        {totalLoading ? (
+        {totalLoading && totalData == null ? (
+          <span className="ml-2 text-xs text-gray-400">- results</span>
+        ) : totalLoading ? (
           <span className="ml-2 text-xs text-gray-400">
             <ImSpinner9 className="animate-spin inline" /> loading...
           </span>
@@ -156,8 +170,8 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
         ) : null}
       </div>
 
-      {/* Page navigation */}
-      {totalData > itemPerPage && (
+      {/* Page navigation — show whenever data exists, even before count arrives */}
+      {data?.onPage > 0 && (
         <div className="flex items-center gap-1 flex-wrap">
           {/* First */}
           <button
@@ -210,22 +224,24 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
           {/* Next */}
           <button
             onClick={handleNextPage}
-            disabled={usePageMode ? currentPage >= totalPages : nextCursor == null}
+            disabled={usePageMode ? currentPage >= progressivePages : nextCursor == null}
             title="Next page"
             className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
           >
             <GoTriangleRight className="text-base" />
           </button>
 
-          {/* Last */}
-          <button
-            onClick={() => goToTargetPage(totalPages)}
-            disabled={currentPage >= totalPages}
-            title="Last page"
-            className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
-          >
-            <ChevronsRight size={16} />
-          </button>
+          {/* Last — only show when total count is known */}
+          {isTotalKnown && (
+            <button
+              onClick={() => goToTargetPage(progressivePages)}
+              disabled={currentPage >= progressivePages}
+              title="Last page"
+              className="p-1 rounded-sm border border-gray-300 text-gray-500 hover:border-blue-500 hover:text-blue-500 disabled:opacity-30 disabled:cursor-not-allowed transition-colors"
+            >
+              <ChevronsRight size={16} />
+            </button>
+          )}
         </div>
       )}
     </div>

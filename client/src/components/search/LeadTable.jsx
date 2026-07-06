@@ -333,7 +333,7 @@ const LeadTable = memo(function LeadTable({
                                   url={item.linkedinUrl}
                                   icon={FaLinkedin}
                                   size={16}
-                                  className="text-gray-600 transition-colors delay-75 hover:text-blue-700"
+                                  className={`transition-colors delay-75 ${item.linkedinUrl ? 'hover:text-blue-700' : 'text-gray-600'}`}
                                 />
                               </div>
 

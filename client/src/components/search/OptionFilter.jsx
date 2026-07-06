@@ -101,6 +101,8 @@ const OptionFilter = ({
   const [loadingSuggestions, setLoadingSuggestions] = useState(false);
 
   const suggestionRef = useRef(null);
+  const searchInputRef = useRef(searchInput);
+  useEffect(() => { searchInputRef.current = searchInput; }, [searchInput]);
 
 
 
@@ -291,7 +293,9 @@ const OptionFilter = ({
 
             }
 
-            setShowSuggestions(true);
+            if (searchInputRef.current.length >= 2) {
+              setShowSuggestions(true);
+            }
 
           } catch (error) {
 
@@ -310,6 +314,9 @@ const OptionFilter = ({
           } finally {
 
             setLoadingSuggestions(false);
+            if (searchInputRef.current.length < 2) {
+              setShowSuggestions(false);
+            }
 
           }
 

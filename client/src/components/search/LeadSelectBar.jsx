@@ -284,7 +284,7 @@ function LeadSelectBar({ data, counts, totalLoading }) {
           <div className="ml-2">
             <p className="text-sm flex items-center gap-1">
               {selectAllMode
-                ? (totalLoading ? <ImSpinner9 className="animate-spin" /> : `${(data?.counts?.[viewType] || 0).toLocaleString()} Selected`)
+                ? (totalLoading && (data?.counts?.[viewType] ?? null) == null ? <span className="loading-dots"><span>.</span><span>.</span><span>.</span></span> : totalLoading ? <ImSpinner9 className="animate-spin" /> : `${(data?.counts?.[viewType] || 0).toLocaleString()} Selected`)
                 : `${checkedItems.length} Selected`}
             </p>
           </div>
@@ -330,7 +330,7 @@ function LeadSelectBar({ data, counts, totalLoading }) {
             <Save size={17} className="mr-2" />
           </span>
           <span className="flex items-center gap-1">
-            Save leads{selectAllMode ? (totalLoading ? <ImSpinner9 className="animate-spin" /> : ` (${(data?.counts?.[viewType] || 0).toLocaleString()})`) : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+            Save leads{selectAllMode ? (totalLoading && (data?.counts?.[viewType] ?? null) == null ? <span className="loading-dots"><span>.</span><span>.</span><span>.</span></span> : totalLoading ? <ImSpinner9 className="animate-spin" /> : ` (${(data?.counts?.[viewType] || 0).toLocaleString()})`) : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
           </span>
         </button>
       )}
@@ -349,7 +349,7 @@ function LeadSelectBar({ data, counts, totalLoading }) {
             <FolderUp size={17} className="mr-2" />
           </span>
           <span className="flex items-center gap-1">
-            Export leads{selectAllMode ? (totalLoading ? <ImSpinner9 className="animate-spin" /> : ` (${(data?.counts?.[viewType] || 0).toLocaleString()})`) : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
+            Export leads{selectAllMode ? (totalLoading && (data?.counts?.[viewType] ?? null) == null ? <span className="loading-dots"><span>.</span><span>.</span><span>.</span></span> : totalLoading ? <ImSpinner9 className="animate-spin" /> : ` (${(data?.counts?.[viewType] || 0).toLocaleString()})`) : checkedItems.length > 0 ? ` (${checkedItems.length})` : ""}
           </span>
         </button>
       )}
@@ -380,7 +380,7 @@ function LeadSelectBar({ data, counts, totalLoading }) {
             <Download size={17} className="mr-2" />
           </span>
           <span className="flex items-center gap-1">
-            Export All{totalLoading ? <ImSpinner9 className="animate-spin" /> : ` (${(counts?.saved ?? 0).toLocaleString()})`}
+            Export All{totalLoading && (counts?.saved ?? null) == null ? <span className="loading-dots"><span>.</span><span>.</span><span>.</span></span> : totalLoading ? <ImSpinner9 className="animate-spin" /> : ` (${(counts?.saved ?? 0).toLocaleString()})`}
           </span>
         </button>
       )}

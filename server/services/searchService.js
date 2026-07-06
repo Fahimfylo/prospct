@@ -199,6 +199,14 @@ function buildMongoQuery(filters, viewType, savedContactIds, listContactIds, exc
       }
       case "location_search":
       case "zip_search": {
+        // If city or zip filters are already set, skip the broader location_search
+        // to avoid compounding $or clauses that force getFilterIndex to bail.
+        // city and zip are more selective than a free-text location prefix.
+        if (key === "location" &&
+            (Array.isArray(filters.city) && filters.city.length > 0 ||
+             Array.isArray(filters.zip) && filters.zip.length > 0)) {
+          break;
+        }
         const targetEsFields = config.esFields || [config.esField];
         const should = [];
         for (const val of validValues) {
@@ -482,11 +490,12 @@ function getFilterIndex(mongoQuery) {
   const I  = '_source.organization_industries';
   const CI = '_source.person_location_city';
   const ST = '_source.person_location_state';
+  const T  = '_source.person_title';
 
   // ── Compound indexes (most specific first) ──────────────────────
   
   // 3-field: country+seniority+email_status
-  if (has(C) && has(S) && has(E)) {
+  if (has(C) && has(S) && has(E) && fields.size === 3) {
     return {
       '_source.person_location_country': 1,
       '_source.person_seniority': 1,
@@ -495,7 +504,7 @@ function getFilterIndex(mongoQuery) {
   }
 
   // 2-field: industry+country
-  if (has(I) && has(C)) {
+  if (has(I) && has(C) && fields.size === 2) {
     return {
       '_source.organization_industries': 1,
       '_source.person_location_country': 1
@@ -503,7 +512,7 @@ function getFilterIndex(mongoQuery) {
   }
 
   // 3-field: city+state+country
-  if (has(CI) && has(ST) && has(C)) {
+  if (has(CI) && has(ST) && has(C) && fields.size === 3) {
     return {
       '_source.person_location_city': 1,
       '_source.person_location_state': 1,
@@ -512,13 +521,37 @@ function getFilterIndex(mongoQuery) {
   }
 
   // city+state — use city+state+country as prefix
-  if (has(CI) && has(ST)) {
+  if (has(CI) && has(ST) && fields.size === 2) {
     return {
       '_source.person_location_city': 1,
       '_source.person_location_state': 1,
       '_source.person_location_country': 1
     };
   }
+
+  // 2-field: country+city (without state — common geo combo)
+  if (has(C) && has(CI) && fields.size === 2) {
+    return {
+      '_source.person_location_country': 1,
+      '_source.person_location_city': 1
+    };
+  }
+
+  // 2-field: country+title (common multi-filter combo from errors)
+  if (has(C) && has(T) && fields.size === 2) {
+    return {
+      '_source.person_location_country': 1,
+      '_source.person_title': 1
+    };
+  }
+
+  // ── Multi-field guard (no compound match) ────────────────────────
+  // If we have multiple _source.* fields and no compound index covers
+  // them all, DO NOT use a single-field hint. A forced single-field
+  // scan on a non-selective field (e.g., person_title="CEO" on 61M
+  // docs) will filter remaining conditions in-document and time out.
+  // MongoDB's query planner can use index intersection instead.
+  if (fields.size > 1) return null;
 
   // ── Single-field safe indexes ───────────────────────────────────
   // Only fields selective enough that hinting beats _id scan.
@@ -537,9 +570,6 @@ function getFilterIndex(mongoQuery) {
     '_source.organization_keywords',
     '_source.organization_founded_year',
     '_source.organization_domain',
-    '_source.person_first_name_unanalyzed',
-    '_source.person_last_name_unanalyzed',
-    '_source.sanitized_organization_name_unanalyzed',
     '_source.person_location_country',
     '_source.person_email_status_cd',
   ];
@@ -592,21 +622,25 @@ function getCompanyFilterIndex(mongoQuery) {
   const has = (f) => fields.has(f);
   const Q = 'quality_score';
 
-  // Compound: quality_score + filter field
-  if (has(Q) && has('organization_hq_location_country'))
+  // Compound: quality_score + exactly one filter field
+  if (has(Q) && has('organization_hq_location_country') && fields.size === 2)
     return { quality_score: -1, organization_hq_location_country: 1 };
-  if (has(Q) && has('organization_industries'))
+  if (has(Q) && has('organization_industries') && fields.size === 2)
     return { quality_score: -1, organization_industries: 1 };
-  if (has(Q) && has('organization_num_current_employees'))
+  if (has(Q) && has('organization_num_current_employees') && fields.size === 2)
     return { quality_score: -1, organization_num_current_employees: 1 };
-  if (has(Q) && has('organization_hq_location_city'))
+  if (has(Q) && has('organization_hq_location_city') && fields.size === 2)
     return { quality_score: -1, organization_hq_location_city: 1 };
-  if (has(Q) && has('organization_hq_location_state'))
+  if (has(Q) && has('organization_hq_location_state') && fields.size === 2)
     return { quality_score: -1, organization_hq_location_state: 1 };
-  if (has(Q) && has('organization_hq_location_postal_code'))
+  if (has(Q) && has('organization_hq_location_postal_code') && fields.size === 2)
     return { quality_score: -1, organization_hq_location_postal_code: 1 };
-  if (has(Q) && has('organization_relevant_keywords'))
+  if (has(Q) && has('organization_relevant_keywords') && fields.size === 2)
     return { quality_score: -1, organization_relevant_keywords: 1 };
+
+  // Multi-field guard — if multiple fields and no compound covers all,
+  // let the planner use index intersection instead of forcing a partial index
+  if (fields.size > 1) return null;
 
   // quality_score alone → use existing compound with _contactCount
   if (has(Q))
@@ -806,7 +840,7 @@ async function enrichContactsWithCompanyData(contacts) {
       postalFilled++;
     }
   }
-  console.log('[EnrichDebug] matched:', matchedCount, '/', contacts.length, 'contacts, postal filled:', postalFilled);
+
   return true;
 }
 
@@ -851,12 +885,54 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     if (filters.cursor) {
       mongoQuery._id = { $gt: filters.cursor };
     }
-    const mongoHits = await contacts_v5.find(mongoQuery, { _id: 1, _source: 1 })
-      .sort({ _id: 1 })
-      .allowDiskUse()
-      .limit(filters.limit || 25)
-      .batchSize(filters.limit || 25)
-      .lean();
+
+    const batchStart = Date.now();
+    const batchHint = getFilterIndex(mongoQuery);
+
+    const batchLimit = Math.min(filters.limit || 25, 500);
+
+    // Stage 1: fetch _id using best index hint (avoids multiplanner timeout)
+    //   No .sort() needed — for field-index hints, entries are stored as (field, _id);
+    //   for an equality match, all results come back in _id order naturally.
+    //   Removing .sort() eliminates the in-memory sort of ALL matching docs (38s fix)
+    //   AND lets the field index walk exactly 25 entries directly (deep-page fix).
+    //   When no hint is available (multi-field query), omitting hint lets the
+    //   planner use index intersection instead of forcing an _id scan.
+    let idDocs;
+    try {
+      let qb = contacts_v5.find(mongoQuery, { _id: 1 })
+        .maxTimeMS(5000)
+        .limit(batchLimit)
+        .batchSize(batchLimit)
+        .lean();
+      if (batchHint) qb = qb.hint(batchHint);
+      idDocs = await qb;
+    } catch (err) {
+      console.log('[BATCH] Stage 1 failed, retrying without hint:', err.message);
+      try {
+        idDocs = await contacts_v5.find(mongoQuery, { _id: 1 })
+          .maxTimeMS(60000)
+          .limit(batchLimit)
+          .batchSize(batchLimit)
+          .lean();
+      } catch (err2) {
+        console.log('[BATCH] Stage 1 retry also failed:', err2.message);
+        idDocs = [];
+      }
+    }
+
+    // Stage 2: fetch _source for exactly the 25 results
+    let mongoHits = [];
+    if (idDocs.length > 0) {
+      const pageIds = idDocs.map(d => d._id);
+      const fullDocs = await contacts_v5
+        .find({ _id: { $in: pageIds } }, { _id: 1, _source: 1 })
+        .lean();
+      const docMap = new Map(fullDocs.map(d => [String(d._id), d]));
+      mongoHits = pageIds.map(id => docMap.get(String(id))).filter(Boolean);
+    }
+    console.log('[BATCH] Got', mongoHits.length, 'ids in', Date.now() - batchStart, 'ms');
+
     const contacts = mongoHits.map(doc => ({
       _id: String(doc._id),
       _source: doc._source || {},
@@ -866,7 +942,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       results: contacts,
       counts: { onPage: contacts.length },
       page: 1,
-      hasMore: contacts.length === (filters.limit || 25),
+      hasMore: contacts.length === batchLimit,
       nextCursor: contacts.length > 0 ? String(contacts[contacts.length - 1]._id) : null,
     };
 
@@ -877,6 +953,61 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
         console.error('[Enrich] Background enrich failed:', e.message);
       }
     });
+
+    // ── Background: progressive filter-narrowing cache ──────────────────────
+    if (process.env.FILTER_CACHE_ENABLED === 'true' && !filters.cursor) {
+      setImmediate(async () => {
+        try {
+          const fcs = require('./filterCacheService');
+          const redis = redisClient;
+
+          const ancestor = await fcs.findAncestorKey(userId, filters, excludedFilters);
+          if (ancestor && ancestor.fullHit) return;
+
+          // Skip expensive countDocuments if Redis is under memory pressure
+          if (await fcs.isRedisHot()) return;
+
+          const fullCount = await contacts_v5
+            .countDocuments(mongoQuery, { maxTimeMS: 5000 })
+            .catch(() => Infinity);
+          if (fullCount > 50000 || fullCount === 0) return;
+
+          if (!ancestor) {
+            await fcs.buildLayer(userId, filters, excludedFilters, mongoQuery);
+            return;
+          }
+
+          const newFilterValue = filters[ancestor.removedFilter];
+          const subFilters = { [ancestor.removedFilter]: newFilterValue };
+          const subQuery = buildMongoQuery(subFilters, 'total', [], [], {});
+
+          if (await fcs.isRedisHot()) return;
+
+          const subCount = await contacts_v5
+            .countDocuments(subQuery, { maxTimeMS: 5000 })
+            .catch(() => Infinity);
+          if (subCount > 50000) return;
+
+          const subIds = [];
+          const cur = contacts_v5.find(subQuery, { _id: 1 }).batchSize(5000).lean().cursor();
+          for await (const d of cur) subIds.push(String(d._id));
+
+          const subHash = fcs.canonicalFilterKey(userId, { [ancestor.removedFilter]: newFilterValue }, {});
+          const subKey = `idset:v1:${subHash}`;
+          await redis.sAdd(subKey, subIds);
+          await redis.expire(subKey, 180);
+
+          const destHash = fcs.canonicalFilterKey(userId, filters, excludedFilters);
+          const destKey = `idset:v1:${destHash}`;
+          await redis.sInterStore(destKey, [ancestor.key, subKey]);
+          await redis.expire(destKey, 180);
+          await redis.del(subKey);
+          console.log('[FilterCache] INTERSECT', ancestor.key, '∩', subKey, '→', destKey);
+        } catch (e) {
+          console.log('[FilterCache] Error:', e.message);
+        }
+      });
+    }
 
     return response;
   }
@@ -960,11 +1091,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
   });
   const mongoQuery = buildMongoQuery(cleanFilters, viewType, savedContactIds, listContactIds, excludedFilters);
 
-  console.log("[SEARCH] Received filters:", JSON.stringify(cleanFilters));
-  console.log("[SEARCH] Received excludedFilters:", JSON.stringify(excludedFilters));
-  console.log("[SEARCH] Built mongoQuery:", JSON.stringify(mongoQuery));
-  console.log("[SEARCH] mongoQuery empty?:", Object.keys(mongoQuery).length === 0);
-  console.log("[SEARCH] page:", page, "limit:", limit);
+
 
   let mongoHits;
   await timed("mongo_search", async () => {
@@ -975,21 +1102,20 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     // applies sort/skip/limit. This keeps data transfer minimal compared to
     // pulling _source for every matched document that gets skipped.
     const execStage1 = (q, hintVal) => {
-      console.log('[STAGE1] Starting with hint:', JSON.stringify(hint), 'query:', JSON.stringify(mongoQuery), 'page:', page);
-      let qb = contacts_v5
-        .find(q, { _id: 1 })
-        .sort(hintVal || { _id: 1 })
-        .batchSize(limit)
-        .maxTimeMS(30000);
-      if (filters.cursor) {
-        qb = qb.find({ ...q, _id: { $gt: filters.cursor } });
-      } else {
-        qb = qb.skip((page - 1) * limit);
-        if (!hintVal) hintVal = { _id: 1 };
-      }
-      qb = qb.limit(limit);
-      if (hintVal) qb = qb.hint(hintVal);
-      return qb.lean();
+
+          let qb = contacts_v5
+            .find(q, { _id: 1 })
+            .sort(hintVal || { _id: 1 })
+            .batchSize(limit)
+            .maxTimeMS(30000);
+          if (filters.cursor) {
+            qb = qb.find({ ...q, _id: { $gt: filters.cursor } });
+          } else {
+            qb = qb.skip((page - 1) * limit);
+          }
+          qb = qb.limit(limit);
+          if (hintVal) qb = qb.hint(hintVal);
+          return qb.lean();
     };
 
     let s1Start = Date.now();
@@ -1006,13 +1132,12 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       }
     }
     console.log('[STAGE1] Got', idDocs.length, 'ids in', Date.now() - s1Start, 'ms');
-
     if (idDocs.length === 0) {
       mongoHits = [];
     } else {
       // ── Stage 2: Fetch full _source for only the page's _id values ──────
       const pageIds = idDocs.map(d => d._id);
-      console.log('[STAGE2] Fetching', pageIds.length, 'docs by _id');
+
       const fullDocs = await contacts_v5
         .find({ _id: { $in: pageIds } }, { _id: 1, _source: 1 })
         .lean();
@@ -1023,7 +1148,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
     }
   }, timings);
 
-  console.log("[SEARCH] mongoHits count:", mongoHits?.length);
+
 
   // ── In-memory is_saved tagging ─────────────────────────────────────────────
   const contacts = mongoHits.map((doc) => ({
@@ -1116,12 +1241,7 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
               fallbackFilled++;
             }
           }
-          console.log('[ZipFallback] cache entries found:', zipCacheEntries.length, 'for', companyNames.length, 'names, filled:', fallbackFilled, 'contacts');
-          if (zipCacheEntries.length === 0 || fallbackFilled === 0) {
-            console.log('[ZipFallback] sample contact names:', companyNames.slice(0, 10));
-            console.log('[ZipFallback] cache entry names:', zipCacheEntries.map(c => ({ org: c.organization_name, norm: c.normalized_name, zip: c.organization_hq_location_postal_code })));
-            console.log('[ZipFallback] sample contact normalized:', companyNames.slice(0, 5).map(n => ({ raw: n, norm: normalizeCompanyNameForEnrich(n) })));
-          }
+
         }
       }
     } catch (e) {
@@ -1192,15 +1312,11 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
     redisClient.set(savedIdsCacheKey, JSON.stringify(savedContactIds), { EX: 300 }).catch(() => {});
   }
 
-  console.log("[SEARCH] COUNT hasActiveFilters:", hasActiveFilters, "savedContactIds count:", savedContactIds.length);
-  console.log("[SEARCH] COUNT cleanFilters:", JSON.stringify(cleanFilters));
-  console.log("[SEARCH] COUNT excludedFilters:", JSON.stringify(excludedFilters));
-
   // ── No-filter case: estimatedDocumentCount (instant) ────────────────────
   if (!hasActiveFilters) {
     const total = await getTotalCount();
     const savedCount = await contacts_v5.countDocuments({ _id: { $in: savedContactIds } });
-    console.log("[SEARCH] COUNT no-filter: total:", total, "saved:", savedCount);
+
     return { total, saved: savedCount, new: total - savedCount, fromCache: true };
   }
 
@@ -1210,7 +1326,16 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
   const savedQuery = buildMongoQuery(cleanFilters, "saved", savedContactIds, listContactIds, excludedFilters);
 
   // Count with hint and timeout — if it times out, return null
-  const COUNT_TIMEOUT_MS = 30000;
+  const pendingKey = `count:pending:${countCacheKey}`;
+  const isPending = await redisClient.get(pendingKey).catch(() => null);
+  if (isPending) {
+    // Another request already timed out and started a background count.
+    // Return null immediately; the client will retry and eventually
+    // pick up the cached result once the background job finishes.
+    return { total: null, saved: null, new: null, fromCache: false };
+  }
+
+  const COUNT_TIMEOUT_MS = 3000;
   const mkCountOpts = (q) => {
     const opts = { maxTimeMS: COUNT_TIMEOUT_MS };
     const hint = getFilterIndex(q);
@@ -1232,12 +1357,38 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
   const [total, saved] = await Promise.all([countTotal, countSaved]);
   const countDuration = Date.now() - tCountStart;
 
+  // ── Background: re-run count if it timed out, cache result ──────────
+  // Populates the same `countCacheKey` so subsequent requests hit Redis.
+  if (total === null || saved === null) {
+    // Set a pending flag so concurrent retries skip the DB query.
+    // TTL of 120s is a safety net: if the background job fails or throws
+    // before reaching the del(pendingKey) call below, the flag auto-expires
+    // and the next request after 120s will retry fresh.
+    await redisClient.set(pendingKey, '1', { EX: 120 }).catch(() => {});
+    setImmediate(async () => {
+      try {
+        const bgTotal = await contacts_v5.countDocuments(totalQuery);
+        const bgSaved = await contacts_v5.countDocuments(savedQuery);
+        const bgNew = bgSaved !== null ? Math.max(0, bgTotal - bgSaved) : null;
+        if (bgTotal !== null && bgSaved !== null) {
+          await redisClient.set(
+            countCacheKey,
+            JSON.stringify({ total: bgTotal, saved: bgSaved, new: bgNew }),
+            { EX: 600 },
+          );
+          await redisClient.del(pendingKey).catch(() => {});
+        }
+      } catch (e) {
+        // silent — pendingKey will auto-expire after 120s
+      }
+    });
+  }
+
   // Derive new count from total - saved
   const resolvedSaved = saved ?? 0;
   let newCount = total !== null ? Math.max(0, total - resolvedSaved) : null;
 
   console.log("[SEARCH] COUNT", { total, saved, new: newCount, duration: countDuration + "ms", hintUsed: getFilterIndex(totalQuery) ? Object.keys(getFilterIndex(totalQuery)) : "{ _id: 1 }" });
-
   const result = { total, saved, new: newCount, fromCache: false };
   if (total !== null && saved !== null) {
     await redisClient.set(countCacheKey, JSON.stringify({ total, saved, new: newCount }), { EX: 600 }).catch(() => {});
@@ -1317,7 +1468,13 @@ const executeCompanySearch = async ({ userId, filters = {}, excludedFilters = {}
   if (!isNaN(qualityThreshold)) {
     conditions.push({ quality_score: { $gte: qualityThreshold } });
   } else if (filters.quality !== 'all') {
-    conditions.push({ quality_score: { $gte: 60 } });
+    conditions.push({
+      $or: [
+        { quality_score: { $gte: 60 } },
+        { quality_score: { $exists: false } },
+        { organization_domain: { $nin: [null, ''] } }
+      ]
+    });
   }
 
   // organizationName / company → normalized_name + sanitized_organization_name_unanalyzed (prefix range)
