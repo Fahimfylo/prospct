@@ -11,8 +11,8 @@ function ListsSidebar({
   const showNoFoldersMessage = folders.length === 0 && !hasAnyData;
 
   return (
-    <div className="w-[270px] ml-3 hidden sm:block bg-white mt-4 h-[80vh]">
-      <div className="overflow-y-scroll h-full">
+    <div className="w-[270px] ml-3 hidden sm:block bg-white mt-4 h-full">
+      <div className="overflow-y-auto no-scrollbar h-full">
         <div
           className={
             "font-semibold transition-colors duration-300 py-3 px-4 rounded-sm cursor-pointer " +

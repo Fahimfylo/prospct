@@ -1313,7 +1313,9 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
   }
 
   // ── No-filter case: estimatedDocumentCount (instant) ────────────────────
-  if (!hasActiveFilters) {
+  const hasListFilter = filters.list && Array.isArray(filters.list) && filters.list.length > 0;
+
+  if (!hasActiveFilters && !hasListFilter) {
     const total = await getTotalCount();
     const savedCount = await contacts_v5.countDocuments({ _id: { $in: savedContactIds } });
 

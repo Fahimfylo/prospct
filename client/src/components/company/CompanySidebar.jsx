@@ -108,7 +108,10 @@ function CompanySidebar() {
             Authorization: `Bearer ${localStorage.getItem("userAccessToken")}`,
           },
         });
-        if (res.status === 200) setLists(res.data);
+        if (res.status === 200) {
+          const companyLists = res.data.filter(list => list.type === "companies");
+          setLists(companyLists);
+        }
       } catch (err) {
         // console.error("Failed to load lists", err);
       }
@@ -1003,6 +1006,7 @@ function CompanySidebar() {
         isOpen={isCreateListModalOpen}
         onClose={() => setIsCreateListModalOpen(false)}
         onCreate={handleCreateList}
+        initialType="companies"
       />
     </section>
   );

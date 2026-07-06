@@ -232,8 +232,9 @@ function ContactsContainer() {
       total: totalItems,
       saved: 0,
       new: totalItems,
+      onPage: paginatedContacts.length,
     };
-  }, [totalItems]);
+  }, [totalItems, paginatedContacts]);
 
   // Update store with data availability
   useEffect(() => {

@@ -344,10 +344,10 @@ function ListsPage() {
 
   return (
     <MainLayout>
-      <section className="text-[#000000a6] text-sm w-full">
+      <section className="text-[#000000a6] text-sm w-full h-[calc(100vh-64px)] overflow-hidden flex flex-col">
         <ListsHeader />
 
-        <div className="flex bg-[#f7f8fa] overflow-y-hidden w-full">
+        <div className="flex bg-[#f7f8fa] flex-1 overflow-hidden w-full min-h-0">
           <ListsSidebar
             folders={folders}
             selectedFolderId={selectedFolderId}
@@ -357,20 +357,22 @@ function ListsPage() {
             onDeleteFolder={handleDeleteFolder}
           />
 
-          <ListsContainer
-            data={lists}
-            folders={folders}
-            selectedFolderId={selectedFolderId}
-            showAddListButton={!!selectedFolderId}
-            hasAnyData={allLists.length > 0}
-            isLoading={isLoading}
-            onOpenAddListModal={handleOpenAddListModal}
-            onOpenCreateList={handleOpenCreateListModal}
-            onOpenCreateFolder={handleOpenCreateFolderModal}
-            onUpdate={handleUpdateList}
-            onDelete={handleDeleteList}
-            onDeleteAll={handleDeleteAll}
-          />
+          <div className="flex-1 overflow-hidden min-h-0">
+            <ListsContainer
+              data={lists}
+              folders={folders}
+              selectedFolderId={selectedFolderId}
+              showAddListButton={!!selectedFolderId}
+              hasAnyData={allLists.length > 0}
+              isLoading={isLoading}
+              onOpenAddListModal={handleOpenAddListModal}
+              onOpenCreateList={handleOpenCreateListModal}
+              onOpenCreateFolder={handleOpenCreateFolderModal}
+              onUpdate={handleUpdateList}
+              onDelete={handleDeleteList}
+              onDeleteAll={handleDeleteAll}
+            />
+          </div>
 
           <CreateFolderModal
             isOpen={isCreateFolderModalOpen}
