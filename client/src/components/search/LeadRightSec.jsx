@@ -92,6 +92,7 @@ const LeadRightSec = ({
   const [refreshKey, setRefreshKey] = useState(0);
   const lastResults = useRef([]);
   const hasLoadedOnce = useRef(false);
+  const initialLoadGuardRef = useRef(false);
 
   /* ===============================
      DEBOUNCED FILTERS
@@ -118,6 +119,7 @@ const LeadRightSec = ({
       } else {
         setIsRefreshing(true);
       }
+      initialLoadGuardRef.current = true;
       loadBatchCountRef.current = 0;
       setRows([]);
       setNextBatchCursor(null);
@@ -157,6 +159,7 @@ const LeadRightSec = ({
           completedKeyRef.current = resultsFilterKey;
           setIsLoadingFirst(false);
           setIsRefreshing(false);
+          initialLoadGuardRef.current = false;
         }
 
         // 2. Fetch count in background — retry up to 7x at 5s intervals
@@ -219,6 +222,7 @@ const LeadRightSec = ({
   useEffect(() => {
     loadMoreBatch.current = async () => {
       if (isLoadingMore || !nextBatchCursor || loadingMoreGuardRef.current) return;
+      const capturedFilterKey = resultsFilterKey;
       loadingMoreGuardRef.current = true;
       setIsLoadingMore(true);
 
@@ -236,6 +240,7 @@ const LeadRightSec = ({
             cursor: nextBatchCursor,
           }),
         });
+        if (capturedFilterKey !== resultsFilterKey) return;
         if (res.ok) {
           const data = await res.json();
           setRows(prev => [...prev, ...(data.results || [])]);
@@ -246,6 +251,7 @@ const LeadRightSec = ({
           setNextBatchCursor(null);
         }
       } catch {
+        if (capturedFilterKey !== resultsFilterKey) return;
         setHasMoreBatch(false);
         setNextBatchCursor(null);
       } finally {
@@ -257,7 +263,7 @@ const LeadRightSec = ({
 
   // Auto-trigger loading more when first batch arrives
   useEffect(() => {
-    if (isLoadingFirst || !hasMoreBatch || !nextBatchCursor) return;
+    if (isLoadingFirst || initialLoadGuardRef.current || !hasMoreBatch || !nextBatchCursor) return;
     const targetCount = Math.min(filters.limit || 25, 100);
     if (rows.length < targetCount && loadBatchCountRef.current < 4) {
       loadBatchCountRef.current += 1;
