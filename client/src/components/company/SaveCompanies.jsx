@@ -247,7 +247,7 @@ export default function SaveCompanies() {
 
             const result = await saveItemsMutation.mutateAsync(
               selectAllMode
-                ? { savedItems: validItems, filters: selectAllFiltersForServer, listNames: selectedList }
+                ? { filters: selectAllFiltersForServer, listNames: selectedList }
                 : { savedItems: validItems, listNames: selectedList }
             );
             const savedCount = selectAllMode ? (result?.inserted || 0) + (result?.modified || 0) : validItems.length;

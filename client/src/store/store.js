@@ -417,7 +417,9 @@ const useStore = create((set) => ({
   savedCount: 0,
   setSavedCount: (value) => set({ savedCount: value }),
   incrementSavedCount: (delta = 1) => set((state) => {
-    const newSaved = state.companyCounts.saved + delta;
+    const newSaved = state.companyCounts.total > 0
+      ? Math.min(state.companyCounts.total, state.companyCounts.saved + delta)
+      : state.companyCounts.saved + delta;
     return {
       savedCount: state.savedCount + delta,
       companyCounts: {

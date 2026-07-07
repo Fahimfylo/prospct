@@ -628,8 +628,6 @@ function CompanyContainer() {
                   saved: Math.max(0, (prev?.saved || 0) - deleted),
                   new: (prev?.total || 0) - Math.max(0, (prev?.saved || 0) - deleted),
                 }));
-
-                setRefreshKey(prev => prev + 1);
               } catch (err) {
                 toast.error(err.response?.data?.message || "Failed to delete.");
               }
@@ -684,8 +682,6 @@ function CompanyContainer() {
                   saved: 0,
                   new: companyCounts?.total || 0,
                 });
-
-                setRefreshKey(prev => prev + 1);
               } catch (err) {
                 toast.error(err.response?.data?.message || "Failed to delete all.");
               }
@@ -832,6 +828,7 @@ function CompanyContainer() {
                 onPageCount={results.length}
                 onSelectAllPeople={handleSelectAllPeople}
                 isFreeUser={isFreeUser}
+                entityLabel="companies"
               />
             </div>
           )}

@@ -125,12 +125,19 @@ async function fetchCompaniesByFilters(filters) {
     }
   }
 
+  // Default quality filter: Good+ (score >= 60) — matches /api/search/companies-count
+  const qualityThreshold = parseInt(filters.quality, 10);
+  if (!isNaN(qualityThreshold)) {
+    conditions.push({ quality_score: { $gte: qualityThreshold } });
+  } else if (filters.quality !== 'all') {
+    conditions.push({ quality_score: { $gte: 60 } });
+  }
+
   const query = conditions.length > 0 ? { $and: conditions } : {};
 
   const companies = await CompaniesCache.find(query)
-    .limit(10000)
     .allowDiskUse()
-    .maxTimeMS(120000)
+    .maxTimeMS(300000)
     .lean();
 
   return companies.map((doc) => ({
@@ -158,78 +165,220 @@ const savedCompaniesController = {
     }
 
     try {
-      // Use savedItems from client if provided (exact items selected from table)
-      // Fall back to fetchCompaniesByFilters if only filters are sent
-      let itemsToSave = [];
-      if (savedItems && savedItems.length > 0) {
-        itemsToSave = Array.isArray(savedItems) ? savedItems : [savedItems];
-        console.log("[SAVE COMPANIES SRV] using savedItems directly, count:", itemsToSave.length);
-      } else if (filters && Object.keys(filters).length > 0) {
-        console.log("[SAVE COMPANIES SRV] fetching companies by filters...");
-        const companies = await fetchCompaniesByFilters(filters);
-        console.log("[SAVE COMPANIES SRV] fetchCompaniesByFilters returned:", companies?.length || 0, "companies");
-        itemsToSave = companies;
-        console.log("[SAVE COMPANIES SRV] first item sample:", itemsToSave?.[0] ? JSON.stringify(itemsToSave[0]).slice(0, 300) : "empty");
-      }
-
-      console.log("[SAVE COMPANIES SRV] total itemsToSave:", itemsToSave.length);
-      if (itemsToSave.length === 0) {
-        console.log("[SAVE COMPANIES SRV] no items to save, returning 400");
-        return res.status(400).json({ error: "No valid items to save" });
-      }
-      // Step 1: If lists are provided, create or fetch them
       let listIds = [];
       if (listNames.length > 0) {
         const lists = await createOrFetchLists(userId, listNames, "companies");
         listIds = lists.map((list) => list._id);
       }
 
-      // Step 2: Prepare bulk operations from frontend items directly
-      if (itemsToSave.length > 0) {
-      }
+      const BATCH_SIZE = 10000;
+      let totalInserted = 0;
+      let totalModified = 0;
 
-      const bulkOps = itemsToSave.map((item) => {
-        const companyId = item && typeof item === "object"
-          ? (item.companyId || item._id)
-          : String(item);
+      const hasFilters = filters !== undefined;
+      const hasSavedItems = savedItems && savedItems.length > 0;
 
-        // Build companyData from whatever the frontend sent
-        const source = item._source || item.companyData?._source || item.companyData || item;
-        const companyData = { _id: companyId, _source: source };
+      if (hasSavedItems && !hasFilters) {
+        // Page-level selection (non-selectAll) — process client items directly
+        const itemsToSave = Array.isArray(savedItems) ? savedItems : [savedItems];
+        console.log("[SAVE COMPANIES SRV] saving", itemsToSave.length, "items from client directly");
 
-        return {
-          updateOne: {
-            filter: { userId, companyId },
-            update: {
-              $setOnInsert: {
-                userId,
-                companyId,
-                companyData,
+        for (let i = 0; i < itemsToSave.length; i += BATCH_SIZE) {
+          const batch = itemsToSave.slice(i, i + BATCH_SIZE).map((item) => {
+            const companyId = item && typeof item === "object"
+              ? (item.companyId || item._id)
+              : String(item);
+            const source = item._source || item.companyData?._source || item.companyData || item;
+            return {
+              updateOne: {
+                filter: { userId, companyId },
+                update: {
+                  $setOnInsert: { userId, companyId, companyData: { _id: companyId, _source: source } },
+                  $addToSet: { listIds: { $each: listIds } },
+                },
+                upsert: true,
               },
-              $addToSet: { listIds: { $each: listIds } },
-            },
-            upsert: true,
-          },
-        };
-      });
+            };
+          });
 
-
-      // Step 5: Execute bulk operation on SavedCompanies
-      const result = await SavedCompanies.bulkWrite(bulkOps);
-
-      // Step 6: Automatically remove duplicates by companyId
-      const duplicates = await SavedCompanies.aggregate([
-        { $match: { userId } },
-        { $group: { _id: "$companyId", count: { $sum: 1 }, docs: { $push: "$_id" } } },
-        { $match: { count: { $gt: 1 } } }
-      ]);
-
-      if (duplicates.length > 0) {
-        for (const dup of duplicates) {
-          // Keep first one, delete the rest
-          const [keep, ...remove] = dup.docs;
-          await SavedCompanies.deleteMany({ _id: { $in: remove } });
+          const result = await SavedCompanies.bulkWrite(batch, { ordered: false });
+          totalInserted += result.upsertedCount;
+          totalModified += result.modifiedCount;
         }
+
+        console.log("[SAVE COMPANIES SRV] client items save complete — inserted:", totalInserted, "modified:", totalModified);
+      } else if (hasFilters) {
+        // selectAll mode — stream from CompaniesCache with filters + quality filter
+        console.log("[SAVE COMPANIES SRV] selectAll mode: streaming companies by filters...");
+
+        const conditions = [];
+
+        if (Object.keys(filters).length > 0) {
+          const toArray = (v) => Array.isArray(v) ? v : (v != null ? [v] : []);
+
+          if (filters.organizationName || filters.company) {
+            const companyFilter = filters.organizationName || filters.company;
+            const values = toArray(companyFilter);
+            const valid = values.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+            if (valid.length > 0) {
+              conditions.push({
+                $or: valid.map(v => {
+                  const prefix = String(v).toLowerCase();
+                  return {
+                    $or: [
+                      { normalized_name: { $gte: prefix, $lt: prefix + '\uffff' } },
+                      { sanitized_organization_name_unanalyzed: { $gte: prefix, $lt: prefix + '\uffff' } },
+                    ]
+                  };
+                })
+              });
+            }
+          }
+
+          if (filters.organizationDomain) {
+            const values = toArray(filters.organizationDomain);
+            const valid = values.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+            if (valid.length > 0) {
+              conditions.push({
+                $or: valid.map(v => ({
+                  organization_domain: { $gte: v, $lt: v + '\uffff' }
+                }))
+              });
+            }
+          }
+
+          if (filters.industry) {
+            const values = toArray(filters.industry);
+            const valid = values.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+            if (valid.length > 0) {
+              conditions.push({
+                organization_industries: { $in: valid.map(v => String(v).toLowerCase()) }
+              });
+            }
+          }
+
+          if (filters.location || filters.cityState) {
+            const locValues = toArray(filters.location || filters.cityState);
+            const valid = locValues.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+            if (valid.length > 0) {
+              const should = [];
+              for (const val of valid) {
+                should.push(
+                  { organization_hq_location_city: { $gte: val, $lt: val + '\uffff' } },
+                  { organization_hq_location_state: { $gte: val, $lt: val + '\uffff' } },
+                );
+              }
+              conditions.push({ $or: should });
+            }
+          }
+
+          if (filters.country) {
+            const values = toArray(filters.country);
+            const valid = values.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+            if (valid.length > 0) {
+              conditions.push({ organization_hq_location_country: { $in: valid } });
+            }
+          }
+
+          if (filters.zip) {
+            const values = toArray(filters.zip);
+            const valid = values.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+            if (valid.length > 0) {
+              conditions.push({
+                $or: valid.map(v => ({
+                  organization_hq_location_postal_code: { $gte: v, $lt: v + '\uffff' }
+                }))
+              });
+            }
+          }
+
+          if (filters.employeeRange || filters.employees) {
+            const empValues = toArray(filters.employeeRange || filters.employees);
+            const valid = empValues.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+            if (valid.length > 0) {
+              const rangeConditions = valid.map(range => {
+                const cleanStr = String(range).replace(/\s/g, "");
+                const cond = {};
+                if (/andmore/i.test(cleanStr) || cleanStr.endsWith("+")) {
+                  const numStr = cleanStr.replace(/andmore/i, "").replace(/\+$/, "");
+                  const num = parseInt(numStr, 10);
+                  if (!Number.isNaN(num)) cond.$gte = num;
+                } else if (cleanStr.includes("-")) {
+                  const parts = cleanStr.split("-").filter(p => p.trim());
+                  if (parts.length === 2) {
+                    const minVal = parseInt(parts[0], 10);
+                    const maxVal = parseInt(parts[1], 10);
+                    if (!Number.isNaN(minVal)) cond.$gte = minVal;
+                    if (!Number.isNaN(maxVal)) cond.$lte = maxVal;
+                  }
+                }
+                return Object.keys(cond).length ? { organization_num_current_employees: cond } : null;
+              }).filter(Boolean);
+              if (rangeConditions.length) conditions.push({ $or: rangeConditions });
+            }
+          }
+
+          if (filters.keywords) {
+            const values = toArray(filters.keywords);
+            const valid = values.filter(v => v !== undefined && v !== null && String(v).trim() !== "");
+            if (valid.length > 0) {
+              conditions.push({
+                $or: valid.map(v => ({
+                  organization_relevant_keywords: { $gte: v, $lt: v + '\uffff' }
+                }))
+              });
+            }
+          }
+        }
+
+        // Always apply quality filter — matches searchService.js default
+        const qualityThreshold = parseInt(filters?.quality, 10);
+        if (!isNaN(qualityThreshold)) {
+          conditions.push({ quality_score: { $gte: qualityThreshold } });
+        } else if (!filters || filters?.quality !== 'all') {
+          conditions.push({ quality_score: { $gte: 60 } });
+        }
+
+        const query = conditions.length > 0 ? { $and: conditions } : {};
+        const cursor = CompaniesCache.find(query)
+          .allowDiskUse()
+          .maxTimeMS(300000)
+          .lean()
+          .cursor();
+
+        let batch = [];
+        for await (const doc of cursor) {
+          const companyId = String(doc._id);
+          batch.push({
+            updateOne: {
+              filter: { userId, companyId },
+              update: {
+                $setOnInsert: { userId, companyId, companyData: { _id: companyId, _source: doc } },
+                $addToSet: { listIds: { $each: listIds } },
+              },
+              upsert: true,
+            },
+          });
+
+          if (batch.length >= BATCH_SIZE) {
+            const result = await SavedCompanies.bulkWrite(batch, { ordered: false });
+            totalInserted += result.upsertedCount;
+            totalModified += result.modifiedCount;
+            batch = [];
+            console.log("[SAVE COMPANIES SRV] batch saved — total so far: inserted", totalInserted, "modified", totalModified);
+          }
+        }
+
+        if (batch.length > 0) {
+          const result = await SavedCompanies.bulkWrite(batch, { ordered: false });
+          totalInserted += result.upsertedCount;
+          totalModified += result.modifiedCount;
+        }
+
+        console.log("[SAVE COMPANIES SRV] cursor save complete — inserted:", totalInserted, "modified:", totalModified);
+      } else {
+        console.log("[SAVE COMPANIES SRV] no items to save, returning 400");
+        return res.status(400).json({ error: "No valid items to save" });
       }
 
       // Clear Redis caches
@@ -250,8 +399,8 @@ const savedCompaniesController = {
 
       res.status(200).json({
         message: "Companies saved successfully",
-        inserted: result.upsertedCount,
-        modified: result.modifiedCount,
+        inserted: totalInserted,
+        modified: totalModified,
       });
     } catch (error) {
       res.status(500).json({ error: error.message || "Failed to save companies", details: error.message });

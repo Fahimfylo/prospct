@@ -16,6 +16,7 @@ export default function SelectOptions({
   onPageCount = 0,
   onSelectAllPeople,
   isFreeUser,
+  entityLabel = "people",
 }) {
   const displayCount = isFreeUser
     ? Math.min(totalCount, FREE_USER_LIMIT)
@@ -38,7 +39,7 @@ export default function SelectOptions({
         className="flex items-center justify-between px-4 py-2 transition-colors delay-75 border-b cursor-pointer hover:bg-blue-500 hover:text-white"
       >
         <span>
-          <span>Select all people</span>
+          <span>Select all {entityLabel}</span>
           <span>({displayCount.toLocaleString()})</span>
         </span>
       </div>

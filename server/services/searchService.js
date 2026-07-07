@@ -545,13 +545,33 @@ function getFilterIndex(mongoQuery) {
     };
   }
 
-  // ── Multi-field guard (no compound match) ────────────────────────
-  // If we have multiple _source.* fields and no compound index covers
-  // them all, DO NOT use a single-field hint. A forced single-field
-  // scan on a non-selective field (e.g., person_title="CEO" on 61M
-  // docs) will filter remaining conditions in-document and time out.
-  // MongoDB's query planner can use index intersection instead.
-  if (fields.size > 1) return null;
+  // ── Multi-field fallback (no compound match) ──────────────────────
+  // Pick the most selective single field from available query fields.
+  // With 2+ filters, even a moderately selective index + in-document
+  // filtering of remaining conditions is faster than index intersection
+  // or a collection scan. Ordered by selectivity (most selective first).
+  if (fields.size > 1) {
+    const bySelectivity = [
+      '_source.person_location_postal_code',
+      '_source.person_location_city',
+      '_source.organization_domain',
+      '_source.person_email',
+      '_source.organization_name',
+      '_source.person_email_domain',
+      '_source.organization_num_current_employees',
+      '_source.organization_industries',
+      '_source.organization_keywords',
+      '_source.organization_founded_year',
+      '_source.organization_current_technologies',
+      '_source.person_title',
+      '_source.person_seniority',
+      '_source.person_location_country',
+      '_source.person_email_status_cd',
+    ];
+    for (const field of bySelectivity) {
+      if (has(field)) return { [field]: 1 };
+    }
+  }
 
   // ── Single-field safe indexes ───────────────────────────────────
   // Only fields selective enough that hinting beats _id scan.
