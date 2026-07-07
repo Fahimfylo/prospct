@@ -1,4 +1,4 @@
-import { Mail } from "lucide-react";
+import { Mail, Download } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
@@ -31,6 +31,7 @@ function ContactsContainer() {
     totalSavedContacts,
     setTotalSavedContacts,
     setFilteredContactCount,
+    setExportVisible,
     visibleColumns,
     filters,
     setFilters,
@@ -290,7 +291,33 @@ function ContactsContainer() {
 
   return (
     <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden flex flex-col h-full">
-      <div className="flex-1 overflow-x-auto overflow-y-auto border border-gray-300 rounded-lg relative bg-white shadow-sm min-h-0 no-y-scrollbar">
+      <div className="flex-1 flex flex-col border border-gray-300 bg-white shadow-sm min-h-0 overflow-hidden rounded-lg">
+        <div className="flex-shrink-0 flex items-center gap-4 px-4 py-2 border-b border-gray-200">
+          <span className="text-sm font-semibold text-gray-700">
+            Total ({totalItems})
+          </span>
+          <button
+            className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+            onClick={() => {
+              toggleAllCheckedItems(paginatedContacts);
+              setExportVisible(true);
+            }}
+          >
+            <Download size={17} className="mr-2" />
+            <span>Export contacts ({paginatedContacts.length})</span>
+          </button>
+          <button
+            className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
+            onClick={() => {
+              toggleAllCheckedItems(formattedContacts);
+              setExportVisible(true);
+            }}
+          >
+            <Download size={17} className="mr-2" />
+            <span>Export all ({formattedContacts.length})</span>
+          </button>
+        </div>
+        <div className="flex-1 overflow-x-auto overflow-y-auto min-h-0 no-y-scrollbar relative">
         <table className="w-full text-left text-gray-800" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
             className="text-xs bg-white border-b sticky top-0 z-30"
@@ -369,7 +396,7 @@ function ContactsContainer() {
                           <td key={column} className={cellClass}>
                             <div className="flex items-center truncate">
                               <Mail size={16} className="mr-2 text-green-500 flex-shrink-0" />
-                              <span className="truncate">{contact.email || "—"}</span>
+                              <span className="truncate">{contact.email || "Not Available"}</span>
                             </div>
                           </td>
                         );
@@ -400,7 +427,7 @@ function ContactsContainer() {
                       case "Zip/Postal":
                         return (
                           <td key={column} className={cellClass} title={contact.postalCode}>
-                            <span className="truncate block">{contact.postalCode || "—"}</span>
+                            <span className="truncate block">{contact.postalCode || "Not Available"}</span>
                           </td>
                         );
                       case "Status":
@@ -412,19 +439,19 @@ function ContactsContainer() {
                       case "Phone":
                         return (
                           <td key={column} className={cellClass}>
-                            <span className="truncate block">{contact.phone || "—"}</span>
+                            <span className="truncate block">{contact.phone || "Not Available"}</span>
                           </td>
                         );
                       case "Employees":
                         return (
                           <td key={column} className={cellClass}>
-                            <span className="truncate block">{contact.employees ?? "—"}</span>
+                            <span className="truncate block">{contact.employees ?? "Not Available"}</span>
                           </td>
                         );
                       case "Industry":
                         return (
                           <td key={column} className={cellClass} title={contact.industry}>
-                            <span className="truncate block">{contact.industry || "—"}</span>
+                            <span className="truncate block">{contact.industry || "Not Available"}</span>
                           </td>
                         );
                       case "Keywords": {
@@ -449,7 +476,7 @@ function ContactsContainer() {
                                 }
                               }}
                             >
-                              {keywordString ? truncated : "—"}
+                              {keywordString ? truncated : "Not Available"}
                             </span>
                           </td>
                         );
@@ -457,7 +484,7 @@ function ContactsContainer() {
                       default:
                         return (
                           <td key={column} className={cellClass}>
-                            <span className="truncate block">{contact[column.toLowerCase()] ?? "—"}</span>
+                            <span className="truncate block">{contact[column.toLowerCase()] ?? "Not Available"}</span>
                           </td>
                         );
                     }
@@ -472,6 +499,7 @@ function ContactsContainer() {
       {paginationData.total > 0 && <Pagination data={paginationData} usePageMode={true} />}
       <EditColumns />
       <ExportContacts />
+    </div>
     </div>
   );
 }

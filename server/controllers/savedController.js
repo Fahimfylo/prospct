@@ -118,8 +118,14 @@ const savedController = {
         typeof item === "object" && item._id ? item._id : String(item)
       );
 
-      const contactsData = await Contacts_V5.find({ _id: { $in: contactIds } }).lean();
-      const contactsMap = new Map(contactsData.map(c => [c._id, c]));
+      // Query with both string and ObjectId to handle whatever _id type is in DB
+      const searchIds = contactIds.flatMap(id => {
+        const ids = [id];
+        try { ids.push(new mongoose.Types.ObjectId(id)); } catch {}
+        return ids;
+      });
+      const contactsData = await Contacts_V5.find({ _id: { $in: searchIds } }).lean();
+      const contactsMap = new Map(contactsData.map(c => [String(c._id), c]));
       const skippedCount = contactIds.length - contactsData.length;
 
       const bulkOps = itemsToSave.map((item) => {
@@ -213,7 +219,7 @@ const savedController = {
         const bulkDocs = await Contacts_V5.find({ _id: { $in: missingIds } })
           .lean()
           .batchSize(5000);
-        const docMap = new Map(bulkDocs.map(d => [d._id, d]));
+        const docMap = new Map(bulkDocs.map(d => [String(d._id), d]));
         for (const item of savedItems) {
           if (!item.contactData && docMap.has(item.contactId)) {
             item.contactData = docMap.get(item.contactId);

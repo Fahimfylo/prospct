@@ -550,14 +550,6 @@ const LeadRightSec = ({
   const handleRevealContact = async (id) => {
     setLoadingItemId(id);
 
-    setVisibleEmails((prev) => ({ ...prev, [id]: true }));
-    setVisiblePhoneNumber((prev) => ({ ...prev, [id]: true }));
-    setCounts(prev => ({
-      total: prev.total,
-      saved: (prev.saved ?? 0) + 1,
-      new: Math.max(0, (prev.new ?? 0) - 1),
-    }));
-
     const existingItem = rows.find((item) => item._id === id);
     const src = existingItem?._source || {};
     const hasEmail = src.email || src.person_email || existingItem?.email || existingItem?.person_email;
@@ -566,42 +558,57 @@ const LeadRightSec = ({
     const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
     try {
-      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
-
-      const promises = [];
-
-      if (!isCreditRevealed(id, "email") && hasEmail) {
-        promises.push(
-          deductCredit({ type: "email", quantity: 1 }).then(() => markCreditRevealed(id, "email")),
-        );
-      }
-      if (!isCreditRevealed(id, "phone") && hasPhone) {
-        promises.push(
-          deductCredit({ type: "phone", quantity: 1 }).then(() => markCreditRevealed(id, "phone")),
-        );
-      }
-      if ((hasEmail || hasPhone) && !isCreditRevealed(id, "export")) {
-        promises.push(
-          deductCredit({ type: "export", quantity: 1 }).then(() => markCreditRevealed(id, "export")),
-        );
-      }
-
-      promises.push(
-        axios.post(
-          `${BASE_URL}/api/saved/add`,
-          { savedItems: [id], listNames: [] },
-          { headers: { Authorization: `Bearer ${token}` } },
-        ),
+      // 1. Save contact FIRST — before any credit deduction
+      const saveRes = await axios.post(
+        `${BASE_URL}/api/saved/add`,
+        { savedItems: [id], listNames: [] },
+        { headers: { Authorization: `Bearer ${token}` } },
       );
 
-      await Promise.all([
-        ...promises,
-        new Promise(resolve => setTimeout(resolve, 100)),
-      ]);
+      if (saveRes.data?.skipped > 0) {
+        console.warn("[REVEAL] Contact not found in DB, save skipped:", id);
+      }
 
+      setVisibleEmails((prev) => ({ ...prev, [id]: true }));
+      setVisiblePhoneNumber((prev) => ({ ...prev, [id]: true }));
+
+      // 2. Deduct credits AFTER save succeeds
+      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+
+      if (hasEmail && !isCreditRevealed(id, "email")) {
+        await deductCredit({ type: "email", quantity: 1 });
+        markCreditRevealed(id, "email");
+      }
+      if (hasPhone && !isCreditRevealed(id, "phone")) {
+        await deductCredit({ type: "phone", quantity: 1 });
+        markCreditRevealed(id, "phone");
+      }
+      if ((hasEmail || hasPhone) && !isCreditRevealed(id, "export")) {
+        await deductCredit({ type: "export", quantity: 1 });
+        markCreditRevealed(id, "export");
+      }
+
+      // 3. Re-fetch only the count from server (no full page reload)
+      try {
+        const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(debouncedFilters, debouncedExcluded);
+        const countRes = await fetch(`${BASE_URL}/api/search/count`, {
+          method: "POST",
+          headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
+          body: JSON.stringify({ filters: sanitizedFilters, excludedFilters: sanitizedExcluded }),
+        });
+        if (countRes.ok) {
+          const countData = await countRes.json();
+          if (countData.total !== null) {
+            setCounts({ total: countData.total, saved: countData.saved, new: countData.new });
+          }
+        }
+      } catch (countErr) {
+        // Non-critical — count will update on next filter change
+      }
       queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
     } catch (error) {
-      toast.error(error?.response?.data?.message);
+      const errMsg = error?.response?.data?.message || error?.response?.data?.error || "Failed to reveal contact";
+      toast.error(errMsg);
     } finally {
       setLoadingItemId(null);
     }

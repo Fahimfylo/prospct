@@ -141,6 +141,52 @@ export const isDomainFailed = (domain) => {
 };
 
 /**
+ * Sanitizes a domain string for human-readable display.
+ * Handles URL-encoded chars, invisible chars, leading/trailing dashes/dots,
+ * and strips invalid characters so the result looks like a valid domain.
+ * Returns null if the result isn't a plausible domain.
+ * @param {string} domain - Raw domain string
+ * @returns {string|null} - Cleaned domain or null if not salvageable
+ */
+export const sanitizeDomainForDisplay = (domain) => {
+  if (!domain || typeof domain !== 'string') return null;
+  let s = domain.trim();
+  if (!s) return null;
+
+  // URL-decode (handles %c2%ad → soft hyphen, etc.)
+  try { s = decodeURIComponent(s); } catch { /* leave as-is */ }
+
+  // Strip zero-width / invisible / control characters
+  s = s.replace(/[\u200B-\u200D\u00AD\uFEFF\u200E\u200F]/g, '');
+  s = s.replace(/[\x00-\x1F\x7F]/g, '');
+
+  // Remove protocol, www, paths, query, hash, port
+  s = s.replace(/^https?:\/\//i, '');
+  s = s.replace(/^www\./i, '');
+  s = s.split('/')[0].split('?')[0].split('#')[0];
+  s = s.split(':')[0];
+
+  // Remove leading/trailing dots and dashes
+  s = s.replace(/^[.-]+/, '').replace(/[.-]+$/, '');
+
+  // Strip any remaining invalid characters (only allow a-z, 0-9, dot, dash)
+  s = s.replace(/[^a-zA-Z0-9.-]/g, '');
+
+  // Collapse repeated dots and dashes
+  s = s.replace(/\.{2,}/g, '.');
+  s = s.replace(/-{2,}/g, '-');
+
+  // Strip leading/trailing dots and dashes again after collapse
+  s = s.replace(/^[.-]+/, '').replace(/[.-]+$/, '');
+
+  // Must have at least one dot, no empty segments, minimum length
+  if (!s.includes('.') || s.length < 4) return null;
+  if (s.split('.').some(p => p.length === 0)) return null;
+
+  return s.toLowerCase();
+};
+
+/**
  * Clears the favicon cache (useful for testing or memory management)
  */
 export const clearFaviconCache = () => {

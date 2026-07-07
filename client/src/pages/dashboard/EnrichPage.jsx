@@ -1,3 +1,4 @@
+import { sanitizeDomainForDisplay } from "../../utils/logoHelper";
 import { useEffect, useState, useRef } from "react";
 import axios from "axios";
 import MainLayout from "../../components/layout/MainLayout";
@@ -321,10 +322,7 @@ const EnrichPage = () => {
                         const itemDomain = typeof item === 'object' && item.domain ? item.domain : null;
                         const capitalizedItemName = itemName.charAt(0).toUpperCase() + itemName.slice(1);
                         const initials = itemName ? itemName.substring(0, 2).toUpperCase() : "??";
-                        const cleanDomain = (itemDomain || itemName)
-                          ? (itemDomain || itemName).replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0].split('?')[0].toLowerCase().replace(/[^a-z0-9.-]/g, '')
-                          : null;
-                        const finalDomain = cleanDomain && cleanDomain.includes('.') ? cleanDomain.replace(/\.+$/, '') : (itemName ? itemName.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com' : null);
+                        const finalDomain = sanitizeDomainForDisplay(itemDomain || itemName) || (itemName ? itemName.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com' : null);
                         const logoUrl = finalDomain ? `https://www.google.com/s2/favicons?domain=${finalDomain}&sz=128` : null;
                         return (
                           <div

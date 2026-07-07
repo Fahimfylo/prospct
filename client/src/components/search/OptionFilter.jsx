@@ -1,3 +1,4 @@
+import { sanitizeDomainForDisplay } from "../../utils/logoHelper";
 import { ChevronDown, ChevronUp, CircleOff, X, Plus } from "lucide-react";
 
 import { useState, useEffect, useRef } from "react";
@@ -832,10 +833,7 @@ const OptionFilter = ({
 
                           if (optionType === "organizationName") {
 
-                            const cleanDomain = (itemDomain || itemName)
-                              ? (itemDomain || itemName).replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0].split('?')[0].toLowerCase().replace(/[^a-z0-9.-]/g, '')
-                              : null;
-                            const finalDomain = cleanDomain && cleanDomain.includes('.') ? cleanDomain.replace(/\.+$/, '') : (itemName ? itemName.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com' : null);
+                            const finalDomain = sanitizeDomainForDisplay(itemDomain || itemName) || (itemName ? itemName.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com' : null);
 
                             const initials = itemName ? itemName.substring(0, 2).toUpperCase() : "??";
 

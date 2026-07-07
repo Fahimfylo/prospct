@@ -1,3 +1,4 @@
+import { sanitizeDomainForDisplay } from "../../utils/logoHelper";
 import { useState } from "react";
 import axios from "axios";
 import { toast } from "react-toastify";
@@ -30,12 +31,7 @@ export default function EnrichProfile({ contact }) {
 
   // Derive domain for favicon logo (same pattern as search pages)
   const rawDomain = organizationWebsite || company;
-  const cleanDomain = rawDomain
-    ? rawDomain.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0].split('?')[0].toLowerCase().replace(/[^a-z0-9.-]/g, '')
-    : null;
-  const logoDomain = cleanDomain && cleanDomain.includes('.')
-    ? cleanDomain.replace(/\.+$/, '')
-    : (company ? company.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com' : null);
+  const logoDomain = sanitizeDomainForDisplay(rawDomain) || (company ? company.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com' : null);
   const logoSrc = logoDomain ? `https://www.google.com/s2/favicons?domain=${logoDomain}&sz=64` : null;
 
   const handleSaveClick = async () => {

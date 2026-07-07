@@ -2,6 +2,7 @@ import { MailCheck, PhoneOutgoing, ChevronsUpDown } from "lucide-react";
 //import myImage from "../../../public/vite.svg";
 import { FaLinkedin, FaLinkedinIn, FaLink, FaFacebookF } from "react-icons/fa";
 import { FaXTwitter } from "react-icons/fa6";
+import { sanitizeDomainForDisplay } from "../../utils/logoHelper";
 import useStore from "../../store/store";
 import LeadTableSkeleton from "./LeadTableSkeleton";
 import { useState, memo } from "react";
@@ -357,8 +358,7 @@ const LeadTable = memo(function LeadTable({
                         <div className="relative w-6 h-6 flex-shrink-0">
                           {(() => {
                             const rawDomain = item.organizationDomain || item.company;
-                            const cleanDomain = rawDomain ? rawDomain.replace(/^https?:\/\//i, '').replace(/^www\./i, '').split('/')[0].split('?')[0].toLowerCase().replace(/[^a-z0-9.-]/g, '') : null;
-                            const domain = cleanDomain && cleanDomain.includes('.') ? cleanDomain.replace(/\.+$/, '') : (item.company ? item.company.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com' : null);
+                            const domain = sanitizeDomainForDisplay(rawDomain) || (item.company ? item.company.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com' : null);
                             const src = domain ? `https://www.google.com/s2/favicons?domain=${domain}&sz=64` : null;
                             return src ? (
                               <>
@@ -584,7 +584,7 @@ const LeadTable = memo(function LeadTable({
                           const words = item.keywords.split(',').map(w => w.trim());
                           const truncatedWords = words.slice(0, 2).map(w => w.length > 15 ? w.substring(0, 15) + '...' : w);
                           return truncatedWords.join(', ') + (words.length > 2 ? '...' : '');
-                        })() : "—"}
+                        })() : "Not Available"}
                       </p>
                     </td>
                   )}

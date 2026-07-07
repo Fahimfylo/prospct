@@ -1,6 +1,7 @@
 import { useEffect, useRef, useState } from "react";
 import { useLocation } from "react-router-dom";
 import { X, ChevronDown, GripVertical, Search } from "lucide-react";
+import { ImSpinner9 } from "react-icons/im";
 import { toast } from "react-toastify";
 import useStore from "../../store/store";
 import { exportToCSV } from "../../utils/export";
@@ -14,8 +15,7 @@ const ExportContacts = () => {
   const { isExportVisible, setExportVisible, checkedItems, visibleColumns, companyCounts, setCompanyCounts } =
     useStore();
 
-  const sectionRef = useRef(null);
-  const contentRef = useRef(null);
+  const containerRef = useRef(null);
 
   const { deductCredit } = useCreditDeduction();
 
@@ -65,9 +65,8 @@ const ExportContacts = () => {
         "Annual Revenue",
       ];
 
-  const [shouldRender, setShouldRender] = useState(false);
   const [isAnimating, setIsAnimating] = useState(false);
-  const [isDropdownVisible, setIsDropdownVisible] = useState(false);
+  const [isExporting, setIsExporting] = useState(false);
   const [fileFormat, setFileFormat] = useState("CSV");
   const [propertyOption, setPropertyOption] = useState("columns");
   const [showColumnSelector, setShowColumnSelector] = useState(false);
@@ -76,257 +75,213 @@ const ExportContacts = () => {
   const [customFilename, setCustomFilename] = useState("");
 
   useEffect(() => {
-    let timeoutId;
-
-    if (isExportVisible) {
-      // Check if at least one contact/company is selected
-      if (!checkedItems || checkedItems.length === 0) {
-        toast.info(`Select at least one ${isCompanyPage ? "company" : "contact"} before exporting.`);
-        setExportVisible(false);
-        return;
-      }
-      setShouldRender(true);
-      timeoutId = setTimeout(() => {
-        setIsAnimating(true);
-      }, 100);
-    } else {
+    if (!isExportVisible) {
       setIsAnimating(false);
-      timeoutId = setTimeout(() => {
-        setShouldRender(false);
-      }, 300);
+      return;
     }
-
-    return () => clearTimeout(timeoutId);
+    if (!checkedItems || checkedItems.length === 0) {
+      toast.info(`Select at least one ${isCompanyPage ? "company" : "contact"} before exporting.`);
+      setExportVisible(false);
+      return;
+    }
+    const timer = setTimeout(() => setIsAnimating(true), 10);
+    return () => clearTimeout(timer);
   }, [isExportVisible, checkedItems, isCompanyPage, setExportVisible]);
 
-  useEffect(() => {
-    const handleClickOutside = (event) => {
-      if (contentRef.current && !contentRef.current.contains(event.target)) {
-        setExportVisible(false);
-      }
-    };
-
-    document.addEventListener("mousedown", handleClickOutside);
-    return () => document.removeEventListener("mousedown", handleClickOutside);
-  }, [setExportVisible]);
-
-  const toggleDropdown = () => {
-    setIsDropdownVisible((prev) => !prev);
-  };
-
   const handleExport = async () => {
+    if (isExporting) return;
     if (!checkedItems || checkedItems.length === 0) {
       toast.info("Select at least one contact before exporting.");
       return;
     }
 
-    const sample = checkedItems[0] || {};
-    const source = sample._source || sample;
+    setIsExporting(true);
 
-    const resolveKey = (col) => {
-      if (isCompanyPage && col === "Company Address") return "companyAddress";
-      const mapping = {
-        // STANDARDIZED FIELDS (matching backend EXPORT_ORDER)
-        "First Name": ["firstName", "first_name"],
-        "Last Name": ["lastName", "last_name"],
-        "Title": ["title", "job_title", "person_title"],
-        "Company Name": ["company", "company_name", "organization_name"],
-        "Email": ["email", "person_email"],
-        "Email Status": ["emailStatus", "email_status", "person_email_status"],
-        "Mobile Phone": ["mobilePhone", "mobile_phone", "phone", "person_phone", "sanitized_phone"],
-        "City": ["city", "person_location_city"],
-        "State": ["state", "person_location_state"],
-        "Country": ["country", "person_location_country"],
-        "Person Linkedin Url": ["linkedinUrl", "linkedin_url", "person_linkedin_url", "person_linkedin"],
-        "Website": ["website", "organization_website_url", "domain"],
-        "Company Linkedin Url": ["companyLinkedin", "company_linkedin", "organization_linkedin_url"],
-        "Facebook Url": ["organization_facebook_url", "facebook", "person_facebook"],
-        "Twitter Url": ["organization_twitter_url", "twitter", "person_twitter"],
-        "Company Address": ["organization_hq_location_city", "companyAddress", "company_address", "organization_address", "location", "headquarters"],
-        "Company City": ["organization_hq_location_city", "companyCity", "company_city", "organization_city"],
-        "Company State": ["organization_hq_location_state", "companyState", "company_state", "organization_state"],
-        "Company Country": ["organization_hq_location_country", "companyCountry", "company_country", "organization_country"],
-        "Company Phone": ["companyPhone", "company_phone", "organization_phone"],
-        "Employees": ["employees", "employee_count", "organization_num_current_employees"],
-        "Industry": ["industry", "industries", "organization_industries"],
-        "Keywords": ["keywords", "keywords_str", "organization_relevant_keywords_str"],
-        "Annual Revenue": ["revenue", "annual_revenue", "organization_revenue"],
-        
-        // COMPANY PAGE FIELDS
-        "Company Street": ["organization_hq_location_address", "company_address"],
-        "Company Postal Code": ["organization_hq_location_postal_code", "company_zip", "company_postal_code"],
+    try {
+      const sample = checkedItems[0] || {};
+      const source = sample._source || sample;
+
+      const resolveKey = (col) => {
+        if (isCompanyPage && col === "Company Address") return "companyAddress";
+        const mapping = {
+          "First Name": ["firstName", "first_name"],
+          "Last Name": ["lastName", "last_name"],
+          "Title": ["title", "job_title", "person_title"],
+          "Company Name": ["company", "company_name", "organization_name"],
+          "Email": ["email", "person_email"],
+          "Email Status": ["emailStatus", "email_status", "person_email_status"],
+          "Mobile Phone": ["mobilePhone", "mobile_phone", "phone", "person_phone", "sanitized_phone"],
+          "City": ["city", "person_location_city"],
+          "State": ["state", "person_location_state"],
+          "Country": ["country", "person_location_country"],
+          "Person Linkedin Url": ["linkedinUrl", "linkedin_url", "person_linkedin_url", "person_linkedin"],
+          "Website": ["website", "organization_website_url", "domain"],
+          "Company Linkedin Url": ["companyLinkedin", "company_linkedin", "organization_linkedin_url"],
+          "Facebook Url": ["organization_facebook_url", "facebook", "person_facebook"],
+          "Twitter Url": ["organization_twitter_url", "twitter", "person_twitter"],
+          "Company Address": ["organization_hq_location_city", "companyAddress", "company_address", "organization_address", "location", "headquarters"],
+          "Company City": ["organization_hq_location_city", "companyCity", "company_city", "organization_city"],
+          "Company State": ["organization_hq_location_state", "companyState", "company_state", "organization_state"],
+          "Company Country": ["organization_hq_location_country", "companyCountry", "company_country", "organization_country"],
+          "Company Phone": ["companyPhone", "company_phone", "organization_phone"],
+          "Employees": ["employees", "employee_count", "organization_num_current_employees"],
+          "Industry": ["industry", "industries", "organization_industries"],
+          "Keywords": ["keywords", "keywords_str", "organization_relevant_keywords_str"],
+          "Annual Revenue": ["revenue", "annual_revenue", "organization_revenue"],
+          "Company Street": ["organization_hq_location_address", "company_address"],
+          "Company Postal Code": ["organization_hq_location_postal_code", "company_zip", "company_postal_code"],
+        };
+
+        const candidates = mapping[col] || [col.toLowerCase().replace(/\s+/g, "")];
+        return candidates.find((k) => source[k] !== undefined);
       };
 
-      const candidates = mapping[col] || [col.toLowerCase().replace(/\s+/g, "")];
-      return candidates.find((k) => source[k] !== undefined);
-    };
+      const defaultColumns = isCompanyPage
+        ? exportFields
+        : visibleColumns || [];
 
-    const defaultColumns = isCompanyPage
-      ? exportFields
-      : visibleColumns || [];
+      const columnsToUse =
+        propertyOption === "all"
+          ? isCompanyPage ? exportFields : []
+          : propertyOption === "custom"
+            ? exportColumns
+            : defaultColumns;
 
-    const columnsToUse =
-      propertyOption === "all"
-        ? isCompanyPage ? exportFields : []
-        : propertyOption === "custom"
-          ? exportColumns
-          : defaultColumns;
+      const fieldsToUse = columnsToUse
+        .map((col) => resolveKey(col))
+        .filter(Boolean);
 
-    const fieldsToUse = columnsToUse
-      .map((col) => resolveKey(col))
-      .filter(Boolean);
-
-    // Build reverse mapping so column headers use friendly names
-    const fieldLabels = {};
-    columnsToUse.forEach((col) => {
-      const key = resolveKey(col);
-      if (key) fieldLabels[key] = col;
-    });
-
-    const filename = customFilename.trim()
-      ? `${customFilename.trim()}.${fileFormat.toLowerCase()}`
-      : `contacts_export_${new Date()
-          .toISOString()
-          .slice(0, 10)}.${fileFormat.toLowerCase()}`;
-
-    // Deduct export credit only (email/phone already revealed for saved contacts)
-    const quantity = checkedItems.length;
-    await deductCredit({ type: "export", quantity: quantity });
-
-    exportToCSV(checkedItems, filename, fieldsToUse, isCompanyPage, fieldLabels);
-    notifyExport(checkedItems.length, fileFormat);
-
-    // Update company counts saved count after export on company page
-    if (isCompanyPage && companyCounts) {
-      const exportedCount = checkedItems.length;
-      setCompanyCounts({
-        total: companyCounts.total,
-        saved: companyCounts.saved + exportedCount,
-        new: Math.max(0, companyCounts.new - exportedCount),
+      const fieldLabels = {};
+      columnsToUse.forEach((col) => {
+        const key = resolveKey(col);
+        if (key) fieldLabels[key] = col;
       });
-    }
 
-    setExportVisible(false);
+      const filename = customFilename.trim()
+        ? `${customFilename.trim()}.${fileFormat.toLowerCase()}`
+        : `contacts_export_${new Date()
+            .toISOString()
+            .slice(0, 10)}.${fileFormat.toLowerCase()}`;
+
+      const quantity = checkedItems.length;
+      await deductCredit({ type: "export", quantity: quantity });
+
+      exportToCSV(checkedItems, filename, fieldsToUse, isCompanyPage, fieldLabels);
+      notifyExport(checkedItems.length, fileFormat);
+
+      if (isCompanyPage && companyCounts) {
+        const exportedCount = checkedItems.length;
+        setCompanyCounts({
+          total: companyCounts.total,
+          saved: companyCounts.saved + exportedCount,
+          new: Math.max(0, companyCounts.new - exportedCount),
+        });
+      }
+
+      setExportVisible(false);
+    } finally {
+      setIsExporting(false);
+    }
   };
 
-  if (!shouldRender) return null;
+  if (!isExportVisible) return null;
 
   return (
-    <section
-      ref={sectionRef}
-      className="fixed inset-0 z-50 flex items-center justify-center bg-black bg-opacity-45"
-    >
+    <section className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 p-4">
       <div
-        ref={contentRef}
-        className={`relative w-full max-w-lg bg-white rounded-lg shadow-lg transition-transform duration-300 transform min-h-[500px] ${
-          isAnimating ? "scale-100" : "scale-0"
-        }`}
+        ref={containerRef}
+        className={`bg-white w-full max-w-[550px] rounded-lg shadow-2xl overflow-hidden transition-all duration-300 transform ${isAnimating ? "scale-100 opacity-100" : "scale-95 opacity-0"}`}
       >
         {/* Header */}
-        <div className="flex justify-between items-center p-4 bg-blue-600 text-white rounded-t-lg">
-          <span className="font-semibold text-lg">
+        <div className="bg-[#2563eb] px-6 py-4 flex justify-between items-center text-white">
+          <h2 className="text-lg font-medium tracking-wide">
             {isCompanyPage ? "Export Companies" : "Export Contacts"}
-          </span>
-          <X
+          </h2>
+          <button
             onClick={() => setExportVisible(false)}
-            className="cursor-pointer"
-          />
+            className="hover:bg-white/10 p-1 rounded transition-colors"
+          >
+            <X size={20} />
+          </button>
         </div>
 
-        <div className="p-6">
+        <div className="p-6 space-y-6">
+          <p className="text-[#374151] text-[14px]">
+            Exporting{" "}
+            <span className="font-bold">{isCompanyPage ? "companies" : "contacts"}</span>{" "}
+            costs 1 export credit per item.
+          </p>
+
           {/* File Name */}
-          <div className="mb-4">
-            <label className="font-semibold text-gray-700">File name</label>
+          <div className="space-y-2">
+            <label className="block text-[#111827] font-semibold text-[15px]">
+              File name
+            </label>
             <input
               type="text"
               value={customFilename}
               onChange={(e) => setCustomFilename(e.target.value)}
               placeholder="Leave empty for default name"
-              className="w-full mt-2 px-3 py-2 border border-gray-300 rounded focus:outline-none focus:ring-2 focus:ring-blue-500"
+              className="w-full px-4 py-2.5 bg-white border border-gray-300 rounded-md text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none"
             />
           </div>
 
           {/* File Format */}
-          <div className="mb-4">
-            <label className="font-semibold text-gray-700">File format</label>
-
-            <div className="relative mt-2">
-              <div
-                className="flex justify-between items-center px-4 py-2 border rounded cursor-pointer"
-                onClick={toggleDropdown}
+          <div className="space-y-2">
+            <label className="block text-[#111827] font-semibold text-[15px]">
+              File format
+            </label>
+            <div className="relative">
+              <select
+                value={fileFormat}
+                onChange={(e) => setFileFormat(e.target.value)}
+                className="w-full appearance-none px-4 py-2.5 bg-white border border-gray-300 rounded-md text-gray-700 focus:ring-2 focus:ring-blue-500 outline-none cursor-pointer"
               >
-                <span>{fileFormat}</span>
-                <ChevronDown size={16} className="text-gray-600" />
-              </div>
-
-              {isDropdownVisible && (
-                <div className="absolute w-full mt-2 bg-white border rounded shadow-lg z-10">
-                  <ul className="p-2">
-                    <li
-                      className="p-2 hover:bg-gray-100 cursor-pointer"
-                      onClick={() => {
-                        setFileFormat("CSV");
-                        setIsDropdownVisible(false);
-                      }}
-                    >
-                      CSV
-                    </li>
-
-                    <li
-                      className="p-2 hover:bg-gray-100 cursor-pointer"
-                      onClick={() => {
-                        setFileFormat("XLSX");
-                        setIsDropdownVisible(false);
-                      }}
-                    >
-                      XLSX
-                    </li>
-                  </ul>
-                </div>
-              )}
+                <option value="CSV">CSV</option>
+                <option value="XLSX">XLSX</option>
+              </select>
+              <ChevronDown
+                className="absolute right-3 top-3 text-gray-400 pointer-events-none"
+                size={18}
+              />
             </div>
           </div>
 
           {/* Properties */}
-          <div className="mb-4">
-            <label className="font-semibold text-gray-700">Properties</label>
-
-            <div className="mt-2">
-              <label className="block text-gray-600">
-                <input
-                  type="radio"
-                  name="properties"
-                  className="mr-2"
-                  value="columns"
-                  checked={propertyOption === "columns"}
-                  onChange={() => setPropertyOption("columns")}
-                />
-                Include only properties in columns
-              </label>
-
-              <label className="block mt-2 text-gray-600">
-                <input
-                  type="radio"
-                  name="properties"
-                  className="mr-2"
-                  value="all"
-                  checked={propertyOption === "all"}
-                  onChange={() => setPropertyOption("all")}
-                />
-                Include all properties
-              </label>
-
-              <div className="flex justify-between items-center">
-                <label className="flex items-center text-gray-600 cursor-pointer">
+          <div className="space-y-3">
+            <label className="block text-[#111827] font-semibold text-[15px]">
+              Properties
+            </label>
+            <div className="space-y-4">
+              {["columns", "all"].map((opt) => (
+                <label
+                  key={opt}
+                  className="flex items-center gap-3 cursor-pointer"
+                >
                   <input
                     type="radio"
-                    name="properties"
-                    className="mr-2"
-                    value="custom"
+                    checked={propertyOption === opt}
+                    onChange={() => setPropertyOption(opt)}
+                    className="w-4 h-4 text-blue-600 border-gray-300"
+                  />
+                  <span className="text-gray-700 text-sm capitalize">
+                    {opt === "columns"
+                      ? "Include only properties in columns"
+                      : "Include all properties"}
+                  </span>
+                </label>
+              ))}
+              <div className="flex justify-between items-center">
+                <label className="flex items-center gap-3 cursor-pointer">
+                  <input
+                    type="radio"
                     checked={propertyOption === "custom"}
                     onChange={() => setPropertyOption("custom")}
+                    className="w-4 h-4 text-blue-600 border-gray-300"
                   />
-                  Custom configuration
+                  <span className="text-gray-700 text-sm">
+                    Custom configuration
+                  </span>
                 </label>
                 <button
                   type="button"
@@ -343,19 +298,21 @@ const ExportContacts = () => {
           </div>
 
           {/* Buttons */}
-          <div className="flex justify-end space-x-4">
+          <div className="flex gap-3 pt-4 border-t">
             <button
-              type="button"
-              className="px-6 py-2 text-white bg-blue-600 rounded hover:bg-blue-700"
               onClick={handleExport}
+              disabled={isExporting}
+              className="px-6 py-2.5 bg-[#2563eb] text-white rounded-md font-medium text-sm hover:bg-blue-700 transition-colors disabled:bg-blue-300 inline-flex items-center gap-2"
             >
-              Confirm
+              {isExporting ? (
+                <><ImSpinner9 className="animate-spin" size={16} /> Exporting...</>
+              ) : (
+                "Export"
+              )}
             </button>
-
             <button
-              type="button"
-              className="px-6 py-2 text-gray-700 border rounded hover:bg-gray-100"
               onClick={() => setExportVisible(false)}
+              className="px-6 py-2.5 bg-white border border-gray-300 text-gray-700 rounded-md font-medium text-sm hover:bg-gray-50"
             >
               Cancel
             </button>
@@ -365,7 +322,7 @@ const ExportContacts = () => {
         {/* Column Selector Modal */}
         {showColumnSelector && (
           <div className="absolute inset-0 z-[60] bg-white flex flex-col animate-in slide-in-from-bottom-4 duration-200">
-            <div className="bg-blue-600 px-6 py-4 flex justify-between items-center text-white">
+            <div className="bg-[#2563eb] px-6 py-4 flex justify-between items-center text-white">
               <h2 className="text-lg font-medium">Exported columns</h2>
               <button
                 onClick={() => setShowColumnSelector(false)}
@@ -437,7 +394,7 @@ const ExportContacts = () => {
                   <button
                     type="button"
                     onClick={() => setShowColumnSelector(false)}
-                    className="px-5 py-2 bg-blue-600 text-white rounded-md text-sm font-medium hover:bg-blue-700 shadow-sm transition-all"
+                    className="px-5 py-2 bg-[#2563eb] text-white rounded-md text-sm font-medium hover:bg-blue-700 shadow-sm transition-all"
                   >
                     Done
                   </button>

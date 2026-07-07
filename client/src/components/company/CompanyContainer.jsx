@@ -21,6 +21,7 @@ import ExportCompanies from "./ExportCompanies";
 import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
 import { useFeatureAccess } from "../../hooks/useFeatureAccess";
+import { sanitizeDomainForDisplay } from "../../utils/logoHelper";
 import { formatContact, formatCompany } from "../../utils/contactFormatter";
 import { notifyContactDeleted, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
@@ -967,18 +968,10 @@ function CompanyContainer() {
 
               const renderLogo = () => {
                 const rawDomain = company.organizationDomain || company.company;
-                const cleanDomain = rawDomain
-                  ? rawDomain
-                      .replace(/^https?:\/\//i, '')
-                      .replace(/^www\./i, '')
-                      .split('/')[0]
-                      .split('?')[0]
-                      .toLowerCase()
-                      .replace(/[^a-z0-9.-]/g, '')
-                  : null;
+                const cleanDomain = sanitizeDomainForDisplay(rawDomain);
                 const domain =
-                  cleanDomain && cleanDomain.includes('.')
-                    ? cleanDomain.replace(/\.+$/, '')
+                  cleanDomain
+                    ? cleanDomain
                     : company.company
                       ? company.company.toLowerCase().replace(/[^a-z0-9]/g, '') + '.com'
                       : null;
@@ -1031,10 +1024,10 @@ function CompanyContainer() {
                           </div>
                           <div className="ml-2 overflow-hidden">
                             <div className="truncate w-36 font-semibold">
-                              {company.company || "—"}
+                              {company.company || "Not Available"}
                             </div>
                             <div className="text-xs text-gray-500 truncate w-36">
-                              {company.organizationDomain || ""}
+                              {sanitizeDomainForDisplay(company.organizationDomain) || ""}
                             </div>
                           </div>
                         </div>
@@ -1067,16 +1060,16 @@ function CompanyContainer() {
                             const words = company[col.key].split(',').map(w => w.trim());
                             const truncatedWords = words.slice(0, 2).map(w => w.length > 15 ? w.substring(0, 15) + '...' : w);
                             return truncatedWords.join(', ') + (words.length > 2 ? '...' : '');
-                          })() : "—"}
+                          })() : "Not Available"}
                         </span>
                       ) : col.key === "zip" ? (
-                        <span className="truncate">{company._locationPostalCode || company.postalCode || "—"}</span>
+                        <span className="truncate">{company._locationPostalCode || company.postalCode || "Not Available"}</span>
                       ) : col.isDate ? (
                         company[col.key]
                           ? new Date(company[col.key]).toLocaleString()
-                          : "—"
+                          : "Not Available"
                       ) : (
-                        <span className="truncate">{company[col.key] || "—"}</span>
+                        <span className="truncate">{company[col.key] || "Not Available"}</span>
                       )}
                     </td>
                   ))}

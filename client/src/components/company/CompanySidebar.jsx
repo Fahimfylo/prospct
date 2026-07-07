@@ -672,7 +672,7 @@ function CompanySidebar() {
                                             </div>
                                             {/* Company Info */}
                                             <div className="flex-1 min-w-0">
-                                              <div className="font-medium truncate">{name || "—"}</div>
+                                              <div className="font-medium truncate">{name || "Not Available"}</div>
                                               {domain && (
                                                 <div className="text-xs text-gray-500 truncate">{domain}</div>
                                               )}
