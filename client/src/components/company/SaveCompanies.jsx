@@ -141,13 +141,13 @@ export default function SaveCompanies() {
   const saveItemsMutation = useMutation({
     mutationFn: saveCompaniesToDatabase,
     onSuccess: (data) => {
-      console.log("[SAVE COMPANIES] Mutation success:", data);
+      // console.log("[SAVE COMPANIES] Mutation success:", data);
     },
     onError: (error) => {
-      console.error("[SAVE COMPANIES] Mutation failed:", error);
-      console.error("[SAVE COMPANIES] Error response:", error?.response);
-      console.error("[SAVE COMPANIES] Error status:", error?.response?.status);
-      console.error("[SAVE COMPANIES] Error data:", error?.response?.data);
+      // console.error("[SAVE COMPANIES] Mutation failed:", error);
+      // console.error("[SAVE COMPANIES] Error response:", error?.response);
+      // console.error("[SAVE COMPANIES] Error status:", error?.response?.status);
+      // console.error("[SAVE COMPANIES] Error data:", error?.response?.data);
       toast.error(error?.response?.data?.message || "Failed to save companies.");
     },
   });
@@ -222,11 +222,11 @@ export default function SaveCompanies() {
             }
 
             if (selectAllMode) {
-              console.log("[SAVE COMPANIES] selectAllMode active");
-              console.log("[SAVE COMPANIES] selectAllFilters:", JSON.parse(JSON.stringify(selectAllFilters)));
-              console.log("[SAVE COMPANIES] validItems length:", validItems.length);
+              // console.log("[SAVE COMPANIES] selectAllMode active");
+              // console.log("[SAVE COMPANIES] selectAllFilters:", JSON.parse(JSON.stringify(selectAllFilters)));
+              // console.log("[SAVE COMPANIES] validItems length:", validItems.length);
             } else {
-              console.log("[SAVE COMPANIES] saving checked items:", validItems.length);
+              // console.log("[SAVE COMPANIES] saving checked items:", validItems.length);
             }
 
             const selectAllFiltersForServer = selectAllMode
@@ -240,9 +240,9 @@ export default function SaveCompanies() {
               : undefined;
 
             if (selectAllMode) {
-              console.log("[SAVE COMPANIES] selectAllFiltersForServer:", JSON.parse(JSON.stringify(selectAllFiltersForServer)));
-              console.log("[SAVE COMPANIES] filters keys:", Object.keys(selectAllFiltersForServer || {}));
-              console.log("[SAVE COMPANIES] payload to server:", JSON.parse(JSON.stringify({ filters: selectAllFiltersForServer, listNames: selectedList })));
+              // console.log("[SAVE COMPANIES] selectAllFiltersForServer:", JSON.parse(JSON.stringify(selectAllFiltersForServer)));
+              // console.log("[SAVE COMPANIES] filters keys:", Object.keys(selectAllFiltersForServer || {}));
+              // console.log("[SAVE COMPANIES] payload to server:", JSON.parse(JSON.stringify({ filters: selectAllFiltersForServer, listNames: selectedList })));
             }
 
             const result = await saveItemsMutation.mutateAsync(
