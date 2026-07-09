@@ -338,7 +338,7 @@ const Dashboard = () => {
                       {emailCredits.max - emailCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
-                        / {emailCredits.max}
+                        / {emailCredits.current}
                       </span>
                     </span>
                   </div>
@@ -348,7 +348,7 @@ const Dashboard = () => {
                       {phoneCredits.max - phoneCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
-                        / {phoneCredits.max}
+                        / {phoneCredits.current}
                       </span>
                     </span>
                   </div>
@@ -358,7 +358,7 @@ const Dashboard = () => {
                       {exportCredits.max - exportCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
-                        / {exportCredits.max}
+                        / {exportCredits.current}
                       </span>
                     </span>
                   </div>
@@ -368,7 +368,7 @@ const Dashboard = () => {
                       {verificationCredits.max - verificationCredits.current}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
-                        / {verificationCredits.max}
+                        / {verificationCredits.current}
                       </span>
                     </span>
                   </div>
@@ -493,7 +493,6 @@ const Dashboard = () => {
                   displayedRecent.length > 0 ? (
                     <RecentSearches
                       searches={displayedRecent}
-                      savedSearches={savedSearchesAll}
                       onDelete={async (id) => {
                         setRecentSearchesAll((prev) =>
                           prev.filter((s) => s._id !== id),

@@ -22,9 +22,9 @@ export default function UsageChart({
   exportCredits = { current: 0, max: 0 },
   verificationCredits = { current: 0, max: 0 },
 }) {
-  const totalCredits =
-    (emailCredits.current || 0) + (phoneCredits.current || 0) + (exportCredits.current || 0) + (verificationCredits.current || 0);
   const maxCredits = (emailCredits.max || 0) + (phoneCredits.max || 0) + (exportCredits.max || 0) + (verificationCredits.max || 0);
+  const totalUsed = maxCredits -
+    ((emailCredits.current || 0) + (phoneCredits.current || 0) + (exportCredits.current || 0) + (verificationCredits.current || 0));
 
   const [chartData, setChartData] = useState([]);
 
@@ -46,7 +46,6 @@ export default function UsageChart({
   }, [selectedDate, emailCredits.current, phoneCredits.current, exportCredits.current, verificationCredits.current]);
 
   // 🔥 auto stats
-  const total = totalCredits;
 
   const formatDate = (d) => d.toISOString().split("T")[0];
 
@@ -84,11 +83,14 @@ export default function UsageChart({
       <div className="flex justify-between items-start mb-8">
         <div>
           <p className="text-sm font-medium text-gray-400">
-            Total credits remaining
+            Total credits
           </p>
           <h2 className="text-5xl font-bold text-gray-900">
-            {total.toLocaleString()}
+            {totalUsed.toLocaleString()}
           </h2>
+          <p className="text-sm text-gray-500">
+            {maxCredits - totalUsed} remaining
+          </p>
           {planName && (
             <p className="text-sm text-gray-500 mt-1">
               Plan : <span className="font-semibold">{planName}</span>
@@ -102,7 +104,7 @@ export default function UsageChart({
                 Email credits
               </span>
               <span className="text-sm font-bold text-gray-900">
-                {emailCredits.current} / {emailCredits.max}
+                {emailCredits.max - emailCredits.current} / {emailCredits.current}
               </span>
             </div>
           )}
@@ -112,7 +114,7 @@ export default function UsageChart({
                 Phone credits
               </span>
               <span className="text-sm font-bold text-gray-900">
-                {phoneCredits.current} / {phoneCredits.max}
+                {phoneCredits.max - phoneCredits.current} / {phoneCredits.current}
               </span>
             </div>
           )}
@@ -121,7 +123,7 @@ export default function UsageChart({
               Export credits
             </span>
             <span className="text-sm font-bold text-gray-900">
-              {exportCredits.current} / {exportCredits.max}
+                {exportCredits.max - exportCredits.current} / {exportCredits.current}
             </span>
           </div>
           {verificationCredits && (
@@ -130,7 +132,7 @@ export default function UsageChart({
                 Verification credits
               </span>
               <span className="text-sm font-bold text-gray-900">
-                {verificationCredits.current} / {verificationCredits.max}
+                {verificationCredits.max - verificationCredits.current} / {verificationCredits.current}
               </span>
             </div>
           )}

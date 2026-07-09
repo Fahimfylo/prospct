@@ -2,9 +2,9 @@ import { Bookmark, EllipsisVertical, Trash2 } from "lucide-react";
 import { useState } from "react";
 import { toast } from "react-toastify";
 import { useNavigate } from "react-router-dom";
-import { saveSearch, deleteRecentSearch, deleteSavedSearch } from "../../services/searchServices";
+import { saveSearch, deleteRecentSearch } from "../../services/searchServices";
 import useStore from "../../store/store";
-import { notifySearchSaved, notifyRecentToSaved, notifySearchDeleted, showToastIfPopupDisabled } from "../../utils/notificationHelper";
+import { notifyRecentToSaved, showToastIfPopupDisabled } from "../../utils/notificationHelper";
 
 const VALID_FILTER_KEYS = [
   "countries", "city", "zip", "jobTitle", "list", "industry", "seniority",
@@ -31,20 +31,10 @@ const FILTER_LABELS = {
   stage: "Stage",
 };
 
-const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
+const RecentSearches = ({ searches = [], onDelete }) => {
   const [openMenuId, setOpenMenuId] = useState(null);
   const setLastSavedUpdate = useStore((state) => state.setLastSavedUpdate);
 
-  // Helper to check if this search is already in saved searches
-  const isSearchSaved = (search) => {
-    return savedSearches.some(
-      (saved) =>
-        JSON.stringify(saved?.searchParams?.filters || saved?.filters) ===
-        JSON.stringify(search?.searchParams?.filters || search?.filters)
-    );
-  };
-
-  // Toggle saving/unsaving a search
   const navigate = useNavigate();
 
   const applySearch = (search) => {
@@ -60,36 +50,17 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
 
   const handleToggleSave = async (e, search) => {
     e.stopPropagation();
-    const alreadySaved = isSearchSaved(search);
-
     try {
-      if (alreadySaved) {
-        // Unsave: find and delete the saved version
-        const savedItem = savedSearches.find(
-          (saved) =>
-            JSON.stringify(saved?.searchParams?.filters || saved?.filters) ===
-            JSON.stringify(search?.searchParams?.filters || search?.filters)
-        );
-        if (savedItem) {
-          await deleteSavedSearch(savedItem._id);
-          setLastSavedUpdate(Date.now());
-          showToastIfPopupDisabled("Removed from saved searches");
-          notifySearchDeleted("Saved", 1);
-        }
-      } else {
-        // Save
-        const success = await saveSearch(
-          search.searchParams.filters || search.filters || {},
-          search.searchParams.excludedFilters || {}
-        );
-        if (success) {
-          setLastSavedUpdate(Date.now());
-          showToastIfPopupDisabled("Added to saved searches");
-          notifyRecentToSaved("Custom Search");
-        }
+      const success = await saveSearch(
+        search.searchParams.filters || search.filters || {},
+        search.searchParams.excludedFilters || {}
+      );
+      if (success) {
+        setLastSavedUpdate(Date.now());
+        showToastIfPopupDisabled("Added to saved searches");
+        notifyRecentToSaved("Custom Search");
       }
     } catch (err) {
-      // console.error("toggle save failed", err);
       const msg = err.response?.data?.error || err.message || "Operation failed";
       toast.error(msg);
     }
@@ -195,11 +166,7 @@ const RecentSearches = ({ searches = [], onDelete, savedSearches = [] }) => {
               <div className="flex items-center text-gray-400 gap-2">
                 <Bookmark
                   size={18}
-                  className={`cursor-pointer transition-colors ${
-                    isSearchSaved(search)
-                      ? "fill-blue-500 text-blue-500 hover:text-blue-600"
-                      : "hover:text-blue-600"
-                  }`}
+                  className="cursor-pointer transition-colors hover:text-blue-600"
                   onClick={(e) => handleToggleSave(e, search)}
                 />
 

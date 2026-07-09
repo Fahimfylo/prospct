@@ -264,7 +264,6 @@ const RecentSearchesPage = () => {
           ) : (
             <RecentSearches
               searches={currentItems}
-              savedSearches={savedSearches}
               onDelete={(id) =>
                 setSearches((prev) => prev.filter((s) => s._id !== id))
               }
