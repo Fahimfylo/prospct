@@ -65,6 +65,7 @@ const LeadRightSec = ({
     visibleColumns,
     dataRefreshKey,
     setNextPageInfo,
+    totalCounts,
   } = useStore();
 
   const [visibleEmails, setVisibleEmails] = useState({});
@@ -93,6 +94,7 @@ const LeadRightSec = ({
   const lastResults = useRef([]);
   const hasLoadedOnce = useRef(false);
   const initialLoadGuardRef = useRef(false);
+  const prevDataRefreshKeyRef = useRef(dataRefreshKey);
 
   /* ===============================
      DEBOUNCED FILTERS
@@ -127,8 +129,19 @@ const LeadRightSec = ({
       setFetchError(null);
       const isPageNav = !!filters.cursor;
       if (!isPageNav) {
-        setCounts({ total: null, saved: null, new: null });
-        setTotalLoading(true);
+        const isRefreshKeyChange = dataRefreshKey !== prevDataRefreshKeyRef.current;
+        prevDataRefreshKeyRef.current = dataRefreshKey;
+
+        if (isRefreshKeyChange) {
+          // dataRefreshKey change (e.g. save from modal, reveal from profile) —
+          // keep existing counts visible, silently re-fetch in background.
+          // Don't clear counts or show loading to avoid the "restart" flicker.
+        } else {
+          // Filter change — clear counts and show loading
+          setCounts({ total: null, saved: null, new: null });
+          setTotalLoading(true);
+          useStore.getState().setTotalCounts({ total: null, saved: null, new: null });
+        }
       }
 
       const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
@@ -284,11 +297,11 @@ const LeadRightSec = ({
     results: rows,
     counts: {
       onPage: rows.length,
-      total: counts.total ?? rows.length,
-      saved: counts.saved ?? rows.length,
-      new: counts.new ?? rows.length,
+      total: totalCounts.total ?? counts.total ?? rows.length,
+      saved: totalCounts.saved ?? counts.saved ?? rows.length,
+      new: totalCounts.new ?? counts.new ?? rows.length,
     },
-  }), [rows, counts]);
+  }), [rows, counts, totalCounts]);
 
   const recentSearchKeyRef = useRef(null);
   const currentShareIdRef = useRef(null);

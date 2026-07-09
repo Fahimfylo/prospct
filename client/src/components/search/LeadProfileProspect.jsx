@@ -243,6 +243,26 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         queryClient.invalidateQueries({ queryKey: ["data"] });
         queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
       }
+
+      // Direct count fetch with current filters after save
+      try {
+        const currentFilters = useStore.getState().filters;
+        const currentExcluded = useStore.getState().excludedFilters;
+        const countRes = await axios.post(
+          `${BASE_URL}/api/search/count`,
+          { filters: currentFilters || {}, excludedFilters: currentExcluded || {} },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (countRes.data) {
+          useStore.getState().setTotalCounts({
+            total: countRes.data.total,
+            saved: countRes.data.saved,
+            new: countRes.data.new,
+          });
+        }
+      } catch (_) {
+        // silent — count will update on next fetch cycle
+      }
     } catch (error) {
       // console.error(error);
       const errorMessage = error.response?.data?.message || error.response?.data?.error || "Failed to reveal contact";
@@ -287,6 +307,26 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
       if (saveResponse.data?.inserted > 0) {
         useStore.getState().incrementDataRefreshKey();
+      }
+
+      // Direct count fetch with current filters after save
+      try {
+        const currentFilters = useStore.getState().filters;
+        const currentExcluded = useStore.getState().excludedFilters;
+        const countRes = await axios.post(
+          `${BASE_URL}/api/search/count`,
+          { filters: currentFilters || {}, excludedFilters: currentExcluded || {} },
+          { headers: { Authorization: `Bearer ${token}` } }
+        );
+        if (countRes.data) {
+          useStore.getState().setTotalCounts({
+            total: countRes.data.total,
+            saved: countRes.data.saved,
+            new: countRes.data.new,
+          });
+        }
+      } catch (_) {
+        // silent — count will update on next fetch cycle
       }
 
       await deductCredit({ type: "export", quantity: 1 });
