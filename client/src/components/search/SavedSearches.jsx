@@ -42,7 +42,7 @@ const FILTER_LABELS = {
   stage: "Stage",
 };
 
-const SavedSearches = ({ searches = [], onDelete }) => {
+const SavedSearches = ({ searches = [], onDelete, onApplySearch }) => {
   const [openMenuId, setOpenMenuId] = useState(null);
   const setLastSavedUpdate = useStore((state) => state.setLastSavedUpdate);
 
@@ -136,6 +136,7 @@ const SavedSearches = ({ searches = [], onDelete }) => {
           return (
             <li
               key={search._id}
+              onClick={() => onApplySearch?.(search)}
               className="relative flex items-center group justify-between border-b border-gray-200 py-3 cursor-pointer hover:bg-gray-50 transition-colors"
             >
               <div className="flex-1 pr-4">

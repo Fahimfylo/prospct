@@ -184,30 +184,35 @@ const planControllers = {
         });
 
         /**
-         * 🔥 IMPORTANT FIX:
-         * Replace credits instead of stacking them
+         * Preserve used credits from old plan, apply new plan's max
          */
+        const oldCredits = user.credits || {};
+        const compute = (field, newMax) => {
+          const oldField = oldCredits[field] || {};
+          const oldMax = oldField.max || 0;
+          const oldCurrent = oldField.current || 0;
+          const used = Math.max(0, oldMax - oldCurrent);
+          return {
+            max: newMax,
+            current: Math.max(oldCurrent, newMax - used),
+          };
+        };
         user.credits = {
-          emailCredits: {
-            max: newPlan.features.emailCredits?.max || 0,
-            current: newPlan.features.emailCredits?.max || 0,
-          },
-          phoneCredits: {
-            max: newPlan.features.phoneCredits?.max || 0,
-            current: newPlan.features.phoneCredits?.max || 0,
-          },
+          emailCredits: compute('emailCredits', newPlan.features.emailCredits?.max || 0),
+          phoneCredits: compute('phoneCredits', newPlan.features.phoneCredits?.max || 0),
           verificationCredits: {
-            max:
-              (newPlan.features.verificationCredits?.max || 0) +
-              (additionalCredits || 0),
-            current:
-              (newPlan.features.verificationCredits?.max || 0) +
-              (additionalCredits || 0),
+            max: (newPlan.features.verificationCredits?.max || 0) + (additionalCredits || 0),
+            current: (() => {
+              const oldField = oldCredits.verificationCredits || {};
+              const oldMax = oldField.max || 0;
+              const oldCurrent = oldField.current || 0;
+              const used = Math.max(0, oldMax - oldCurrent);
+              const newMax = newPlan.features.verificationCredits?.max || 0;
+              const totalNewMax = newMax + (additionalCredits || 0);
+              return Math.max(oldCurrent, totalNewMax - used);
+            })(),
           },
-          exportCredits: {
-            max: newPlan.features.exportCredits?.max || 0,
-            current: newPlan.features.exportCredits?.max || 0,
-          },
+          exportCredits: compute('exportCredits', newPlan.features.exportCredits?.max || 0),
         };
 
         user.plan = newPlan._id;
@@ -557,27 +562,43 @@ const planControllers = {
         new: true,
       });
 
-      // Sync credits for assigned users
+      // Sync credits for assigned users — preserve used credits, update max
       const features = updatedPlan.features || {};
-      const credits = {
-        emailCredits: { current: features.emailCredits?.max || 0, max: features.emailCredits?.max || 0 },
-        phoneCredits: { current: features.phoneCredits?.max || 0, max: features.phoneCredits?.max || 0 },
-        verificationCredits: { current: features.verificationCredits?.max || 0, max: features.verificationCredits?.max || 0 },
-        exportCredits: { current: features.exportCredits?.max || 0, max: features.exportCredits?.max || 0 },
-      };
+      const creditFields = ['emailCredits', 'phoneCredits', 'verificationCredits', 'exportCredits'];
 
-      // Only update users whose email is in the assigned list
       if (newAssigned.length > 0) {
-        await User.updateMany(
-          { email: { $in: newAssigned } },
-          {
-            $set: {
-              credits,
-              updatedAt: new Date(),
-              planType: "official",
+        const users = await User.find({ email: { $in: newAssigned } });
+        const bulkOps = users.map((u) => {
+          const oldCredits = u.credits || {};
+          const newCredits = {};
+          for (const field of creditFields) {
+            const oldField = oldCredits[field] || {};
+            const oldMax = oldField.max || 0;
+            const oldCurrent = oldField.current || 0;
+            const newMax = features[field]?.max || 0;
+            const used = Math.max(0, oldMax - oldCurrent);
+            newCredits[field] = {
+              current: Math.max(oldCurrent, newMax - used),
+              max: newMax,
+            };
+          }
+          return {
+            updateOne: {
+              filter: { _id: u._id },
+              update: {
+                $set: {
+                  credits: newCredits,
+                  updatedAt: new Date(),
+                  planType: 'official',
+                },
+              },
             },
-          },
-        );
+          };
+        });
+
+        if (bulkOps.length > 0) {
+          await User.bulkWrite(bulkOps);
+        }
       }
 
       res.json({

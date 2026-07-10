@@ -4,7 +4,6 @@ import useStore from "../../store/store";
 import { Link, useNavigate } from "react-router-dom";
 import Usage from "../../components/common/header/Usage";
 import { useState, useEffect } from "react";
-import { io } from "socket.io-client";
 import { useQueryClient } from "@tanstack/react-query";
 
 import axios from "axios";
@@ -24,7 +23,6 @@ const Dashboard = () => {
   const {
     user,
     refreshUser,
-    updateCredits,
     setFilters,
     resetFilters,
     lastSavedUpdate,
@@ -222,28 +220,23 @@ const Dashboard = () => {
     loadDashboardData();
   }, [lastSavedUpdate, lastListUpdate]); // Re-fetch when saved searches or lists change
 
-  // Setup Socket.io for Real-time Credits Updates
+  // Fetch fresh user data on mount
   useEffect(() => {
-    if (!user?._id) return;
+    refreshUser();
+  }, []);
 
-    // Connect to the specific user's room
-    const socket = io(API_CONFIG.API_ENDPOINT, {
-      query: { userId: user._id },
-    });
+  // Poll for credit updates every 15s as a reliable fallback
+  useEffect(() => {
+    const interval = setInterval(refreshUser, 15000);
+    return () => clearInterval(interval);
+  }, []);
 
-    socket.on("connect", () => {
-    });
-
-    socket.on("creditsUpdated", (newCredits) => {
-      updateCredits(newCredits);
-      // Optional: use toast to notify user of credit change
-      // toast.info("Credits updated");
-    });
-
-    return () => {
-      socket.disconnect();
-    };
-  }, [user?._id, updateCredits]);
+  // Refresh when the window regains focus
+  useEffect(() => {
+    const onFocus = () => refreshUser();
+    window.addEventListener("focus", onFocus);
+    return () => window.removeEventListener("focus", onFocus);
+  }, []);
 
   const handleInviteMember = () => {
     navigate("/settings/teams");
@@ -335,7 +328,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Email credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {emailCredits.max - emailCredits.current}
+                      {Math.max(0, emailCredits.max - emailCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {emailCredits.current}
@@ -345,7 +338,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Phone credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {phoneCredits.max - phoneCredits.current}
+                      {Math.max(0, phoneCredits.max - phoneCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {phoneCredits.current}
@@ -355,7 +348,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Export credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {exportCredits.max - exportCredits.current}
+                      {Math.max(0, exportCredits.max - exportCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {exportCredits.current}
@@ -365,7 +358,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Verification credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {verificationCredits.max - verificationCredits.current}
+                      {Math.max(0, verificationCredits.max - verificationCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {verificationCredits.current}
@@ -537,7 +530,7 @@ const Dashboard = () => {
                         value={selectedDate.toISOString().split("T")[0]}
                         onChange={handleDateChange}
                         max={new Date().toISOString().split("T")[0]}
-                        className="px-2 py-1 text-sm border border-gray-300 rounded-sm cursor-pointer hover:border-blue-400"
+                        className="px-2 py-1 text-sm text-gray-700 bg-white border border-gray-300 rounded-sm cursor-pointer hover:border-blue-400 focus:outline-none focus:ring-2 focus:ring-blue-200"
                       />
                     </div>
                   </div>

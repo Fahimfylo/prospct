@@ -596,7 +596,7 @@ const LeadRightSec = ({
         await deductCredit({ type: "phone", quantity: 1 });
         markCreditRevealed(id, "phone");
       }
-      if ((hasEmail || hasPhone) && !isCreditRevealed(id, "export")) {
+      if (!isCreditRevealed(id, "export")) {
         await deductCredit({ type: "export", quantity: 1 });
         markCreditRevealed(id, "export");
       }

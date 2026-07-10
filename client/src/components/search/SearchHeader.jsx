@@ -16,7 +16,7 @@ function SearchHeader() {
     <nav className="flex items-center justify-between px-4 py-3 bg-white border-b border-gray-200 shadow-sm">
       <div
         id="second-section-header"
-        className="hidden ml-4 text-2xl font-semibold lg:flex"
+        className="hidden ml-4 text-2xl font-semibold text-gray-900 lg:flex"
       >
         Search
       </div>
@@ -45,7 +45,7 @@ function SearchHeader() {
               navigate("/search");
               toggleVisibility();
             }}
-            className={`text-[13px] mx-4 sm:mx-0 sm:mr-0 sm:border py-3 sm:py-[5px] px-4 w-full sm:w-24 rounded-l-[2px] cursor-pointer transition-colors duration-500 ${
+            className={`text-[13px] text-gray-700 mx-4 sm:mx-0 sm:mr-0 sm:border py-3 sm:py-[5px] px-4 w-full sm:w-24 rounded-l-[2px] cursor-pointer transition-colors duration-500 ${
               location.pathname === "/search"
                 ? "border-blue-500 bg-sky-100 text-sky-600"
                 : "border-gray-400 hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-blue-500"
@@ -58,7 +58,7 @@ function SearchHeader() {
               navigate("/companies");
               toggleVisibility();
             }}
-            className={`text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border-y sm:border-r py-3 sm:py-[5px] px-4 w-full sm:w-24 rounded-r-[2px] cursor-pointer transition-colors duration-500 ${
+            className={`text-[13px] text-gray-700 mx-4 sm:mx-0 sm:mr-3 sm:border-y sm:border-r py-3 sm:py-[5px] px-4 w-full sm:w-24 rounded-r-[2px] cursor-pointer transition-colors duration-500 ${
               location.pathname === "/companies"
                 ? "border-blue-500 bg-sky-100 text-sky-600"
                 : "border-gray-400 hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-blue-500"
@@ -71,7 +71,7 @@ function SearchHeader() {
               navigate("/saved-search");
               toggleVisibility();
             }}
-            className={`text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border py-3 sm:py-[5px] px-4 rounded-[2px] cursor-pointer transition-colors duration-500 ${
+            className={`text-[13px] text-gray-700 mx-4 sm:mx-0 sm:mr-3 sm:border py-3 sm:py-[5px] px-4 rounded-[2px] cursor-pointer transition-colors duration-500 ${
               location.pathname === "/saved-search"
                 ? "border-blue-500 bg-sky-100 text-sky-600"
                 : "border-gray-400 hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-blue-500"
@@ -84,7 +84,7 @@ function SearchHeader() {
               navigate("/recent-searches");
               toggleVisibility();
             }}
-            className={`text-[13px] mx-4 sm:mx-0 sm:mr-3 sm:border py-3 sm:py-[5px] px-4 rounded-[2px] cursor-pointer transition-colors duration-500 ${
+            className={`text-[13px] text-gray-700 mx-4 sm:mx-0 sm:mr-3 sm:border py-3 sm:py-[5px] px-4 rounded-[2px] cursor-pointer transition-colors duration-500 ${
               location.pathname === "/recent-searches"
                 ? "border-blue-500 bg-sky-100 text-sky-600"
                 : "border-gray-400 hover:bg-sky-100 sm:hover:bg-white sm:hover:text-sky-500 hover:border-blue-500"

@@ -183,7 +183,7 @@ export default function LeadProfileContacts({ dataItem, queryClient }) {
                       {(contact.name || "Not Available").charAt(0).toUpperCase()}
                     </div>
                   </div>
-                  <div className="font-semibold text-sm">
+                  <div className="font-semibold text-sm text-gray-900">
                     {contact.name}
                   </div>
                 </div>

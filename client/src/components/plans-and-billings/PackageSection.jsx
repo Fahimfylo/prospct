@@ -18,6 +18,7 @@ export default function PackageSection({
   packageData,
   annually,
   isSelected,
+  isCurrentPlan,
   onClick,
   showAdvanced,
   onToggleAdvanced,
@@ -210,7 +211,7 @@ export default function PackageSection({
               : "bg-gray-100 text-gray-800 hover:bg-gray-200"
           }`}
         >
-          {isSelected ? "Current Selection" : "Subscribe"}
+          {isCurrentPlan ? "Current Plan" : isSelected ? "Subscribe" : "Subscribe"}
         </button>
       </div>
     </div>

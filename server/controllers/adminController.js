@@ -24,12 +24,16 @@ const adminController = {
         });
       }
 
-      // Validate countryCode format if provided
-      if (countryCode && !/^\+\d{1,3}$/.test(countryCode)) {
-        return res.status(400).json({ 
-          success: false,
-          message: "Invalid country code format. Please use format like +1, +880, etc." 
-        });
+      // Validate and auto-format countryCode
+      let formattedCountryCode = (countryCode || "").trim();
+      if (formattedCountryCode) {
+        if (!formattedCountryCode.startsWith("+")) formattedCountryCode = "+" + formattedCountryCode;
+        if (!/^\+\d{1,3}$/.test(formattedCountryCode)) {
+          return res.status(400).json({ 
+            success: false,
+            message: "Invalid country code format. Please use format like +1, +880, etc." 
+          });
+        }
       }
 
       const existingAdmin = await Admin.findOne({ email });
@@ -47,7 +51,7 @@ const adminController = {
         password: hashedPassword,
         firstName,
         lastName,
-        countryCode: countryCode || "+1",
+        countryCode: formattedCountryCode || "+1",
         role,
       });
 
@@ -243,14 +247,22 @@ const adminController = {
 
       allowedUpdates.forEach((field) => {
         if (req.body[field] !== undefined) {
-          // Validate countryCode format if provided
-          if (field === "countryCode" && req.body[field] && !/^\+\d{1,3}$/.test(req.body[field])) {
-            return res.status(400).json({
-              success: false,
-              message: "Invalid country code format. Please use format like +1, +880, etc."
-            });
+          // Validate and auto-format countryCode
+          if (field === "countryCode") {
+            let cc = (req.body[field] || "").trim();
+            if (cc) {
+              if (!cc.startsWith("+")) cc = "+" + cc;
+              if (!/^\+\d{1,3}$/.test(cc)) {
+                return res.status(400).json({
+                  success: false,
+                  message: "Invalid country code format. Please use format like +1, +880, etc."
+                });
+              }
+            }
+            updates[field] = cc;
+          } else {
+            updates[field] = req.body[field];
           }
-          updates[field] = req.body[field];
         }
       });
 

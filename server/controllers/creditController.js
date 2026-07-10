@@ -1,6 +1,7 @@
 const User = require("../models/User");
 const CreditLedger = require("../models/CreditLedger");
 const mongoose = require("mongoose");
+const { getIO } = require("../utils/socket");
 
 const CREDIT_TYPE_MAP = {
   email: "emailCredits",
@@ -120,7 +121,8 @@ const creditsController = {
         remaining: {
           current: newBalance,
           total: newBalance
-        }
+        },
+        credits: updatedUser.credits
       });
 
     } catch (error) {

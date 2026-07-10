@@ -60,11 +60,15 @@ const authController = {
       const otp = Math.floor(100000 + Math.random() * 900000).toString();
       const otpExpires = new Date(Date.now() + 15 * 60 * 1000);
 
-      // Validate countryCode format if provided
-      if (countryCode && !/^\+\d{1,3}$/.test(countryCode)) {
-        return res.status(400).json({ 
-          message: "Invalid country code format. Please use format like +1, +880, etc." 
-        });
+      // Validate and auto-format countryCode
+      let formattedCountryCode = (countryCode || "").trim();
+      if (formattedCountryCode) {
+        if (!formattedCountryCode.startsWith("+")) formattedCountryCode = "+" + formattedCountryCode;
+        if (!/^\+\d{1,3}$/.test(formattedCountryCode)) {
+          return res.status(400).json({ 
+            message: "Invalid country code format. Please use format like +1, +880, etc." 
+          });
+        }
       }
 
       // Create account with USER role (cannot be overridden)
@@ -73,7 +77,7 @@ const authController = {
         company,
         firstName,
         lastName,
-        countryCode: countryCode || "+1",
+        countryCode: formattedCountryCode || "+1",
         password: hashedPassword,
         role: "USER", // 🔒 ENFORCED: Always USER for signup
         provider: "local",

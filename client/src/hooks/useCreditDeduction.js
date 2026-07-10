@@ -9,7 +9,10 @@ const useCreditDeduction = () => {
   const mutation = useMutation({
     mutationFn: deductCredits,
     onSuccess: async (data, variables) => {
-      // console.log(`[CREDIT DEDUCTION] ✅ Success: type=${variables.type}, quantity=${variables.quantity}, remaining=${data?.remaining?.total}`);
+      const store = useStore.getState();
+      if (data?.credits) {
+        store.updateCredits(data.credits);
+      }
       await refreshUser();
     },
     onError: (error) => {

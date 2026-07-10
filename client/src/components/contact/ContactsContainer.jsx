@@ -299,12 +299,14 @@ function ContactsContainer() {
           <button
             className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
             onClick={() => {
-              toggleAllCheckedItems(paginatedContacts);
+              if (checkedItems.length === 0) {
+                toggleAllCheckedItems(paginatedContacts);
+              }
               setExportVisible(true);
             }}
           >
             <Download size={17} className="mr-2" />
-            <span>Export contacts ({paginatedContacts.length})</span>
+            <span>Export contacts{checkedItems.length > 0 ? ` (${checkedItems.length})` : ` (${paginatedContacts.length})`}</span>
           </button>
           <button
             className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"

@@ -282,7 +282,7 @@ function LeadSelectBar({ data, counts, totalLoading }) {
         />
         {(checkedItems.length > 0 || selectAllMode) && (
           <div className="ml-2">
-            <p className="text-sm flex items-center gap-1">
+            <p className="text-sm flex items-center gap-1 text-gray-900">
               {selectAllMode
                 ? (totalLoading && (data?.counts?.[viewType] ?? null) == null ? <span className="loading-dots"><span>.</span><span>.</span><span>.</span></span> : totalLoading ? <ImSpinner9 className="animate-spin" /> : `${(data?.counts?.[viewType] || 0).toLocaleString()} Selected`)
                 : `${checkedItems.length} Selected`}

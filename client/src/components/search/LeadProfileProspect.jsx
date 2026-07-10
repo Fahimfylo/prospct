@@ -233,6 +233,10 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         await deductCredit({ type: "phone", quantity: 1 });
         markCreditRevealed(contactId, "phone");
       }
+      if (!isCreditRevealed(contactId, "export")) {
+        await deductCredit({ type: "export", quantity: 1 });
+        markCreditRevealed(contactId, "export");
+      }
 
       setShowEmail(true);
       setShowPhone(true);
@@ -397,7 +401,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
                 {(item?._source?.person_name || item?.name || "Not Available").charAt(0).toUpperCase()}
               </div>
             </div>
-            <div className="user-name text-xl font-semibold">
+            <div className="user-name text-xl font-semibold text-gray-900">
               {item?._source?.person_name || item?.name || "Not Available"}
             </div>
           </div>
@@ -580,7 +584,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           <hr className="mt-5" />
 
           {/* Companies Section */}
-          <div className="font-semibold text-sm my-3">Companies</div>
+          <div className="font-semibold text-sm my-3 text-gray-900">Companies</div>
           <div className="flex items-center mb-5">
             <div className="relative w-9 h-9 flex-shrink-0">
               {(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationWebsite || item?.organizationDomain) && (
@@ -603,7 +607,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
               </div>
             </div>
             <div className="ml-3">
-              <div className="font-semibold hover:text-blue-500 cursor-pointer">
+              <div className="font-semibold text-gray-900 hover:text-blue-500 cursor-pointer">
                 {item?._source?.organization_name || item?.company || "Not Available"}
               </div>
               <Link
@@ -618,13 +622,13 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           {/* Additional Information Sections */}
           <div className="flex items-center ml-3 mb-2">
             <div className="w-4"><FaBriefcase className="text-gray-400" /></div>
-            <div className="ml-3 text-sm">
+            <div className="ml-3 text-sm text-gray-900">
               {item?._source?.person_title || item?.title || "Not Available"}
             </div>
           </div>
           <div className="flex items-center ml-3 mb-2">
             <div className="w-4"><FaCalendar className="text-gray-400" /></div>
-            <div className="ml-3 text-sm">
+            <div className="ml-3 text-sm text-gray-900">
               {item?._source?.organization_founded_year || "Not Available"}
             </div>
           </div>
@@ -632,7 +636,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           {/* Organization Description Section */}
           <div className="flex ml-3 mb-2">
             <div className="w-4"><MdOutlineDescription className="text-gray-400 mt-1 ml-[-2px]" size={19} /></div>
-            <div className="ml-3 text-sm">
+            <div className="ml-3 text-sm text-gray-900">
               {item?._source?.organization_short_description ? (
                 <>
                   {showFullDescription

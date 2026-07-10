@@ -159,25 +159,27 @@ module.exports = { upgradeUserPlan, upgradeUserCredits };
 
 function updateCreditsWithLedger(userCredits, planCredits, ledgerEntries, userId, creditField) {
   if (planCredits && planCredits.max !== undefined) {
-    const oldBalance = userCredits.current || 0;
-    const addition = planCredits.max;
+    const oldCurrent = userCredits.current || 0;
+    const oldMax = userCredits.max || 0;
+    const newMax = planCredits.max;
+    const used = Math.max(0, oldMax - oldCurrent);
     
-    // We replace the current credits with the new plan max (standard behavior for plan upgrades)
-    // and update the max field.
-    userCredits.max = planCredits.max;
-    userCredits.current = planCredits.max;
+    // Preserve used credits from old plan, apply new plan's max
+    userCredits.max = newMax;
+    userCredits.current = Math.max(oldCurrent, newMax - used);
     
     // Record ledger entry for plan upgrade credit addition
     ledgerEntries.push({
       userId,
       creditType: CREDIT_TYPE_ENUM[creditField],
       transactionType: "PLAN_UPGRADE",
-      amount: addition, // This record is symbolic if we are replacing, but keeps history
+      amount: newMax,
       balanceAfter: userCredits.current,
       balanceType: "TOTAL",
       metadata: { 
-        previousBalance: oldBalance,
-        planMax: planCredits.max,
+        previousBalance: oldCurrent,
+        previousMax: oldMax,
+        planMax: newMax,
         newMax: userCredits.max
       },
       createdAt: new Date()

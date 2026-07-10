@@ -34,6 +34,7 @@ const userController = {
       const skip = (page - 1) * limit;
       const users = await User.find()
         .select("-password")
+        .sort({ createdAt: -1 })
         .skip(skip)
         .limit(limit)
         .populate("plan")
@@ -137,7 +138,7 @@ const userController = {
       firstName,
       lastName,
       countryCode,
-      phone,
+      mobile,
       company,
       googleId,
       telegramId,
@@ -162,11 +163,15 @@ const userController = {
         return res.status(400).json({ message: "Invalid role specified." });
       }
 
-      // Validate countryCode format if provided
-      if (countryCode && !/^\+\d{1,3}$/.test(countryCode)) {
-        return res.status(400).json({ 
-          message: "Invalid country code format. Please use format like +1, +880, etc." 
-        });
+      // Validate and auto-format countryCode
+      let formattedCountryCode = (countryCode || "").trim();
+      if (formattedCountryCode) {
+        if (!formattedCountryCode.startsWith("+")) formattedCountryCode = "+" + formattedCountryCode;
+        if (!/^\+\d{1,3}$/.test(formattedCountryCode)) {
+          return res.status(400).json({ 
+            message: "Invalid country code format. Please use format like +1, +880, etc." 
+          });
+        }
       }
 
       // Hash password if provided
@@ -204,8 +209,8 @@ const userController = {
         password: hashedPassword,
         firstName,
         lastName,
-        countryCode: countryCode || "+1",
-        phone: phone || "",
+        countryCode: formattedCountryCode || "+1",
+        phone: mobile || "",
         company,
         googleId,
         telegramId,
@@ -430,12 +435,16 @@ const userController = {
         updateData.alternativeEmails = alternativeEmails;
       }
       if (countryCode !== undefined) {
-        if (countryCode && !/^\+\d{1,3}$/.test(countryCode)) {
-          return res.status(400).json({
-            message: "Invalid country code format. Please use format like +1, +880, etc.",
-          });
+        let cc = (countryCode || "").trim();
+        if (cc) {
+          if (!cc.startsWith("+")) cc = "+" + cc;
+          if (!/^\+\d{1,3}$/.test(cc)) {
+            return res.status(400).json({
+              message: "Invalid country code format. Please use format like +1, +880, etc.",
+            });
+          }
         }
-        updateData.countryCode = countryCode;
+        updateData.countryCode = cc;
       }
       if (!planWasApplied && credits !== undefined) {
         updateData.credits = {

@@ -1,12 +1,13 @@
 function CreditBar({ label, currentCredits, maxCredits }) {
-  const percentageUsed = ((maxCredits - currentCredits) / maxCredits) * 100;
+  const used = Math.max(0, maxCredits - currentCredits);
+  const percentageUsed = maxCredits > 0 ? Math.min((used / maxCredits) * 100, 100) : 0;
 
   return (
     <div className="mb-3">
       <div className="flex justify-between mb-1 text-xs">
         <p>{label}</p>
         <p className={`font-semibold text-blue-500`}>
-          {maxCredits - currentCredits} of {maxCredits}
+          {used} of {maxCredits}
         </p>
       </div>
       <div className="w-full h-[5px] bg-gray-200 rounded-full">

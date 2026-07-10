@@ -610,7 +610,7 @@ const OptionFilter = ({
 
             <div className="pb-4 pl-4 text-xs font-normal bg-white included">
 
-              <div className="mb-2">Included:</div>
+              <div className="mb-2 text-gray-900">Included:</div>
 
               <div className="flex flex-wrap">
 
@@ -668,7 +668,7 @@ const OptionFilter = ({
 
           <div className="pb-4 pl-4 text-xs font-normal bg-white excluded">
 
-            <div className="mb-2">Excluded:</div>
+            <div className="mb-2 text-gray-900">Excluded:</div>
 
             <div className="flex flex-wrap">
 
@@ -740,7 +740,7 @@ const OptionFilter = ({
 
                   <input
 
-                    className="w-full p-1 text-sm font-normal border border-gray-300 rounded shadow-sm search-bar-input focus:outline-1 focus:outline-blue-300"
+                    className="w-full p-1 text-sm font-normal text-gray-900 border border-gray-300 rounded shadow-sm search-bar-input focus:outline-1 focus:outline-blue-300"
 
                     type="text"
 

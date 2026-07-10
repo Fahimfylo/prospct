@@ -257,11 +257,11 @@ const SettingsTeam = () => {
   const isOwner = team?.owner?._id === user?._id || team?.owner === user?._id;
 
 return (
-    <div className="w-full max-w-5xl mx-auto bg-white dark:bg-gray-900 border border-gray-200 dark:border-gray-800 rounded-sm shadow-sm font-sans min-h-[600px] flex flex-col transition-colors">
+    <div className="w-full max-w-5xl mx-auto bg-white border border-gray-200 rounded-sm shadow-sm font-sans min-h-[600px] flex flex-col transition-colors">
       {/* Header */}
-      <div className="p-4 border-b border-gray-100 dark:border-gray-800 flex justify-between items-center">
-        <h1 className="text-xl text-gray-800 dark:text-gray-100 font-semibold">Workspace & Team</h1>
-        <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-full text-xs font-medium">
+      <div className="p-4 border-b border-gray-100 flex justify-between items-center">
+        <h1 className="text-xl text-gray-800 font-semibold">Workspace & Team</h1>
+        <div className="flex items-center gap-2 px-3 py-1 bg-blue-50 text-blue-600 rounded-full text-xs font-medium">
           <Shield size={12} />
           {isOwner ? "Workspace Owner" : "Team Member"}
         </div>
@@ -270,11 +270,11 @@ return (
       <div className="p-6">
         {/* Workspace Name Section - visible to owners only */}
         {isOwner && (
-          <div className="mb-8 p-4 bg-gray-50 dark:bg-gray-800/30 rounded-lg border border-gray-100 dark:border-gray-800">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-2">
+          <div className="mb-8 p-4 bg-gray-50 rounded-lg border border-gray-100">
+            <label className="block text-sm font-medium text-gray-700 mb-2">
               Workspace settings
             </label>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+            <p className="text-xs text-gray-500 mb-4">
               Rename your workspace to help your team identify it.
             </p>
             <div className="flex gap-3">
@@ -283,7 +283,7 @@ return (
                 value={workspaceName}
                 onChange={(e) => setWorkspaceName(e.target.value)}
                 placeholder={`${user?.firstName || "User"}'s Team`}
-                className="w-full max-w-sm px-3 py-2 border border-gray-300 dark:border-gray-700 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500"
+                className="w-full max-w-sm px-3 py-2 border border-gray-300 rounded-md focus:outline-none focus:ring-1 focus:ring-blue-500 text-sm bg-white text-gray-900 placeholder-gray-400"
               />
               <button
                 onClick={handleSaveWorkspaceName}
@@ -299,11 +299,11 @@ return (
         {/* Invitation Section - visible to owners only */}
         {isOwner && (
           <div className="mb-4">
-            <label className="block text-sm font-medium text-gray-700 dark:text-gray-300 mb-1 flex items-center gap-2">
+            <label className="block text-sm font-medium text-gray-700 mb-1 flex items-center gap-2">
               <UserPlus size={16} className="text-blue-500" />
               Invite team members
             </label>
-            <p className="text-xs text-gray-500 dark:text-gray-400 mb-4">
+            <p className="text-xs text-gray-500 mb-4">
               Share your subscription limit and leads with your team. They will receive an email to join.
             </p>
             <form onSubmit={handleSendInvite} className="flex gap-3 mb-1">
@@ -316,8 +316,8 @@ return (
                   placeholder="colleague@company.com"
                   value={email}
                   onChange={(e) => setEmail(e.target.value)}
-                  className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none text-sm transition-all bg-white dark:bg-gray-800 text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-500 ${
-                    showInviteSuccess ? "border-green-500 ring-1 ring-green-500" : "border-gray-300 dark:border-gray-700 focus:ring-1 focus:ring-blue-500"
+                  className={`w-full pl-10 pr-3 py-2 border rounded-md focus:outline-none text-sm transition-all bg-white text-gray-900 placeholder-gray-400 ${
+                    showInviteSuccess ? "border-green-500 ring-1 ring-green-500" : "border-gray-300 focus:ring-1 focus:ring-blue-500"
                   }`}
                 />
               </div>
@@ -347,28 +347,28 @@ return (
           </div>
         ) : members.length > 0 ? (
           <>
-            <div className="border-t border-gray-200 dark:border-gray-800 overflow-x-auto">
+            <div className="border-t border-gray-200 overflow-x-auto">
               <table className="w-full text-left min-w-[600px]">
                 <thead>
-                  <tr className="bg-gray-50 dark:bg-gray-800/50">
-                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-800">
+                  <tr className="bg-gray-50">
+                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-500 border-b border-gray-100">
                       User {team?.purchasedPlan ? `${1 + (team.members || []).filter(m => m.status !== "removed").length}/${team.purchasedPlan.maxUsers || 1}` : ""}
                     </th>
-                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-800">
+                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-500 border-b border-gray-100">
                       Status
                     </th>
-                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-500 dark:text-gray-400 border-b border-gray-100 dark:border-gray-800">
+                    <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-500 border-b border-gray-100">
                       Role
                     </th>
-                    <th className="px-6 py-4 border-b border-gray-100 dark:border-gray-800"></th>
+                    <th className="px-6 py-4 border-b border-gray-100"></th>
                   </tr>
                 </thead>
-                <tbody className="divide-y divide-gray-100 dark:divide-gray-800">
+                <tbody className="divide-y divide-gray-100">
                   {members.map((member, idx) => (
-                    <tr key={idx} className="hover:bg-gray-50/50 dark:hover:bg-gray-800/30 group transition-colors">
+                    <tr key={idx} className="hover:bg-gray-50/50:bg-gray-800/30 group transition-colors">
                       <td className="px-6 py-4">
                         <div className="flex items-center gap-3">
-                          <div className="w-10 h-10 rounded-full bg-gray-100 dark:bg-gray-800 flex items-center justify-center text-gray-500 dark:text-gray-400 border border-gray-200 dark:border-gray-700">
+                          <div className="w-10 h-10 rounded-full bg-gray-100 flex items-center justify-center text-gray-500 border border-gray-200">
                             {member.firstName ? (
                               <span className="text-sm font-bold">{member.firstName[0]}{member.lastName?.[0]}</span>
                             ) : (
@@ -376,12 +376,12 @@ return (
                             )}
                           </div>
                           <div className="flex flex-col">
-                            <span className="text-sm font-medium text-gray-900 dark:text-gray-100">
+                            <span className="text-sm font-medium text-gray-900">
                               {member.firstName
                                 ? `${member.firstName} ${member.lastName}`
                                 : member.isOwner ? "Workspace Owner" : "Pending Member"}
                             </span>
-                            <span className="text-xs text-gray-500 dark:text-gray-400">
+                            <span className="text-xs text-gray-500">
                               {member.email}
                             </span>
                           </div>
@@ -390,15 +390,15 @@ return (
                       <td className="px-6 py-4">
                         <span className={`inline-flex items-center px-2.5 py-0.5 rounded-full text-xs font-medium ${
                           member.status === "joined" 
-                            ? "bg-green-100 text-green-800 dark:bg-green-900/30 dark:text-green-400" 
-                            : "bg-amber-100 text-amber-800 dark:bg-amber-900/30 dark:text-amber-400"
+                            ? "bg-green-100 text-green-800" 
+                            : "bg-amber-100 text-amber-800"
                         }`}>
                           {member.status === "joined" ? "Joined" : "Pending"}
                         </span>
                       </td>
                       <td className="px-6 py-4">
                         {member.isOwner ? (
-                          <span className="text-sm text-gray-500 dark:text-gray-400 flex items-center gap-1.5">
+                          <span className="text-sm text-gray-500 flex items-center gap-1.5">
                             <Shield size={14} className="text-blue-500" />
                             Owner
                           </span>
@@ -407,13 +407,13 @@ return (
                             value={member.role}
                             onChange={(e) => handleUpdateRole(member.email, e.target.value)}
                             disabled={updatingRole === member.email}
-                            className="text-sm bg-transparent border-none focus:ring-0 cursor-pointer text-gray-700 dark:text-gray-300 font-medium hover:text-blue-600 dark:hover:text-blue-400 transition-colors p-0"
+                            className="text-sm bg-transparent border-none focus:ring-0 cursor-pointer text-gray-700 font-medium hover:text-blue-600:text-blue-400 transition-colors p-0"
                           >
                             <option value="member">Member</option>
                             <option value="admin">Admin</option>
                           </select>
                         ) : (
-                          <span className="text-sm text-gray-500 dark:text-gray-400 capitalize">
+                          <span className="text-sm text-gray-500 capitalize">
                             {member.role || "Member"}
                           </span>
                         )}
@@ -425,7 +425,7 @@ return (
                               <button
                                 onClick={() => handleCopyInviteLink(member.email)}
                                 title="Copy Invite Link"
-                                className="p-2 text-gray-400 hover:text-blue-500 transition-colors rounded-md hover:bg-blue-50 dark:hover:bg-blue-900/20"
+                                className="p-2 text-gray-400 hover:text-blue-500 transition-colors rounded-md hover:bg-blue-50:bg-blue-900/20"
                               >
                                 {copiedEmail === member.email ? <Check size={18} className="text-green-500" /> : <LinkIcon size={18} />}
                               </button>
@@ -433,7 +433,7 @@ return (
                                 onClick={() => handleResendInvite(member.email)}
                                 disabled={resendingEmail === member.email}
                                 title="Resend Invitation"
-                                className="p-2 text-gray-400 hover:text-blue-500 transition-colors rounded-md hover:bg-blue-50 dark:hover:bg-blue-900/20 disabled:opacity-50"
+                                className="p-2 text-gray-400 hover:text-blue-500 transition-colors rounded-md hover:bg-blue-50:bg-blue-900/20 disabled:opacity-50"
                               >
                                 <RefreshCw size={18} className={resendingEmail === member.email ? "animate-spin" : ""} />
                               </button>
@@ -441,7 +441,7 @@ return (
                           )}
                           {!member.isOwner && isOwner && (
                             <button
-                              className="p-2 text-gray-400 hover:text-red-500 transition-colors rounded-md hover:bg-red-50 dark:hover:bg-red-900/20 disabled:opacity-50"
+                              className="p-2 text-gray-400 hover:text-red-500 transition-colors rounded-md hover:bg-red-50:bg-red-900/20 disabled:opacity-50"
                               disabled={removing === member.email}
                               onClick={() => handleRemoveMember(member.email)}
                               title="Remove Member"
@@ -461,9 +461,9 @@ return (
               </table>
             </div>
             {isOwner && members.length > 1 && (
-              <div className="p-6 border-t border-gray-100 dark:border-gray-800">
+              <div className="p-6 border-t border-gray-100">
                 <button
-                className="px-4 py-2 border border-red-200 dark:border-red-900/30 text-red-500 dark:text-red-400 text-xs font-semibold uppercase tracking-wider rounded-md hover:bg-red-50 dark:hover:bg-red-900/10 disabled:opacity-50 transition-all flex items-center gap-2"
+                className="px-4 py-2 border border-red-200 text-red-500 text-xs font-semibold uppercase tracking-wider rounded-md hover:bg-red-50:bg-red-900/10 disabled:opacity-50 transition-all flex items-center gap-2"
                 disabled={removingAll}
                 onClick={handleRemoveAllMembers}
               >
@@ -481,14 +481,14 @@ return (
           /* Empty State Illustration */
           <div className="flex-1 flex flex-col items-center justify-center py-20">
             <div className="relative mb-6">
-              <div className="w-24 h-24 bg-gray-50 dark:bg-gray-800 rounded-full flex items-center justify-center text-gray-200 dark:text-gray-700">
+              <div className="w-24 h-24 bg-gray-50 rounded-full flex items-center justify-center text-gray-200">
                 <UserPlus size={48} />
               </div>
             </div>
-            <h2 className="text-xl font-semibold text-gray-900 dark:text-gray-100">
+            <h2 className="text-xl font-semibold text-gray-900">
               Start building your team
             </h2>
-            <p className="text-gray-500 dark:text-gray-400 mt-2 max-w-xs text-center text-sm">
+            <p className="text-gray-500 mt-2 max-w-xs text-center text-sm">
               Invite your colleagues to collaborate on leads and share subscription benefits.
             </p>
           </div>

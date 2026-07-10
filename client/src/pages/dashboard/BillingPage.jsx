@@ -11,6 +11,7 @@ import axios from "axios";
 import Cookies from "js-cookie";
 import useCheckout from "../../hooks/useCheckout";
 import API_CONFIG from "../../utils/apiConstant";
+import useStore from "../../store/store";
 
 export default function BillingPage() {
   const [plans, setPlans] = useState([]);
@@ -26,6 +27,7 @@ export default function BillingPage() {
   const [isDiscountApplied, setIsDiscountApplied] = useState(false);
 
   const [showAdvanced, setShowAdvanced] = useState(false);
+  const [currentPlanName, setCurrentPlanName] = useState(null);
 
   const [additionalCredits, setAdditionalCredits] = useState({
     quantity: 0,
@@ -83,10 +85,15 @@ export default function BillingPage() {
         setPlans(sortedPlans);
 
         if (sortedPlans.length > 0) {
-          const firstPlan = sortedPlans[0];
-          setSelectedPlan(firstPlan);
-          // Initial price setting (defaults to monthly)
-          setPayableAmount(firstPlan.pricing.monthly.price);
+          const user = useStore.getState().user;
+          const userPlanName = user?.plan?.name || null;
+          setCurrentPlanName(userPlanName);
+          const matched = userPlanName
+            ? sortedPlans.find((p) => p.name?.toLowerCase() === userPlanName.toLowerCase())
+            : null;
+          const targetPlan = matched || sortedPlans[0];
+          setSelectedPlan(targetPlan);
+          setPayableAmount(targetPlan.pricing.monthly.price);
         }
       } catch (err) {
         setError(
@@ -278,6 +285,7 @@ export default function BillingPage() {
                     packageData={plan}
                     annually={isAnnually}
                     isSelected={selectedPlan?._id === plan._id}
+                    isCurrentPlan={plan.name?.toLowerCase() === currentPlanName?.toLowerCase()}
                     onClick={() => handlePlanSelection(plan)}
                     showAdvanced={showAdvanced}
                     onToggleAdvanced={() => setShowAdvanced((v) => !v)}

@@ -55,18 +55,18 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
   }, [user?.profilePicture, user?.phone]);
 
   const inputStyle =
-    "w-full h-11 rounded-xl border border-gray-200 dark:border-slate-800 bg-gray-50/50 dark:bg-slate-950/50 px-4 text-sm text-gray-900 dark:text-gray-100 placeholder-gray-400 dark:placeholder-gray-600 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200";
+    "w-full h-11 rounded-xl border border-gray-200 bg-gray-50/50 px-4 text-sm text-gray-900 placeholder-gray-400 focus:outline-none focus:ring-2 focus:ring-blue-500/20 focus:border-blue-500 transition-all duration-200";
 
   const labelStyle =
-    "text-xs font-semibold text-gray-500 dark:text-gray-400 uppercase tracking-wider mb-1.5 block";
+    "text-xs font-semibold text-gray-500 uppercase tracking-wider mb-1.5 block";
 
   // Reusable Small Primary Button Class
   const primaryBtnSm =
-    "relative flex items-center justify-center gap-2 px-5 h-9 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 active:scale-[0.98] disabled:bg-blue-400 transition-all shadow-md shadow-blue-200 dark:shadow-none";
+    "relative flex items-center justify-center gap-2 px-5 h-9 rounded-lg bg-blue-600 text-white text-xs font-bold hover:bg-blue-700 active:scale-[0.98] disabled:bg-blue-400 transition-all shadow-md shadow-blue-200";
 
   // Reusable Small Secondary Button Class
   const secondaryBtnSm =
-    "px-4 h-9 rounded-lg border border-gray-200 dark:border-slate-800 text-xs font-medium text-gray-600 dark:text-gray-300 hover:bg-gray-50 dark:hover:bg-slate-800 active:scale-[0.98] transition-all";
+    "px-4 h-9 rounded-lg border border-gray-200 text-xs font-medium text-gray-600 hover:bg-gray-50:bg-slate-800 active:scale-[0.98] transition-all";
 
   const handleDeleteAccount = async () => {
     // First click: Show confirmation toast
@@ -250,12 +250,12 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
   return (
     <div className="m-5 space-y-8 animate-in fade-in slide-in-from-bottom-4 duration-700">
       {/* PROFILE CARD */}
-      <div className="bg-white dark:bg-slate-900 border border-gray-100 dark:border-slate-800 rounded-3xl p-8 shadow-xl shadow-gray-200/50 dark:shadow-none transition-colors">
+      <div className="bg-white border border-gray-100 rounded-3xl p-8 shadow-xl shadow-gray-200/50 transition-colors">
         <header className="flex flex-col gap-1 mb-8">
-          <h2 className="text-2xl font-bold text-gray-900 dark:text-white">
+          <h2 className="text-2xl font-bold text-gray-900">
             Personal Information
           </h2>
-          <p className="text-gray-500 dark:text-gray-400 text-sm">
+          <p className="text-gray-500 text-sm">
             Manage your profile details and avatar.
           </p>
         </header>
@@ -264,7 +264,7 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
         <div className="flex items-center gap-6 mb-10 group">
           <div className="relative">
             <div
-              className={`w-24 h-24 rounded-full overflow-hidden border-4 border-white dark:border-slate-800 shadow-md ring-1 ring-gray-100 dark:ring-slate-700 transition-opacity ${isUploading ? "opacity-50" : "opacity-100"}`}
+              className={`w-24 h-24 rounded-full overflow-hidden border-4 border-white shadow-md ring-1 ring-gray-100 transition-opacity ${isUploading ? "opacity-50" : "opacity-100"}`}
             >
               {profilePicUrl && !imageError ? (
                 <img
@@ -274,8 +274,8 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
                   alt="Avatar"
                 />
               ) : (
-                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100 dark:from-slate-800 dark:to-slate-900">
-                  <Image className="text-gray-300 dark:text-slate-600" size={32} />
+                <div className="w-full h-full flex items-center justify-center bg-gradient-to-br from-gray-50 to-gray-100">
+                  <Image className="text-gray-300" size={32} />
                 </div>
               )}
             </div>
@@ -295,8 +295,8 @@ const Profile = ({ formData, onInputChange, onSubmit, userId }) => {
           </div>
 
           <div className="space-y-1">
-            <h4 className="font-semibold text-gray-800 dark:text-gray-200">Profile Photo</h4>
-            <p className="text-xs text-gray-400 dark:text-gray-500 max-w-[180px]">
+            <h4 className="font-semibold text-gray-800">Profile Photo</h4>
+            <p className="text-xs text-gray-400 max-w-[180px]">
               JPG, GIF or PNG. Max size 2MB.
             </p>
             <input

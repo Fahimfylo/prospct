@@ -54,7 +54,7 @@ const SavedSearches = ({ searches = [], onDelete }) => {
     const filtersObj = search?.searchParams?.filters || search?.filters || {};
     const excludedObj = search?.searchParams?.excludedFilters || {};
     useStore.getState().setInitialFilters(filtersObj, excludedObj);
-    navigate("/");
+    navigate("/search");
   };
 
   const handleBookmarkClick = async (e, id) => {

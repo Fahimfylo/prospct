@@ -279,7 +279,7 @@ function LeadRightTopbar({ data, counts, totalLoading, isLoading }) {
                   <div className="flex items-center justify-center">
                     New (
                     {totalLoading ? (
-                      <span className="loading-dots"><span>.</span><span>.</span><span>.</span></span>
+                      <ImSpinner9 className="inline animate-spin" />
                     ) : (
                       newCount
                     )}
@@ -298,7 +298,7 @@ function LeadRightTopbar({ data, counts, totalLoading, isLoading }) {
                   <div className="flex items-center justify-center">
                     Total (
                     {totalLoading ? (
-                      <span className="loading-dots"><span>.</span><span>.</span><span>.</span></span>
+                      <ImSpinner9 className="inline animate-spin" />
                     ) : (
                       counts?.total?.toLocaleString() ?? 0
                     )}
@@ -317,7 +317,7 @@ function LeadRightTopbar({ data, counts, totalLoading, isLoading }) {
                   <div className="flex items-center justify-center">
                     Saved (
                     {totalLoading ? (
-                      <span className="loading-dots"><span>.</span><span>.</span><span>.</span></span>
+                      <ImSpinner9 className="inline animate-spin" />
                     ) : (
                       savedCountDisplay
                     )}

@@ -128,7 +128,7 @@ function HeaderProfile({ setProfileVisible }) {
           <div className="flex justify-between mb-1 text-xs">
             <p>Email credits</p>
             <p className="font-semibold text-blue-500">
-              {(emailCredits?.max || 0) - (emailCredits?.current || 0)} / {emailCredits?.current || emailCredits?.max || 0}
+              {Math.max(0, (emailCredits?.max || 0) - (emailCredits?.current || 0))} / {emailCredits?.current || 0}
             </p>
           </div>
         </div>
@@ -137,7 +137,7 @@ function HeaderProfile({ setProfileVisible }) {
           <div className="flex justify-between mb-1 text-xs">
             <p>Phone Credits</p>
             <p className="font-semibold text-blue-500">
-              {(phoneCredits?.max || 0) - (phoneCredits?.current || 0)} / {phoneCredits?.current || phoneCredits?.max || 0}
+              {Math.max(0, (phoneCredits?.max || 0) - (phoneCredits?.current || 0))} / {phoneCredits?.current || 0}
             </p>
           </div>
         </div>
@@ -146,7 +146,7 @@ function HeaderProfile({ setProfileVisible }) {
           <div className="flex justify-between mb-1 text-xs">
             <p>Export credits</p>
             <p className="font-semibold text-blue-500">
-              {(exportCredits?.max || 0) - (exportCredits?.current || 0)} / {exportCredits?.current || exportCredits?.max || 0}
+              {Math.max(0, (exportCredits?.max || 0) - (exportCredits?.current || 0))} / {exportCredits?.current || 0}
             </p>
           </div>
         </div>
@@ -155,7 +155,7 @@ function HeaderProfile({ setProfileVisible }) {
           <div className="flex justify-between mb-1 text-xs">
             <p>Email Verification Credits</p>
             <p className="font-semibold text-blue-500">
-              {(verificationCredits?.max || 0) - (verificationCredits?.current || 0)} / {verificationCredits?.current || verificationCredits?.max || 0}
+              {Math.max(0, (verificationCredits?.max || 0) - (verificationCredits?.current || 0))} / {verificationCredits?.current || 0}
             </p>
           </div>
         </div>

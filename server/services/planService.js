@@ -25,25 +25,21 @@ const applyPlanToUser = async (userId, plan, planType) => {
     // Extract features from plan
     const features = plan.features || {};
     
-    // Prepare credits object with current = max (reset credits)
-    const credits = {
-      emailCredits: {
-        current: features.emailCredits?.max || 0,
-        max: features.emailCredits?.max || 0
-      },
-      phoneCredits: {
-        current: features.phoneCredits?.max || 0,
-        max: features.phoneCredits?.max || 0
-      },
-      verificationCredits: {
-        current: features.verificationCredits?.max || 0,
-        max: features.verificationCredits?.max || 0
-      },
-      exportCredits: {
-        current: features.exportCredits?.max || 0,
-        max: features.exportCredits?.max || 0
-      }
-    };
+    // Preserve used credits from old plan, apply new plan's max
+    const oldCredits = user.credits || {};
+    const creditFields = ['emailCredits', 'phoneCredits', 'verificationCredits', 'exportCredits'];
+    const credits = {};
+    for (const field of creditFields) {
+      const oldField = oldCredits[field] || {};
+      const oldMax = oldField.max || 0;
+      const oldCurrent = oldField.current || 0;
+      const newMax = features[field]?.max || 0;
+      const used = Math.max(0, oldMax - oldCurrent);
+      credits[field] = {
+        current: Math.max(oldCurrent, newMax - used),
+        max: newMax,
+      };
+    }
 
     // Copy feature limits from plan to user
     const limits = { ...features.limits };

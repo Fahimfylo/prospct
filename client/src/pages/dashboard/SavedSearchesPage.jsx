@@ -5,16 +5,25 @@ import axios from "axios";
 import Cookies from "js-cookie";
 import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
+import { useNavigate } from "react-router-dom";
 import { toast } from "react-toastify";
 import { notifySearchDeleted } from "../../utils/notificationHelper";
 
 const ITEMS_PER_PAGE = 8;
 
 const SavedSearchesPage = () => {
+  const navigate = useNavigate();
   const [searches, setSearches] = useState([]);
   const [loading, setLoading] = useState(true);
   const [currentPage, setCurrentPage] = useState(1);
   const { lastSavedUpdate, setLastSavedUpdate } = useStore();
+
+  const handleApplySearch = (search) => {
+    const filtersObj = search?.searchParams?.filters || search?.filters || {};
+    const excludedObj = search?.searchParams?.excludedFilters || {};
+    useStore.getState().setInitialFilters(filtersObj, excludedObj);
+    navigate("/search");
+  };
 
   // Fetch saved searches
   useEffect(() => {
@@ -192,6 +201,7 @@ const SavedSearchesPage = () => {
           ) : (
             <SavedSearches
               searches={currentItems}
+              onApplySearch={handleApplySearch}
               onDelete={(id) =>
                 setSearches((prev) => prev.filter((s) => s._id !== id))
               }

@@ -85,12 +85,12 @@ function SettingsPage() {
 
   return (
     <MainLayout>
-      <section className="min-h-screen bg-gray-100 dark:bg-slate-950 transition-colors">
+      <section className="min-h-screen bg-gray-100">
         {/* Top Navbar */}
-        <nav className="sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-white dark:bg-slate-900 border-b border-gray-200 dark:border-slate-800 lg:px-32 transition-colors">
-          <h1 className="text-xl font-bold text-gray-900 dark:text-white">Settings</h1>
+        <nav className="sticky top-0 z-30 flex items-center justify-between px-4 py-3 bg-white border-b border-gray-200 lg:px-32">
+          <h1 className="text-xl font-bold text-gray-900">Settings</h1>
           <button
-            className="p-2 rounded-md lg:hidden hover:bg-gray-100 dark:hover:bg-slate-800 text-gray-700 dark:text-gray-300"
+            className="p-2 rounded-md lg:hidden hover:bg-gray-100 text-gray-700"
             onClick={() => setIsMobileMenuOpen(!isMobileMenuOpen)}
           >
             {isMobileMenuOpen ? <X size={24} /> : <AlignJustify size={24} />}
@@ -111,7 +111,7 @@ function SettingsPage() {
                   <Link
                     key={item.id}
                     to={item.to}
-                    className="flex items-center px-4 h-11 text-sm font-semibold text-gray-700 dark:text-gray-300 rounded-lg hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:text-blue-600 dark:hover:text-blue-400 transition-colors"
+                    className="flex items-center px-4 h-11 text-sm font-semibold text-gray-700 rounded-lg hover:bg-blue-50 hover:text-blue-600"
                   >
                     {item.label}
                   </Link>
@@ -121,8 +121,8 @@ function SettingsPage() {
                     onClick={() => handleTabClick(item.id)}
                     className={`flex items-center px-4 h-11 text-sm font-semibold rounded-lg transition-colors ${
                       activeTab === item.id
-                        ? "bg-blue-600 text-white shadow-md shadow-blue-200 dark:shadow-none"
-                        : "text-gray-700 dark:text-gray-300 hover:bg-blue-50 dark:hover:bg-blue-900/20 hover:text-blue-600 dark:hover:text-blue-400"
+                        ? "bg-blue-600 text-white shadow-md shadow-blue-200"
+                        : "text-gray-700 hover:bg-blue-50 hover:text-blue-600"
                     }`}
                   >
                     {item.label}
@@ -134,16 +134,16 @@ function SettingsPage() {
 
           {/* Main Content Area */}
           <main className="flex-grow px-4 lg:px-0 pb-10">
-            <div className="bg-white dark:bg-slate-900 rounded-2xl shadow-sm border border-gray-100 dark:border-slate-800 overflow-hidden min-h-[600px] transition-colors">
+            <div className="bg-white rounded-2xl shadow-sm border border-gray-100 overflow-hidden min-h-[600px]">
               {loadingProfile ? (
                 <div className="flex flex-col items-center justify-center h-[500px]">
                   <Loader2 className="w-10 h-10 text-blue-600 animate-spin" />
-                  <p className="mt-4 text-sm font-medium text-gray-400 dark:text-gray-500">
+                  <p className="mt-4 text-sm font-medium text-gray-400">
                     Loading your preferences...
                   </p>
                 </div>
               ) : error ? (
-                <div className="m-6 p-4 bg-red-50 dark:bg-red-900/20 border border-red-100 dark:border-red-900/50 rounded-xl text-red-700 dark:text-red-400 text-sm">
+                <div className="m-6 p-4 bg-red-50 border border-red-100 rounded-xl text-red-700 text-sm">
                   {error}
                 </div>
               ) : (
@@ -185,13 +185,13 @@ function SettingsPage() {
 
                   {activeTab === "api" && (
                     <div className="p-8 text-center">
-                      <div className="inline-flex p-3 bg-blue-50 dark:bg-blue-900/20 text-blue-600 dark:text-blue-400 rounded-full mb-4">
+                      <div className="inline-flex p-3 bg-blue-50 text-blue-600 rounded-full mb-4">
                         <Loader2 size={24} />
                       </div>
-                      <h3 className="text-lg font-bold text-gray-900 dark:text-white">
+                      <h3 className="text-lg font-bold text-gray-900">
                         API Access
                       </h3>
-                      <p className="text-gray-500 dark:text-gray-400 text-sm mt-1">
+                      <p className="text-gray-500 text-sm mt-1">
                         Developers tools are coming soon to Prospct.
                       </p>
                     </div>
