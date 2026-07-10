@@ -184,34 +184,29 @@ const planControllers = {
         });
 
         /**
-         * Preserve used credits from old plan, apply new plan's max
+         * Bank account model: remaining credits from old plan are added to new plan allocation
          */
         const oldCredits = user.credits || {};
         const compute = (field, newMax) => {
           const oldField = oldCredits[field] || {};
-          const oldMax = oldField.max || 0;
           const oldCurrent = oldField.current || 0;
-          const used = Math.max(0, oldMax - oldCurrent);
           return {
-            max: newMax,
-            current: Math.max(oldCurrent, newMax - used),
+            current: oldCurrent + newMax,
+            max: oldCurrent + newMax,
           };
         };
         user.credits = {
           emailCredits: compute('emailCredits', newPlan.features.emailCredits?.max || 0),
           phoneCredits: compute('phoneCredits', newPlan.features.phoneCredits?.max || 0),
-          verificationCredits: {
-            max: (newPlan.features.verificationCredits?.max || 0) + (additionalCredits || 0),
-            current: (() => {
-              const oldField = oldCredits.verificationCredits || {};
-              const oldMax = oldField.max || 0;
-              const oldCurrent = oldField.current || 0;
-              const used = Math.max(0, oldMax - oldCurrent);
-              const newMax = newPlan.features.verificationCredits?.max || 0;
-              const totalNewMax = newMax + (additionalCredits || 0);
-              return Math.max(oldCurrent, totalNewMax - used);
-            })(),
-          },
+          verificationCredits: (() => {
+            const oldField = oldCredits.verificationCredits || {};
+            const oldCurrent = oldField.current || 0;
+            const newMax = (newPlan.features.verificationCredits?.max || 0) + (additionalCredits || 0);
+            return {
+              current: oldCurrent + newMax,
+              max: oldCurrent + newMax,
+            };
+          })(),
           exportCredits: compute('exportCredits', newPlan.features.exportCredits?.max || 0),
         };
 
@@ -573,13 +568,11 @@ const planControllers = {
           const newCredits = {};
           for (const field of creditFields) {
             const oldField = oldCredits[field] || {};
-            const oldMax = oldField.max || 0;
             const oldCurrent = oldField.current || 0;
             const newMax = features[field]?.max || 0;
-            const used = Math.max(0, oldMax - oldCurrent);
             newCredits[field] = {
-              current: Math.max(oldCurrent, newMax - used),
-              max: newMax,
+              current: oldCurrent + newMax,
+              max: oldCurrent + newMax,
             };
           }
           return {

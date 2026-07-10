@@ -40,7 +40,6 @@ const savedController = {
 
         const BATCH_SIZE = 5000;
         let totalInserted = 0;
-        let totalModified = 0;
         let docBatch = [];
 
         for await (const doc of cursor) {
@@ -48,19 +47,13 @@ const savedController = {
           if (docBatch.length >= BATCH_SIZE) {
             const r = await SavedContacts.bulkWrite(
               docBatch.map(d => ({
-                updateOne: {
-                  filter: { userId, contactId: String(d._id) },
-                  update: {
-                    $setOnInsert: { userId, contactId: String(d._id), contactData: d },
-                    $addToSet: { listIds: { $each: listIds } },
-                  },
-                  upsert: true,
+                insertOne: {
+                  document: { userId, contactId: String(d._id), contactData: d, listIds },
                 },
               })),
               { ordered: false }
             );
-            totalInserted += r.upsertedCount || 0;
-            totalModified += r.modifiedCount || 0;
+            totalInserted += r.insertedCount || 0;
             docBatch = [];
           }
         }
@@ -68,19 +61,13 @@ const savedController = {
         if (docBatch.length > 0) {
           const r = await SavedContacts.bulkWrite(
             docBatch.map(d => ({
-              updateOne: {
-                filter: { userId, contactId: String(d._id) },
-                update: {
-                  $setOnInsert: { userId, contactId: String(d._id), contactData: d },
-                  $addToSet: { listIds: { $each: listIds } },
-                },
-                upsert: true,
+              insertOne: {
+                document: { userId, contactId: String(d._id), contactData: d, listIds },
               },
             })),
             { ordered: false }
           );
-          totalInserted += r.upsertedCount || 0;
-          totalModified += r.modifiedCount || 0;
+          totalInserted += r.insertedCount || 0;
         }
 
         // Clear Redis caches
@@ -92,6 +79,7 @@ const savedController = {
           const countKeys = await redisClient.keys(countPattern);
           if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
           await redisClient.del(`savedIds:${userId}`);
+          await redisClient.del(`savedCount:${userId}`);
         } catch (cacheError) {
           console.error("[SAVED CONTROLLER] Cache clear error:", cacheError.message);
         }
@@ -99,7 +87,6 @@ const savedController = {
         return res.status(200).json({
           message: "Items saved successfully",
           inserted: totalInserted,
-          modified: totalModified,
           skipped: 0,
         });
       }
@@ -136,34 +123,13 @@ const savedController = {
           return null;
         }
         return {
-          updateOne: {
-            filter: { userId, contactId },
-            update: {
-              $setOnInsert: { userId, contactId, contactData },
-              $addToSet: { listIds: { $each: listIds } },
-            },
-            upsert: true,
+          insertOne: {
+            document: { userId, contactId, contactData, listIds },
           },
         };
       }).filter(op => op !== null);
 
       const result = await SavedContacts.bulkWrite(bulkOps);
-
-      const duplicates = await SavedContacts.aggregate([
-        { $match: { userId } },
-        { $group: { _id: "$contactId", count: { $sum: 1 }, docs: { $push: "$_id" } } },
-        { $match: { count: { $gt: 1 } } }
-      ]);
-
-      if (duplicates.length > 0) {
-        let removedCount = 0;
-        for (const dup of duplicates) {
-          const [, ...remove] = dup.docs;
-          const delResult = await SavedContacts.deleteMany({ _id: { $in: remove } });
-          removedCount += delResult.deletedCount;
-        }
-        console.log(`[SAVED CONTROLLER] 🧹 Duplicates removed: ${removedCount}`);
-      }
 
       // Clear Redis caches
       try {
@@ -174,14 +140,14 @@ const savedController = {
         const countKeys = await redisClient.keys(countPattern);
         if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
         await redisClient.del(`savedIds:${userId}`);
+        await redisClient.del(`savedCount:${userId}`);
       } catch (cacheError) {
         console.error("[SAVED CONTROLLER] Cache clear error:", cacheError.message);
       }
 
       res.status(200).json({
         message: "Items saved successfully",
-        inserted: result.upsertedCount,
-        modified: result.modifiedCount,
+        inserted: result.insertedCount,
         skipped: skippedCount,
       });
     } catch (error) {
@@ -269,13 +235,13 @@ const savedController = {
         const countKeys = await redisClient.keys(countPattern);
         if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
         await redisClient.del(`savedIds:${userId}`);
+        await redisClient.del(`savedCount:${userId}`);
       } catch (cacheError) {
-        console.error("[Delete Controller] Failed to clear Redis cache:", cacheError);
-        // Continue anyway - cache clearing is non-critical
+        console.error("[DeleteAll] Failed to clear Redis cache:", cacheError);
       }
 
       res.status(200).json({
-        message: "Saved items removed successfully",
+        message: "All saved items removed successfully",
         deleted: savedContactsResult.deletedCount,
       });
     } catch (error) {
@@ -321,90 +287,6 @@ const savedController = {
     }
   },
 
-  // Clean up duplicate contacts for a user
-  cleanupDuplicateContacts: async (req, res) => {
-    try {
-      const userId = req.workspaceOwner;
-
-      if (!userId) {
-        return res.status(400).json({ error: "User ID is required" });
-      }
-
-
-      // Find all saved contacts for this user
-      const allContacts = await SavedContacts.find({ userId }).lean();
-
-      // Group by contactId
-      const groupedByContactId = {};
-      allContacts.forEach(contact => {
-        const contactId = String(contact.contactId);
-        if (!groupedByContactId[contactId]) {
-          groupedByContactId[contactId] = [];
-        }
-        groupedByContactId[contactId].push(contact);
-      });
-
-      // Find duplicates (contactIds with more than 1 entry)
-      const duplicates = Object.entries(groupedByContactId).filter(([_, items]) => items.length > 1);
-
-      if (duplicates.length === 0) {
-        return res.status(200).json({
-          message: "No duplicates found",
-          totalContacts: allContacts.length,
-          duplicateGroups: 0,
-          merged: 0,
-          deleted: 0,
-        });
-      }
-
-      let deletedCount = 0;
-      let mergedCount = 0;
-
-      for (const [contactId, items] of duplicates) {
-
-        // Keep the oldest one (by createdAt), or first if no date
-        items.sort((a, b) => new Date(a.createdAt || 0) - new Date(b.createdAt || 0));
-        const keep = items[0];
-        const remove = items.slice(1);
-
-
-        // Merge all listIds from all items (including the one we keep)
-        const allListIds = items.flatMap(item => item.listIds || []);
-        const uniqueListIds = [...new Set(allListIds.map(String))];
-
-        // Update the kept record with merged listIds
-        const updateResult = await SavedContacts.updateOne(
-          { _id: keep._id },
-          { $set: { listIds: uniqueListIds } }
-        );
-
-        // Delete the duplicates - use String comparison for _id
-        const idsToDelete = remove.map(item => String(item._id));
-
-        if (idsToDelete.length > 0) {
-          const result = await SavedContacts.deleteMany({
-            userId,
-            _id: { $in: idsToDelete.map(id => new mongoose.Types.ObjectId(id)) }
-          });
-          deletedCount += result.deletedCount;
-        }
-
-        mergedCount++;
-      }
-
-
-      res.status(200).json({
-        message: "Duplicate contacts cleaned up successfully",
-        totalContacts: allContacts.length,
-        duplicateGroups: duplicates.length,
-        merged: mergedCount,
-        deleted: deletedCount,
-      });
-    } catch (error) {
-      console.error("[Cleanup Controller] Error:", error);
-      res.status(500).json({ error: "Failed to cleanup duplicates" });
-    }
-  }
 };
 
 module.exports = savedController;

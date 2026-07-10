@@ -563,11 +563,6 @@ const LeadRightSec = ({
   const handleRevealContact = async (id) => {
     setLoadingItemId(id);
 
-    const existingItem = rows.find((item) => item._id === id);
-    const src = existingItem?._source || {};
-    const hasEmail = src.email || src.person_email || existingItem?.email || existingItem?.person_email;
-    const hasPhone = src.mobilePhone || src.person_phone || src.phone || existingItem?.mobilePhone || existingItem?.person_phone;
-
     const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
 
     try {
@@ -588,17 +583,13 @@ const LeadRightSec = ({
       // 2. Deduct credits AFTER save succeeds
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
 
-      if (hasEmail && !isCreditRevealed(id, "email")) {
+      if (!isCreditRevealed(id, "email")) {
         await deductCredit({ type: "email", quantity: 1 });
         markCreditRevealed(id, "email");
       }
-      if (hasPhone && !isCreditRevealed(id, "phone")) {
+      if (!isCreditRevealed(id, "phone")) {
         await deductCredit({ type: "phone", quantity: 1 });
         markCreditRevealed(id, "phone");
-      }
-      if (!isCreditRevealed(id, "export")) {
-        await deductCredit({ type: "export", quantity: 1 });
-        markCreditRevealed(id, "export");
       }
 
       // 3. Re-fetch only the count from server (no full page reload)

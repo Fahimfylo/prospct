@@ -133,8 +133,6 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
     setSaving(true);
     try {
-      const hasEmail = item._source?.person_email || item._source?.email || item.person_email || item?.email;
-      const hasPhone = item._source?.person_phone || item._source?.phone || item.person_phone || item?.phone;
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
 
       await axios.post(
@@ -143,13 +141,11 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
-      await deductCredit({ type: "export", quantity: 1 });
-
-      if (hasEmail && !isCreditRevealed(contactId, "email")) {
+      if (!isCreditRevealed(contactId, "email")) {
         await deductCredit({ type: "email", quantity: 1 });
         markCreditRevealed(contactId, "email");
       }
-      if (hasPhone && !isCreditRevealed(contactId, "phone")) {
+      if (!isCreditRevealed(contactId, "phone")) {
         await deductCredit({ type: "phone", quantity: 1 });
         markCreditRevealed(contactId, "phone");
       }
@@ -211,8 +207,6 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
     }
 
     const contactId = item._id || item._source?._id || item._source?.person_email;
-    const hasEmail = item._source?.person_email || item._source?.email || item.person_email || item?.email;
-    const hasPhone = item._source?.person_phone || item._source?.phone || item.person_phone || item?.phone;
 
     setLoadingEmail(true);
     setLoadingPhone(true);
@@ -225,17 +219,13 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
-      if (hasEmail && !isCreditRevealed(contactId, "email")) {
+      if (!isCreditRevealed(contactId, "email")) {
         await deductCredit({ type: "email", quantity: 1 });
         markCreditRevealed(contactId, "email");
       }
-      if (hasPhone && !isCreditRevealed(contactId, "phone")) {
+      if (!isCreditRevealed(contactId, "phone")) {
         await deductCredit({ type: "phone", quantity: 1 });
         markCreditRevealed(contactId, "phone");
-      }
-      if (!isCreditRevealed(contactId, "export")) {
-        await deductCredit({ type: "export", quantity: 1 });
-        markCreditRevealed(contactId, "export");
       }
 
       setShowEmail(true);
@@ -299,8 +289,6 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
     setSavingAndShowingEmail(true);
     try {
-      const hasEmail = item._source?.person_email || item._source?.email || item.person_email || item?.email;
-      const hasPhone = item._source?.person_phone || item._source?.phone || item.person_phone || item?.phone;
       const { isCreditRevealed, markCreditRevealed } = useStore.getState();
 
       const saveResponse = await axios.post(
@@ -333,13 +321,11 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         // silent — count will update on next fetch cycle
       }
 
-      await deductCredit({ type: "export", quantity: 1 });
-
-      if (hasEmail && !isCreditRevealed(contactId, "email")) {
+      if (!isCreditRevealed(contactId, "email")) {
         await deductCredit({ type: "email", quantity: 1 });
         markCreditRevealed(contactId, "email");
       }
-      if (hasPhone && !isCreditRevealed(contactId, "phone")) {
+      if (!isCreditRevealed(contactId, "phone")) {
         await deductCredit({ type: "phone", quantity: 1 });
         markCreditRevealed(contactId, "phone");
       }

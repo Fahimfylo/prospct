@@ -24,7 +24,7 @@ const savedItemSchema = new mongoose.Schema(
   { timestamps: true },
 );
 
-savedItemSchema.index({ userId: 1, contactId: 1 }, { unique: true });
+savedItemSchema.index({ userId: 1, contactId: 1 });
 
 const SavedItem = mongoose.model("SavedItem", savedItemSchema, "savedcontacts");
 

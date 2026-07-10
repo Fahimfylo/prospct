@@ -25,19 +25,17 @@ const applyPlanToUser = async (userId, plan, planType) => {
     // Extract features from plan
     const features = plan.features || {};
     
-    // Preserve used credits from old plan, apply new plan's max
+    // Bank account model: remaining credits from old plan are added to new plan allocation
     const oldCredits = user.credits || {};
     const creditFields = ['emailCredits', 'phoneCredits', 'verificationCredits', 'exportCredits'];
     const credits = {};
     for (const field of creditFields) {
       const oldField = oldCredits[field] || {};
-      const oldMax = oldField.max || 0;
       const oldCurrent = oldField.current || 0;
       const newMax = features[field]?.max || 0;
-      const used = Math.max(0, oldMax - oldCurrent);
       credits[field] = {
-        current: Math.max(oldCurrent, newMax - used),
-        max: newMax,
+        current: oldCurrent + newMax,
+        max: oldCurrent + newMax,
       };
     }
 

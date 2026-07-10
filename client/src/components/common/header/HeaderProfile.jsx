@@ -126,7 +126,7 @@ function HeaderProfile({ setProfileVisible }) {
 
         <div className="mb-3">
           <div className="flex justify-between mb-1 text-xs">
-            <p>Email credits</p>
+            <p>Phone credits</p>
             <p className="font-semibold text-blue-500">
               {Math.max(0, (emailCredits?.max || 0) - (emailCredits?.current || 0))} / {emailCredits?.current || 0}
             </p>
@@ -135,7 +135,7 @@ function HeaderProfile({ setProfileVisible }) {
 
         <div className="mb-3">
           <div className="flex justify-between mb-1 text-xs">
-            <p>Phone Credits</p>
+            <p>Email Credits</p>
             <p className="font-semibold text-blue-500">
               {Math.max(0, (phoneCredits?.max || 0) - (phoneCredits?.current || 0))} / {phoneCredits?.current || 0}
             </p>

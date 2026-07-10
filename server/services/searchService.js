@@ -1316,20 +1316,29 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
 
   // ── Resolve saved contact IDs (needed for all three counts) ────────────
   let savedContactIds;
+  let totalSavedDocs = 0;
   const savedIdsCacheKey = `savedIds:${userId}`;
-  const cachedSavedIds = await redisClient.get(savedIdsCacheKey).catch(() => null);
+  const savedCountCacheKey = `savedCount:${userId}`;
+  const [cachedSavedIds, cachedSavedCount] = await Promise.all([
+    redisClient.get(savedIdsCacheKey).catch(() => null),
+    redisClient.get(savedCountCacheKey).catch(() => null),
+  ]);
   if (cachedSavedIds) {
     savedContactIds = JSON.parse(cachedSavedIds);
+    totalSavedDocs = cachedSavedCount ? parseInt(cachedSavedCount, 10) : 0;
   } else {
     const [savedItemDocs, savedContactsDocs] = await Promise.all([
       SavedItem.find({ userId }).select("contactId").lean(),
       SavedContacts.find({ userId }).select("contactId").lean(),
     ]);
+    // Total documents in savedcontacts (allows duplicates)
+    totalSavedDocs = savedContactsDocs.length;
     savedContactIds = Array.from(new Set([
       ...savedItemDocs.map(item => String(item.contactId)),
       ...savedContactsDocs.map(item => String(item.contactId)),
     ]));
     redisClient.set(savedIdsCacheKey, JSON.stringify(savedContactIds), { EX: 300 }).catch(() => {});
+    redisClient.set(savedCountCacheKey, String(totalSavedDocs), { EX: 300 }).catch(() => {});
   }
 
   // ── No-filter case: estimatedDocumentCount (instant) ────────────────────
@@ -1337,7 +1346,7 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
 
   if (!hasActiveFilters && !hasListFilter) {
     const total = await getTotalCount();
-    const savedCount = await contacts_v5.countDocuments({ _id: { $in: savedContactIds } });
+    const savedCount = totalSavedDocs > 0 ? totalSavedDocs : await SavedContacts.countDocuments({ userId });
 
     return { total, saved: savedCount, new: total - savedCount, fromCache: true };
   }

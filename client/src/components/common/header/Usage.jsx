@@ -140,7 +140,7 @@ export default function UsageChart({
           {emailCredits && (
             <div className="flex items-center justify-end gap-3.5">
               <span className="text-[11px] text-gray-500 font-semibold uppercase tracking-wider">
-                Email credits
+                Phone credits
               </span>
               <span className="text-[12px] font-semibold">
                 {Math.max(0, emailCredits.max - emailCredits.current)}
@@ -155,7 +155,7 @@ export default function UsageChart({
           {phoneCredits && (
             <div className="flex items-center justify-end gap-3.5">
               <span className="text-[11px] text-gray-500 font-semibold uppercase tracking-wider">
-                Phone credits
+                Email credits
               </span>
               <span className="text-[12px] font-semibold">
                 {Math.max(0, phoneCredits.max - phoneCredits.current)}
