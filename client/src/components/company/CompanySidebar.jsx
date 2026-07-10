@@ -442,7 +442,7 @@ function CompanySidebar() {
   return (
     <section id="company-section" className="mt-3 ml-3 company-section sm:w-auto">
       <div id="company-section-div" className="company-section-div">
-        <div className="left-company-section w-[94vw] sm:w-72 md:h-[80vh] overflow-y-scroll">
+        <div className="left-company-section w-[94vw] sm:w-[250px] md:h-[80vh] overflow-y-scroll">
           {/* Header */}
           <div className="filter-title flex justify-between items-baseline p-4 bg-white border-b border-gray-100 text-gray-700 font-medium text-[14px]">
             <span className="text-xl">Filter</span>

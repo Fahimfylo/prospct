@@ -82,7 +82,7 @@ function ContactSidebar() {
   };
 
   return (
-    <div className="w-[94vw] sm:w-72 ml-3 hidden sm:block bg-white p-2 mt-3 border h-[80vh] flex-shrink-0">
+    <div className="w-[94vw] sm:w-[250px] ml-3 hidden sm:block bg-white p-2 mt-3 border h-[80vh] flex-shrink-0">
       <div className="overflow-y-scroll h-full">
         {/* Header */}
         <div className="p-4 bg-white border-b border-gray-100 text-gray-700 font-medium text-[14px]">

@@ -108,7 +108,7 @@ export default function AdminLogin() {
                   value={formData.email}
                   onChange={handleChange}
                   placeholder="example@mail.com"
-                  className="w-full sm:w-[400px] px-4 py-2 mt-2 border rounded-sm focus:ring-1 focus:ring-blue-500"
+                  className="w-full sm:w-[400px] px-4 py-2 mt-2 text-gray-900 border rounded-sm focus:ring-1 focus:ring-blue-500"
                   required
                 />
               </div>
@@ -122,7 +122,7 @@ export default function AdminLogin() {
                   value={formData.password}
                   onChange={handleChange}
                   placeholder="Password"
-                  className="w-full sm:w-[400px] px-4 py-2 mt-2 border rounded-sm focus:ring-1 focus:ring-blue-500"
+                  className="w-full sm:w-[400px] px-4 py-2 mt-2 text-gray-900 border rounded-sm focus:ring-1 focus:ring-blue-500"
                   required
                 />
               </div>

@@ -170,7 +170,7 @@ app.use("/api/special-deals", redemptionRoutes);
 app.use("/api/special-deals", specialDealRoutes);
 app.use("/admin/special-deals/requests", voucherRoutes);
 app.use("/api/vouchers", voucherRedeemRoutes);
-app.use("/api/admins", adminRoutes);
+app.use("/api/admin", adminRoutes);
 app.use("/api/admin/settings", systemSettingRoutes);
 app.use("/api/admin/api-health", apiHealthRoutes);
 app.use("/api/subscriptions", subscriptionRoutes);

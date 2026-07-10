@@ -722,7 +722,7 @@ function CompanyContainer() {
   };
 
   return (
-    <div className="w-full min-w-0 px-3 md:px-4 mt-3 flex flex-col h-full">
+    <div className="flex-1 min-w-0 px-3 md:px-4 mt-3 flex flex-col h-full">
       <div className="flex-1 flex flex-col border border-gray-300 bg-white shadow-sm min-h-0 overflow-hidden rounded-lg">
         <div className="flex-shrink-0 flex items-center gap-4 px-4 py-2 border-b border-gray-200">
         {/* New / Total / Saved filter tabs — inline flex row, no border */}
@@ -1082,26 +1082,22 @@ function CompanyContainer() {
       </div>
       </div>
 
-      {(computedCounts.total > 0) && (
-        <div className="flex-shrink-0 border-t border-gray-200">
-          <Pagination
-            data={{
-              onPage: results.length,
-              saved: computedCounts.saved,
-              new: computedCounts.new,
-            }}
-            counts={computedCounts}
-            totalLoading={isCountLoading}
-            viewType={
-              companyFilter === "new"
-                ? "new"
-                : companyFilter === "saved" || companyFilter === "my"
-                  ? "saved"
-                  : "total"
-            }
-          />
-        </div>
-      )}
+      <Pagination
+        data={{
+          onPage: results.length,
+          saved: computedCounts.saved,
+          new: computedCounts.new,
+        }}
+        counts={computedCounts}
+        totalLoading={isCountLoading}
+        viewType={
+          companyFilter === "new"
+            ? "new"
+            : companyFilter === "saved" || companyFilter === "my"
+              ? "saved"
+              : "total"
+        }
+      />
 
       <EditCompanyColumns />
       <ExportContacts />

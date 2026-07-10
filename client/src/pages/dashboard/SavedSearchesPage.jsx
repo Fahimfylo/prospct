@@ -182,13 +182,13 @@ const SavedSearchesPage = () => {
               <div className="flex gap-2">
                 <button
                   onClick={handleUnsaveAll}
-                  className="px-3 py-1.5 text-sm bg-orange-400 font-semibold text-white rounded hover:bg-orange-500 transform transition-all"
+                  className="px-3 py-1.5 text-sm font-semibold text-gray-700 bg-transparent border border-gray-300 rounded hover:bg-gray-50 transition-all"
                 >
                   Unsave all
                 </button>
                 <button
                   onClick={handleDeleteAll}
-                  className="px-3 py-1.5 text-sm bg-red-500 font-semibold text-white rounded hover:bg-red-600 transition"
+                  className="px-3 py-1.5 text-sm font-semibold text-red-600 bg-transparent border border-gray-300 rounded hover:bg-gray-50 transition"
                 >
                   Delete all
                 </button>
@@ -209,13 +209,13 @@ const SavedSearchesPage = () => {
           )}
 
           {/* Pagination */}
-          {totalPages > 1 && (
-            <div className="flex justify-center gap-2 mt-4">
+          {searches.length >= 10 && (
+            <div className="flex justify-end gap-1 mt-4">
               {Array.from({ length: totalPages }, (_, i) => (
                 <button
                   key={i}
                   onClick={() => setCurrentPage(i + 1)}
-                  className={`px-3 py-1 rounded border ${currentPage === i + 1 ? "bg-blue-500 text-white" : "bg-gray-200"}`}
+                  className={`px-2 py-0.5 text-xs rounded border ${currentPage === i + 1 ? "bg-blue-500 text-white" : "bg-gray-200"}`}
                 >
                   {i + 1}
                 </button>

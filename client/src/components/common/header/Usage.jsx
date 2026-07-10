@@ -22,8 +22,16 @@ export default function UsageChart({
   exportCredits = { current: 0, max: 0 },
   verificationCredits = { current: 0, max: 0 },
 }) {
-  const totalMax = (emailCredits.max || 0) + (phoneCredits.max || 0) + (exportCredits.max || 0) + (verificationCredits.max || 0);
-  const totalCurrent = (emailCredits.current || 0) + (phoneCredits.current || 0) + (exportCredits.current || 0) + (verificationCredits.current || 0);
+  const totalMax =
+    (emailCredits.max || 0) +
+    (phoneCredits.max || 0) +
+    (exportCredits.max || 0) +
+    (verificationCredits.max || 0);
+  const totalCurrent =
+    (emailCredits.current || 0) +
+    (phoneCredits.current || 0) +
+    (exportCredits.current || 0) +
+    (verificationCredits.current || 0);
   const totalUsed = Math.max(0, totalMax - totalCurrent);
 
   const [chartData, setChartData] = useState([]);
@@ -31,34 +39,41 @@ export default function UsageChart({
   useEffect(() => {
     const fetchHistory = async () => {
       try {
-        const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+        const token =
+          localStorage.getItem("userAccessToken") ||
+          Cookies.get("userAccessToken");
         const headers = { Authorization: `Bearer ${token}` };
-        const res = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/credits/history`, {
-          headers,
-          params: { endDate: selectedDate.toISOString() },
-        });
+        const res = await axios.get(
+          `${API_CONFIG.API_ENDPOINT}/api/credits/history`,
+          {
+            headers,
+            params: { endDate: selectedDate.toISOString() },
+          },
+        );
         setChartData(res.data);
       } catch (err) {
         // console.error("Failed to fetch credit history:", err);
       }
     };
     fetchHistory();
-  }, [selectedDate, emailCredits.current, phoneCredits.current, exportCredits.current, verificationCredits.current]);
+  }, [
+    selectedDate,
+    emailCredits.current,
+    phoneCredits.current,
+    exportCredits.current,
+    verificationCredits.current,
+  ]);
 
   // 🔥 auto stats
 
   const formatDate = (d) => d.toISOString().split("T")[0];
 
-  const todayData = chartData.find(
-    (d) => d.date === formatDate(selectedDate)
-  );
+  const todayData = chartData.find((d) => d.date === formatDate(selectedDate));
 
   const yesterday = new Date(selectedDate);
   yesterday.setDate(yesterday.getDate() - 1);
 
-  const yesterdayData = chartData.find(
-    (d) => d.date === formatDate(yesterday)
-  );
+  const yesterdayData = chartData.find((d) => d.date === formatDate(yesterday));
 
   const todayEmail = todayData?.email ?? 0;
   const todayPhone = todayData?.phone ?? 0;
@@ -69,70 +84,116 @@ export default function UsageChart({
   const yesterdayExport = yesterdayData?.export ?? 0;
   const yesterdayVerification = yesterdayData?.verification ?? 0;
 
-  const avg = chartData.length > 0
-    ? Math.round(chartData.reduce((acc, d) => acc + (d.email || 0) + (d.phone || 0) + (d.export || 0) + (d.verification || 0), 0) / chartData.length)
-    : 0;
+  const avg =
+    chartData.length > 0
+      ? Math.round(
+          chartData.reduce(
+            (acc, d) =>
+              acc +
+              (d.email || 0) +
+              (d.phone || 0) +
+              (d.export || 0) +
+              (d.verification || 0),
+            0,
+          ) / chartData.length,
+        )
+      : 0;
 
-  const peak = chartData.length > 0
-    ? Math.max(...chartData.map((d) => (d.email || 0) + (d.phone || 0) + (d.export || 0) + (d.verification || 0)))
-    : 0;
+  const peak =
+    chartData.length > 0
+      ? Math.max(
+          ...chartData.map(
+            (d) =>
+              (d.email || 0) +
+              (d.phone || 0) +
+              (d.export || 0) +
+              (d.verification || 0),
+          ),
+        )
+      : 0;
 
   return (
     <div className="w-full bg-white text-gray-900">
       {/* Header Info */}
       <div className="flex justify-between items-start mb-8">
         <div>
-          <p className="text-sm font-medium text-gray-400">
-            Total credits
+          <p className="text-sm font-medium text-gray-500">
+            Total credits Used
           </p>
           <h2 className="text-5xl font-bold text-gray-900">
             {totalUsed.toLocaleString()}
           </h2>
-          <p className="text-sm text-gray-500">
-            {totalCurrent} remaining
+          <p className="text-sm text-gray-500 pt-2 font-medium">
+            <span className="font-semibold text-gray-500 text-[18px]">
+              {totalCurrent}{" "}
+            </span>
+            credits remaining
           </p>
           {planName && (
-            <p className="text-sm text-gray-500 mt-1">
-              Plan : <span className="font-semibold">{planName}</span>
+            <p className="text-[15px] text-gray-500 pt-1 font-medium">
+              Plan :{" "}
+              <span className=" text-gray-700 font-bold">{planName}</span>
             </p>
           )}
         </div>
-        <div className="text-right space-y-1">
+        <div className="text-right space-y-2">
           {emailCredits && (
-            <div className="flex items-center justify-end gap-3">
-              <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
+            <div className="flex items-center justify-end gap-3.5">
+              <span className="text-[11px] text-gray-500 font-semibold uppercase tracking-wider">
                 Email credits
               </span>
-              <span className="text-sm font-bold text-gray-900">
-                {Math.max(0, emailCredits.max - emailCredits.current)} / {emailCredits.current}
+              <span className="text-[12px] font-semibold">
+                {Math.max(0, emailCredits.max - emailCredits.current)}
+                <span className="text-gray-400 font-semibold text-[12px]">
+                  {" "}
+                  / {emailCredits.current}
+                </span>
               </span>
             </div>
           )}
+
           {phoneCredits && (
-            <div className="flex items-center justify-end gap-3">
-              <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
+            <div className="flex items-center justify-end gap-3.5">
+              <span className="text-[11px] text-gray-500 font-semibold uppercase tracking-wider">
                 Phone credits
               </span>
-              <span className="text-sm font-bold text-gray-900">
-                {Math.max(0, phoneCredits.max - phoneCredits.current)} / {phoneCredits.current}
+              <span className="text-[12px] font-semibold">
+                {Math.max(0, phoneCredits.max - phoneCredits.current)}
+                <span className="text-gray-400 font-semibold text-[12px]">
+                  {" "}
+                  / {phoneCredits.current}
+                </span>
               </span>
             </div>
           )}
-          <div className="flex items-center justify-end gap-3">
-            <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
+
+          <div className="flex items-center justify-end gap-3.5">
+            <span className="text-[11px] text-gray-500 font-semibold uppercase tracking-wider">
               Export credits
             </span>
-            <span className="text-sm font-bold text-gray-900">
-                {Math.max(0, exportCredits.max - exportCredits.current)} / {exportCredits.current}
+            <span className="text-[12px] font-semibold">
+              {Math.max(0, exportCredits.max - exportCredits.current)}
+              <span className="text-gray-400 font-bold text-[12px]">
+                {" "}
+                / {exportCredits.current}
+              </span>
             </span>
           </div>
+
           {verificationCredits && (
-            <div className="flex items-center justify-end gap-3">
-              <span className="text-[11px] font-medium text-gray-400 uppercase tracking-tight">
+            <div className="flex items-center justify-end gap-3.5">
+              <span className="text-[11px] text-gray-500 font-semibold uppercase tracking-wider">
                 Verification credits
               </span>
-              <span className="text-sm font-bold text-gray-900">
-                {Math.max(0, verificationCredits.max - verificationCredits.current)} / {verificationCredits.current}
+              <span className="text-[12px] font-semibold">
+                {Math.max(
+                  0,
+                  verificationCredits.max - verificationCredits.current,
+                )}
+                <span className="text-gray-400 font-semibold text-[12px]">
+                  {" "}
+                  / {verificationCredits.current}
+                </span>
               </span>
             </div>
           )}
@@ -159,7 +220,13 @@ export default function UsageChart({
                 <stop offset="0%" stopColor="#10b981" stopOpacity={0.15} />
                 <stop offset="100%" stopColor="#10b981" stopOpacity={0.05} />
               </linearGradient>
-              <linearGradient id="verificationGradient" x1="0" y1="0" x2="1" y2="0">
+              <linearGradient
+                id="verificationGradient"
+                x1="0"
+                y1="0"
+                x2="1"
+                y2="0"
+              >
                 <stop offset="0%" stopColor="#f59e0b" stopOpacity={0.15} />
                 <stop offset="100%" stopColor="#f59e0b" stopOpacity={0.05} />
               </linearGradient>
@@ -208,7 +275,9 @@ export default function UsageChart({
                   "Verification usage": "#f59e0b",
                 };
 
-                const verificationEntry = payload.find((p) => p.name === "Verification usage");
+                const verificationEntry = payload.find(
+                  (p) => p.name === "Verification usage",
+                );
 
                 const fullPayload = [
                   ...payload.map((p) => ({
@@ -267,8 +336,7 @@ export default function UsageChart({
                           }}
                         />
                         <span>
-                          {entry.name}:{" "}
-                          {entry.value.toLocaleString()}
+                          {entry.name}: {entry.value.toLocaleString()}
                           {entry.extra && entry.extra}
                         </span>
                       </div>

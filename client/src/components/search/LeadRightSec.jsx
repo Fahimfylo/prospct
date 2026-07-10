@@ -632,7 +632,7 @@ const LeadRightSec = ({
    =============================== */
 
   return (
-    <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden right-company-section flex flex-col h-full">
+    <div className="flex-1 min-w-0 mx-3 md:mx-4 mt-3 overflow-y-hidden right-company-section flex flex-col h-full">
       <LeadRightTopbar data={data} counts={counts} totalLoading={totalLoading} isLoading={isLoadingFirst} />
       <LeadSelectBar data={data} counts={counts} totalLoading={totalLoading} />
 

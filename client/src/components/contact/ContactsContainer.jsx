@@ -280,7 +280,7 @@ function ContactsContainer() {
 
   if (isContactEmpty) {
     return (
-      <div className="w-[94vw] mx-3 md:mx-4 mt-3 py-4 flex flex-col h-full">
+      <div className="flex-1 min-w-0 mx-3 md:mx-4 mt-3 py-4 flex flex-col h-full">
         <EmptyPage
           title="No contacts to display."
           description="No saved contacts match your criteria. Try changing filters or add new contacts."
@@ -290,7 +290,7 @@ function ContactsContainer() {
   }
 
   return (
-    <div className="w-[94vw] mx-3 md:mx-4 mt-3 overflow-y-hidden flex flex-col h-full">
+    <div className="flex-1 min-w-0 mx-3 md:mx-4 mt-3 overflow-y-hidden flex flex-col h-full">
       <div className="flex-1 flex flex-col border border-gray-300 bg-white shadow-sm min-h-0 overflow-hidden rounded-lg">
         <div className="flex-shrink-0 flex items-center gap-4 px-4 py-2 border-b border-gray-200">
           <span className="text-sm font-semibold text-gray-700">
@@ -498,10 +498,10 @@ function ContactsContainer() {
         </table>
       </div>
 
-      {paginationData.total > 0 && <Pagination data={paginationData} usePageMode={true} />}
       <EditColumns />
       <ExportContacts />
     </div>
+      <Pagination data={paginationData} usePageMode={true} />
     </div>
   );
 }

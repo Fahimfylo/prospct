@@ -55,7 +55,7 @@ export default function LoginPage() {
     fetchCustomTexts();
   }, []);
 
-  // Loading timeout fallback — reset if request takes >30s
+  // Loading timeout fallback ï¿½ reset if request takes >30s
   useEffect(() => {
     if (!loading) return;
     const timer = setTimeout(() => {
@@ -178,7 +178,7 @@ export default function LoginPage() {
                     placeholder="example@mail.com"
                     value={formData.email}
                     onChange={handleChange}
-                    className="w-full sm:w-[400px] px-4 py-2 mt-2 border border-gray-300 rounded-sm focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder:text-sm"
+                    className="w-full sm:w-[400px] px-4 py-2 mt-2 text-gray-900 border border-gray-300 rounded-sm focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder:text-sm"
                     required
                   />
                 </div>
@@ -202,7 +202,7 @@ export default function LoginPage() {
                     placeholder="password"
                     value={formData.password}
                     onChange={handleChange}
-                    className="w-full sm:w-[400px] px-4 py-2 mt-2 border border-gray-300 rounded-sm focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder:text-sm"
+                    className="w-full sm:w-[400px] px-4 py-2 mt-2 text-gray-900 border border-gray-300 rounded-sm focus:outline-none focus:ring-1 focus:ring-blue-500 placeholder:text-sm"
                     required
                   />
                 </div>
