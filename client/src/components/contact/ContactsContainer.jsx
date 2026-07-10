@@ -1,5 +1,6 @@
 import { Mail, Download } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
+import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
 import { useQuery } from "@tanstack/react-query";
@@ -15,6 +16,7 @@ import CompanyLogo from "../common/CompanyLogo";
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 function ContactsContainer() {
+  const navigate = useNavigate();
   const {
     contactFilter,
     contactSearchQuery,
@@ -280,11 +282,18 @@ function ContactsContainer() {
 
   if (isContactEmpty) {
     return (
-      <div className="flex-1 min-w-0 mx-3 md:mx-4 mt-3 py-4 flex flex-col h-full">
+      <div className="flex-1 min-w-0 mx-3 md:mx-4 mt-3 flex flex-col items-center justify-center h-full">
         <EmptyPage
           title="No contacts to display."
           description="No saved contacts match your criteria. Try changing filters or add new contacts."
+          noPadding
         />
+        <button
+          onClick={() => navigate("/search")}
+          className="mt-4 text-sm text-sky-600 hover:text-sky-800 hover:underline cursor-pointer transition-colors"
+        >
+          &lt; Go to search and save
+        </button>
       </div>
     );
   }

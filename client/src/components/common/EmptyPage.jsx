@@ -6,9 +6,10 @@ const EmptyPage = ({
   description = "Your workspace is empty. Start by adding new items to this section.",
   icon: Icon = ClipboardList,
   actions = [], // Array of { label, onClick, variant }
+  noPadding = false,
 }) => {
   return (
-    <div className="py-20 flex justify-center">
+    <div className={`${noPadding ? "py-4" : "py-20"} flex justify-center`}>
       <div className="max-w-md w-full mx-auto px-8 py-12 text-center bg-white border border-gray-100 rounded-2xl shadow-sm">
         {/* Icon Container */}
         <div className="mx-auto w-16 h-16 bg-sky-50 rounded-full flex items-center justify-center mb-6">
