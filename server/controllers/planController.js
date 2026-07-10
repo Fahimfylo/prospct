@@ -190,9 +190,10 @@ const planControllers = {
         const compute = (field, newMax) => {
           const oldField = oldCredits[field] || {};
           const oldCurrent = oldField.current || 0;
+          const oldMax = oldField.max || 0;
           return {
             current: oldCurrent + newMax,
-            max: oldCurrent + newMax,
+            max: oldMax + newMax,
           };
         };
         user.credits = {

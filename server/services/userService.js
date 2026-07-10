@@ -160,11 +160,12 @@ module.exports = { upgradeUserPlan, upgradeUserCredits };
 function updateCreditsWithLedger(userCredits, planCredits, ledgerEntries, userId, creditField) {
   if (planCredits && planCredits.max !== undefined) {
     const oldCurrent = userCredits.current || 0;
+    const oldMax = userCredits.max || 0;
     const newMax = planCredits.max;
     
     // Bank account model: remaining credits from old plan are added to new plan allocation
     userCredits.current = oldCurrent + newMax;
-    userCredits.max = oldCurrent + newMax;
+    userCredits.max = oldMax + newMax;
     
     // Record ledger entry for plan upgrade credit addition
     ledgerEntries.push({

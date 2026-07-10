@@ -32,10 +32,11 @@ const applyPlanToUser = async (userId, plan, planType) => {
     for (const field of creditFields) {
       const oldField = oldCredits[field] || {};
       const oldCurrent = oldField.current || 0;
+      const oldMax = oldField.max || 0;
       const newMax = features[field]?.max || 0;
       credits[field] = {
         current: oldCurrent + newMax,
-        max: oldCurrent + newMax,
+        max: oldMax + newMax,
       };
     }
 
