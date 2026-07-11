@@ -8,13 +8,11 @@ const importedContactSchema = new mongoose.Schema(
     importBatchId: {
       type: String,
       required: true,
-      index: true,
     },
     
     adminId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Admin",
-      index: true,
     },
     
     fileName: {
@@ -36,14 +34,12 @@ const importedContactSchema = new mongoose.Schema(
     
     email: {
       type: String,
-      index: true,
     },
     
     status: {
       type: String,
       enum: ["pending", "processed", "duplicate", "failed"],
       default: "pending",
-      index: true,
     },
     
     error: {
@@ -53,7 +49,6 @@ const importedContactSchema = new mongoose.Schema(
     processedToContactsV5: {
       type: Boolean,
       default: false,
-      index: true,
     },
     
     processedAt: {
@@ -70,9 +65,6 @@ const importedContactSchema = new mongoose.Schema(
   }
 );
 
-importedContactSchema.index({ importBatchId: 1, status: 1 });
-importedContactSchema.index({ createdAt: -1 });
-
 const ImportedContact = mongoose.model("ImportedContact", importedContactSchema);
 
 const importBatchSchema = new mongoose.Schema(
@@ -82,7 +74,6 @@ const importBatchSchema = new mongoose.Schema(
     adminId: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "Admin",
-      index: true,
     },
     
     fileName: {
@@ -118,7 +109,6 @@ const importBatchSchema = new mongoose.Schema(
       type: String,
       enum: ["uploading", "parsing", "validating", "importing", "completed", "failed"],
       default: "uploading",
-      index: true,
     },
     
     error: {
@@ -135,9 +125,6 @@ const importBatchSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
-
-importBatchSchema.index({ createdAt: -1 });
-importBatchSchema.index({ adminId: 1, createdAt: -1 });
 
 const ImportBatch = mongoose.model("ImportBatch", importBatchSchema);
 

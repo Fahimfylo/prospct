@@ -7,13 +7,11 @@ const memberSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Team",
       required: true,
-      index: true,
     },
     owner: {
       type: mongoose.Schema.Types.ObjectId,
       ref: "User",
       required: true,
-      index: true,
     },
     email: {
       type: String,
@@ -58,9 +56,6 @@ const memberSchema = new mongoose.Schema(
     timestamps: true,
   }
 );
-
-// Ensure unique email per team
-memberSchema.index({ team: 1, email: 1 }, { unique: true });
 
 // Hash password before saving
 memberSchema.pre("save", async function (next) {

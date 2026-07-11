@@ -326,7 +326,7 @@ const Dashboard = () => {
                     </span>
                   </div>
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
-                    <span>Phone credits</span>
+                    <span>Email credits</span>
                     <span className="text-xs font-semibold text-gray-700">
                       {Math.max(0, emailCredits.max - emailCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">
@@ -336,7 +336,7 @@ const Dashboard = () => {
                     </span>
                   </div>
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
-                    <span>Email credits</span>
+                    <span>Phone credits</span>
                     <span className="text-xs font-semibold text-gray-700">
                       {Math.max(0, phoneCredits.max - phoneCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">

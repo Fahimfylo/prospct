@@ -388,7 +388,7 @@ const savedCompaniesController = {
         if (companiesKeys && companiesKeys.length > 0) {
           await redisClient.del(companiesKeys);
         }
-        const countPattern = `company:count:${userId}:*`;
+        const countPattern = `company:count:search:v7:${userId}:*`;
         const countKeys = await redisClient.keys(countPattern);
         if (countKeys && countKeys.length > 0) {
           await redisClient.del(countKeys);
@@ -460,7 +460,7 @@ const savedCompaniesController = {
         const companiesPattern = `companies:v2:${userId}:*`;
         const companiesKeys = await redisClient.keys(companiesPattern);
         if (companiesKeys && companiesKeys.length > 0) await redisClient.del(companiesKeys);
-        const countPattern = `company:count:${userId}:*`;
+        const countPattern = `company:count:search:v7:${userId}:*`;
         const countKeys = await redisClient.keys(countPattern);
         if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
       } catch (cacheError) {
@@ -495,7 +495,7 @@ const savedCompaniesController = {
         const companiesPattern = `companies:v2:${userId}:*`;
         const companiesKeys = await redisClient.keys(companiesPattern);
         if (companiesKeys && companiesKeys.length > 0) await redisClient.del(companiesKeys);
-        const countPattern = `company:count:${userId}:*`;
+        const countPattern = `company:count:search:v7:${userId}:*`;
         const countKeys = await redisClient.keys(countPattern);
         if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
       } catch (cacheError) {

@@ -3,8 +3,11 @@ const fs = require('fs');
 const path = require('path');
 
 const files = [
-  { local: path.join(__dirname, 'services', 'searchService.js'), remote: '/var/PROSPCT/server/services/searchService.js' },
-  { local: path.join(__dirname, 'models', 'Contacts.js'), remote: '/var/PROSPCT/server/models/Contacts.js' },
+  { local: path.join(__dirname, 'models', 'Account.js'),         remote: '/var/PROSPCT/server/models/Account.js' },
+  { local: path.join(__dirname, 'models', 'Member.js'),          remote: '/var/PROSPCT/server/models/Member.js' },
+  { local: path.join(__dirname, 'models', 'User.js'),            remote: '/var/PROSPCT/server/models/User.js' },
+  { local: path.join(__dirname, 'models', 'ImportedContact.js'), remote: '/var/PROSPCT/server/models/ImportedContact.js' },
+  { local: path.join(__dirname, 'models', 'SavedItem.js'),       remote: '/var/PROSPCT/server/models/SavedItem.js' },
 ];
 
 const conn = new Client();

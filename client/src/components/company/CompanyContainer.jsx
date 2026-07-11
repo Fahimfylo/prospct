@@ -683,6 +683,8 @@ function CompanyContainer() {
                   saved: 0,
                   new: companyCounts?.total || 0,
                 });
+
+                useStore.getState().incrementDataRefreshKey();
               } catch (err) {
                 toast.error(err.response?.data?.message || "Failed to delete all.");
               }

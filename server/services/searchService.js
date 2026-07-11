@@ -865,8 +865,18 @@ async function enrichContactsWithCompanyData(contacts) {
 }
 
 const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debugMode = false, forceRefresh = false }) => {
-  // ── Batch mode (cursor-based, no cache) ────────────────────────────────────
+  // ── Batch mode (cursor-based) ──────────────────────────────────────────────
   if (filters.batchMode === true) {
+    // ── Batch cache check (first page only, no cursor) ─────────────────────
+    if (!debugMode && !forceRefresh && !filters.cursor) {
+      const batchCacheKey = generateCacheKey(userId, filters, excludedFilters);
+      const cached = await redisClient.get(batchCacheKey).catch(() => null);
+      if (cached) {
+        console.log('[BATCH] Cache HIT');
+        return JSON.parse(cached);
+      }
+    }
+
     // Resolve saved contact IDs (needed for viewType filtering)
     let batchSavedContactIds;
     const batchSavedIdsCacheKey = `savedIds:${userId}`;
@@ -966,9 +976,21 @@ const executeSearch = async ({ userId, filters = {}, excludedFilters = {}, debug
       nextCursor: contacts.length > 0 ? String(contacts[contacts.length - 1]._id) : null,
     };
 
+    // Cache first page (no cursor) for 120s
+    if (!filters.cursor) {
+      const batchCacheKey = generateCacheKey(userId, filters, excludedFilters);
+      await redisClient.set(batchCacheKey, JSON.stringify(response), { EX: 120 }).catch(() => {});
+    }
+
     setImmediate(async () => {
       try {
         await enrichContactsWithCompanyData(contacts);
+        // Re-cache with enriched data
+        if (!filters.cursor) {
+          const batchCacheKey = generateCacheKey(userId, filters, excludedFilters);
+          const enrichedResponse = { ...response, results: contacts };
+          await redisClient.set(batchCacheKey, JSON.stringify(enrichedResponse), { EX: 120 }).catch(() => {});
+        }
       } catch (e) {
         console.error('[Enrich] Background enrich failed:', e.message);
       }
@@ -1366,7 +1388,7 @@ const executeSearchCount = async ({ userId, filters = {}, excludedFilters = {} }
     return { total: null, saved: null, new: null, fromCache: false };
   }
 
-  const COUNT_TIMEOUT_MS = 3000;
+  const COUNT_TIMEOUT_MS = 10000;
   const mkCountOpts = (q) => {
     const opts = { maxTimeMS: COUNT_TIMEOUT_MS };
     const hint = getFilterIndex(q);

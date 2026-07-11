@@ -144,7 +144,6 @@ const accountSchema = new mongoose.Schema({
   createdAt: {
     type: Date,
     default: Date.now,
-    index: true,
   },
   updatedAt: {
     type: Date,
@@ -173,13 +172,6 @@ const accountSchema = new mongoose.Schema({
     default: null,
   },
 });
-
-// ====================================
-// 🔍 INDEXES
-// ====================================
-accountSchema.index({ email: 1, role: 1 });
-accountSchema.index({ createdAt: -1 });
-accountSchema.index({ role: 1 });
 
 // ====================================
 // 🔐 UPDATE TIMESTAMP MIDDLEWARE

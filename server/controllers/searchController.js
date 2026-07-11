@@ -810,7 +810,10 @@ const searchController = {
         return c.length ? { $and: c } : {};
       };
 
-      // Load saved company IDs for contextual counts
+      // Direct saved count from SavedCompanies (reliable, no cross-reference needed)
+      const savedCount = await SavedCompanies.countDocuments({ userId }).catch(() => 0);
+
+      // Contextual saved count (matching current filters) for "new" calculation
       const savedCompanyDocs = await SavedCompanies
         .find({ userId })
         .select("companyId")
@@ -830,29 +833,29 @@ const searchController = {
 
       const tCountStart = Date.now();
 
-      // Run total and saved counts in parallel
-      const [companiesTotal, savedCount] = await Promise.all([
+      // Run total and contextual-saved counts in parallel
+      const [companiesTotal, savedMatchingFilters] = await Promise.all([
         CompaniesCache.countDocuments(cacheQuery, countOpts).catch(err => {
           console.log("[CompanyCount] Total count timeout:", err.message);
           return null;
         }),
         savedCompanyIds.length > 0
           ? CompaniesCache.countDocuments(savedCacheQuery, countOpts).catch(err => {
-              console.log("[CompanyCount] Saved count timeout:", err.message);
+              console.log("[CompanyCount] Saved-contextual count timeout:", err.message);
               return null;
             })
           : Promise.resolve(0),
       ]);
 
-      const newCount = companiesTotal != null && savedCount != null
-        ? Math.max(0, companiesTotal - (savedCount || 0))
+      const newCount = companiesTotal != null && savedMatchingFilters != null
+        ? Math.max(0, companiesTotal - (savedMatchingFilters || 0))
         : null;
 
-      console.log("[CompanyCount]", { total: companiesTotal, saved: savedCount, new: newCount, duration: (Date.now() - tCountStart) + "ms", hint: countHint ? Object.keys(countHint) : "none" });
+      console.log("[CompanyCount]", { total: companiesTotal, saved: savedCount, savedContextual: savedMatchingFilters, new: newCount, duration: (Date.now() - tCountStart) + "ms", hint: countHint ? Object.keys(countHint) : "none" });
 
       const responseData = {
         total: companiesTotal,
-        saved: savedCount != null ? savedCount : 0,
+        saved: savedCount,
         new: newCount,
       };
 

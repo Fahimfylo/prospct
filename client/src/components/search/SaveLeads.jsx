@@ -16,7 +16,6 @@ import {
 import useStore from "../../store/store";
 import { useMutation } from "@tanstack/react-query";
 import { saveList, saveItemToDatabase, deductCredits } from "../../api/mutation";
-import useCreditDeduction from "../../hooks/useCreditDeduction";
 import { toast } from "react-toastify";
 import DropdownList from "./DropdownList";
 import CreateListModal from "../lists/CreateListModal";
@@ -33,13 +32,10 @@ export default function SaveLeads() {
     checkedItems,
     clearCheckedItems,
     toggleAllCheckedItems,
-    getRevealedCounts,
     selectAllMode,
     selectAllFilters,
     filters: storeFilters,
   } = useStore();
-
-  const { deductCredit } = useCreditDeduction();
 
   // Clean up invalid items from checkedItems when modal opens
   useEffect(() => {
@@ -222,37 +218,36 @@ export default function SaveLeads() {
         if (validItems.length > 0) {
           // Sort ascending by _id so saved data is in chronological order
           validItems.sort((a, b) => String(a._id).localeCompare(String(b._id)));
-          const itemIds = validItems.map((item) => item._id);
 
-          const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
-          const emailCreditsNeeded = validItems.length - alreadyRevealedEmail;
-          const phoneCreditsNeeded = validItems.length - alreadyRevealedPhone;
+          const leadsWithEmail = validItems.filter(item => {
+            const src = item._source || item || {};
+            return !!(src.person_email || src.email);
+          }).length;
+          const leadsWithPhone = validItems.filter(item => {
+            const src = item._source || item || {};
+            return !!(src.person_phone || src.phone);
+          }).length;
 
-          // console.log("[SAVE LEADS] 💰 Credit calculation:", {
-          //   totalItems: validItems.length,
-          //   alreadyRevealedEmail,
-          //   alreadyRevealedPhone,
-          //   emailCreditsNeeded,
-          //   phoneCreditsNeeded,
-          //   exportCreditsNeeded: checkedTabs.export ? validItems.length : 0,
-          // });
+          // Fetch fresh credits from server before any deduction
+          await useStore.getState().refreshUser();
+          const currentUser = useStore.getState().user;
+          const creds = currentUser?.credits || {};
+          const emailBalance = creds.emailCredits?.current || 0;
+          const phoneBalance = creds.phoneCredits?.current || 0;
 
-          if (checkedTabs.export) {
-            // console.log(`[SAVE LEADS] 💳 Deducting export credits: quantity=${validItems.length}`);
-            await deductCredit({ type: "export", quantity: validItems.length });
+          if (leadsWithEmail > emailBalance) {
+            toast.error("Insufficient email credits.");
+            closeModal();
+            return;
           }
-          if (emailCreditsNeeded > 0) {
-            // console.log(`[SAVE LEADS] 💳 Deducting email credits: quantity=${emailCreditsNeeded}`);
-            await deductCredit({ type: "email", quantity: emailCreditsNeeded });
-          }
-          if (phoneCreditsNeeded > 0) {
-            // console.log(`[SAVE LEADS] 💳 Deducting phone credits: quantity=${phoneCreditsNeeded}`);
-            await deductCredit({ type: "phone", quantity: phoneCreditsNeeded });
+          if (leadsWithPhone > phoneBalance) {
+            toast.error("Insufficient phone credits.");
+            closeModal();
+            return;
           }
 
-          // console.log("[SAVE LEADS] 💾 Saving to DB...");
           const saveResult = await saveItemsMutation.mutateAsync({
-            savedItems: itemIds,
+            savedItems: validItems.map((item) => item._id),
             listNames: selectedList,
           });
           // console.log("[SAVE LEADS] 💾 DB save result:", saveResult);
@@ -264,6 +259,14 @@ export default function SaveLeads() {
 
           notifySave(validItems.length, selectedList);
           showToastIfPopupDisabled("Save leads confirmed.");
+
+          if (leadsWithEmail > 0) {
+            await deductCredits({ type: "email", quantity: leadsWithEmail });
+          }
+          if (leadsWithPhone > 0) {
+            await deductCredits({ type: "phone", quantity: leadsWithPhone });
+          }
+          await useStore.getState().refreshUser();
 
           if (checkedTabs.export) {
             const mappedExportData = validItems.map((item) => {
@@ -319,7 +322,9 @@ export default function SaveLeads() {
         // status: err?.response?.status,
         // stack: err?.stack?.split("\n").slice(0, 3).join("\n"),
       // });
-      if (errResponse.error !== "INSUFFICIENT_FUNDS") {
+      if (errResponse.error === "INSUFFICIENT_FUNDS" && errResponse.details) {
+        toast.error(`Insufficient ${errResponse.details.type} credits.`);
+      } else if (errResponse.error !== "INSUFFICIENT_FUNDS") {
         toast.error(errResponse.message || err.message || "Unable to complete save");
       }
       // console.warn("[SAVE LEADS] ⚠️ WARNING: Credits may have been deducted before this failure — no rollback in place");

@@ -152,9 +152,5 @@ const userSchema = new mongoose.Schema({
   },
 });
 
-// Indexes for multi-tenant lookups
-userSchema.index({ teamId: 1 });
-userSchema.index({ invitedBy: 1 });
-
 const User = mongoose.model("User", userSchema);
 module.exports = User;

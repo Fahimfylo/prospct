@@ -577,20 +577,31 @@ const LeadRightSec = ({
         // console.warn("[REVEAL] Contact not found in DB, save skipped:", id);
       }
 
-      setVisibleEmails((prev) => ({ ...prev, [id]: true }));
-      setVisiblePhoneNumber((prev) => ({ ...prev, [id]: true }));
+      // 2. Deduct credits AFTER save succeeds — each type independent
+      const leadItem = rows?.find(r => r._id === id);
+      const leadSrc = leadItem?._source || leadItem || {};
+      const hasEmail = !!(leadSrc.person_email || leadSrc.email);
+      const hasPhone = !!(leadSrc.person_phone || leadSrc.phone);
 
-      // 2. Deduct credits AFTER save succeeds
-      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+      let emailRevealed = false;
+      let phoneRevealed = false;
 
-      if (!isCreditRevealed(id, "email")) {
-        await deductCredit({ type: "email", quantity: 1 });
-        markCreditRevealed(id, "email");
+      if (hasEmail) {
+        try {
+          await deductCredit({ type: "email", quantity: 1 });
+          emailRevealed = true;
+        } catch (_) { /* useCreditDeduction hook shows toast */ }
       }
-      if (!isCreditRevealed(id, "phone")) {
-        await deductCredit({ type: "phone", quantity: 1 });
-        markCreditRevealed(id, "phone");
+
+      if (hasPhone) {
+        try {
+          await deductCredit({ type: "phone", quantity: 1 });
+          phoneRevealed = true;
+        } catch (_) { /* useCreditDeduction hook shows toast */ }
       }
+
+      if (emailRevealed) setVisibleEmails((prev) => ({ ...prev, [id]: true }));
+      if (phoneRevealed) setVisiblePhoneNumber((prev) => ({ ...prev, [id]: true }));
 
       // 3. Re-fetch only the count from server (no full page reload)
       try {
@@ -611,8 +622,10 @@ const LeadRightSec = ({
       }
       queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
     } catch (error) {
-      const errMsg = error?.response?.data?.message || error?.response?.data?.error || "Failed to reveal contact";
-      toast.error(errMsg);
+      if (error?.response?.data?.error !== "INSUFFICIENT_FUNDS") {
+        const errMsg = error?.response?.data?.message || error?.response?.data?.error || "Failed to reveal contact";
+        toast.error(errMsg);
+      }
     } finally {
       setLoadingItemId(null);
     }

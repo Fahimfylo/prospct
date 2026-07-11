@@ -1,7 +1,6 @@
 import { useState, useRef, useEffect } from "react";
 import { useQueryClient } from "@tanstack/react-query";
 import useStore from "../../store/store";
-import { useMutation } from "@tanstack/react-query";
 import { deductCredits } from "../../api/mutation";
 import { toast } from "react-toastify";
 import API_CONFIG from "../../utils/apiConstant";
@@ -55,8 +54,6 @@ const ExportCompanies = () => {
   const [exportColumns, setExportColumns] = useState(exportFields);
   const [showColumnSelector, setShowColumnSelector] = useState(false);
   const [columnSearch, setColumnSearch] = useState("");
-  const [showCreditModal, setShowCreditModal] = useState(false);
-  const [creditError, setCreditError] = useState(null);
   const [customFilename, setCustomFilename] = useState("");
 
   const containerRef = useRef(null);
@@ -64,14 +61,6 @@ const ExportCompanies = () => {
   const queryClient = useQueryClient();
   const { isExportCompaniesVisible, setExportCompaniesVisible, checkedItems, companyFilter } =
     useStore();
-
-  const refreshUser = useStore((state) => state.refreshUser);
-
-  const deductCreditMutation = useMutation({
-    mutationFn: deductCredits,
-    onSuccess: () => refreshUser(),
-    onError: () => {},
-  });
 
   useEffect(() => {
     if (isExportCompaniesVisible) {
@@ -155,12 +144,12 @@ const ExportCompanies = () => {
           ? `${customFilename.trim()}.${exportFormat.toLowerCase()}`
           : `Prospct Companies Export_${Date.now()}.${exportFormat.toLowerCase()}`;
 
-        await deductCreditMutation.mutateAsync({
+        await exportToCSV(exportItems, filename, sourceKeys, true, fieldLabels);
+        await deductCredits({
           type: "export",
           quantity: quantity,
         });
-
-        exportToCSV(exportItems, filename, sourceKeys, true, fieldLabels);
+        await useStore.getState().refreshUser();
         setExportCompaniesVisible(false);
         queryClient.invalidateQueries({ queryKey: ["companies"] });
         queryClient.refetchQueries({ queryKey: ["companies"] });
@@ -175,11 +164,6 @@ const ExportCompanies = () => {
       const ids = exportItems.map((item) =>
         typeof item === "object" ? item._id : item,
       );
-
-      await deductCreditMutation.mutateAsync({
-        type: "export",
-        quantity: quantity,
-      });
 
       // Step 2: Proceed with export
       const response = await fetch(`${BASE_URL}/api/search/export`, {
@@ -214,6 +198,13 @@ const ExportCompanies = () => {
         : `Prospct Companies Export_${Date.now()}.${exportFormat.toLowerCase()}`;
       anchor.download = filename;
       anchor.click();
+
+      await deductCredits({
+        type: "export",
+        quantity: quantity,
+      });
+      await useStore.getState().refreshUser();
+
       setExportCompaniesVisible(false);
       
       // Invalidate queries to refresh data
@@ -221,8 +212,12 @@ const ExportCompanies = () => {
       queryClient.refetchQueries({ queryKey: ["companies"] });
       localStorage.removeItem("companiesCache");
     } catch (error) {
-      // console.error("[ExportCompanies] Export error:", error);
-      toast.error(error.message || "Export failed");
+      const errData = error?.response?.data || {};
+      if (errData.error === "INSUFFICIENT_FUNDS" && errData.details) {
+        toast.error(`Insufficient ${errData.details.type} credits.`);
+      } else {
+        toast.error(error.message || "Export failed");
+      }
     } finally {
       setIsExporting(false);
     }
@@ -448,68 +443,6 @@ const ExportCompanies = () => {
           </div>
         )}
       </div>
-
-      {/* Insufficient Credits Modal */}
-      {showCreditModal && creditError && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black bg-opacity-60"></div>
-          <div className="relative w-full max-w-md p-6 bg-white rounded-lg shadow-xl">
-            <div className="flex items-center justify-center w-12 h-12 mx-auto mb-4 bg-red-100 rounded-full">
-              <svg className="w-6 h-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            
-            <h3 className="mb-2 text-xl font-semibold text-center text-gray-900">
-              Insufficient Export Credits
-            </h3>
-            
-            <p className="mb-4 text-center text-gray-600">
-              You need <span className="font-semibold text-red-600">{creditError.required}</span> credits to export {creditError.required} record{creditError.required !== 1 ? 's' : ''}, but you only have <span className="font-semibold">{creditError.available}</span> available.
-            </p>
-            
-            <div className="p-4 mb-4 space-y-2 text-sm bg-gray-50 rounded-lg">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Free Credits:</span>
-                <span className="font-medium">{creditError.freeBalance}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Purchased Credits:</span>
-                <span className="font-medium">{creditError.purchasedBalance}</span>
-              </div>
-              {creditError.current > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Legacy Credits:</span>
-                  <span className="font-medium">{creditError.current}</span>
-                </div>
-              )}
-              <div className="pt-2 border-t">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Shortfall:</span>
-                  <span className="font-semibold text-red-600">{creditError.shortfall}</span>
-                </div>
-              </div>
-            </div>
-            
-            <div className="flex gap-3">
-              <button
-                className="flex-1 px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300"
-                onClick={() => setShowCreditModal(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="flex-1 px-4 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700"
-                onClick={() => {
-                  window.location.href = '/dashboard/billing';
-                }}
-              >
-                Top-up Credits
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 };

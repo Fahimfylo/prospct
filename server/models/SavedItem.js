@@ -12,7 +12,6 @@ const savedItemSchema = new mongoose.Schema(
       type: mongoose.Schema.Types.ObjectId,
       ref: "Contacts_v5",
       required: true,
-      index: true,
     },
     listIds: [
       {

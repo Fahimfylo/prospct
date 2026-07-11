@@ -1,6 +1,5 @@
 import { useState, useRef, useEffect } from "react";
 import useStore from "../../store/store";
-import { useMutation } from "@tanstack/react-query";
 import { deductCredits } from "../../api/mutation";
 import { toast } from "react-toastify";
 import API_CONFIG from "../../utils/apiConstant";
@@ -45,30 +44,12 @@ const Exports = () => {
   const [exportColumns, setExportColumns] = useState(exportFields);
   const [showColumnSelector, setShowColumnSelector] = useState(false);
   const [columnSearch, setColumnSearch] = useState("");
-  const [showCreditModal, setShowCreditModal] = useState(false);
-  const [creditError, setCreditError] = useState(null);
   const [customFilename, setCustomFilename] = useState("");
 
   const containerRef = useRef(null);
   const abortRef = useRef(null);
-  const { isExportLeadsVisible, setExportLeadsVisible, checkedItems, getRevealedCounts, filters, selectAllMode, selectAllFilters } =
+  const { isExportLeadsVisible, setExportLeadsVisible, checkedItems, filters, selectAllMode, selectAllFilters } =
     useStore();
-
-  const deductCreditMutation = useMutation({
-    mutationFn: deductCredits,
-    onSuccess: async (data, variables) => {
-      // console.log(`[EXPORTS] 💳 Credit deduction success: type=${variables.type}, quantity=${variables.quantity}, remaining=${data?.remaining?.total}`);
-      await useStore.getState().refreshUser();
-    },
-    onError: (error) => {
-      // console.error("[EXPORTS] 💳 Credit deduction error:", {
-        // error: error?.response?.data?.error,
-        // message: error?.response?.data?.message,
-        // details: error?.response?.data?.details,
-        // status: error?.response?.status,
-      // });
-    },
-  });
 
   useEffect(() => {
     if (isExportLeadsVisible) {
@@ -131,44 +112,42 @@ const Exports = () => {
         return;
       }
 
-      // Always deduct export credits (regardless of viewType — export was not necessarily deducted during save)
-      // Skip email/phone credit deduction when in Saved tab (already deducted during save)
-      const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(ids);
-      const emailCreditsNeeded = quantity - alreadyRevealedEmail;
-      const phoneCreditsNeeded = quantity - alreadyRevealedPhone;
+      // Count items that actually have email/phone data
+      const leadsWithEmail = sortedItems.filter(item => {
+        const src = item?._source || item || {};
+        return !!(src.person_email || src.email);
+      }).length;
+      const leadsWithPhone = sortedItems.filter(item => {
+        const src = item?._source || item || {};
+        return !!(src.person_phone || src.phone);
+      }).length;
       const isSavedView = filters?.viewType === "saved";
 
-      // console.log("[EXPORTS] 💰 Credit calculation:", {
-      //   totalItems: quantity,
-      //   alreadyRevealedEmail,
-      //   alreadyRevealedPhone,
-      //   emailCreditsNeeded: isSavedView ? 0 : emailCreditsNeeded,
-      //   phoneCreditsNeeded: isSavedView ? 0 : phoneCreditsNeeded,
-      //   exportCreditsNeeded: quantity,
-      //   isSavedView,
-      // });
+      // Fetch fresh credits from server before any deduction
+      await useStore.getState().refreshUser();
+      const currentUser = useStore.getState().user;
+      const creds = currentUser?.credits || {};
+      const exportBalance = creds.exportCredits?.current || 0;
+      const emailBalance = creds.emailCredits?.current || 0;
+      const phoneBalance = creds.phoneCredits?.current || 0;
 
-      // Export credits — always deduct
-      // console.log(`[EXPORTS] 💳 Deducting export credits: quantity=${quantity}`);
-      await deductCreditMutation.mutateAsync({ type: "export", quantity });
-
-      // Email credits — skip if already saved (deducted during save)
-      if (!isSavedView && emailCreditsNeeded > 0) {
-        // console.log(`[EXPORTS] 💳 Deducting email credits: quantity=${emailCreditsNeeded}`);
-        await deductCreditMutation.mutateAsync({ type: "email", quantity: emailCreditsNeeded });
+      if (quantity > exportBalance) {
+        toast.error("Insufficient export credits.");
+        setIsExporting(false);
+        return;
+      }
+      if (!isSavedView && leadsWithEmail > emailBalance) {
+        toast.error("Insufficient email credits.");
+        setIsExporting(false);
+        return;
+      }
+      if (!isSavedView && leadsWithPhone > phoneBalance) {
+        toast.error("Insufficient phone credits.");
+        setIsExporting(false);
+        return;
       }
 
-      // Phone credits — skip if already saved (deducted during save)
-      if (!isSavedView && phoneCreditsNeeded > 0) {
-        // console.log(`[EXPORTS] 💳 Deducting phone credits: quantity=${phoneCreditsNeeded}`);
-        await deductCreditMutation.mutateAsync({ type: "phone", quantity: phoneCreditsNeeded });
-      }
-
-      // Step 3: Proceed with server-side export
-      // console.log("[EXPORTS] 🌐 Calling server export endpoint...", {
-      //   idsCount: ids.length,
-      //   exportOption: propertyOption,
-      // });
+      // Step 3: Proceed with server-side export FIRST
       const response = await fetch(`${BASE_URL}/api/search/export`, {
         method: "POST",
         headers: {
@@ -206,7 +185,16 @@ const Exports = () => {
         : `Prospct Export_${Date.now()}.${exportFormat.toLowerCase()}`;
       anchor.download = filename;
       anchor.click();
-      // console.log("[EXPORTS] ✅ Download triggered:", { filename });
+
+      // Deduct ALL credits AFTER successful export
+      await deductCredits({ type: "export", quantity });
+      if (!isSavedView && leadsWithEmail > 0) {
+        await deductCredits({ type: "email", quantity: leadsWithEmail });
+      }
+      if (!isSavedView && leadsWithPhone > 0) {
+        await deductCredits({ type: "phone", quantity: leadsWithPhone });
+      }
+      await useStore.getState().refreshUser();
 
       setExportLeadsVisible(false);
       // console.log("[EXPORTS] ✅ exportHandler completed successfully");
@@ -221,22 +209,7 @@ const Exports = () => {
       // });
 
       if (errData.error === "INSUFFICIENT_FUNDS" && errData.details) {
-        const user = useStore.getState().user;
-        const creditField = errData.details.type === "export" ? "exportCredits"
-          : errData.details.type === "email" ? "emailCredits"
-          : errData.details.type === "phone" ? "phoneCredits" : null;
-        const userCreditBalance = creditField ? user?.credits?.[creditField]?.current || 0 : 0;
-
-        setCreditError({
-          required: errData.details.required,
-          available: errData.details.available,
-          shortfall: errData.details.shortfall,
-          freeBalance: userCreditBalance,
-          purchasedBalance: 0,
-          current: 0,
-          creditType: errData.details.type,
-        });
-        setShowCreditModal(true);
+        toast.error(`Insufficient ${errData.details.type} credits.`);
       } else {
         toast.error(error.message || "Export failed");
       }
@@ -460,68 +433,6 @@ const Exports = () => {
           </div>
         )}
       </div>
-
-      {/* Insufficient Credits Modal */}
-      {showCreditModal && creditError && (
-        <div className="fixed inset-0 z-[60] flex items-center justify-center p-4">
-          <div className="absolute inset-0 bg-black bg-opacity-60"></div>
-          <div className="relative w-full max-w-md p-6 bg-white rounded-lg shadow-xl">
-            <div className="flex items-center justify-center w-12 h-12 mx-auto mb-4 bg-red-100 rounded-full">
-              <svg className="w-6 h-6 text-red-600" fill="none" viewBox="0 0 24 24" stroke="currentColor">
-                <path strokeLinecap="round" strokeLinejoin="round" strokeWidth={2} d="M12 8c-1.657 0-3 .895-3 2s1.343 2 3 2 3 .895 3 2-1.343 2-3 2m0-8c1.11 0 2.08.402 2.599 1M12 8V7m0 1v8m0 0v1m0-1c-1.11 0-2.08-.402-2.599-1M21 12a9 9 0 11-18 0 9 9 0 0118 0z" />
-              </svg>
-            </div>
-            
-            <h3 className="mb-2 text-xl font-semibold text-center text-gray-900">
-              Insufficient Export Credits
-            </h3>
-            
-            <p className="mb-4 text-center text-gray-600">
-              You need <span className="font-semibold text-red-600">{creditError.required}</span> credits to export {creditError.required} record{creditError.required !== 1 ? 's' : ''}, but you only have <span className="font-semibold">{creditError.available}</span> available.
-            </p>
-            
-            <div className="p-4 mb-4 space-y-2 text-sm bg-gray-50 rounded-lg">
-              <div className="flex justify-between">
-                <span className="text-gray-600">Free Credits:</span>
-                <span className="font-medium">{creditError.freeBalance}</span>
-              </div>
-              <div className="flex justify-between">
-                <span className="text-gray-600">Purchased Credits:</span>
-                <span className="font-medium">{creditError.purchasedBalance}</span>
-              </div>
-              {creditError.current > 0 && (
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Legacy Credits:</span>
-                  <span className="font-medium">{creditError.current}</span>
-                </div>
-              )}
-              <div className="pt-2 border-t">
-                <div className="flex justify-between">
-                  <span className="text-gray-600">Shortfall:</span>
-                  <span className="font-semibold text-red-600">{creditError.shortfall}</span>
-                </div>
-              </div>
-            </div>
-            
-            <div className="flex gap-3">
-              <button
-                className="flex-1 px-4 py-2 text-gray-700 bg-gray-200 rounded-lg hover:bg-gray-300"
-                onClick={() => setShowCreditModal(false)}
-              >
-                Cancel
-              </button>
-              <button
-                className="flex-1 px-4 py-2 text-white bg-blue-600 rounded-lg hover:bg-blue-700"
-                onClick={() => {
-                  window.location.href = '/dashboard/billing';
-                }}
-              >
-                Top-up Credits
-              </button>
-            </div>
-          </div>
-        </div>
-      )}
     </section>
   );
 };

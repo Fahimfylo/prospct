@@ -2,7 +2,7 @@ import PropTypes from "prop-types";
 import { useEffect, useState } from "react";
 import { X } from "lucide-react";
 
-export default function CreateListModal({ isOpen, onClose, onCreate, initialName = "", initialType = "contacts" }) {
+export default function CreateListModal({ isOpen, onClose, onCreate, initialName = "", initialType = "contacts", hideType = false }) {
   const [name, setName] = useState(initialName);
   const [type, setType] = useState(initialType);
   const [creating, setCreating] = useState(false);
@@ -57,22 +57,24 @@ export default function CreateListModal({ isOpen, onClose, onCreate, initialName
             />
           </div>
 
-          <div className="space-y-2.5">
-            <label className="block text-sm font-semibold text-slate-700 ml-0.5">
-              Type
-            </label>
-            <select
-              value={type}
-              onChange={(e) => setType(e.target.value)}
-              className="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl 
-                 outline-none transition-all appearance-none
-                 focus:bg-white focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10 
-                 hover:border-slate-300"
-            >
-              <option value="contacts">Contacts</option>
-              <option value="companies">Companies</option>
-            </select>
-          </div>
+          {!hideType && (
+            <div className="space-y-2.5">
+              <label className="block text-sm font-semibold text-slate-700 ml-0.5">
+                Type
+              </label>
+              <select
+                value={type}
+                onChange={(e) => setType(e.target.value)}
+                className="w-full px-4 py-3 text-sm bg-slate-50 border border-slate-200 rounded-xl 
+                   outline-none transition-all appearance-none
+                   focus:bg-white focus:border-sky-500 focus:ring-4 focus:ring-sky-500/10 
+                   hover:border-slate-300"
+              >
+                <option value="contacts">Contacts</option>
+                <option value="companies">Companies</option>
+              </select>
+            </div>
+          )}
 
           <div className="flex items-center justify-end gap-3 pt-2">
             <button
@@ -134,4 +136,5 @@ CreateListModal.propTypes = {
   onCreate: PropTypes.func.isRequired,
   initialName: PropTypes.string,
   initialType: PropTypes.oneOf(["contacts", "companies"]),
+  hideType: PropTypes.bool,
 };

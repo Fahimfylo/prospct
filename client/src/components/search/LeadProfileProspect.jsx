@@ -19,8 +19,6 @@ const BASE_URL = API_CONFIG.API_ENDPOINT;
 
 export default function LeadProfileProspect({ item, queryClient, viewType }) {
   const { deductCredit } = useCreditDeduction();
-  const { isCreditRevealed } = useStore();
-
   // Get contact ID for credit tracking
   const contactId = item?._id || item?._source?._id || item?._source?.person_email;
 
@@ -77,15 +75,9 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         });
 
         if (savedContact) {
-          // Contact is saved, check if it has email/phone data
+          // Contact is saved
           const source = savedContact.contactId?._source || savedContact.contactId || savedContact;
           setSavedContactData(source);
-          if (source?.person_email || source?.email) {
-            setShowEmail(true);
-          }
-          if (source?.person_phone || source?.phone) {
-            setShowPhone(true);
-          }
         }
       } catch (error) {
         // console.error("Failed to check saved status:", error);
@@ -133,22 +125,11 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
     setSaving(true);
     try {
-      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
-
       await axios.post(
         `${BASE_URL}/api/saved/add`,
         { savedItems: [contactId], listNames: [selectedList] },
         { headers: { Authorization: `Bearer ${token}` } },
       );
-
-      if (!isCreditRevealed(contactId, "email")) {
-        await deductCredit({ type: "email", quantity: 1 });
-        markCreditRevealed(contactId, "email");
-      }
-      if (!isCreditRevealed(contactId, "phone")) {
-        await deductCredit({ type: "phone", quantity: 1 });
-        markCreditRevealed(contactId, "phone");
-      }
 
       showToastIfPopupDisabled("Contact added to list successfully.");
       setDropdownOpen(false);
@@ -211,25 +192,34 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
     setLoadingEmail(true);
     setLoadingPhone(true);
     try {
-      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
-
       await axios.post(
         `${BASE_URL}/api/saved/add`,
         { savedItems: [contactId], listNames: [] },
         { headers: { Authorization: `Bearer ${token}` } },
       );
 
-      if (!isCreditRevealed(contactId, "email")) {
-        await deductCredit({ type: "email", quantity: 1 });
-        markCreditRevealed(contactId, "email");
-      }
-      if (!isCreditRevealed(contactId, "phone")) {
-        await deductCredit({ type: "phone", quantity: 1 });
-        markCreditRevealed(contactId, "phone");
+      const hasEmail = !!(item?._source?.person_email || item?._source?.email || item?.person_email || item?.email);
+      const hasPhone = !!(item?._source?.person_phone || item?._source?.phone || item?.person_phone || item?.phone);
+
+      let emailRevealed = false;
+      let phoneRevealed = false;
+
+      if (hasEmail) {
+        try {
+          await deductCredit({ type: "email", quantity: 1 });
+          emailRevealed = true;
+        } catch (_) { /* useCreditDeduction hook shows toast */ }
       }
 
-      setShowEmail(true);
-      setShowPhone(true);
+      if (hasPhone) {
+        try {
+          await deductCredit({ type: "phone", quantity: 1 });
+          phoneRevealed = true;
+        } catch (_) { /* useCreditDeduction hook shows toast */ }
+      }
+
+      if (emailRevealed) setShowEmail(true);
+      if (phoneRevealed) setShowPhone(true);
 
       useStore.getState().incrementDataRefreshKey();
       localStorage.removeItem("savedContactsCache");
@@ -258,9 +248,10 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         // silent — count will update on next fetch cycle
       }
     } catch (error) {
-      // console.error(error);
-      const errorMessage = error.response?.data?.message || error.response?.data?.error || "Failed to reveal contact";
-      toast.error(errorMessage);
+      if (error?.response?.data?.error !== "INSUFFICIENT_FUNDS") {
+        const errorMessage = error.response?.data?.message || error.response?.data?.error || "Failed to reveal contact";
+        toast.error(errorMessage);
+      }
     } finally {
       setLoadingEmail(false);
       setLoadingPhone(false);
@@ -289,8 +280,6 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
     setSavingAndShowingEmail(true);
     try {
-      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
-
       const saveResponse = await axios.post(
         `${BASE_URL}/api/saved/add`,
         { savedItems: [contactId], listNames: [] },
@@ -321,13 +310,24 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         // silent — count will update on next fetch cycle
       }
 
-      if (!isCreditRevealed(contactId, "email")) {
-        await deductCredit({ type: "email", quantity: 1 });
-        markCreditRevealed(contactId, "email");
+      const hasEmail = !!(item?._source?.person_email || item?._source?.email || item?.person_email || item?.email);
+      const hasPhone = !!(item?._source?.person_phone || item?._source?.phone || item?.person_phone || item?.phone);
+
+      let emailRevealed = false;
+      let phoneRevealed = false;
+
+      if (hasEmail) {
+        try {
+          await deductCredit({ type: "email", quantity: 1 });
+          emailRevealed = true;
+        } catch (_) { /* useCreditDeduction hook shows toast */ }
       }
-      if (!isCreditRevealed(contactId, "phone")) {
-        await deductCredit({ type: "phone", quantity: 1 });
-        markCreditRevealed(contactId, "phone");
+
+      if (hasPhone) {
+        try {
+          await deductCredit({ type: "phone", quantity: 1 });
+          phoneRevealed = true;
+        } catch (_) { /* useCreditDeduction hook shows toast */ }
       }
 
       localStorage.removeItem("savedContactsCache");
@@ -336,12 +336,13 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         queryClient.invalidateQueries({ queryKey: ["savedContacts"] });
       }
 
-      setShowEmail(true);
-      setShowPhone(true);
+      if (emailRevealed) setShowEmail(true);
+      if (phoneRevealed) setShowPhone(true);
     } catch (err) {
-      // console.error(err);
-      const errorMessage = err.response?.data?.message || err.response?.data?.error || "Failed to save and show";
-      toast.error(errorMessage);
+      if (err?.response?.data?.error !== "INSUFFICIENT_FUNDS") {
+        const errorMessage = err.response?.data?.message || err.response?.data?.error || "Failed to save and show";
+        toast.error(errorMessage);
+      }
     } finally {
       setSavingAndShowingEmail(false);
     }
@@ -430,7 +431,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
             <div>
               {viewType === "saved" ? (
-                isCreditRevealed(contactId, "email") ? (
+                showEmail ? (
                   <span className="text-sm text-gray-500">
                     {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || item?._source?.email || item?.email || "Not Found"}
                   </span>
@@ -467,7 +468,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
             <div>
               {viewType === "saved" ? (
-                isCreditRevealed(contactId, "phone") ? (
+                showPhone ? (
                   <span className="text-sm text-gray-500">
                     {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || item?._source?.phone || item?.phone || "Not Found"}
                   </span>

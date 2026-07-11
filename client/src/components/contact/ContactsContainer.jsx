@@ -1,4 +1,4 @@
-import { Mail, Download } from "lucide-react";
+import { Mail } from "lucide-react";
 import { useEffect, useMemo, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
@@ -12,6 +12,7 @@ import API_CONFIG from "../../utils/apiConstant";
 import useStore from "../../store/store";
 import { formatContact } from "../../utils/contactFormatter";
 import CompanyLogo from "../common/CompanyLogo";
+import ContactSelectBar from "./ContactSelectBar";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
@@ -33,7 +34,6 @@ function ContactsContainer() {
     totalSavedContacts,
     setTotalSavedContacts,
     setFilteredContactCount,
-    setExportVisible,
     visibleColumns,
     filters,
     setFilters,
@@ -301,33 +301,11 @@ function ContactsContainer() {
   return (
     <div className="flex-1 min-w-0 mx-3 md:mx-4 mt-3 overflow-y-hidden flex flex-col h-full">
       <div className="flex-1 flex flex-col border border-gray-300 bg-white shadow-sm min-h-0 overflow-hidden rounded-lg">
-        <div className="flex-shrink-0 flex items-center gap-4 px-4 py-2 border-b border-gray-200">
-          <span className="text-sm font-semibold text-gray-700">
-            Total ({totalItems})
-          </span>
-          <button
-            className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-            onClick={() => {
-              if (checkedItems.length === 0) {
-                toggleAllCheckedItems(paginatedContacts);
-              }
-              setExportVisible(true);
-            }}
-          >
-            <Download size={17} className="mr-2" />
-            <span>Export contacts{checkedItems.length > 0 ? ` (${checkedItems.length})` : ` (${paginatedContacts.length})`}</span>
-          </button>
-          <button
-            className="flex items-center text-sm text-gray-500 transition-colors delay-75 cursor-pointer hover:text-blue-500"
-            onClick={() => {
-              toggleAllCheckedItems(formattedContacts);
-              setExportVisible(true);
-            }}
-          >
-            <Download size={17} className="mr-2" />
-            <span>Export all ({formattedContacts.length})</span>
-          </button>
-        </div>
+        <ContactSelectBar
+          paginatedContacts={paginatedContacts}
+          formattedContacts={formattedContacts}
+          totalCount={totalItems}
+        />
         <div className="flex-1 overflow-x-auto overflow-y-auto min-h-0 no-y-scrollbar relative">
         <table className="w-full text-left text-gray-800" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead

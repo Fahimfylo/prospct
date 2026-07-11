@@ -16,7 +16,6 @@ import {
 import useStore from "../../store/store";
 import { useMutation } from "@tanstack/react-query";
 import { saveList, saveCompaniesToDatabase } from "../../api/mutation";
-import useCreditDeduction from "../../hooks/useCreditDeduction";
 import { toast } from "react-toastify";
 import DropdownList from "../search/DropdownList";
 import CreateListModal from "../lists/CreateListModal";
@@ -37,8 +36,6 @@ export default function SaveCompanies() {
     selectAllMode,
     selectAllFilters,
   } = useStore();
-
-  const { deductCredit } = useCreditDeduction();
 
   // Clean up invalid items from checkedItems when modal opens
   useEffect(() => {
@@ -125,7 +122,7 @@ export default function SaveCompanies() {
     setIsDropdownOpen(false);
   };
 
-  const handleCreateList = (listName, type = "contacts") => {
+  const handleCreateList = (listName, type = "companies") => {
     const trimmed = listName?.trim();
     if (!trimmed) return;
 
@@ -168,12 +165,6 @@ export default function SaveCompanies() {
         return;
       }
 
-      // Check if Add to list is checked but no list is selected
-      if (checkedTabs.list && selectedList.length === 0) {
-        toast.error("Please select at least one list to add companies to");
-        return;
-      }
-
       const missingLists = selectedList.filter(
         (name) => !lists.some((item) => item.name === name),
       );
@@ -200,7 +191,7 @@ export default function SaveCompanies() {
         const validItems = checkedItems.filter((item) => {
           const hasId = item && item._id && typeof item._id === "string" && item._id.length > 0;
           const src = item?._source || item || {};
-          const hasData = src.organization_name || src.company || src.company_name;
+          const hasData = item.company || src.organization_name || src.companyName || src.company_name;
 
           if (!hasId || !hasData) {
             // console.warn("[SaveCompanies] Filtering out invalid item:", {
@@ -216,10 +207,6 @@ export default function SaveCompanies() {
 
           if (validItems.length > 0 || selectAllMode) {
           if (checkedTabs.list) {
-            // Deduct export credits BEFORE saving to database
-            if (!selectAllMode) {
-              await deductCredit({ type: "export", quantity: validItems.length });
-            }
 
             if (selectAllMode) {
               // console.log("[SAVE COMPANIES] selectAllMode active");
@@ -518,6 +505,8 @@ export default function SaveCompanies() {
         onClose={() => setIsCreateListModalOpen(false)}
         onCreate={handleCreateList}
         initialName={pendingCreateListName}
+        initialType="companies"
+        hideType
       />
       <div className="fixed inset-0 z-[100] flex items-center justify-center bg-black/50 backdrop-blur-sm p-4">
         <div className="bg-white w-full max-w-[750px] rounded-lg shadow-2xl overflow-hidden flex flex-col relative">
