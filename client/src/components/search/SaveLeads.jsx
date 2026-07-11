@@ -33,7 +33,6 @@ export default function SaveLeads() {
     checkedItems,
     clearCheckedItems,
     toggleAllCheckedItems,
-    getRevealedCounts,
     selectAllMode,
     selectAllFilters,
     filters: storeFilters,
@@ -224,9 +223,17 @@ export default function SaveLeads() {
           validItems.sort((a, b) => String(a._id).localeCompare(String(b._id)));
           const itemIds = validItems.map((item) => item._id);
 
-          const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(itemIds);
-          const emailCreditsNeeded = validItems.length - alreadyRevealedEmail;
-          const phoneCreditsNeeded = validItems.length - alreadyRevealedPhone;
+          const itemsWithEmail = validItems.filter(item => {
+            const src = item?._source || item || {};
+            return !!(src.person_email || item.email);
+          }).length;
+          const itemsWithPhone = validItems.filter(item => {
+            const src = item?._source || item || {};
+            return !!(src.person_phone || item.phone);
+          }).length;
+
+          const emailCreditsNeeded = itemsWithEmail;
+          const phoneCreditsNeeded = itemsWithPhone;
 
           // console.log("[SAVE LEADS] 💰 Credit calculation:", {
           //   totalItems: validItems.length,

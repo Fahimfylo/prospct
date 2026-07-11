@@ -446,45 +446,6 @@ const useStore = create((set) => ({
   totalSavedContacts: 0,
   setTotalSavedContacts: (count) => set({ totalSavedContacts: count }),
 
-  // Credit tracking state - tracks which leads have had credits deducted
-  // Structure: { [leadId]: { email: boolean, phone: boolean, timestamp: number } }
-  revealedCredits: JSON.parse(localStorage.getItem("revealedCredits") || "{}"),
-
-  markCreditRevealed: (leadId, type) =>
-    set((state) => {
-      const current = state.revealedCredits[leadId] || { email: false, phone: false };
-      const updated = {
-        ...state.revealedCredits,
-        [leadId]: {
-          ...current,
-          [type]: true,
-          timestamp: Date.now(),
-        },
-      };
-      localStorage.setItem("revealedCredits", JSON.stringify(updated));
-      return { revealedCredits: updated };
-    }),
-
-  isCreditRevealed: (leadId, type) => {
-    const state = useStore.getState();
-    return state.revealedCredits[leadId]?.[type] || false;
-  },
-
-  getRevealedCounts: (leadIds) => {
-    const state = useStore.getState();
-    let emailCount = 0;
-    let phoneCount = 0;
-    leadIds.forEach((id) => {
-      if (state.revealedCredits[id]?.email) emailCount++;
-      if (state.revealedCredits[id]?.phone) phoneCount++;
-    });
-    return { emailCount, phoneCount };
-  },
-
-  clearRevealedCredits: () => {
-    localStorage.removeItem("revealedCredits");
-    return set({ revealedCredits: {} });
-  },
   filteredContactCount: 0,
   setFilteredContactCount: (count) => set({ filteredContactCount: count }),
 
