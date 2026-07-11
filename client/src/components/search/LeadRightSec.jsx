@@ -580,10 +580,17 @@ const LeadRightSec = ({
       setVisibleEmails((prev) => ({ ...prev, [id]: true }));
       setVisiblePhoneNumber((prev) => ({ ...prev, [id]: true }));
 
-      // 2. Deduct credits AFTER save succeeds — only if data exists
-      const contact = sortedContacts.find(c => c._id === id);
-      if (contact?.email) await deductCredit({ type: "email", quantity: 1 });
-      if (contact?.phone) await deductCredit({ type: "phone", quantity: 1 });
+      // 2. Deduct credits AFTER save succeeds
+      const { isCreditRevealed, markCreditRevealed } = useStore.getState();
+
+      if (!isCreditRevealed(id, "email")) {
+        await deductCredit({ type: "email", quantity: 1 });
+        markCreditRevealed(id, "email");
+      }
+      if (!isCreditRevealed(id, "phone")) {
+        await deductCredit({ type: "phone", quantity: 1 });
+        markCreditRevealed(id, "phone");
+      }
 
       // 3. Re-fetch only the count from server (no full page reload)
       try {

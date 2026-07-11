@@ -42,16 +42,12 @@ const Dashboard = () => {
   const emailCredits = user?.credits?.emailCredits || { current: 0, max: 0 };
   const phoneCredits = user?.credits?.phoneCredits || { current: 0, max: 0 };
   const exportCredits = user?.credits?.exportCredits || { current: 0, max: 30 };
-  const verificationCredits = user?.credits?.verificationCredits || {
-    current: 0,
-    max: 50,
-  };
+  const verificationCredits = user?.credits?.verificationCredits || { current: 0, max: 50 };
 
   const fetchRecentAndSavedSearches = async () => {
     try {
       const token =
-        localStorage.getItem("userAccessToken") ||
-        Cookies.get("userAccessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const headers = { Authorization: `Bearer ${token}` };
       const recentRes = await axios.get(
         `${API_CONFIG.API_ENDPOINT}/api/recent-searches`,
@@ -73,8 +69,7 @@ const Dashboard = () => {
   const fetchLists = async () => {
     try {
       const token =
-        localStorage.getItem("userAccessToken") ||
-        Cookies.get("userAccessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const headers = { Authorization: `Bearer ${token}` };
       const res = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/list`, {
         headers,
@@ -192,8 +187,7 @@ const Dashboard = () => {
   const fetchTeams = async () => {
     try {
       const token =
-        localStorage.getItem("userAccessToken") ||
-        Cookies.get("userAccessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const headers = { Authorization: `Bearer ${token}` };
 
       const teamsRes = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/team`, {
@@ -257,13 +251,12 @@ const Dashboard = () => {
 
     try {
       const token =
-        localStorage.getItem("userAccessToken") ||
-        Cookies.get("userAccessToken");
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
       const headers = { Authorization: `Bearer ${token}` };
 
       await axios.delete(
         `${API_CONFIG.API_ENDPOINT}/api/team/member/${teamId}/${encodeURIComponent(email)}`,
-        { headers },
+        { headers }
       );
 
       toast.success("Team member removed successfully");
@@ -305,11 +298,7 @@ const Dashboard = () => {
                 <div className="flex items-center pb-5 mb-5 border-b border-gray-300">
                   {user?.profilePicture ? (
                     <img
-                      src={
-                        user.profilePicture.startsWith("http")
-                          ? user.profilePicture
-                          : API_CONFIG.API_ENDPOINT + user.profilePicture
-                      }
+                      src={user.profilePicture.startsWith("http") ? user.profilePicture : API_CONFIG.API_ENDPOINT + user.profilePicture}
                       alt=""
                       className="w-12 h-12 rounded-full object-cover"
                     />
@@ -337,7 +326,7 @@ const Dashboard = () => {
                     </span>
                   </div>
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
-                    <span>Email credits</span>
+                    <span>Phone credits</span>
                     <span className="text-xs font-semibold text-gray-700">
                       {Math.max(0, emailCredits.max - emailCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">
@@ -347,7 +336,7 @@ const Dashboard = () => {
                     </span>
                   </div>
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
-                    <span>Phone credits</span>
+                    <span>Email credits</span>
                     <span className="text-xs font-semibold text-gray-700">
                       {Math.max(0, phoneCredits.max - phoneCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">
@@ -356,7 +345,6 @@ const Dashboard = () => {
                       </span>
                     </span>
                   </div>
-
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Export credits</span>
                     <span className="text-xs font-semibold text-gray-700">
@@ -370,10 +358,7 @@ const Dashboard = () => {
                   <div className="flex justify-between mb-3 text-xs text-gray-400">
                     <span>Verification credits</span>
                     <span className="text-xs font-semibold text-gray-700">
-                      {Math.max(
-                        0,
-                        verificationCredits.max - verificationCredits.current,
-                      )}
+                      {Math.max(0, verificationCredits.max - verificationCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
                         / {verificationCredits.current}
@@ -403,11 +388,10 @@ const Dashboard = () => {
 
                   <Link
                     to="/lists"
-                    className={`text-sm hover:underline ${
-                      lists.length === 0
+                    className={`text-sm hover:underline ${lists.length === 0
                         ? "text-gray-400 cursor-not-allowed"
                         : "text-blue-600"
-                    }`}
+                      }`}
                     onClick={(e) => {
                       if (lists.length === 0) {
                         e.preventDefault();
@@ -461,21 +445,19 @@ const Dashboard = () => {
                 <div className="flex justify-between mb-5">
                   <div className="flex items-center gap-4">
                     <span
-                      className={`pb-2 text-lg font-medium cursor-pointer ${
-                        activeTab === "recent"
+                      className={`pb-2 text-lg font-medium cursor-pointer ${activeTab === "recent"
                           ? "text-gray-600 border-b-2 border-b-blue-400"
                           : "text-gray-400 hover:text-gray-600"
-                      }`}
+                        }`}
                       onClick={() => setActiveTab("recent")}
                     >
                       Recent search
                     </span>
                     <span
-                      className={`pb-2 text-lg font-medium cursor-pointer ${
-                        activeTab === "saved"
+                      className={`pb-2 text-lg font-medium cursor-pointer ${activeTab === "saved"
                           ? "text-gray-600 border-b-2 border-b-blue-400"
                           : "text-gray-400 hover:text-gray-600"
-                      }`}
+                        }`}
                       onClick={() => setActiveTab("saved")}
                     >
                       Saved search
@@ -627,12 +609,7 @@ const Dashboard = () => {
                               {member.status || "pending"}
                             </span>
                             <button
-                              onClick={() =>
-                                handleDeleteMember(
-                                  currentTeam._id,
-                                  member.email,
-                                )
-                              }
+                              onClick={() => handleDeleteMember(currentTeam._id, member.email)}
                               className="p-1 text-gray-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
                               title="Remove member"
                             >
@@ -652,9 +629,7 @@ const Dashboard = () => {
                       onClick={handleInviteMember}
                       className="w-32 py-1 text-sm text-center text-gray-700 border border-gray-300 rounded-sm cursor-pointer hover:text-blue-400 hover:border-blue-500"
                     >
-                      {user?.teamRole && user.teamRole !== "owner"
-                        ? "See Members"
-                        : "Invite members"}
+                      {user?.teamRole && user.teamRole !== "owner" ? "See Members" : "Invite members"}
                     </button>
                     {showViewAllMembers && (
                       <button
@@ -723,9 +698,7 @@ const Dashboard = () => {
                           {member.status || "pending"}
                         </div>
                         <button
-                          onClick={() =>
-                            handleDeleteMember(currentTeam._id, member.email)
-                          }
+                          onClick={() => handleDeleteMember(currentTeam._id, member.email)}
                           className="p-1 text-gray-400 hover:text-red-500 transition-colors opacity-0 group-hover:opacity-100"
                           title="Remove member"
                         >

@@ -51,7 +51,7 @@ const Exports = () => {
 
   const containerRef = useRef(null);
   const abortRef = useRef(null);
-  const { isExportLeadsVisible, setExportLeadsVisible, checkedItems, filters, selectAllMode, selectAllFilters } =
+  const { isExportLeadsVisible, setExportLeadsVisible, checkedItems, getRevealedCounts, filters, selectAllMode, selectAllFilters } =
     useStore();
 
   const deductCreditMutation = useMutation({
@@ -133,19 +133,10 @@ const Exports = () => {
 
       // Always deduct export credits (regardless of viewType — export was not necessarily deducted during save)
       // Skip email/phone credit deduction when in Saved tab (already deducted during save)
+      const { emailCount: alreadyRevealedEmail, phoneCount: alreadyRevealedPhone } = getRevealedCounts(ids);
+      const emailCreditsNeeded = quantity - alreadyRevealedEmail;
+      const phoneCreditsNeeded = quantity - alreadyRevealedPhone;
       const isSavedView = filters?.viewType === "saved";
-
-      const itemsWithEmail = isSavedView ? 0 : sortedItems.filter(item => {
-        const src = item?._source || item || {};
-        return !!(src.person_email || item.email);
-      }).length;
-      const itemsWithPhone = isSavedView ? 0 : sortedItems.filter(item => {
-        const src = item?._source || item || {};
-        return !!(src.person_phone || item.phone);
-      }).length;
-
-      const emailCreditsNeeded = itemsWithEmail;
-      const phoneCreditsNeeded = itemsWithPhone;
 
       // console.log("[EXPORTS] 💰 Credit calculation:", {
       //   totalItems: quantity,
