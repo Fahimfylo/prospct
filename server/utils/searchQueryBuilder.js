@@ -1,19 +1,3 @@
-const generateCacheKey = (userId, filters, excludedFilters) => {
-  const normalizeObj = (obj) => {
-    if (!obj || typeof obj !== "object") return "";
-    return Object.keys(obj)
-      .sort()
-      .map((k) => {
-        const val = obj[k];
-        if (Array.isArray(val)) return `${k}:${val.sort().join(",")}`;
-        if (typeof val === "object") return `${k}:${JSON.stringify(val)}`;
-        return `${k}:${val}`;
-      })
-      .join("|");
-  };
-  return `search:v7:${userId}:${normalizeObj(filters)}:${normalizeObj(excludedFilters)}`;
-};
-
 const toProperCase = (v) => String(v).replace(/\b\w/g, (c) => c.toUpperCase());
 const toLower = (v) => String(v).toLowerCase();
 
@@ -93,7 +77,7 @@ const fieldConfig = {
   // ── Email domain type (keyword $in on dedicated indexed field) ────────────
   // Person email domain is stored in a dedicated field and indexed for fast $in lookups.
   // The transform strips "@" prefix from filter values ("@gmail.com" → "gmail.com").
-  emailType: { type: "keyword", esField: "email_domain", transform: (v) => v.replace(/^@/, '') },
+  emailType: { type: "wildcard", esFields: ["email", "person_email"], usePrefix: false, caseInsensitive: true, transform: (v) => `*${v}` },
 };
 
 // ── Legacy Elasticsearch query builders (replaced by buildMongoQuery) ─────
@@ -104,6 +88,5 @@ const fieldConfig = {
 // const buildEffectiveQuery = ...
 
 module.exports = {
-  generateCacheKey,
   fieldConfig
 };

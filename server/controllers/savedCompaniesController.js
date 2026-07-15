@@ -4,8 +4,6 @@ const Contacts_V5 = require("../models/Contacts");
 const User = require("../models/User");
 const List = require("../models/List");
 const CompaniesCache = require("../models/CompaniesCache");
-const redisClient = require("../redisClient");
-
 async function fetchCompaniesByFilters(filters) {
   const conditions = [];
 
@@ -381,22 +379,6 @@ const savedCompaniesController = {
         return res.status(400).json({ error: "No valid items to save" });
       }
 
-      // Clear Redis caches
-      try {
-        const companiesPattern = `companies:v2:${userId}:*`;
-        const companiesKeys = await redisClient.keys(companiesPattern);
-        if (companiesKeys && companiesKeys.length > 0) {
-          await redisClient.del(companiesKeys);
-        }
-        const countPattern = `company:count:search:v7:${userId}:*`;
-        const countKeys = await redisClient.keys(countPattern);
-        if (countKeys && countKeys.length > 0) {
-          await redisClient.del(countKeys);
-        }
-      } catch (cacheError) {
-        console.error("Failed to clear companies cache after saving items:", cacheError);
-      }
-
       res.status(200).json({
         message: "Companies saved successfully",
         inserted: totalInserted,
@@ -455,19 +437,6 @@ const savedCompaniesController = {
       });
 
 
-      // Clear Redis caches (non-critical, don't fail if this fails)
-      try {
-        const companiesPattern = `companies:v2:${userId}:*`;
-        const companiesKeys = await redisClient.keys(companiesPattern);
-        if (companiesKeys && companiesKeys.length > 0) await redisClient.del(companiesKeys);
-        const countPattern = `company:count:search:v7:${userId}:*`;
-        const countKeys = await redisClient.keys(countPattern);
-        if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
-      } catch (cacheError) {
-        console.error("[Delete Companies Controller] Failed to clear Redis cache:", cacheError);
-        // Continue anyway - cache clearing is non-critical
-      }
-
       res.status(200).json({
         message: "Saved companies removed successfully",
         deleted: savedCompaniesResult.deletedCount,
@@ -489,20 +458,6 @@ const savedCompaniesController = {
 
       // Delete all saved companies for this user from SavedCompanies only
       const savedCompaniesResult = await SavedCompanies.deleteMany({ userId });
-
-      // Clear Redis caches (non-critical, don't fail if this fails)
-      try {
-        const companiesPattern = `companies:v2:${userId}:*`;
-        const companiesKeys = await redisClient.keys(companiesPattern);
-        if (companiesKeys && companiesKeys.length > 0) await redisClient.del(companiesKeys);
-        const countPattern = `company:count:search:v7:${userId}:*`;
-        const countKeys = await redisClient.keys(countPattern);
-        if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
-      } catch (cacheError) {
-        console.error("[DeleteAll Companies] Failed to clear Redis cache:", cacheError);
-        // Continue anyway - cache clearing is non-critical
-      }
-
 
       res.status(200).json({
         message: "All saved companies removed successfully",

@@ -63,17 +63,17 @@ export const formatContact = (contact) => {
     _locationPostalCode: source.zipPostal || source.person_location_postal_code || source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || source.organization_location_postal_code || source.organization_location_postalcode || source.organization_location_zip || '',
     _locationCityWithStateOrCountry: source.organization_hq_location_city_with_state_or_country || '',
     _locationStateWithCountry: source.organization_hq_location_state_with_country || '',
-    employees: source.employees ?? source.employeeCount ?? source.organization_num_current_employees ?? null,
-    industry: source.industry || source.organization_industries?.[0] || 'Not Available',
+    employees: source.employees ?? source.employeeCount ?? source.employee_count ?? source.organization_num_current_employees ?? null,
+    industry: source.industry || source.organization_industries?.[0] || source.title || source.person_title || 'Not Available',
     keywords: typeof source.keywords === 'string'
       ? source.keywords
       : Array.isArray(source.keywords)
         ? source.keywords.join(', ')
-        : Array.isArray(source.organization_relevant_keywords)
-          ? source.organization_relevant_keywords.join(', ')
-          : typeof source.organization_relevant_keywords === 'string'
-            ? source.organization_relevant_keywords
-            : source.organization_relevant_keywords_str || 'Not Available',
+        : Array.isArray(source.organization_keywords)
+          ? source.organization_keywords.join(', ')
+          : typeof source.organization_keywords === 'string'
+            ? source.organization_keywords
+            : 'Not Available',
     emailStatus:
       source.emailStatus ||
       source.person_email_status ||
@@ -83,7 +83,7 @@ export const formatContact = (contact) => {
     
     // Contact information
     email: source.email || source.person_email || null,
-    phone: source.mobilePhone || source.person_phone || source.phone || null,
+    phone: source.mobilePhone || source.mobile_phone || source.person_phone || source.phone || null,
     
     // Social links
     linkedinUrl: source.linkedinUrl || source.person_linkedin_url || null,
@@ -149,17 +149,17 @@ export const formatCompany = (company) => {
     _locationPostalCode: source.zipPostal || source.person_location_postal_code || source.companyPostalCode || source.company_postal_code || source.company_zip || source.organization_hq_location_postal_code || source.organization_location_postal_code || source.organization_location_postalcode || source.organization_location_zip || '',
     _locationCityWithStateOrCountry: source.organization_hq_location_city_with_state_or_country || '',
     _locationStateWithCountry: source.organization_hq_location_state_with_country || '',
-    employees: source.employees ?? source.employeeCount ?? source.organization_num_current_employees ?? null,
-    industry: source.industry || source.organization_industries?.[0] || 'Not Available',
+    employees: source.employees ?? source.employeeCount ?? source.employee_count ?? source.organization_num_current_employees ?? null,
+    industry: source.industry || source.organization_industries?.[0] || source.title || source.person_title || 'Not Available',
     keywords: typeof source.keywords === 'string'
       ? source.keywords
       : Array.isArray(source.keywords)
         ? source.keywords.join(', ')
-        : Array.isArray(source.organization_relevant_keywords)
-          ? source.organization_relevant_keywords.join(', ')
-          : typeof source.organization_relevant_keywords === 'string'
-            ? source.organization_relevant_keywords
-            : source.organization_relevant_keywords_str || 'Not Available',
+        : Array.isArray(source.organization_keywords)
+          ? source.organization_keywords.join(', ')
+          : typeof source.organization_keywords === 'string'
+            ? source.organization_keywords
+            : 'Not Available',
     emailStatus: 'unknown', // Companies don't have individual email status
     
     // Company-specific fields

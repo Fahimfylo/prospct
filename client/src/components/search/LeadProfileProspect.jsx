@@ -199,7 +199,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
       );
 
       const hasEmail = !!(item?._source?.person_email || item?._source?.email || item?.person_email || item?.email);
-      const hasPhone = !!(item?._source?.person_phone || item?._source?.phone || item?.person_phone || item?.phone);
+      const hasPhone = !!(item?._source?.person_phone || item?._source?.phone || item?.person_phone || item?.phone || item?._source?.mobilePhone || item?._source?.mobile_phone || item?.mobilePhone || item?.mobile_phone);
 
       let emailRevealed = false;
       let phoneRevealed = false;
@@ -217,6 +217,8 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           phoneRevealed = true;
         } catch (_) { /* useCreditDeduction hook shows toast */ }
       }
+
+      if (!hasPhone) phoneRevealed = true;
 
       if (emailRevealed) setShowEmail(true);
       if (phoneRevealed) setShowPhone(true);
@@ -311,7 +313,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
       }
 
       const hasEmail = !!(item?._source?.person_email || item?._source?.email || item?.person_email || item?.email);
-      const hasPhone = !!(item?._source?.person_phone || item?._source?.phone || item?.person_phone || item?.phone);
+      const hasPhone = !!(item?._source?.person_phone || item?._source?.phone || item?.person_phone || item?.phone || item?._source?.mobilePhone || item?._source?.mobile_phone || item?.mobilePhone || item?.mobile_phone);
 
       let emailRevealed = false;
       let phoneRevealed = false;
@@ -329,6 +331,8 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           phoneRevealed = true;
         } catch (_) { /* useCreditDeduction hook shows toast */ }
       }
+
+      if (!hasPhone) phoneRevealed = true;
 
       localStorage.removeItem("savedContactsCache");
       if (queryClient) {

@@ -4,8 +4,6 @@ const SavedContacts = require("../models/SavedContacts");
 const Contacts_V5 = require("../models/Contacts");
 const User = require("../models/User");
 const List = require("../models/List");
-const redisClient = require("../redisClient");
-
 const savedController = {
   // Save or update items for a user
   addSavedItems: async (req, res) => {
@@ -70,20 +68,6 @@ const savedController = {
           totalInserted += r.insertedCount || 0;
         }
 
-        // Clear Redis caches
-        try {
-          const searchPattern = `search:v7:${userId}:*`;
-          const searchKeys = await redisClient.keys(searchPattern);
-          if (searchKeys && searchKeys.length > 0) await redisClient.del(searchKeys);
-          const countPattern = `count:search:v7:${userId}:*`;
-          const countKeys = await redisClient.keys(countPattern);
-          if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
-          await redisClient.del(`savedIds:${userId}`);
-          await redisClient.del(`savedCount:${userId}`);
-        } catch (cacheError) {
-          console.error("[SAVED CONTROLLER] Cache clear error:", cacheError.message);
-        }
-
         return res.status(200).json({
           message: "Items saved successfully",
           inserted: totalInserted,
@@ -130,20 +114,6 @@ const savedController = {
       }).filter(op => op !== null);
 
       const result = await SavedContacts.bulkWrite(bulkOps);
-
-      // Clear Redis caches
-      try {
-        const searchPattern = `search:v7:${userId}:*`;
-        const searchKeys = await redisClient.keys(searchPattern);
-        if (searchKeys && searchKeys.length > 0) await redisClient.del(searchKeys);
-        const countPattern = `count:search:v7:${userId}:*`;
-        const countKeys = await redisClient.keys(countPattern);
-        if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
-        await redisClient.del(`savedIds:${userId}`);
-        await redisClient.del(`savedCount:${userId}`);
-      } catch (cacheError) {
-        console.error("[SAVED CONTROLLER] Cache clear error:", cacheError.message);
-      }
 
       res.status(200).json({
         message: "Items saved successfully",
@@ -226,20 +196,6 @@ const savedController = {
       });
 
 
-      // Clear Redis caches (non-critical, don't fail if this fails)
-      try {
-        const searchPattern = `search:v7:${userId}:*`;
-        const searchKeys = await redisClient.keys(searchPattern);
-        if (searchKeys && searchKeys.length > 0) await redisClient.del(searchKeys);
-        const countPattern = `count:search:v7:${userId}:*`;
-        const countKeys = await redisClient.keys(countPattern);
-        if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
-        await redisClient.del(`savedIds:${userId}`);
-        await redisClient.del(`savedCount:${userId}`);
-      } catch (cacheError) {
-        console.error("[DeleteAll] Failed to clear Redis cache:", cacheError);
-      }
-
       res.status(200).json({
         message: "All saved items removed successfully",
         deleted: savedContactsResult.deletedCount,
@@ -261,21 +217,6 @@ const savedController = {
 
       // Delete all saved contacts for this user from SavedContacts only
       const savedContactsResult = await SavedContacts.deleteMany({ userId });
-
-      // Clear Redis caches (non-critical, don't fail if this fails)
-      try {
-        const searchPattern = `search:v7:${userId}:*`;
-        const searchKeys = await redisClient.keys(searchPattern);
-        if (searchKeys && searchKeys.length > 0) await redisClient.del(searchKeys);
-        const countPattern = `count:search:v7:${userId}:*`;
-        const countKeys = await redisClient.keys(countPattern);
-        if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
-        await redisClient.del(`savedIds:${userId}`);
-      } catch (cacheError) {
-        console.error("[DeleteAll] Failed to clear Redis cache:", cacheError);
-        // Continue anyway - cache clearing is non-critical
-      }
-
 
       res.status(200).json({
         message: "All saved items removed successfully",

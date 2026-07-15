@@ -59,11 +59,6 @@ connectDB().then(() => {
   loadSettingsToCache()
     .catch((err) => console.error("Failed to load system settings:", err));
 
-  // Seed the total contacts cache in Redis after DB is connected
-  const { refreshTotalCount } = require('./utils/totalCountCache');
-  refreshTotalCount()
-    .then(c => console.log('[Cache] Total contacts seeded:', c))
-    .catch(e => console.error('[Cache] Seed failed:', e));
 });
 
 /* -------------------- Validate Critical Environment Variables -------------------- */

@@ -5,8 +5,8 @@ const XLSX = require('xlsx');
 const crypto = require('crypto');
 const Contacts_V5 = require('../models/Contacts');
 const { ImportedContact, ImportBatch } = require('../models/ImportedContact');
-const esClient = require('../config/elasticsearch');
-const redisClient = require('../redisClient');
+// const esClient = require('../config/elasticsearch');
+// const redisClient = require('../redisClient');
 
 // Configure multer for file uploads
 const storage = multer.diskStorage({
@@ -258,33 +258,6 @@ const adminImportController = {
         }
       }
 
-      // Clear Redis search cache so next /search returns fresh totals
-      if (insertResult.esIndexed > 0) {
-        try {
-          const searchPattern = 'search:v7:*';
-          let cursor = 0;
-          do {
-            const reply = await redisClient.scan(cursor, { MATCH: searchPattern, COUNT: 100 });
-            cursor = reply.cursor;
-            if (reply.keys.length > 0) {
-              await redisClient.del(reply.keys);
-            }
-          } while (cursor !== 0);
-
-          const countPattern = 'count:search:v7:*';
-          cursor = 0;
-          do {
-            const reply = await redisClient.scan(cursor, { MATCH: countPattern, COUNT: 100 });
-            cursor = reply.cursor;
-            if (reply.keys.length > 0) {
-              await redisClient.del(reply.keys);
-            }
-          } while (cursor !== 0);
-        } catch (cacheError) {
-          console.error('[Import] Failed to clear Redis cache:', cacheError.message);
-        }
-      }
-
       res.json({
         success: true,
         message: 'Contacts imported successfully',
@@ -488,23 +461,23 @@ function buildEsDocument(contactDoc) {
 }
 
 // Index contacts into Elasticsearch. Returns number of successfully indexed docs.
-async function indexContactsToES(contacts) {
-  const body = contacts.flatMap(doc => [
-    { index: { _index: 'contacts_search', _id: doc._id } },
-    buildEsDocument(doc),
-  ]);
-
-  if (body.length === 0) return 0;
-
-  const response = await esClient.bulk({ body, refresh: 'wait_for' });
-  if (response.errors) {
-    const errorItems = response.items.filter(i => i.index?.error);
-    errorItems.forEach(i => console.error(`[Import] ES index error for ${i.index._id}:`, i.index.error));
-    return response.items.length / 2 - errorItems.length;
-  }
-  const count = response.items.length / 2;
-  return count;
-}
+// async function indexContactsToES(contacts) {
+//   const body = contacts.flatMap(doc => [
+//     { index: { _index: 'contacts_search', _id: doc._id } },
+//     buildEsDocument(doc),
+//   ]);
+//
+//   if (body.length === 0) return 0;
+//
+//   const response = await esClient.bulk({ body, refresh: 'wait_for' });
+//   if (response.errors) {
+//     const errorItems = response.items.filter(i => i.index?.error);
+//     errorItems.forEach(i => console.error(`[Import] ES index error for ${i.index._id}:`, i.index.error));
+//     return response.items.length / 2 - errorItems.length;
+//   }
+//   const count = response.items.length / 2;
+//   return count;
+// }
 
 // Insert contacts into database
 async function insertContacts(validData, importBatchId) {
@@ -557,18 +530,18 @@ async function insertContacts(validData, importBatchId) {
   }
 
   // Index into Elasticsearch (best-effort — don't fail import if ES is down)
-  let esIndexed = 0;
-  if (insertedContacts.length > 0) {
-    try {
-      esIndexed = await indexContactsToES(insertedContacts);
-    } catch (esError) {
-      console.error('[Import] Elasticsearch indexing error:', esError);
-    }
-  }
+  // let esIndexed = 0;
+  // if (insertedContacts.length > 0) {
+  //   try {
+  //     esIndexed = await indexContactsToES(insertedContacts);
+  //   } catch (esError) {
+  //     console.error('[Import] Elasticsearch indexing error:', esError);
+  //   }
+  // }
 
   return { 
     insertedCount: insertedContacts.length, 
-    esIndexed,
+    // esIndexed,
     insertedIds,
   };
 }

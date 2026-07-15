@@ -1,40 +1,163 @@
 const contacts_v5 = require("../models/Contacts");
 
-const FilterMetadata = require("../models/FilterMetadata");
-
 const SharedSearch = require("../models/SharedSearch");
 
 const SavedItem = require("../models/SavedItem");
 
 const SavedContacts = require("../models/SavedContacts");
 
-const redisClient = require("../redisClient");
+const esClient = require("../config/elasticsearch");
 
-const { executeSearch, executeSearchCount, executeCompanySearch, getCompanyFilterIndex } = require("../services/searchService");
+const { executeSearch, executeSearchCount, executeCompanySearch } = require("../services/searchService");
 
 const { exportContactsToCsv } = require("../services/exportService");
 
-const { generateCacheKey } = require("../utils/searchQueryBuilder");
+// Helper: Get exact unique companies count using composite aggregation
+async function getExactUniqueCompaniesCount(esClient, baseQuery) {
+  const uniqueDomains = new Set();
+  const uniqueIds = new Set();
+  const uniqueNames = new Set();
+  let afterKey = null;
+  let hasMore = true;
+  let iterations = 0;
+  const MAX_ITERATIONS = 100;
 
-// ── Local helpers for suggestion query transforms ──────────────────────────
-const toProperCase = (v) => String(v).replace(/\b\w/g, (c) => c.toUpperCase());
-const toLower = (v) => String(v).toLowerCase();
+  while (hasMore && iterations < MAX_ITERATIONS) {
+    iterations++;
+    const response = await esClient.search({
+      index: "contacts_search",
+      size: 0,
+      body: {
+        query: {
+          bool: {
+            must: [
+              baseQuery,
+              { exists: { field: "organization_domain" } }
+            ]
+          }
+        },
+        aggs: {
+          companies: {
+            composite: {
+              size: 100000,
+              sources: [
+                { domain: { terms: { field: "organization_domain.keyword", missing_bucket: true } } }
+              ],
+              ...(afterKey ? { after: afterKey } : {})
+            }
+          }
+        }
+      }
+    });
 
-// Redis cache helper for suggestion endpoints (short TTL — 60s)
-const suggestionCacheKey = (prefix, query) => `suggest:${prefix}:${toLower(query)}`;
-const getSuggestionCache = async (key) => {
-  try {
-    const val = await redisClient.get(key);
-    return val ? JSON.parse(val) : null;
-  } catch { return null; }
-};
-const setSuggestionCache = async (key, data) => {
-  try { await redisClient.set(key, JSON.stringify(data), { EX: 60 }); } catch {}
-};
+    const buckets = response.aggregations?.companies?.buckets || [];
+    buckets.forEach(bucket => {
+      const domain = bucket.key?.domain;
+      if (domain && domain !== "[missing]" && domain.length > 0) {
+        uniqueDomains.add(domain.toLowerCase());
+      }
+    });
+
+    afterKey = response.aggregations?.companies?.after_key;
+    hasMore = !!afterKey && buckets.length === 100000;
+  }
+
+  afterKey = null;
+  hasMore = true;
+  iterations = 0;
+
+  while (hasMore && iterations < MAX_ITERATIONS) {
+    iterations++;
+    const response = await esClient.search({
+      index: "contacts_search",
+      size: 0,
+      body: {
+        query: {
+          bool: {
+            must: [
+              baseQuery,
+              { exists: { field: "organization_id" } },
+              { bool: { must_not: { exists: { field: "organization_domain" } } } }
+            ]
+          }
+        },
+        aggs: {
+          companies: {
+            composite: {
+              size: 100000,
+              sources: [
+                { id: { terms: { field: "organization_id.keyword", missing_bucket: true } } }
+              ],
+              ...(afterKey ? { after: afterKey } : {})
+            }
+          }
+        }
+      }
+    });
+
+    const buckets = response.aggregations?.companies?.buckets || [];
+    buckets.forEach(bucket => {
+      const id = bucket.key?.id;
+      if (id && id.length > 0) {
+        uniqueIds.add(id);
+      }
+    });
+
+    afterKey = response.aggregations?.companies?.after_key;
+    hasMore = !!afterKey && buckets.length === 100000;
+  }
+
+  afterKey = null;
+  hasMore = true;
+  iterations = 0;
+
+  while (hasMore && iterations < MAX_ITERATIONS) {
+    iterations++;
+    const response = await esClient.search({
+      index: "contacts_search",
+      size: 0,
+      body: {
+        query: {
+          bool: {
+            must: [
+              baseQuery,
+              { exists: { field: "organization_name" } },
+              { bool: { must_not: [{ exists: { field: "organization_domain" } }, { exists: { field: "organization_id" } }] } }
+            ]
+          }
+        },
+        aggs: {
+          companies: {
+            composite: {
+              size: 100000,
+              sources: [
+                { name: { terms: { field: "organization_name", missing_bucket: true } } }
+              ],
+              ...(afterKey ? { after: afterKey } : {})
+            }
+          }
+        }
+      }
+    });
+
+    const buckets = response.aggregations?.companies?.buckets || [];
+    buckets.forEach(bucket => {
+      const name = bucket.key?.name;
+      if (name && name !== "[missing]" && name.toLowerCase() !== "[missing]" && name.length > 0) {
+        uniqueNames.add(name.toLowerCase().trim());
+      }
+    });
+
+    afterKey = response.aggregations?.companies?.after_key;
+    hasMore = !!afterKey && buckets.length === 100000;
+  }
+
+  return uniqueDomains.size + uniqueIds.size + uniqueNames.size;
+}
 
 const searchController = {
 
-  // --- Main search (results only, no count) ---
+  // --- Main search ---
 
   search: async (req, res) => {
 
@@ -81,10 +204,6 @@ const searchController = {
 
       const debugMode = req.query?.debug === "1";
 
-      const forceRefresh = req.query?.refresh === "1" || req.query?.noCache === "1";
-
-
-
       const finalResponse = await executeSearch({
 
         userId,
@@ -95,11 +214,7 @@ const searchController = {
 
         debugMode,
 
-        forceRefresh,
-
       });
-
-
 
       res.status(200).json(finalResponse);
 
@@ -107,13 +222,25 @@ const searchController = {
 
       console.error("❌ Search Error:", error);
 
+      if (error.meta && error.meta.body && error.meta.body.error) {
+
+        console.error(
+
+          "🔥 [ES_CLIENT_ERROR] Detailed:",
+
+          JSON.stringify(error.meta.body.error, null, 2),
+
+        );
+
+      }
+
       res.status(500).json({ error: "Search failed", message: error.message });
 
     }
 
   },
 
-  // --- Search count (separate endpoint, cached) ---
+  // --- Search count ---
 
   getSearchCount: async (req, res) => {
     try {
@@ -129,7 +256,7 @@ const searchController = {
     }
   },
 
-  // --- Batch search (cursor-based, no cache, no hydrate) ---
+  // --- Batch search (cursor-based, powered by ES) ---
 
   searchBatch: async (req, res) => {
     try {
@@ -164,8 +291,6 @@ const searchController = {
     }
   },
 
-
-
   getTotalContacts: async (req, res) => {
 
     try {
@@ -184,8 +309,6 @@ const searchController = {
 
   },
 
-
-
   getItemDetailsByIds: async (req, res) => {
 
     try {
@@ -197,8 +320,6 @@ const searchController = {
         return res.status(400).json({ error: "IDs array is required" });
 
       }
-
-
 
       const contacts = await contacts_v5.find({ _id: { $in: ids } });
 
@@ -214,16 +335,11 @@ const searchController = {
 
   },
 
-
-
   findLeads: async (req, res) => {
 
     try {
 
       const { name, company, linkedin, email } = req.query;
-
-
-
 
       if (!name && !company && !linkedin && !email) {
 
@@ -235,11 +351,7 @@ const searchController = {
 
       }
 
-
-
       const filters = {};
-
-
 
       if (name) {
 
@@ -247,15 +359,11 @@ const searchController = {
 
       }
 
-
-
       if (company) {
 
         filters.organizationName = company;
 
       }
-
-
 
       if (linkedin) {
 
@@ -273,15 +381,11 @@ const searchController = {
 
         const username = parts.length > 0 ? parts[parts.length - 1] : stripped;
 
-
-
         const variants = Array.from(
 
           new Set([raw, stripped, username].filter(Boolean)),
 
         );
-
-
 
         filters.personLinkedinUrl = variants;
 
@@ -289,23 +393,15 @@ const searchController = {
 
       }
 
-
-
       if (email) {
 
         filters.personEmail = String(email).trim().toLowerCase();
 
       }
 
-
-
       filters.limit = 20;
 
       req.body = { ...req.body, filters };
-
-
-
-      // Manually trigger unified search since it abstracts the ES fetch logic
 
       const finalResponse = await executeSearch({
 
@@ -317,11 +413,7 @@ const searchController = {
 
         debugMode: req.query?.debug === "1",
 
-        forceRefresh: false,
-
       });
-
-
 
       return res.status(200).json(finalResponse);
 
@@ -335,61 +427,51 @@ const searchController = {
 
   },
 
-
-
   getFilterCounts: async (req, res) => {
-
     try {
-
       const { filterType } = req.query;
 
+      const aggMap = {
+        jobTitle: { field: 'title.keyword' },
+        country:  { field: 'company_country.keyword' },
+        industry: { field: 'industry.keyword' },
+        seniority: { field: 'seniority.keyword' },
+      };
 
+      const buildAggs = () => {
+        const aggs = {};
+        const entries = filterType
+          ? [[filterType, aggMap[filterType]]].filter(([, v]) => v)
+          : Object.entries(aggMap);
+        for (const [key, cfg] of entries) {
+          aggs[key] = { terms: { field: cfg.field, size: 100, min_doc_count: 1 } };
+        }
+        return aggs;
+      };
 
-      let query = {};
-
-      if (filterType) {
-
-        query.filterType = filterType;
-
+      const aggs = buildAggs();
+      if (!Object.keys(aggs).length) {
+        return res.status(200).json({});
       }
 
+      const esRes = await esClient.search({
+        index: 'contacts_search',
+        size: 0,
+        body: { aggs },
+      });
 
-
-      const counts = await FilterMetadata.find(query)
-
-        .sort({ count: -1 })
-
-        .limit(100)
-
-        .lean();
-
-
-
-      const grouped = counts.reduce((acc, curr) => {
-
-        if (!acc[curr.filterType]) acc[curr.filterType] = [];
-
-        acc[curr.filterType].push({ value: curr.value, count: curr.count });
-
-        return acc;
-
-      }, {});
-
-
+      const grouped = {};
+      for (const key of Object.keys(aggs)) {
+        const buckets = esRes.aggregations?.[key]?.buckets || [];
+        grouped[key] = buckets.map(b => ({ value: b.key, count: b.doc_count }));
+      }
 
       res.status(200).json(grouped);
-
     } catch (error) {
-
       console.error("Error fetching filter counts:", error);
-
       res.status(500).json({ error: "Internal Server Error" });
-
     }
-
   },
-
-
 
   exportContactsCsv: async (req, res) => {
 
@@ -397,27 +479,19 @@ const searchController = {
 
   },
 
-
-
   // --- Share Search State ---
 
   saveShareState: async (req, res) => {
 
     try {
 
-      // Multi-tenant: scope shared searches to workspace owner
-
       const userId = req.workspaceOwner;
 
       const { filters, excludedFilters, visibleColumns } = req.body;
 
-
-
       const shareId =
 
         Math.random().toString(36).substring(2, 8) + Date.now().toString(36);
-
-
 
       const sharedSearch = new SharedSearch({
 
@@ -433,17 +507,9 @@ const searchController = {
 
       });
 
-
-
       await sharedSearch.save();
 
-
-
-      // Use CLIENT_URL or FRONTEND_URL from environment, fallback to request host
-
       const frontendUrl = process.env.CLIENT_URL || process.env.FRONTEND_URL;
-
-      
 
       if (!frontendUrl && process.env.NODE_ENV === "production") {
 
@@ -451,17 +517,11 @@ const searchController = {
 
       }
 
-
-
       const finalUrl = frontendUrl || `${req.protocol}://${req.get("host")}`;
-
-
 
       const page = filters?.currentPage || 1;
 
       const limit = filters?.limit || 25;
-
-
 
       res.json({
 
@@ -481,180 +541,430 @@ const searchController = {
 
   },
 
-
-
   getCitySuggestions: async (req, res) => {
+
     try {
+
       const { query } = req.query;
+
       if (!query || query.length < 1) {
+
         return res.status(200).json({ suggestions: [] });
+
       }
 
-      const cacheKey = suggestionCacheKey("city", query);
-      const cached = await getSuggestionCache(cacheKey);
-      if (cached) return res.status(200).json({ suggestions: cached });
+      const isZipLike = /^\d/.test(query.trim());
 
-      const pattern = (toProperCase(query.trim()));
-      const docs = await contacts_v5.find({
-        $or: [
-          { '_source.person_location_city': { $gte: pattern, $lt: pattern + '\uffff' } },
-          { '_source.person_location_state': { $gte: pattern, $lt: pattern + '\uffff' } },
-        ]
-      }, {
-        '_source.person_location_city': 1,
-        '_source.person_location_state': 1,
-      }).limit(100).lean();
+      const esQuery = {
 
-      const suggestions = [...new Set(docs.flatMap(d =>
-        [d._source?.person_location_city, d._source?.person_location_state].filter(Boolean)
-      ))].slice(0, 10);
+        index: "contacts_search",
 
-      await setSuggestionCache(cacheKey, suggestions);
+        body: {
+
+          size: 0,
+
+          query: {
+
+            bool: {
+
+              should: [
+
+                { wildcard: { "company_city.keyword": { value: `*${query}*`, case_insensitive: true } } },
+
+                { wildcard: { "company_state.keyword": { value: `*${query}*`, case_insensitive: true } } },
+
+                { wildcard: { "company_country.keyword": { value: `*${query}*`, case_insensitive: true } } },
+
+                { wildcard: { "company_postal_code.keyword": { value: `${isZipLike ? "*" : ""}${query}*`, case_insensitive: true } } },
+
+                { wildcard: { "postal_code.keyword": { value: `${isZipLike ? "*" : ""}${query}*`, case_insensitive: true } } },
+
+              ],
+
+              minimum_should_match: 1
+
+            }
+
+          },
+
+          aggs: {
+
+            cities: { terms: { field: "company_city.keyword", size: 10, min_doc_count: 1 } },
+
+            states: { terms: { field: "company_state.keyword", size: 10, min_doc_count: 1 } },
+
+            countries: { terms: { field: "company_country.keyword", size: 10, min_doc_count: 1 } },
+
+            postal_codes: { terms: { field: "company_postal_code.keyword", size: 10, min_doc_count: 1 } },
+
+          }
+
+        }
+
+      };
+
+      const response = await esClient.search(esQuery);
+
+      const cityBuckets = response.aggregations?.cities?.buckets?.map(bucket => bucket.key) || [];
+
+      const stateBuckets = response.aggregations?.states?.buckets?.map(bucket => bucket.key) || [];
+
+      const countryBuckets = response.aggregations?.countries?.buckets?.map(bucket => bucket.key) || [];
+
+      const postalBuckets = response.aggregations?.postal_codes?.buckets?.map(bucket => bucket.key) || [];
+
+      const suggestions = [...new Set([...cityBuckets, ...stateBuckets, ...countryBuckets, ...postalBuckets])];
+
       res.status(200).json({ suggestions });
 
     } catch (error) {
+
       console.error("Error fetching city suggestions:", error);
+
       res.status(500).json({ error: "Failed to fetch city suggestions" });
+
     }
+
   },
 
-
-
   getCompanyDomainSuggestions: async (req, res) => {
+
     try {
+
       let { query } = req.query;
+
       if (!query || query.length < 2) {
+
         return res.status(200).json({ suggestions: [] });
+
       }
 
-      const cacheKey = suggestionCacheKey("domain", query);
-      const cached = await getSuggestionCache(cacheKey);
-      if (cached) return res.status(200).json({ suggestions: cached });
-
       const trimmed = query.trim();
+
       let cleanQuery = trimmed;
+
       if (trimmed.includes(".") || trimmed.startsWith("http")) {
+
         try {
+
           let urlStr = trimmed;
+
           if (!urlStr.startsWith("http://") && !urlStr.startsWith("https://")) {
+
             urlStr = "https://" + urlStr;
+
           }
+
           const url = new URL(urlStr);
+
           cleanQuery = url.hostname.replace(/^www\./, "").toLowerCase();
+
         } catch {
+
           const match = trimmed.match(/(?:https?:\/\/)?(?:www\.)?([^/?]+)/i);
+
           if (match) cleanQuery = match[1].replace(/^www\./, "").toLowerCase();
+
         }
+
       }
 
       const isDomainQuery = cleanQuery.includes(".");
-      const rawQuery = cleanQuery.trim();
-      const rangePattern = isDomainQuery ? rawQuery : toLower(rawQuery);
 
-      const matchField = isDomainQuery
-        ? [{ '_source.organization_domain': { $gte: rangePattern, $lt: rangePattern + '\uffff' } }]
-        : [{ '_source.organization_name': { $gte: rangePattern, $lt: rangePattern + '\uffff' } }];
+      let esQuery;
 
-      const docs = await contacts_v5.find({
-        $or: matchField
-      }, {
-        '_source.organization_name': 1,
-        '_source.organization_domain': 1,
-        '_source.organization_website_url': 1,
-      }).limit(20).lean();
+      if (isDomainQuery) {
 
-      const seen = new Set();
-      const suggestions = docs
-        .map(d => d._source)
-        .filter(s => {
-          const key = s?.organization_name || s?.organization_domain;
-          if (!key || seen.has(key)) return false;
-          seen.add(key);
-          return true;
-        })
-        .slice(0, 10)
-        .map(s => ({
-          name: s?.organization_name || s?.organization_domain || '',
-          domain: s?.organization_domain || s?.organization_website_url || '',
-          employeeCount: 0,
-        }));
+        esQuery = {
 
-      await setSuggestionCache(cacheKey, suggestions);
+          index: "contacts_search",
+
+          body: {
+
+            size: 0,
+
+            query: {
+
+              bool: {
+
+                should: [
+
+                  { wildcard: { "company_domain.keyword": { value: `*${cleanQuery}*` } } },
+
+                  { wildcard: { "company_website": { value: `*${cleanQuery}*` } } }
+
+                ],
+
+                minimum_should_match: 1
+
+              }
+
+            },
+
+            aggs: {
+
+              companies: {
+
+                terms: {
+
+                  field: "company_name.keyword",
+
+                  size: 10,
+
+                  min_doc_count: 1
+
+                },
+
+                aggs: {
+
+                  sample_domain: {
+
+                    top_hits: {
+
+                      size: 1,
+
+                      _source: ["company_domain", "organization_domain", "website", "organization_website_url", "company_name"]
+
+                    }
+
+                  }
+
+                }
+
+              }
+
+            }
+
+          }
+
+        };
+
+      } else {
+
+        esQuery = {
+
+          index: "contacts_search",
+
+          body: {
+
+            size: 0,
+
+            query: {
+
+              wildcard: {
+
+                "company_name.keyword": {
+
+                  value: `${cleanQuery}*`
+
+                }
+
+              }
+
+            },
+
+            aggs: {
+
+              companies: {
+
+                terms: {
+
+                  field: "company_name.keyword",
+
+                  size: 5,
+
+                  min_doc_count: 1
+
+                },
+
+                aggs: {
+
+                  sample_domain: {
+
+                    top_hits: {
+
+                      size: 1,
+
+                      _source: ["company_domain", "organization_domain", "website", "organization_website_url", "company_name"]
+
+                    }
+
+                  }
+
+                }
+
+              }
+
+            }
+
+          }
+
+        };
+
+      }
+
+      const response = await esClient.search(esQuery);
+
+      const companyBuckets = response.aggregations?.companies?.buckets || [];
+
+      const suggestions = companyBuckets.map(bucket => {
+
+        const hit = bucket.sample_domain?.hits?.hits?.[0]?._source;
+
+        return {
+
+          name: hit?.company_name || bucket.key,
+
+          domain: hit?.company_domain || hit?.organization_domain || hit?.website || hit?.organization_website_url || '',
+
+          employeeCount: bucket.doc_count
+
+        };
+
+      }).filter(s => s.name);
+
       res.status(200).json({ suggestions });
 
     } catch (error) {
+
       console.error("Error fetching company domain suggestions:", error);
+
       res.status(500).json({ error: "Failed to fetch company domain suggestions" });
+
     }
+
   },
 
-
-
   getKeywordsSuggestions: async (req, res) => {
+
     try {
+
       const { query } = req.query;
+
       if (!query || query.length < 2) {
+
         return res.status(200).json({ suggestions: [] });
+
       }
 
-      const cacheKey = suggestionCacheKey("keywords", query);
-      const cached = await getSuggestionCache(cacheKey);
-      if (cached) return res.status(200).json({ suggestions: cached });
+      const esQuery = {
 
-      const pattern = query.trim().toLowerCase();
-      const docs = await contacts_v5.find({
-        '_source.organization_keywords': { $gte: pattern, $lt: pattern + '\uffff' }
-      }, {
-        '_source.organization_keywords': 1,
-      }).limit(50).lean();
+        index: "contacts_search",
 
-      const keywords = [...new Set(
-        docs.flatMap(d => Array.isArray(d._source?.organization_keywords) ? d._source.organization_keywords : [])
-      )].slice(0, 10);
+        body: {
 
-      await setSuggestionCache(cacheKey, keywords);
+          size: 30,
+
+          _source: ["keywords"],
+
+          query: {
+
+            wildcard: {
+
+              keywords: { value: `*${query}*`, case_insensitive: true }
+
+            }
+
+          }
+
+        }
+
+      };
+
+      const response = await esClient.search(esQuery);
+
+      const keywords = response.hits.hits
+
+        .flatMap(hit => Array.isArray(hit._source.keywords) ? hit._source.keywords : [])
+
+        .filter((v, i, a) => a.indexOf(v) === i)
+
+        .slice(0, 10);
+
       res.status(200).json({ suggestions: keywords });
 
     } catch (error) {
+
       console.error("Error fetching keywords suggestions:", error);
+
       res.status(500).json({ error: "Failed to fetch keywords suggestions" });
+
     }
+
   },
 
-
-
   getIndustrySuggestions: async (req, res) => {
+
     try {
+
       const { query } = req.query;
+
       if (!query || query.length < 2) {
+
         return res.status(200).json({ suggestions: [] });
+
       }
 
-      const cacheKey = suggestionCacheKey("industry", query);
-      const cached = await getSuggestionCache(cacheKey);
-      if (cached) return res.status(200).json({ suggestions: cached });
+      const esQuery = {
 
-      const pattern = query.trim().toLowerCase();
-      const docs = await contacts_v5.find({
-        '_source.organization_industries': { $gte: pattern, $lt: pattern + '\uffff' }
-      }, {
-        '_source.organization_industries': 1,
-      }).limit(50).lean();
+        index: "contacts_search",
 
-      const suggestions = [...new Set(
-        docs.flatMap(d => {
-          const val = d._source?.organization_industries;
-          return Array.isArray(val) ? val : [val];
-        }).filter(Boolean)
-      )].slice(0, 10);
+        body: {
 
-      await setSuggestionCache(cacheKey, suggestions);
+          size: 0,
+
+          query: {
+
+            wildcard: {
+
+              "industry.keyword": {
+
+                value: `*${query}*`,
+
+                case_insensitive: true
+
+              }
+
+            }
+
+          },
+
+          aggs: {
+
+            industries: {
+
+              terms: {
+
+                field: "industry.keyword",
+
+                size: 10,
+
+                min_doc_count: 1
+
+              }
+
+            }
+
+          }
+
+        }
+
+      };
+
+      const response = await esClient.search(esQuery);
+
+      const suggestions = response.aggregations?.industries?.buckets?.map(bucket => bucket.key) || [];
+
       res.status(200).json({ suggestions });
 
     } catch (error) {
+
       console.error("Error fetching industry suggestions:", error);
+
       res.status(500).json({ error: "Failed to fetch industry suggestions" });
+
     }
+
   },
 
   getPersonNameSuggestions: async (req, res) => {
@@ -664,36 +974,26 @@ const searchController = {
         return res.status(200).json({ suggestions: [] });
       }
 
-      const cacheKey = suggestionCacheKey("name", query);
-      const cached = await getSuggestionCache(cacheKey);
-      if (cached) return res.status(200).json({ suggestions: cached });
+      const esQuery = {
+        index: "contacts_search",
+        body: {
+          size: 30,
+          _source: ["full_name"],
+          query: {
+            wildcard: {
+              full_name: { value: `*${query}*`, case_insensitive: true }
+            }
+          }
+        }
+      };
 
-      // Stored names are lowercase — use range query (MongoDB Classic Engine breaks $regex prefix)
-      const input = query.trim().toLowerCase();
-      const words = input.split(/\s+/).filter(Boolean);
-      const matchCond = words.length === 1
-        ? { $or: [
-            { '_source.person_first_name_unanalyzed': { $gte: words[0], $lt: words[0] + '\uffff' } },
-            { '_source.person_last_name_unanalyzed':  { $gte: words[0], $lt: words[0] + '\uffff' } },
-          ]}
-        : { $and: [
-            { '_source.person_first_name_unanalyzed': { $gte: words[0], $lt: words[0] + '\uffff' } },
-            { '_source.person_last_name_unanalyzed':  { $gte: words.slice(1).join(' '), $lt: words.slice(1).join(' ') + '\uffff' } },
-          ]};
-      const docs = await contacts_v5.find(matchCond, {
-        '_source.person_first_name_unanalyzed': 1,
-        '_source.person_last_name_unanalyzed': 1,
-      }).limit(50).lean();
+      const response = await esClient.search(esQuery);
+      const names = response.hits.hits
+        .map(hit => hit._source.full_name)
+        .filter(Boolean)
+        .filter((v, i, a) => a.indexOf(v) === i)
+        .slice(0, 10);
 
-      const names = [...new Set(
-        docs.map(d => {
-          const first = d._source?.person_first_name_unanalyzed || '';
-          const last = d._source?.person_last_name_unanalyzed || '';
-          return [first, last].filter(Boolean).join(' ');
-        }).filter(Boolean)
-      )].slice(0, 10);
-
-      await setSuggestionCache(cacheKey, names);
       res.status(200).json({ suggestions: names });
     } catch (error) {
       console.error("Error fetching name suggestions:", error);
@@ -707,8 +1007,6 @@ const searchController = {
 
       const { shareId } = req.params;
 
-
-
       const sharedSearch = await SharedSearch.findOne({ shareId });
 
       if (!sharedSearch) {
@@ -716,8 +1014,6 @@ const searchController = {
         return res.status(404).json({ error: "Share not found" });
 
       }
-
-
 
       res.json({
 
@@ -742,126 +1038,199 @@ const searchController = {
   getUniqueCompaniesCount: async (req, res) => {
     try {
       const userId = req.workspaceOwner;
-      const { filters = {} } = req.body;
-      const SavedCompanies = require("../models/SavedCompanies");
-      const CompaniesCache = require("../models/CompaniesCache");
+      const { filters = {}, exact = false } = req.body;
 
-      // ── Cache check ──────────────────────────────────────────────────
-      const cacheKey = "company:count:" + generateCacheKey(userId, filters, {});
-      const cached = await redisClient.get(cacheKey).catch(() => null);
-      if (cached) {
-        return res.status(200).json(JSON.parse(cached));
-      }
+      const baseQuery = {
+        bool: {
+          should: [
+            { exists: { field: "company_name" } },
+            { exists: { field: "organization_name" } }
+          ],
+          minimum_should_match: 1,
+          filter: []
+        }
+      };
 
       const toArray = (v) => Array.isArray(v) ? v : (v != null ? [v] : []);
 
-      // Build query against CompaniesCache (deduplicated company-level collection)
-      const buildCacheQuery = (savedOnly) => {
-        const c = [];
+      if (filters.organizationName || filters.company) {
+        const companyFilter = filters.organizationName || filters.company;
+        const values = toArray(companyFilter);
+        const should = values.flatMap(v => {
+          const clauses = [
+            { wildcard: { "company_name": { value: `*${v}*` } } },
+            { wildcard: { "company_name.keyword": { value: `*${v}*` } } }
+          ];
+          if (v.includes(".")) {
+            clauses.push({ wildcard: { "company_domain.keyword": { value: `*${v}*` } } });
+            clauses.push({ wildcard: { "company_website": { value: `*${v}*` } } });
+          }
+          return clauses;
+        });
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
 
-        // Default quality filter: Good+ (score >= 60)
-        const qualityThreshold = parseInt(filters.quality, 10);
-        if (!isNaN(qualityThreshold)) {
-          c.push({ quality_score: { $gte: qualityThreshold } });
-        } else if (filters.quality !== 'all') {
-          c.push({ quality_score: { $gte: 60 } });
+      if (filters.organizationDomain) {
+        const extractDomainFromInput = (input) => {
+          if (!input) return input;
+          const trimmed = String(input).trim();
+          if (!trimmed.includes(".") && !trimmed.startsWith("http")) return trimmed;
+          try {
+            let urlStr = trimmed;
+            if (!urlStr.startsWith("http://") && !urlStr.startsWith("https://")) {
+              urlStr = "https://" + urlStr;
+            }
+            const url = new URL(urlStr);
+            return url.hostname.replace(/^www\./, "");
+          } catch {
+            const match = trimmed.match(/(?:https?:\/\/)?(?:www\.)?([^/?]+)/i);
+            return match ? match[1].replace(/^www\./, "") : trimmed;
+          }
+        };
+        const values = toArray(filters.organizationDomain).map(extractDomainFromInput);
+        const should = values.flatMap(v => [
+          { wildcard: { "company_domain.keyword": { value: `*${v}*` } } },
+          { wildcard: { "company_website": { value: `*${v}*` } } }
+        ]);
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
+
+      if (filters.industry) {
+        const values = toArray(filters.industry);
+        const should = values.flatMap(v => [
+          { wildcard: { "industry.keyword": { value: `*${v}*`, case_insensitive: true } } }
+        ]);
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
+
+      if (filters.location) {
+        const values = toArray(filters.location);
+        const should = values.flatMap(v => [
+          { wildcard: { "company_city": { value: `*${v}*` } } },
+          { wildcard: { "company_state": { value: `*${v}*` } } },
+          { wildcard: { "company_country": { value: `*${v}*` } } },
+          { wildcard: { "company_postal_code": { value: `*${v}*` } } },
+          { wildcard: { "postal_code": { value: `*${v}*` } } },
+        ]);
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
+
+      if (filters.cityState) {
+        const values = toArray(filters.cityState);
+        const should = values.flatMap(v => [
+          { wildcard: { "company_city": { value: `*${v}*` } } },
+          { wildcard: { "company_state": { value: `*${v}*` } } },
+        ]);
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
+
+      if (filters.country) {
+        const values = toArray(filters.country);
+        const should = values.map(v => ({ match: { "company_country": v } }));
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
+
+      if (filters.zip) {
+        const values = toArray(filters.zip);
+        const should = values.flatMap(v => [
+          { wildcard: { "company_postal_code": { value: `*${v}*` } } },
+          { wildcard: { "postal_code": { value: `*${v}*` } } },
+        ]);
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
+
+      if (filters.employeeRange) {
+        const values = toArray(filters.employeeRange);
+        const rangeQueries = values.map(range => {
+          const cleanStr = String(range).replace(/\s/g, "").trim();
+          const rParams = {};
+          if (cleanStr.includes("andmore") || cleanStr.includes("+")) {
+            const numStr = cleanStr.replace("andmore", "").replace("+", "");
+            const num = parseFloat(numStr);
+            if (!isNaN(num)) rParams.gte = num;
+          } else if (cleanStr.includes("-")) {
+            const parts = cleanStr.split("-").filter(p => p.trim());
+            if (parts.length === 2) {
+              const minVal = parseFloat(parts[0]);
+              const maxVal = parseFloat(parts[1]);
+              if (!isNaN(minVal)) rParams.gte = minVal;
+              if (!isNaN(maxVal)) rParams.lte = maxVal;
+            }
+          }
+          return Object.keys(rParams).length ? { range: { "employee_count": rParams } } : null;
+        }).filter(Boolean);
+        if (rangeQueries.length) {
+          baseQuery.bool.filter.push({ bool: { should: rangeQueries, minimum_should_match: 1 } });
         }
+      }
 
-        const orgName = toArray(filters.organizationName || filters.company || []).filter(Boolean);
-        if (orgName.length) c.push({ $or: orgName.map(v => ({ $or: [{ normalized_name: { $gte: v.toLowerCase(), $lt: v.toLowerCase() + '\uffff' } }, { sanitized_organization_name_unanalyzed: { $gte: v.toLowerCase(), $lt: v.toLowerCase() + '\uffff' } }] })) });
+      if (filters.hasCompany === true || filters.hasCompany === "true") {
+        baseQuery.bool.filter.push({
+          bool: {
+            should: [
+              { exists: { field: "company_name" } },
+              { exists: { field: "organization_name" } }
+            ],
+            minimum_should_match: 1
+          }
+        });
+      }
 
-        const domain = toArray(filters.organizationDomain || []).filter(Boolean);
-        if (domain.length) c.push({ $or: domain.map(v => ({ organization_domain: { $gte: v, $lt: v + '\uffff' } })) });
+      if (filters.keywords) {
+        const values = toArray(filters.keywords);
+        const should = values.map(v => ({
+          match: { "keywords": { query: v, operator: "and" } },
+        }));
+        baseQuery.bool.filter.push({ bool: { should, minimum_should_match: 1 } });
+      }
 
-        const country = toArray(filters.country || []).filter(Boolean);
-        if (country.length) c.push({ organization_hq_location_country: { $in: country } });
+      let total;
 
-        const loc = toArray(filters.cityState || filters.location || []).filter(Boolean);
-        if (loc.length) {
-          const or = [];
-          for (const v of loc) { or.push({ organization_hq_location_city: { $gte: v, $lt: v + '\uffff' } }, { organization_hq_location_state: { $gte: v, $lt: v + '\uffff' } }); }
-          c.push({ $or: or });
+      if (exact) {
+        total = await getExactUniqueCompaniesCount(esClient, baseQuery);
+      } else {
+        const countResponse = await esClient.count({
+          index: "contacts_search",
+          query: baseQuery
+        });
+        total = countResponse?.count || 0;
+      }
+
+      let companiesTotal = 0;
+      try {
+        if (exact) {
+          companiesTotal = total;
+        } else {
+          const cardResponse = await esClient.search({
+            index: "contacts_search",
+            size: 0,
+            body: {
+              query: baseQuery,
+              aggs: {
+                by_org: { cardinality: { field: "organization_name.keyword", precision_threshold: 40000 } },
+                by_name: { cardinality: { field: "company_name.keyword", precision_threshold: 40000 } }
+              }
+            }
+          });
+          const orgCard = cardResponse?.aggregations?.by_org?.value || 0;
+          const nameCard = cardResponse?.aggregations?.by_name?.value || 0;
+          companiesTotal = Math.max(orgCard, nameCard);
         }
+      } catch (companiesErr) {
+        console.error("[Companies Count] Error:", companiesErr.message);
+        companiesTotal = 0;
+      }
 
-        const zip = toArray(filters.zip || []).filter(Boolean);
-        if (zip.length) c.push({ $or: zip.map(v => ({ organization_hq_location_postal_code: { $gte: v, $lt: v + '\uffff' } })) });
+      const SavedCompanies = require("../models/SavedCompanies");
+      const bestSaved = await SavedCompanies.countDocuments({ userId });
 
-        const ind = toArray(filters.industry || []).filter(Boolean);
-        if (ind.length) c.push({ organization_industries: { $in: ind.map(v => v.toLowerCase()) } });
+      res.status(200).json({
+        contacts_total: total,
+        companies_total: companiesTotal,
+        saved: bestSaved,
+        exact,
+      });
 
-        const emp = toArray(filters.employeeRange || []).filter(Boolean);
-        if (emp.length) {
-          const rc = emp.map(r => {
-            const s = String(r).replace(/\s/g, ''); const cond = {};
-            if (/andmore/i.test(s) || s.endsWith('+')) { const num = parseInt(s.replace(/andmore/i, '').replace(/\+$/, ''), 10); if (!isNaN(num)) cond.$gte = num; }
-            else if (s.includes('-')) { const p = s.split('-').filter(Boolean); if (p.length === 2) { const mn = parseInt(p[0], 10), mx = parseInt(p[1], 10); if (!isNaN(mn)) cond.$gte = mn; if (!isNaN(mx)) cond.$lte = mx; } }
-            return Object.keys(cond).length ? { organization_num_current_employees: cond } : null;
-          }).filter(Boolean);
-          if (rc.length) c.push({ $or: rc });
-        }
-
-        const kw = toArray(filters.keywords || []).filter(Boolean);
-        if (kw.length) c.push({ $or: kw.map(v => ({ organization_relevant_keywords: { $gte: v, $lt: v + '\uffff' } })) });
-
-        if (savedOnly && savedOnly.length > 0) {
-          c.push({ _id: { $in: savedOnly } });
-        }
-
-        return c.length ? { $and: c } : {};
-      };
-
-      // Direct saved count from SavedCompanies (reliable, no cross-reference needed)
-      const savedCount = await SavedCompanies.countDocuments({ userId }).catch(() => 0);
-
-      // Contextual saved count (matching current filters) for "new" calculation
-      const savedCompanyDocs = await SavedCompanies
-        .find({ userId })
-        .select("companyId")
-        .lean()
-        .catch(() => []);
-      const savedCompanyIds = savedCompanyDocs.map(d => d.companyId);
-
-      const cacheQuery = buildCacheQuery();
-      const savedCacheQuery = buildCacheQuery(savedCompanyIds);
-
-      console.log("[CompanyCount] Received filters:", JSON.stringify(filters));
-      console.log("[CompanyCount] Built cacheQuery:", JSON.stringify(cacheQuery));
-
-      const countHint = getCompanyFilterIndex(cacheQuery);
-      const countOpts = { maxTimeMS: 10000 };
-      if (countHint) countOpts.hint = countHint;
-
-      const tCountStart = Date.now();
-
-      // Run total and contextual-saved counts in parallel
-      const [companiesTotal, savedMatchingFilters] = await Promise.all([
-        CompaniesCache.countDocuments(cacheQuery, countOpts).catch(err => {
-          console.log("[CompanyCount] Total count timeout:", err.message);
-          return null;
-        }),
-        savedCompanyIds.length > 0
-          ? CompaniesCache.countDocuments(savedCacheQuery, countOpts).catch(err => {
-              console.log("[CompanyCount] Saved-contextual count timeout:", err.message);
-              return null;
-            })
-          : Promise.resolve(0),
-      ]);
-
-      const newCount = companiesTotal != null && savedMatchingFilters != null
-        ? Math.max(0, companiesTotal - (savedMatchingFilters || 0))
-        : null;
-
-      console.log("[CompanyCount]", { total: companiesTotal, saved: savedCount, savedContextual: savedMatchingFilters, new: newCount, duration: (Date.now() - tCountStart) + "ms", hint: countHint ? Object.keys(countHint) : "none" });
-
-      const responseData = {
-        total: companiesTotal,
-        saved: savedCount,
-        new: newCount,
-      };
-
-      await redisClient.set(cacheKey, JSON.stringify(responseData), { EX: 600 }).catch(() => {});
-
-      res.status(200).json(responseData);
     } catch (error) {
       console.error("Error getting unique companies count:", error);
       res.status(500).json({ error: "Failed to get companies count", details: error.message });
@@ -900,7 +1269,4 @@ const searchController = {
 
 };
 
-
-
 module.exports = searchController;
-

@@ -1,7 +1,5 @@
 const List = require("../models/List");
 const Folder = require("../models/Folder");
-const redisClient = require("../redisClient");
-
 const listController = {
   addList: async (req, res) => {
     try {
@@ -311,19 +309,6 @@ const listController = {
 
       // Delete the list
       await list.deleteOne();
-
-      // Clear Redis caches
-      try {
-        if (userId) {
-          const searchKeys = await redisClient.keys(`search:v7:${userId}:*`);
-          if (searchKeys && searchKeys.length > 0) await redisClient.del(searchKeys);
-          const countKeys = await redisClient.keys(`count:search:v7:${userId}:*`);
-          if (countKeys && countKeys.length > 0) await redisClient.del(countKeys);
-          await redisClient.del(`savedIds:${userId}`);
-        }
-      } catch (cacheError) {
-        console.error("Failed to clear Redis cache after deleting list:", cacheError);
-      }
 
       return res.status(200).json({
         message: "List deleted",

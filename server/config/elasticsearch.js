@@ -1,29 +1,20 @@
-// const { Client } = require("@elastic/elasticsearch");
-
-// const esClient = new Client({
-//   node: "http://109.199.103.178:9200",
-//   enableMetaHeader: false,
-//   compression: "gzip",
-//   sniffOnStart: false,
-//   sniffOnConnectionFault: false,
-//   maxRetries: 5,
-//   requestTimeout: 120000,
-// });
-
-// module.exports = esClient;
-
 const { Client } = require("@elastic/elasticsearch");
 
 const esClient = new Client({
-  node: "http://109.199.103.178:9200",
+  // 1. UPDATED: Changed protocol to HTTPS and target port to 9100 to route through your active SSH tunnel
+  node: "https://127.0.0.1:9100",
+
+  // 2. UPDATED: Swapped credentials to use your dedicated migration user profile
   auth: {
-    username: "elastic",
-    password: "yvUyjmlS3EkEF9MMoh4L",
+    username: "migration_user",
+    password: "Prospct@61M", // Using your saved script migration password
   },
+
   tls: {
     rejectUnauthorized: false, // MUST be false for self-signed VPS certs
   },
-  // CRITICAL: Disable sniffing. It causes a 10s timeout on single-node VPS.
+
+  // Keep these active so the script stays locked to your secure port forward loop
   sniffOnStart: false,
   sniffOnConnectionFault: false,
   maxRetries: 5,

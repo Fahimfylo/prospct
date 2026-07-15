@@ -581,7 +581,7 @@ const LeadRightSec = ({
       const leadItem = rows?.find(r => r._id === id);
       const leadSrc = leadItem?._source || leadItem || {};
       const hasEmail = !!(leadSrc.person_email || leadSrc.email);
-      const hasPhone = !!(leadSrc.person_phone || leadSrc.phone);
+      const hasPhone = !!(leadSrc.person_phone || leadSrc.phone || leadSrc.mobilePhone || leadSrc.mobile_phone);
 
       let emailRevealed = false;
       let phoneRevealed = false;
@@ -599,6 +599,8 @@ const LeadRightSec = ({
           phoneRevealed = true;
         } catch (_) { /* useCreditDeduction hook shows toast */ }
       }
+
+      if (!hasPhone) phoneRevealed = true;
 
       if (emailRevealed) setVisibleEmails((prev) => ({ ...prev, [id]: true }));
       if (phoneRevealed) setVisiblePhoneNumber((prev) => ({ ...prev, [id]: true }));

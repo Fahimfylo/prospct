@@ -494,7 +494,7 @@ const LeadTable = memo(function LeadTable({
                               handleCopy(item.phone, item.phone);
                             }}
                           >
-                            {item.phone ? item.phone : "Not Found"}
+                            {item.phone ? item.phone : "Not Available"}
                           </p>
                           {hoveredId === item.phone && hoveredId !== null && (
                             <div className="absolute mt-[7px] ml-[-60px] bg-slate-900 border border-gray-800 text-sm shadow-md py-[4px] px-2 rounded-sm text-white copy-text">
