@@ -1047,7 +1047,17 @@ const searchController = {
             { exists: { field: "organization_name" } }
           ],
           minimum_should_match: 1,
-          filter: []
+          filter: [
+            {
+              bool: {
+                must_not: [
+                  { wildcard: { "company_name": "*@*" } },
+                  { wildcard: { "organization_name": "*@*" } },
+                ],
+              },
+            },
+            { exists: { field: "company_domain" } },
+          ]
         }
       };
 
@@ -1207,14 +1217,11 @@ const searchController = {
             body: {
               query: baseQuery,
               aggs: {
-                by_org: { cardinality: { field: "organization_name.keyword", precision_threshold: 40000 } },
-                by_name: { cardinality: { field: "company_name.keyword", precision_threshold: 40000 } }
+                unique_companies: { cardinality: { field: "company_domain", precision_threshold: 100000 } }
               }
             }
           });
-          const orgCard = cardResponse?.aggregations?.by_org?.value || 0;
-          const nameCard = cardResponse?.aggregations?.by_name?.value || 0;
-          companiesTotal = Math.max(orgCard, nameCard);
+          companiesTotal = cardResponse?.aggregations?.unique_companies?.value || 0;
         }
       } catch (companiesErr) {
         console.error("[Companies Count] Error:", companiesErr.message);
@@ -1225,10 +1232,9 @@ const searchController = {
       const bestSaved = await SavedCompanies.countDocuments({ userId });
 
       res.status(200).json({
-        contacts_total: total,
-        companies_total: companiesTotal,
+        total: companiesTotal,
         saved: bestSaved,
-        exact,
+        new: Math.max(0, companiesTotal - bestSaved),
       });
 
     } catch (error) {

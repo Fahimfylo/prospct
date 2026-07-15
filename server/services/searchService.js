@@ -600,6 +600,30 @@ async function executeCompanySearch({ userId, filters = {} }) {
     const filter = [];
     const must = [];
 
+    // Always require company data — matches the count endpoint's base query
+    filter.push({
+      bool: {
+        should: [
+          { exists: { field: "company_name" } },
+          { exists: { field: "organization_name" } },
+        ],
+        minimum_should_match: 1,
+      },
+    });
+
+    // Exclude email-like entries (e.g. "6x69cpk9hgq3tvb@marketplace.amazon.in")
+    filter.push({
+      bool: {
+        must_not: [
+          { wildcard: { "company_name": "*@*" } },
+          { wildcard: { "organization_name": "*@*" } },
+        ],
+      },
+    });
+
+    // Only show contacts with a verified domain
+    filter.push({ exists: { field: "company_domain" } });
+
     if (filters.organizationName) {
       const values = Array.isArray(filters.organizationName) ? filters.organizationName : [filters.organizationName];
       const should = values.flatMap(v => [
@@ -691,6 +715,8 @@ async function executeCompanySearch({ userId, filters = {} }) {
   };
 
   const query = buildBoolQuery();
+  const size = Math.min(filters.limit || 1000, 10000);
+  const after = filters.cursor ? JSON.parse(filters.cursor) : undefined;
 
   const esRes = await esClient.search({
     index: 'contacts_search',
@@ -699,8 +725,10 @@ async function executeCompanySearch({ userId, filters = {} }) {
     aggs: {
       companies: {
         composite: {
-          size: 1000,
+          size,
+          ...(after ? { after } : {}),
           sources: [
+            { by_domain: { terms: { field: "company_domain", missing_bucket: true } } },
             { by_org: { terms: { field: "organization_name.keyword", missing_bucket: true } } },
             { by_name: { terms: { field: "company_name.keyword", missing_bucket: true } } },
           ],
@@ -709,7 +737,7 @@ async function executeCompanySearch({ userId, filters = {} }) {
           top_hit: {
             top_hits: {
               size: 1,
-              _source: ["organization_name", "company_name", "company_domain", "company_website", "organization_website_url", "employee_count", "company_city", "company_state", "company_country", "industry", "company_linkedin_url", "linkedin_url", "facebook_url", "twitter_url"],
+              _source: ["organization_name", "company_name", "company_domain", "company_website", "organization_website_url", "employee_count", "company_city", "company_state", "company_country", "industry", "company_linkedin_url", "linkedin_url", "facebook_url", "twitter_url", "keywords", "organization_keywords", "organization_hq_location_postal_code", "company_postal_code", "company_zip"],
             },
           },
         },
@@ -721,23 +749,36 @@ async function executeCompanySearch({ userId, filters = {} }) {
   const buckets = esRes.aggregations?.companies?.buckets || [];
   const results = buckets.map(bucket => {
     const src = bucket.top_hit?.hits?.hits?.[0]?._source || {};
+    const firstHit = bucket.top_hit?.hits?.hits?.[0];
     return {
-      name: src.organization_name || src.company_name || bucket.key.by_org || bucket.key.by_name || 'Unknown',
-      domain: src.company_domain || src.organization_domain || '',
-      website: src.company_website || src.organization_website_url || '',
-      employeeCount: src.employee_count || 0,
-      city: src.company_city || '',
-      state: src.company_state || '',
-      country: src.company_country || '',
-      industry: src.industry || '',
-      linkedinUrl: src.company_linkedin_url || src.linkedin_url || '',
-      facebookUrl: src.facebook_url || '',
-      twitterUrl: src.twitter_url || '',
-      count: bucket.doc_count,
+      _id: firstHit?._id || `${bucket.key.by_domain}|${bucket.key.by_org}|${bucket.key.by_name}`,
+      _source: {
+        organization_name: src.organization_name || src.company_name || bucket.key.by_name || bucket.key.by_org || '',
+        organization_domain: src.company_domain || src.organization_domain || '',
+        organization_website_url: src.company_website || src.organization_website_url || '',
+        employee_count: src.employee_count || 0,
+        company_city: src.company_city || '',
+        company_state: src.company_state || '',
+        company_country: src.company_country || '',
+        industry: src.industry || '',
+        organization_linkedin_url: src.company_linkedin_url || src.linkedin_url || '',
+        facebook_url: src.facebook_url || '',
+        twitter_url: src.twitter_url || '',
+        keywords: src.keywords || (Array.isArray(src.organization_keywords) ? src.organization_keywords.join(', ') : src.organization_keywords) || '',
+        organization_hq_location_postal_code: src.organization_hq_location_postal_code || src.company_postal_code || src.company_zip || '',
+      },
+      is_saved: false,
+      doc_count: bucket.doc_count,
     };
   });
 
-  return { results, total: results.length };
+  const afterKey = esRes.aggregations?.companies?.after_key;
+  return {
+    results,
+    total: results.length,
+    nextCursor: afterKey ? JSON.stringify(afterKey) : null,
+    hasMore: buckets.length >= size,
+  };
 }
 
 module.exports = {

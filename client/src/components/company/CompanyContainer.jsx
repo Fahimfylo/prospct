@@ -265,7 +265,7 @@ function CompanyContainer() {
         }
 
         if (effectiveFilter === "all" || effectiveFilter === "new") {
-          const postData = { filters: { limit: perPage, currentPage: page } };
+          const postData = { filters: { limit: perPage, cursor: filters.cursor || null } };
           if (companyActiveFilters && Object.keys(companyActiveFilters).length > 0) {
             Object.entries(companyActiveFilters).forEach(([field, value]) => {
               postData.filters[toApiField(field)] = Array.isArray(value) ? value : [value];
@@ -277,8 +277,8 @@ function CompanyContainer() {
           });
           if (cancelled) return;
           setResults(res.data?.results || []);
-          setSearchTotal(res.data?.counts?.total);
-          setNextPageInfo(res.data?.nextCursor ?? null, (res.data?.results?.length || 0) === perPage);
+          setSearchTotal(res.data?.total);
+          setNextPageInfo(res.data?.nextCursor ?? null, res.data?.hasMore ?? false);
           return;
         }
 
