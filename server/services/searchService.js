@@ -482,6 +482,19 @@ function buildESQuery(filters, viewType, savedContactIds, listContactIds, exclud
     }
   }
 
+  // When filtering by personal email domain, only show contacts with company data
+  if (filters.emailType?.length > 0) {
+    clauses.filter.push({
+      bool: {
+        should: [
+          { range: { employee_count: { gt: 0 } } },
+          { exists: { field: "industry" } },
+        ],
+        minimum_should_match: 1,
+      },
+    });
+  }
+
   if (listContactIds.length > 0) {
     clauses.filter.push({ terms: { _id: listContactIds } });
   }

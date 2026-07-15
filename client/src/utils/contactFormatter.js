@@ -66,13 +66,13 @@ export const formatContact = (contact) => {
     employees: source.employees ?? source.employeeCount ?? source.employee_count ?? source.organization_num_current_employees ?? null,
     industry: source.industry || source.organization_industries?.[0] || source.title || source.person_title || 'Not Available',
     keywords: typeof source.keywords === 'string'
-      ? source.keywords
+      ? (source.keywords || 'Not Available')
       : Array.isArray(source.keywords)
-        ? source.keywords.join(', ')
+        ? (source.keywords.length > 0 ? source.keywords.join(', ') : 'Not Available')
         : Array.isArray(source.organization_keywords)
-          ? source.organization_keywords.join(', ')
+          ? (source.organization_keywords.length > 0 ? source.organization_keywords.join(', ') : 'Not Available')
           : typeof source.organization_keywords === 'string'
-            ? source.organization_keywords
+            ? (source.organization_keywords || 'Not Available')
             : 'Not Available',
     emailStatus:
       source.emailStatus ||
@@ -152,13 +152,13 @@ export const formatCompany = (company) => {
     employees: source.employees ?? source.employeeCount ?? source.employee_count ?? source.organization_num_current_employees ?? null,
     industry: source.industry || source.organization_industries?.[0] || source.title || source.person_title || 'Not Available',
     keywords: typeof source.keywords === 'string'
-      ? source.keywords
+      ? (source.keywords || 'Not Available')
       : Array.isArray(source.keywords)
-        ? source.keywords.join(', ')
+        ? (source.keywords.length > 0 ? source.keywords.join(', ') : 'Not Available')
         : Array.isArray(source.organization_keywords)
-          ? source.organization_keywords.join(', ')
+          ? (source.organization_keywords.length > 0 ? source.organization_keywords.join(', ') : 'Not Available')
           : typeof source.organization_keywords === 'string'
-            ? source.organization_keywords
+            ? (source.organization_keywords || 'Not Available')
             : 'Not Available',
     emailStatus: 'unknown', // Companies don't have individual email status
     

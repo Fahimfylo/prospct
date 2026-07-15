@@ -140,7 +140,10 @@ const OptionFilter = ({
           ([code, name]) => name === item && code.startsWith(q)
         ) ||
         Object.entries(jobTitleAbbreviations).find(
-          ([code, name]) => name === item && code.startsWith(q)
+          ([code, names]) => {
+            const list = Array.isArray(names) ? names : [names];
+            return list.includes(item) && code.startsWith(q);
+          }
         ) ||
         Object.entries(industryAbbreviations).find(
           ([code, name]) => name === item && code.startsWith(q)
@@ -280,7 +283,7 @@ const OptionFilter = ({
               const q = searchInput.toLowerCase();
               const abbrMatches = Object.entries({ ...countryAbbreviations, ...jobTitleAbbreviations, ...industryAbbreviations })
                 .filter(([code]) => code.startsWith(q))
-                .map(([, name]) => name);
+                .flatMap(([, names]) => Array.isArray(names) ? names : [names]);
               const merged = [...new Set([...apiSuggestions, ...abbrMatches])];
               setKeywordSuggestions(merged);
 
@@ -361,7 +364,7 @@ const OptionFilter = ({
         const q = searchInput.toLowerCase();
         const matches = Object.entries(jobTitleAbbreviations)
           .filter(([code]) => code.startsWith(q))
-          .map(([, name]) => name);
+          .flatMap(([, names]) => Array.isArray(names) ? names : [names]);
         const uniqueMatches = [...new Set(matches)];
         if (uniqueMatches.length > 0) {
           setJobTitleSuggestions(uniqueMatches);
