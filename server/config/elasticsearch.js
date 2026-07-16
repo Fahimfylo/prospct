@@ -1,24 +1,21 @@
 const { Client } = require("@elastic/elasticsearch");
 
 const esClient = new Client({
-  // 1. UPDATED: Changed protocol to HTTPS and target port to 9100 to route through your active SSH tunnel
-  node: "https://127.0.0.1:9100",
+  node: process.env.ES_HOST || "http://localhost:9200",
 
-  // 2. UPDATED: Swapped credentials to use your dedicated migration user profile
   auth: {
-    username: "migration_user",
-    password: "Prospct@61M", // Using your saved script migration password
+    username: process.env.ES_USER || "elastic",
+    password: process.env.ES_PASS || "4kR9vM2nXq8wP7tL5jH3sA1fB6cY0eD",
   },
 
   tls: {
-    rejectUnauthorized: false, // MUST be false for self-signed VPS certs
+    rejectUnauthorized: process.env.ES_TLS_REJECT_UNAUTHORIZED === "true",
   },
 
-  // Keep these active so the script stays locked to your secure port forward loop
   sniffOnStart: false,
   sniffOnConnectionFault: false,
-  maxRetries: 5,
-  requestTimeout: 60000, // 60 seconds
+  maxRetries: parseInt(process.env.ES_MAX_RETRIES || "5", 10),
+  requestTimeout: parseInt(process.env.ES_REQUEST_TIMEOUT || "60000", 10),
 });
 
 module.exports = esClient;
