@@ -429,7 +429,7 @@ const LeadTable = memo(function LeadTable({
                         onMouseEnter={() => setHoveredId(item.email)}
                         onMouseLeave={() => setHoveredId(null)}
                       >
-                        {viewType === "saved" || isEmailVisible[item._id] ? (
+                        {viewType === "saved" || item.is_saved || isEmailVisible[item._id] ? (
                           <>
                             <div className="flex flex-col gap-0.5">
                               <p
@@ -480,7 +480,7 @@ const LeadTable = memo(function LeadTable({
 
                   {isColumnVisible("Phone") && (
                     <td className={`py-3 border-b whitespace-nowrap ${dynamicPadding}`}>
-                      {viewType === "saved" || isPhoneVisible?.[item._id] ? (
+                      {viewType === "saved" || item.is_saved || isPhoneVisible?.[item._id] ? (
                         <div
                           onMouseEnter={() => setHoveredId(item.phone)}
                           onMouseLeave={() => setHoveredId(null)}

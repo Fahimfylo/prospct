@@ -14,6 +14,7 @@ const useCreditDeduction = () => {
         store.updateCredits(data.credits);
       }
       await refreshUser();
+      store.incrementCreditHistoryRefreshKey();
     },
     onError: (error) => {
       const errData = error?.response?.data || {};

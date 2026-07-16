@@ -216,11 +216,11 @@ const creditsController = {
       }
       
       const end = endDate ? new Date(endDate) : new Date();
-      end.setHours(23, 59, 59, 999);
+      end.setUTCHours(23, 59, 59, 999);
       
       const start = new Date(end);
-      start.setDate(start.getDate() - 6); // 7 days total window (endDate - 6 days)
-      start.setHours(0, 0, 0, 0);
+      start.setUTCDate(start.getUTCDate() - 6); // 7 days total window (endDate - 6 days)
+      start.setUTCHours(0, 0, 0, 0);
 
       // Fetch all ledgers within the 7 day window
       const ledgers = await CreditLedger.find({
@@ -235,9 +235,9 @@ const creditsController = {
           dailyChanges[dateStr] = { email: 0, phone: 0, export: 0 };
         }
         // Deductions are negative amounts in ledger, so we take absolute value for usage
-        if (l.creditType === "EMAIL") dailyChanges[dateStr].email += Math.abs(l.amount);
-        else if (l.creditType === "PHONE") dailyChanges[dateStr].phone += Math.abs(l.amount);
-        else if (l.creditType === "EXPORT") dailyChanges[dateStr].export += Math.abs(l.amount);
+        if (l.creditType === "EMAIL" && l.amount < 0) dailyChanges[dateStr].email += Math.abs(l.amount);
+        else if (l.creditType === "PHONE" && l.amount < 0) dailyChanges[dateStr].phone += Math.abs(l.amount);
+        else if (l.creditType === "EXPORT" && l.amount < 0) dailyChanges[dateStr].export += Math.abs(l.amount);
       });
 
       // Reconstruct exactly 7 days backwards from `endDate`
@@ -247,11 +247,10 @@ const creditsController = {
         const d = new Date(end);
         d.setDate(d.getDate() - i);
         const dateStr = d.toISOString().split('T')[0];
-        const displayDate = d.toLocaleDateString("en-GB", { day: "2-digit", month: "2-digit" });
 
         // Record the daily usage (credits consumed)
         history.unshift({
-          date: displayDate,
+          date: dateStr,
           email: dailyChanges[dateStr]?.email || 0,
           phone: dailyChanges[dateStr]?.phone || 0,
           export: dailyChanges[dateStr]?.export || 0

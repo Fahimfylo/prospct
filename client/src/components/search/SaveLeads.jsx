@@ -267,6 +267,7 @@ export default function SaveLeads() {
             await deductCredits({ type: "phone", quantity: leadsWithPhone });
           }
           await useStore.getState().refreshUser();
+          useStore.getState().incrementCreditHistoryRefreshKey();
 
           if (checkedTabs.export) {
             const mappedExportData = validItems.map((item) => {

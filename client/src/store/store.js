@@ -104,6 +104,9 @@ const useStore = create((set) => ({
     }
   },
 
+  creditHistoryRefreshKey: 0,
+  incrementCreditHistoryRefreshKey: () => set((state) => ({ creditHistoryRefreshKey: state.creditHistoryRefreshKey + 1 })),
+
   isAdminLoggedIn: false,
   setAdminIsLoggedIn: (status) => set({ isAdminLoggedIn: status }),
 

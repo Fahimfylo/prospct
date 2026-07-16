@@ -13,6 +13,7 @@ import { useState, useEffect } from "react";
 import axios from "axios";
 import Cookies from "js-cookie";
 import API_CONFIG from "../../../utils/apiConstant";
+import useStore from "../../../store/store";
 
 export default function UsageChart({
   selectedDate,
@@ -35,6 +36,7 @@ export default function UsageChart({
   const totalUsed = Math.max(0, totalMax - totalCurrent);
 
   const [chartData, setChartData] = useState([]);
+  const creditHistoryRefreshKey = useStore((s) => s.creditHistoryRefreshKey);
 
   useEffect(() => {
     const fetchHistory = async () => {
@@ -62,6 +64,7 @@ export default function UsageChart({
     phoneCredits.current,
     exportCredits.current,
     verificationCredits.current,
+    creditHistoryRefreshKey,
   ]);
 
   // 🔥 auto stats

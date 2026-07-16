@@ -499,10 +499,10 @@ function buildESQuery(filters, viewType, savedContactIds, listContactIds, exclud
     clauses.filter.push({ terms: { _id: listContactIds } });
   }
 
-  if (viewType === "saved" && savedContactIds.length > 0) {
+  if (viewType === "saved") {
     clauses.filter.push({ terms: { _id: savedContactIds } });
   }
-  if (viewType === "new" && savedContactIds.length > 0) {
+  if (viewType === "new") {
     clauses.must_not.push({ terms: { _id: savedContactIds } });
   }
 

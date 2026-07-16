@@ -41,8 +41,8 @@ const Dashboard = () => {
 
   const emailCredits = user?.credits?.emailCredits || { current: 0, max: 0 };
   const phoneCredits = user?.credits?.phoneCredits || { current: 0, max: 0 };
-  const exportCredits = user?.credits?.exportCredits || { current: 0, max: 30 };
-  const verificationCredits = user?.credits?.verificationCredits || { current: 0, max: 50 };
+  const exportCredits = user?.credits?.exportCredits || { current: 0, max: 0 };
+  const verificationCredits = user?.credits?.verificationCredits || { current: 0, max: 0 };
 
   const fetchRecentAndSavedSearches = async () => {
     try {

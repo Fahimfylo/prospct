@@ -309,10 +309,10 @@ function ContactsContainer() {
         <div className="flex-1 overflow-x-auto overflow-y-auto min-h-0 no-y-scrollbar relative">
         <table className="w-full text-left text-gray-800" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
-            className="text-xs bg-white border-b sticky top-0 z-30"
+            className="text-xs bg-white sticky top-0 z-30"
           >
             <tr className="bg-gray-50">
-              <th className="w-12 py-3 px-3 text-center border-b">
+              <th className="w-12 py-3 px-3 text-center border-b border-t border-gray-200">
                 <input
                   type="checkbox"
                   checked={allChecked}
@@ -322,7 +322,7 @@ function ContactsContainer() {
               {columns.map((column, index) => (
                 <th
                   key={column}
-                  className={`py-3 px-5 text-start font-semibold text-gray-600 min-w-[120px] ${index === 0 ? 'sticky left-0 bg-gray-50 z-40 border-b border-gray-200' : 'border-b border-gray-200'}`}
+                  className={`py-3 px-5 text-start font-semibold text-gray-600 min-w-[120px] ${index === 0 ? 'sticky left-0 bg-gray-50 z-40 border-b border-t border-gray-200' : 'border-b border-t border-gray-200'}`}
                 >
                   {column}
                 </th>
@@ -359,7 +359,7 @@ function ContactsContainer() {
               );
               return (
                 <tr key={contact._id} className="text-sm hover:bg-gray-50 transition-colors border-b border-gray-200 h-14">
-                  <td className="text-center py-4 px-3 border-b border-gray-200 h-14">
+                  <td className="text-center py-4 pl-[5px] pr-3 border-b border-gray-200 h-14">
                     <input
                       type="checkbox"
                       checked={isChecked}
@@ -367,13 +367,26 @@ function ContactsContainer() {
                     />
                   </td>
                   {columns.map((column, colIndex) => {
-                    const cellClass = `py-2 px-5 border-b border-gray-200 h-14 truncate ${colIndex === 0 ? 'sticky left-0 bg-white z-20 border-b border-gray-200' : ''}`;
+                    const cellClass = `py-2 pl-[5px] pr-5 border-b border-gray-200 h-14 truncate ${colIndex === 0 ? 'sticky left-0 bg-white z-20 border-b border-gray-200' : ''}`;
                     switch (column) {
                       case "Name":
+                        const avatarColors = [
+                          "bg-red-200 text-red-800",
+                          "bg-blue-200 text-blue-800",
+                          "bg-green-200 text-green-800",
+                          "bg-yellow-200 text-yellow-800",
+                          "bg-purple-200 text-purple-800",
+                          "bg-pink-200 text-pink-800",
+                          "bg-indigo-200 text-indigo-800",
+                          "bg-teal-200 text-teal-800",
+                          "bg-orange-200 text-orange-800",
+                          "bg-cyan-200 text-cyan-800",
+                        ];
+                        const colorIndex = (contact.name?.charCodeAt(0) || 0) % avatarColors.length;
                         return (
                           <td key={column} className={cellClass}>
                             <div className="flex items-center truncate">
-                              <div className="w-8 h-8 bg-green-200 text-green-800 rounded-full flex items-center justify-center mr-2 flex-shrink-0">
+                              <div className={`w-8 h-8 ${avatarColors[colorIndex]} rounded-full flex items-center justify-center mr-2 flex-shrink-0`}>
                                 {contact.initials}
                               </div>
                               <span className="truncate">{contact.name}</span>
@@ -391,7 +404,7 @@ function ContactsContainer() {
                         );
                       case "Job Title":
                         return (
-                          <td key={column} className={cellClass} title={contact.title}>
+                          <td key={column} className={`${cellClass} max-w-[260px]`} title={contact.title}>
                             <span className="truncate block">{contact.title}</span>
                           </td>
                         );

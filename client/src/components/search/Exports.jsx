@@ -195,6 +195,7 @@ const Exports = () => {
         await deductCredits({ type: "phone", quantity: leadsWithPhone });
       }
       await useStore.getState().refreshUser();
+      useStore.getState().incrementCreditHistoryRefreshKey();
 
       setExportLeadsVisible(false);
       // console.log("[EXPORTS] ✅ exportHandler completed successfully");

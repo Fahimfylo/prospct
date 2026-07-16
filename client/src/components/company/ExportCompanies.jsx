@@ -150,6 +150,7 @@ const ExportCompanies = () => {
           quantity: quantity,
         });
         await useStore.getState().refreshUser();
+        useStore.getState().incrementCreditHistoryRefreshKey();
         setExportCompaniesVisible(false);
         queryClient.invalidateQueries({ queryKey: ["companies"] });
         queryClient.refetchQueries({ queryKey: ["companies"] });
@@ -204,6 +205,7 @@ const ExportCompanies = () => {
         quantity: quantity,
       });
       await useStore.getState().refreshUser();
+      useStore.getState().incrementCreditHistoryRefreshKey();
 
       setExportCompaniesVisible(false);
       

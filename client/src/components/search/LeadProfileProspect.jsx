@@ -75,7 +75,8 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
         });
 
         if (savedContact) {
-          // Contact is saved
+          setShowEmail(true);
+          setShowPhone(true);
           const source = savedContact.contactId?._source || savedContact.contactId || savedContact;
           setSavedContactData(source);
         }
@@ -360,25 +361,21 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
 
   const DESCRIPTION_MAX_LENGTH = 195;
 
-  /*const initials = item?._source.organization_name
-                .slice(0, 2)
-                .toUpperCase();*/
-
   const initials = (item?._source?.organization_name || item?.company)
     ? (item._source?.organization_name || item.company).slice(0, 2).toUpperCase()
     : "NA";
 
   return (
-    <div className="user-profile flex-1 overflow-y-auto px-4 pt-4 pb-[80px]">
+    <div className="user-profile flex-1 overflow-y-auto px-6 pt-6 pb-[80px] bg-white">
       {/* Loader for fetching new item */}
       {loadingItem ? (
         <div className="flex justify-center items-center h-full">
           <ClipLoader color="#0570B9" size={50} />
         </div>
       ) : (
-        <>
-          <div className="flex items-center gap-3 mb-2">
-            <div className="relative w-10 h-10 flex-shrink-0">
+        <div className="space-y-4 max-w-xl">
+          <div className="flex items-center gap-3">
+            <div className="relative w-12 h-12 flex-shrink-0">
               <img
                 src={`https://ui-avatars.com/api/?name=${encodeURIComponent(item?._source?.person_name || item?.name || "Not Available")}&background=random`}
                 alt="Avatar"
@@ -388,7 +385,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
                   e.currentTarget.nextElementSibling.style.display = 'flex';
                 }}
               />
-              <div className="hidden items-center justify-center w-full h-full bg-blue-100 text-blue-600 rounded-full font-bold text-sm">
+              <div className="hidden items-center justify-center w-full h-full bg-blue-100 text-blue-600 rounded-full font-bold text-base">
                 {(item?._source?.person_name || item?.name || "Not Available").charAt(0).toUpperCase()}
               </div>
             </div>
@@ -398,12 +395,12 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           </div>
 
           {/* User Title */}
-          <div className="user-title text-sm text-gray-700 mb-2">
+          <div className="user-title text-sm text-gray-700">
             {item?._source?.person_title || item?.title || "Not Available"}
           </div>
 
           {/* Location */}
-          <div className="user-title text-sm text-gray-500 mb-4">
+          <div className="user-title text-sm text-gray-500">
             United States
           </div>
 
@@ -411,7 +408,7 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
           <button
             onClick={handleShowAndSave}
             disabled={savingAndShowingEmail || (showEmail && showPhone) || viewType === "saved"}
-            className="py-1.5 px-2 mb-5 w-full bg-blue-500 text-white text-sm rounded-sm disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center"
+            className="py-2 px-3 bg-blue-500 hover:bg-blue-600 text-white text-sm rounded transition-colors disabled:opacity-50 disabled:cursor-not-allowed flex items-center justify-center min-w-[140px]"
           >
             {savingAndShowingEmail ? (
               <>
@@ -427,225 +424,234 @@ export default function LeadProfileProspect({ item, queryClient, viewType }) {
             )}
           </button>
 
-          {/* Email Section */}
-          <div className="flex items-start gap-3 mb-2">
-            <div className="w-5 flex justify-center">
-              <MdEmail className="text-gray-400" size={18} />
-            </div>
+          {/* Contact Methods Container */}
+          <div className="space-y-3 pt-2">
+            {/* Email Section */}
+            <div className="flex items-center gap-3">
+              <div className="w-5 flex justify-center flex-shrink-0">
+                <MdEmail className="text-gray-400" size={18} />
+              </div>
 
-            <div>
-              {viewType === "saved" ? (
-                showEmail ? (
-                  <span className="text-sm text-gray-500">
-                    {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || item?._source?.email || item?.email || "Not Found"}
-                  </span>
-                ) : (
+              <div>
+                {viewType === "saved" ? (
+                  showEmail ? (
+                    <span className="text-sm text-gray-500">
+                      {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || item?._source?.email || item?.email || "Not Found"}
+                    </span>
+                  ) : (
+                    <span
+                      className="text-sm text-blue-500 hover:text-blue-600 font-medium cursor-pointer hover:underline"
+                      onClick={handleRevealContact}
+                    >
+                      Show Email
+                    </span>
+                  )
+                ) : !showEmail && !loadingEmail ? (
                   <span
-                    className="text-sm text-blue-500 cursor-pointer"
+                    className="text-sm text-blue-500 hover:text-blue-600 font-medium cursor-pointer hover:underline"
                     onClick={handleRevealContact}
                   >
                     Show Email
                   </span>
-                )
-              ) : !showEmail && !loadingEmail ? (
-                <span
-                  className="text-sm text-blue-500 cursor-pointer"
-                  onClick={handleRevealContact}
-                >
-                  Show Email
-                </span>
-              ) : loadingEmail ? (
-                <ClipLoader color="#0570B9" size={18} />
-              ) : (
-                <span className="text-sm text-gray-500">
-                  {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || item?._source?.email || item?.email || "Not Found"}
-                </span>
-              )}
-            </div>
-          </div>
-
-          {/* Phone Section */}
-          <div className="flex items-start gap-3 mb-2">
-            <div className="w-5 flex justify-center">
-              <FaPhoneAlt className="text-gray-400" size={16} />
-            </div>
-
-            <div>
-              {viewType === "saved" ? (
-                showPhone ? (
-                  <span className="text-sm text-gray-500">
-                    {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || item?._source?.phone || item?.phone || "Not Found"}
-                  </span>
+                ) : loadingEmail ? (
+                  <ClipLoader color="#0570B9" size={18} />
                 ) : (
+                  <span className="text-sm text-gray-500">
+                    {savedContactData?.person_email || savedContactData?.email || item?._source?.person_email || item?._source?.email || item?.email || "Not Found"}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Phone Section */}
+            <div className="flex items-center gap-3">
+              <div className="w-5 flex justify-center flex-shrink-0">
+                <FaPhoneAlt className="text-gray-400" size={15} />
+              </div>
+
+              <div>
+                {viewType === "saved" ? (
+                  showPhone ? (
+                    <span className="text-sm text-gray-500">
+                      {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || item?._source?.phone || item?.phone || "Not Found"}
+                    </span>
+                  ) : (
+                    <span
+                      className="text-sm text-blue-500 hover:text-blue-600 font-medium cursor-pointer hover:underline"
+                      onClick={handleRevealContact}
+                    >
+                      Show Phone
+                    </span>
+                  )
+                ) : !showPhone && !loadingPhone ? (
                   <span
-                    className="text-sm text-blue-500 cursor-pointer"
+                    className="text-sm text-blue-500 hover:text-blue-600 font-medium cursor-pointer hover:underline"
                     onClick={handleRevealContact}
                   >
                     Show Phone
                   </span>
-                )
-              ) : !showPhone && !loadingPhone ? (
-                <span
-                  className="text-sm text-blue-500 cursor-pointer"
-                  onClick={handleRevealContact}
+                ) : loadingPhone ? (
+                  <ClipLoader color="#0570B9" size={18} />
+                ) : (
+                  <span className="text-sm text-gray-500">
+                    {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || item?._source?.phone || item?.phone || "Not Found"}
+                  </span>
+                )}
+              </div>
+            </div>
+
+            {/* Add to List Section */}
+            <div className="flex items-start gap-3">
+              <div className="w-5 flex justify-center flex-shrink-0 mt-0.5">
+                <FaList className="text-gray-400" size={15} />
+              </div>
+
+              <div className="w-full max-w-xs">
+                <button
+                  type="button"
+                  onClick={() => setDropdownOpen((prev) => !prev)}
+                  className="flex items-center gap-2 text-sm text-blue-500 hover:text-blue-600 font-medium hover:underline"
                 >
-                  Show Phone
-                </span>
-              ) : loadingPhone ? (
-                <ClipLoader color="#0570B9" size={18} />
-              ) : (
-                <span className="text-sm text-gray-500">
-                  {savedContactData?.person_phone || savedContactData?.phone || item?._source?.person_phone || item?._source?.phone || item?.phone || "Not Found"}
-                </span>
-              )}
-            </div>
-          </div>
+                  {isDropdownOpen ? "Close list menu" : "Add to list"}
+                </button>
 
-          {/* Add to List Section */}
-          <div className="flex items-start gap-3 mb-3">
-            <div className="w-5 flex justify-center">
-              <FaList className="text-gray-500" size={16} />
-            </div>
+                {isDropdownOpen && (
+                  <div className="mt-2 space-y-2 p-3 border border-gray-200 bg-gray-50 rounded shadow-sm">
+                    {listsLoading && (
+                      <div className="text-sm text-gray-500">Loading lists...</div>
+                    )}
+                    {listsError && (
+                      <div className="text-sm text-red-500">Failed to load lists.</div>
+                    )}
 
-            <div className="w-full">
-              <button
-                type="button"
-                onClick={() => setDropdownOpen((prev) => !prev)}
-                className="flex items-center gap-2 text-sm text-blue-500 hover:text-blue-700"
-              >
-                {isDropdownOpen ? "Close list menu" : "Add to list"}
-              </button>
-
-              {isDropdownOpen && (
-                <div className="mt-2 space-y-2 p-3 border border-gray-200 bg-gray-50 rounded">
-                  {listsLoading && (
-                    <div className="text-sm text-gray-500">Loading lists...</div>
-                  )}
-                  {listsError && (
-                    <div className="text-sm text-red-500">Failed to load lists.</div>
-                  )}
-
-                  {(() => {
-                    const contactLists = lists.filter(list => list.type === "contacts" || !list.type);
-                    return (
-                      <>
-                        {!listsLoading && !listsError && contactLists.length === 0 && (
-                          <button
-                            onClick={() => setIsCreateListModalOpen(true)}
-                            className="w-full px-2 py-1 bg-blue-500 text-white text-sm rounded hover:bg-blue-600 transition-colors"
-                          >
-                            Create list
-                          </button>
-                        )}
-
-                        {!listsLoading && !listsError && contactLists.length > 0 && (
-                          <>
-                            <select
-                              value={selectedList || ""}
-                              onChange={handleListChange}
-                              className="w-full px-2 py-1 border border-gray-300 rounded"
-                            >
-                              <option value="" disabled>
-                                Select a list
-                              </option>
-                              {contactLists.map((list) => (
-                                <option key={list._id} value={list.name}>
-                                  {list.name}
-                                </option>
-                              ))}
-                            </select>
-
+                    {(() => {
+                      const contactLists = lists.filter(list => list.type === "contacts" || !list.type);
+                      return (
+                        <>
+                          {!listsLoading && !listsError && contactLists.length === 0 && (
                             <button
-                              type="button"
-                              onClick={handleAddToList}
-                              disabled={saving || !selectedList}
-                              className="w-full px-2 py-1 bg-blue-500 text-white rounded disabled:opacity-50"
+                              onClick={() => setIsCreateListModalOpen(true)}
+                              className="w-full px-2 py-1.5 bg-blue-500 text-white text-sm rounded hover:bg-blue-600 transition-colors"
                             >
-                              {saving ? "Saving..." : "Save to list"}
+                              Create list
                             </button>
-                          </>
-                        )}
-                      </>
-                    );
-                  })()}
-                </div>
-              )}
+                          )}
+
+                          {!listsLoading && !listsError && contactLists.length > 0 && (
+                            <div className="space-y-2">
+                              <select
+                                value={selectedList || ""}
+                                onChange={handleListChange}
+                                className="w-full px-2 py-1 border border-gray-300 rounded text-sm bg-white focus:outline-none focus:border-blue-500"
+                              >
+                                <option value="" disabled>
+                                  Select a list
+                                </option>
+                                {contactLists.map((list) => (
+                                  <option key={list._id} value={list.name}>
+                                    {list.name}
+                                  </option>
+                                ))}
+                              </select>
+
+                              <button
+                                type="button"
+                                onClick={handleAddToList}
+                                disabled={saving || !selectedList}
+                                className="w-full px-2 py-1.5 bg-blue-500 text-white text-sm rounded hover:bg-blue-600 transition-colors disabled:opacity-50"
+                              >
+                                {saving ? "Saving..." : "Save to list"}
+                              </button>
+                            </div>
+                          )}
+                        </>
+                      );
+                    })()}
+                  </div>
+                )}
+              </div>
             </div>
           </div>
-          <hr className="mt-5" />
+          
+          <hr className="border-gray-200" />
 
           {/* Companies Section */}
-          <div className="font-semibold text-sm my-3 text-gray-900">Companies</div>
-          <div className="flex items-center mb-5">
-            <div className="relative w-9 h-9 flex-shrink-0">
-              {(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationWebsite || item?.organizationDomain) && (
-                <img
-                  src={getCompanyLogo(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationWebsite || item?.organizationDomain)}
-                  alt={item?.company || item?._source?.organization_name || "Company logo"}
-                  className="w-full h-full rounded-full object-contain border border-gray-100 bg-white"
-                  onError={(e) => {
-                    e.currentTarget.style.display = 'none';
-                    if (e.currentTarget.nextElementSibling) {
-                      e.currentTarget.nextElementSibling.style.display = 'flex';
-                    }
-                  }}
-                />
-              )}
-              <div
-                className={`${getCompanyLogo(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationWebsite || item?.organizationDomain) ? 'hidden' : 'flex'} rounded-full w-full h-full bg-blue-600 font-semibold text-white items-center justify-center text-center`}
-              >
-                {initials}
+          <div className="space-y-3">
+            <div className="font-semibold text-sm text-gray-900">Companies</div>
+            <div className="flex items-center">
+              <div className="relative w-10 h-10 flex-shrink-0">
+                {(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationWebsite || item?.organizationDomain) && (
+                  <img
+                    src={getCompanyLogo(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationWebsite || item?.organizationDomain)}
+                    alt={item?.company || item?._source?.organization_name || "Company logo"}
+                    className="w-full h-full rounded-full object-contain border border-gray-100 bg-white"
+                    onError={(e) => {
+                      e.currentTarget.style.display = 'none';
+                      if (e.currentTarget.nextElementSibling) {
+                        e.currentTarget.nextElementSibling.style.display = 'flex';
+                      }
+                    }}
+                  />
+                )}
+                <div
+                  className={`${getCompanyLogo(item?._source?.organization_website_url || item?._source?.organization_domain || item?.organizationWebsite || item?.organizationDomain) ? 'hidden' : 'flex'} rounded-full w-full h-full bg-blue-600 font-semibold text-white items-center justify-center text-center text-sm`}
+                >
+                  {initials}
+                </div>
               </div>
-            </div>
-            <div className="ml-3">
-              <div className="font-semibold text-gray-900 hover:text-blue-500 cursor-pointer">
-                {item?._source?.organization_name || item?.company || "Not Available"}
+              <div className="ml-3">
+                <div className="font-semibold text-gray-900 hover:text-blue-500 cursor-pointer">
+                  {item?._source?.organization_name || item?.company || "Not Available"}
+                </div>
+                <Link
+                  to={item?._source?.organization_website_url || item?.organizationWebsite || "#"}
+                  className="text-sm text-blue-500 hover:underline"
+                >
+                  {item?._source?.organization_website_url || item?.organizationWebsite || "Not Available"}
+                </Link>
               </div>
-              <Link
-                to={item?._source?.organization_website_url || item?.organizationWebsite || "#"}
-                className="text-blue-500 hover:underline"
-              >
-                {item?._source?.organization_website_url || item?.organizationWebsite || "Not Available"}
-              </Link>
             </div>
           </div>
 
           {/* Additional Information Sections */}
-          <div className="flex items-center ml-3 mb-2">
-            <div className="w-4"><FaBriefcase className="text-gray-400" /></div>
-            <div className="ml-3 text-sm text-gray-900">
-              {item?._source?.person_title || item?.title || "Not Available"}
+          <div className="space-y-3 pt-1">
+            <div className="flex items-center">
+              <div className="w-5 flex justify-center text-gray-400"><FaBriefcase /></div>
+              <div className="ml-3 text-sm text-gray-900">
+                {item?._source?.person_title || item?.title || "Not Available"}
+              </div>
             </div>
-          </div>
-          <div className="flex items-center ml-3 mb-2">
-            <div className="w-4"><FaCalendar className="text-gray-400" /></div>
-            <div className="ml-3 text-sm text-gray-900">
-              {item?._source?.organization_founded_year || "Not Available"}
+            <div className="flex items-center">
+              <div className="w-5 flex justify-center text-gray-400"><FaCalendar /></div>
+              <div className="ml-3 text-sm text-gray-900">
+                {item?._source?.organization_founded_year || "Not Available"}
+              </div>
             </div>
-          </div>
 
-          {/* Organization Description Section */}
-          <div className="flex ml-3 mb-2">
-            <div className="w-4"><MdOutlineDescription className="text-gray-400 mt-1 ml-[-2px]" size={19} /></div>
-            <div className="ml-3 text-sm text-gray-900">
-              {item?._source?.organization_short_description ? (
-                <>
-                  {showFullDescription
-                    ? item?._source?.organization_short_description
-                    : truncateText(item?._source?.organization_short_description, DESCRIPTION_MAX_LENGTH)}
-                  {item?._source?.organization_short_description?.length >
-                    DESCRIPTION_MAX_LENGTH && (
-                      <div className="text-blue-500 cursor-pointer" onClick={toggleDescription}>
+            {/* Organization Description Section */}
+            <div className="flex items-start">
+              <div className="w-5 flex justify-center text-gray-400 mt-0.5"><MdOutlineDescription size={19} /></div>
+              <div className="ml-3 text-sm text-gray-900 flex-1">
+                {item?._source?.organization_short_description ? (
+                  <>
+                    <span>
+                      {showFullDescription
+                        ? item?._source?.organization_short_description
+                        : truncateText(item?._source?.organization_short_description, DESCRIPTION_MAX_LENGTH)}
+                    </span>
+                    {item?._source?.organization_short_description?.length > DESCRIPTION_MAX_LENGTH && (
+                      <span className="text-blue-500 cursor-pointer hover:underline ml-1" onClick={toggleDescription}>
                         {showFullDescription ? "Show less" : "Show more"}
-                      </div>
+                      </span>
                     )}
-                </>
-              ) : (
-                "Not Available"
-              )}
+                  </>
+                ) : (
+                  "Not Available"
+                )}
+              </div>
             </div>
           </div>
-        </>
+        </div>
       )}
 
       {/* Create List Modal */}
