@@ -1,7 +1,7 @@
 const { Client } = require("@elastic/elasticsearch");
 
 const esClient = new Client({
-  node: process.env.ES_HOST || "http://localhost:9200",
+  node: process.env.ES_HOST || "https://127.0.0.1:9200",
 
   auth: {
     username: process.env.ES_USER || "elastic",
