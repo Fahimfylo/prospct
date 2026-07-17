@@ -1,6 +1,7 @@
 const User = require('../models/User');
 const Plan = require('../models/Plans');
 const CustomPlan = require('../models/CustomPlan');
+const Team = require('../models/Team');
 
 /**
  * Apply plan features to user and synchronize credits
@@ -56,6 +57,12 @@ const applyPlanToUser = async (userId, plan, planType) => {
       { new: true, runValidators: false }
     );
 
+    // Sync team maxUsers from plan
+    const team = await Team.findOne({ owner: userId });
+    if (team) {
+      team.maxUsers = plan.maxUsers || 1;
+      await team.save();
+    }
 
     return updatedUser;
   } catch (error) {

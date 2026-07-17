@@ -3,6 +3,7 @@
 const User = require("../models/User");
 const CreditLedger = require("../models/CreditLedger");
 const Plan = require("../models/Plans");
+const Team = require("../models/Team");
 const { manageUserSubscription } = require("./subscriptionService");
 const mongoose = require("mongoose");
 
@@ -70,6 +71,17 @@ async function upgradeUserPlan(userId, planId, billingCycle) {
     }
 
     await session.commitTransaction();
+
+    // Sync team maxUsers from plan (outside transaction — non-critical)
+    try {
+      const team = await Team.findOne({ owner: userId });
+      if (team) {
+        team.maxUsers = plan.maxUsers || 1;
+        await team.save();
+      }
+    } catch (teamErr) {
+      console.error("Failed to sync team maxUsers:", teamErr.message);
+    }
 
     return {
       success: true,

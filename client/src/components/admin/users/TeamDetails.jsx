@@ -58,7 +58,7 @@ export default function TeamDetails() {
   if (!team) return <AdminComponent><div className="p-6">Team not found</div></AdminComponent>;
 
   const usedSeats = (team.members || []).filter(m => m.status !== 'removed').length + 1;
-  const maxUsers = (team.purchasedPlan && team.purchasedPlan.maxUsers) || 1;
+  const maxUsers = team.maxUsers || (team.purchasedPlan && team.purchasedPlan.maxUsers) || 1;
 
   return (
     <AdminComponent>

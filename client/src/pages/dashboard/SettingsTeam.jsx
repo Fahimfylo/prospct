@@ -304,7 +304,7 @@ return (
               Invite team members
             </label>
             <p className="text-xs text-gray-500 mb-4">
-              Share your subscription limit and leads with your team. They will receive an email to join.
+              Invite team members to collaborate. They will receive an email to join.{team?.maxUsers ? ` You have ${Math.max(0, team.maxUsers - 1 - (team.members || []).filter(m => m.status !== "removed").length)} seat(s) remaining.` : ''}
             </p>
             <form onSubmit={handleSendInvite} className="flex gap-3 mb-1">
               <div className="relative w-full max-w-sm">
@@ -352,7 +352,7 @@ return (
                 <thead>
                   <tr className="bg-gray-50">
                     <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-500 border-b border-gray-100">
-                      User {team?.purchasedPlan ? `${1 + (team.members || []).filter(m => m.status !== "removed").length}/${team.purchasedPlan.maxUsers || 1}` : ""}
+                      User {team?.maxUsers ? `${1 + (team.members || []).filter(m => m.status !== "removed").length}/${team.maxUsers}` : ""}
                     </th>
                     <th className="px-6 py-4 text-xs font-bold uppercase tracking-wider text-gray-500 border-b border-gray-100">
                       Status

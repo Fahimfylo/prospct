@@ -90,13 +90,6 @@ const subscriptionController = {
         return res.status(400).json({ success: false, message: "Only active plans can be assigned to users" });
       }
 
-      if (plan.assigned.length >= plan.maxUsers) {
-        return res.status(400).json({ 
-          success: false, 
-          message: `No seats available. Plan limit is ${plan.maxUsers} user(s).` 
-        });
-      }
-
       const now = new Date();
 
       if (status === 'active') {
@@ -143,6 +136,7 @@ const subscriptionController = {
         const team = await Team.findOne({ owner: userId });
         if (team) {
           team.purchasedPlan = planId;
+          team.maxUsers = plan.maxUsers || 1;
           await team.save();
         }
 
@@ -229,6 +223,7 @@ const subscriptionController = {
           const team = await Team.findOne({ owner: userId });
           if (team) {
             team.purchasedPlan = subscription.plan;
+            if (plan) team.maxUsers = plan.maxUsers || 1;
             await team.save();
           }
         }

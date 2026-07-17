@@ -163,6 +163,14 @@ const teamController = {
           .json({ error: "This email is already a member of this team" });
       }
 
+      // Check seat availability before adding
+      const canJoin = await team.canInviteMoreMembers();
+      if (!canJoin) {
+        return res
+          .status(403)
+          .json({ error: "Team member limit reached. No available seats." });
+      }
+
       // Add user as member to team
       const newMember = {
         user: memberUser._id,
@@ -226,6 +234,10 @@ const teamController = {
           const owner = await User.findById(ownerId).select('plan');
           if (owner && owner.plan) {
             team.purchasedPlan = owner.plan;
+            // Also backfill maxUsers from the plan
+            const Plan = require('../models/Plans');
+            const ownerPlan = await Plan.findById(owner.plan).select('maxUsers');
+            team.maxUsers = ownerPlan?.maxUsers || 1;
             await team.save();
             backfilled = true;
           }

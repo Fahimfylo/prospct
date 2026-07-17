@@ -56,14 +56,6 @@ const assignOfficialPlan = async (req, res) => {
       });
     }
 
-    // Check seat availability
-    if (plan.assigned.length >= plan.maxUsers) {
-      return res.status(400).json({
-        success: false,
-        message: `No seats available. Plan limit is ${plan.maxUsers} user(s).`
-      });
-    }
-
     // Remove user from ALL other plans' assigned arrays (prevents duplicate assignments)
     const userEmail = user.email;
     await Plan.updateMany(
@@ -91,10 +83,11 @@ const assignOfficialPlan = async (req, res) => {
       );
     }
 
-    // Update team's purchased plan if user has a team
+    // Update team's purchased plan and maxUsers if user has a team
     const team = await Team.findOne({ owner: userId });
     if (team) {
       team.purchasedPlan = planId;
+      team.maxUsers = plan.maxUsers || 1;
       await team.save();
     }
 

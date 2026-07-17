@@ -100,6 +100,13 @@ const teamSchema = new mongoose.Schema(
       default: null,
     },
 
+    // Max team members allowed (copied from plan at purchase time)
+    maxUsers: {
+      type: Number,
+      default: 1,
+      min: [1, "Minimum max users must be 1"],
+    },
+
     members: {
       type: [memberSchema],
       default: [],
@@ -140,14 +147,14 @@ teamSchema.index(
 
 // Check if team can invite more members
 teamSchema.methods.canInviteMoreMembers = async function () {
-  await this.populate("purchasedPlan");
-
-  // No plan assigned
+  // If plan is not purchased, no invites allowed
   if (!this.purchasedPlan) {
     return false;
   }
 
-  const maxUsers = this.purchasedPlan.maxUsers || 1;
+  // @BACKFILL: maxUsers is copied from plan at purchase time.
+  // Existing teams without maxUsers fall back to purchasedPlan.maxUsers or 1.
+  const maxUsers = this.maxUsers || this.purchasedPlan?.maxUsers || 1;
 
   // Owner counts as a seat
   const usedSeats = this.members.filter(
@@ -159,13 +166,13 @@ teamSchema.methods.canInviteMoreMembers = async function () {
 
 // Get remaining seats
 teamSchema.methods.getRemainingSeats = async function () {
-  await this.populate("purchasedPlan");
-
   if (!this.purchasedPlan) {
     return 0;
   }
 
-  const maxUsers = this.purchasedPlan.maxUsers || 1;
+  // @BACKFILL: maxUsers is copied from plan at purchase time.
+  // Existing teams without maxUsers fall back to purchasedPlan.maxUsers or 1.
+  const maxUsers = this.maxUsers || this.purchasedPlan?.maxUsers || 1;
 
   const usedSeats = this.members.filter(
     (m) => m.status !== "removed",

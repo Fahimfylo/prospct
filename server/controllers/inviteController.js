@@ -48,11 +48,14 @@ const inviteController = {
         ]
       });
       if (!team) {
+        const Plan = require("../models/Plans");
+        const inviterPlan = inviter.plan ? await Plan.findById(inviter.plan).select("maxUsers") : null;
         team = await Team.create({
           owner: inviterId,
           name: `${inviter.company || inviter.firstName + "'s"} Workspace`,
           members: [],
           purchasedPlan: inviter.plan || null,
+          maxUsers: inviterPlan?.maxUsers || 1,
         });
       }
 

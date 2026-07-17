@@ -77,7 +77,7 @@ export default function ViewTeams() {
               <tbody className="divide-y divide-gray-50 dark:divide-gray-700">
                 {teams.map((team) => {
                   const usedSeats = (team.members || []).filter(m => m.status !== 'removed').length + 1;
-                  const maxUsers = (team.purchasedPlan && team.purchasedPlan.maxUsers) || 1;
+                  const maxUsers = team.maxUsers || (team.purchasedPlan && team.purchasedPlan.maxUsers) || 1;
                   return (
                     <tr key={team._id} className="hover:bg-sky-50/30 dark:hover:bg-sky-900/20 transition-colors">
                       <td className="px-6 py-4">
