@@ -250,7 +250,7 @@ function LeadSelectBar({ data, counts, totalLoading }) {
   };
 
   return (
-    <div className="flex items-center py-2 bg-white border-t lead-head border-x">
+    <div className="flex flex-wrap items-center py-2 bg-white border-t lead-head border-x">
       <div
         onClick={(e) => handleSelectClick(e)}
         ref={toggleRef}

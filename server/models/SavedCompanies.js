@@ -26,6 +26,8 @@ const savedCompanySchema = new mongoose.Schema(
   { timestamps: true }
 );
 
+savedCompanySchema.index({ userId: 1 });
+
 const SavedCompanies = mongoose.model("SavedCompanies", savedCompanySchema);
 
 module.exports = SavedCompanies;

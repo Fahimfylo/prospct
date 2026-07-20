@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { EllipsisVertical, Trash2, ChevronsUpDown, FolderUp, Plus, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { toast } from "react-toastify";
 import ListsPagination from "./ListsPagination";
 import EditColumns from "../contact/EditColumns";
 import ExportContacts from "../contact/ExportContacts";
@@ -64,6 +65,10 @@ function ListsContainer({
       setCompanyListId(list._id);
       navigate("/companies");
     } else {
+      if ((list.totalCount || 0) === 0) {
+        toast.warn("List is empty, please save some leads to continue");
+        return;
+      }
       navigate(`/search?list=${encodeURIComponent(list.name)}`);
     }
   };
@@ -201,6 +206,13 @@ function ListsContainer({
                     Delete all
                   </button>
                 )}
+                <button
+                  onClick={onOpenCreateList}
+                  className="flex items-center px-3 py-1 text-[13px] font-medium text-white bg-sky-600 border border-sky-600 rounded-sm hover:bg-sky-700 transition-colors"
+                >
+                  <Plus size={14} className="mr-1" />
+                  New List
+                </button>
               </div>
             </div>
           )}

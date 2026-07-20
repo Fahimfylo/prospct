@@ -1,5 +1,6 @@
 import { useEffect, useState } from "react";
 import axios from "axios";
+import { ImSpinner9 } from "react-icons/im";
 import { ChevronDown, ChevronUp, Building2, ListTree, MapPin, Users, Factory, Tag, SortAsc, X } from "lucide-react";
 import useStore from "../../store/store";
 import API_CONFIG from "../../utils/apiConstant";
@@ -632,7 +633,7 @@ function CompanySidebar() {
                                   <div className="fixed inset-0 z-40" onClick={() => setShowCompanySuggestions(false)} />
                                   <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-300 rounded-md shadow-xl z-50 py-1 max-h-60 overflow-y-auto">
                                     {loadingCompanySuggestions ? (
-                                      <div className="px-3 py-2 text-sm text-gray-500">Loading...</div>
+                                      <div className="px-3 py-2 text-sm text-gray-500 flex items-center gap-2"><ImSpinner9 className="animate-spin" size={14} /> Loading...</div>
                                     ) : companySuggestions.length > 0 ? (
                                       companySuggestions.map((item, index) => {
                                         const name = typeof item === "string" ? item : item.name;
@@ -718,7 +719,7 @@ function CompanySidebar() {
                                   <div className="fixed inset-0 z-40" onClick={() => setShowCityStateSuggestions(false)} />
                                   <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-300 rounded-md shadow-xl z-50 py-1 max-h-60 overflow-y-auto">
                                     {loadingCityStateSuggestions ? (
-                                      <div className="px-3 py-2 text-sm text-gray-500">Loading...</div>
+                                      <div className="px-3 py-2 text-sm text-gray-500 flex items-center gap-2"><ImSpinner9 className="animate-spin" size={14} /> Loading...</div>
                                     ) : cityStateSuggestions.length > 0 ? (
                                       cityStateSuggestions.map((item, index) => {
                                         const itemName = typeof item === 'string' ? item : item.name;
@@ -785,7 +786,7 @@ function CompanySidebar() {
                                   <div className="fixed inset-0 z-40" onClick={() => setShowCountrySuggestions(false)} />
                                   <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-300 rounded-md shadow-xl z-50 py-1 max-h-60 overflow-y-auto">
                                     {loadingCountrySuggestions ? (
-                                      <div className="px-3 py-2 text-sm text-gray-500">Loading...</div>
+                                      <div className="px-3 py-2 text-sm text-gray-500 flex items-center gap-2"><ImSpinner9 className="animate-spin" size={14} /> Loading...</div>
                                     ) : countrySuggestions.length > 0 ? (
                                       countrySuggestions.map((item, index) => {
                                         const itemName = typeof item === 'string' ? item : item;
@@ -849,7 +850,7 @@ function CompanySidebar() {
                                   <div className="fixed inset-0 z-40" onClick={() => setShowZipSuggestions(false)} />
                                   <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-300 rounded-md shadow-xl z-50 py-1 max-h-60 overflow-y-auto">
                                     {loadingZipSuggestions ? (
-                                      <div className="px-3 py-2 text-sm text-gray-500">Loading...</div>
+                                      <div className="px-3 py-2 text-sm text-gray-500 flex items-center gap-2"><ImSpinner9 className="animate-spin" size={14} /> Loading...</div>
                                     ) : zipSuggestions.length > 0 ? (
                                       zipSuggestions.map((item, index) => (
                                         <div
@@ -950,7 +951,7 @@ function CompanySidebar() {
                                   <div className="fixed inset-0 z-40" onClick={() => setShowKeywordsSuggestions(false)} />
                                   <div className="absolute top-full left-0 right-0 mt-1 bg-white border border-gray-300 rounded-md shadow-xl z-50 py-1 max-h-60 overflow-y-auto">
                                     {loadingKeywordsSuggestions ? (
-                                      <div className="px-3 py-2 text-sm text-gray-500">Loading...</div>
+                                      <div className="px-3 py-2 text-sm text-gray-500 flex items-center gap-2"><ImSpinner9 className="animate-spin" size={14} /> Loading...</div>
                                     ) : keywordsSuggestions.length > 0 ? (
                                       keywordsSuggestions.map((item, index) => (
                                         <div

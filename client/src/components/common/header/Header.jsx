@@ -92,7 +92,7 @@ function Header() {
           </div>
           <div
             ref={menuRef}
-            className={`fixed top-0 w-60 md:w-80 p-4 lg:p-0 right-0 h-full bg-[#1c2548] transition-transform ${
+            className={`fixed top-0 w-60 md:w-80 p-4 lg:p-0 right-0 h-full bg-[#1c2548] transition-transform z-[60] ${
               isMenuOpen ? "translate-x-0" : "translate-x-full"
             } lg:-translate-x-0 lg:static lg:flex lg:w-0`}
           >

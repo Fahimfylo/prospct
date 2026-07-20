@@ -669,6 +669,27 @@ async function executeCompanySearch({ userId, filters = {} }) {
       filter.push({ bool: { should, minimum_should_match: 1 } });
     }
 
+    if (filters.location) {
+      const values = Array.isArray(filters.location) ? filters.location : [filters.location];
+      const should = values.flatMap(v => [
+        { wildcard: { "company_city": { value: `*${v}*` } } },
+        { wildcard: { "company_state": { value: `*${v}*` } } },
+        { wildcard: { "company_country": { value: `*${v}*` } } },
+        { wildcard: { "company_postal_code": { value: `*${v}*` } } },
+        { wildcard: { "postal_code": { value: `*${v}*` } } },
+      ]);
+      filter.push({ bool: { should, minimum_should_match: 1 } });
+    }
+
+    if (filters.cityState) {
+      const values = Array.isArray(filters.cityState) ? filters.cityState : [filters.cityState];
+      const should = values.flatMap(v => [
+        { wildcard: { "company_city": { value: `*${v}*` } } },
+        { wildcard: { "company_state": { value: `*${v}*` } } },
+      ]);
+      filter.push({ bool: { should, minimum_should_match: 1 } });
+    }
+
     if (filters.keywords) {
       const values = Array.isArray(filters.keywords) ? filters.keywords : [filters.keywords];
       const should = values.map(v => ({ match: { "keywords": { query: v, operator: "and" } } }));
@@ -678,8 +699,8 @@ async function executeCompanySearch({ userId, filters = {} }) {
     if (filters.zip) {
       const values = Array.isArray(filters.zip) ? filters.zip : [filters.zip];
       const should = values.flatMap(v => [
-        { prefix: { "company_postal_code.keyword": v } },
-        { prefix: { "postal_code.keyword": v } },
+        { wildcard: { "company_postal_code": { value: `*${v}*` } } },
+        { wildcard: { "postal_code": { value: `*${v}*` } } },
       ]);
       filter.push({ bool: { should, minimum_should_match: 1 } });
     }
@@ -728,7 +749,7 @@ async function executeCompanySearch({ userId, filters = {} }) {
   };
 
   const query = buildBoolQuery();
-  const size = Math.min(filters.limit || 1000, 10000);
+  const size = Math.min(filters.limit ?? 25, 100);
   const after = filters.cursor ? JSON.parse(filters.cursor) : undefined;
 
   const esRes = await esClient.search({
@@ -741,9 +762,7 @@ async function executeCompanySearch({ userId, filters = {} }) {
           size,
           ...(after ? { after } : {}),
           sources: [
-            { by_domain: { terms: { field: "company_domain", missing_bucket: true } } },
-            { by_org: { terms: { field: "organization_name.keyword", missing_bucket: true } } },
-            { by_name: { terms: { field: "company_name.keyword", missing_bucket: true } } },
+            { by_domain: { terms: { field: "company_domain" } } },
           ],
         },
         aggs: {

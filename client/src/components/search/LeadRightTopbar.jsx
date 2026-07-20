@@ -367,7 +367,7 @@ function LeadRightTopbar({ data, counts, totalLoading, isLoading }) {
           </span>
         </div>
 
-        <div className="flex py-2 text-gray-800">
+        <div className="flex flex-wrap py-2 text-gray-800">
           {/* Select Page Toggle Button — hidden when empty */}
           {data?.results?.length > 0 && (
           <div className="flex mr-2 select-page">
@@ -437,33 +437,35 @@ function LeadRightTopbar({ data, counts, totalLoading, isLoading }) {
               <span className="">Layout</span>
               <ChevronDown size={17} className="ml-3 mt-[2px]" />
             </span>
-          </div>
-
-          <div className="absolute z-30 top-[735px] right-[100px] sm:top-[200px] md:right-[100px] sm:right-[90px] lg:right-[120px] lg:top-[158px]">
-            {isLayoutVisible && <LayoutDown ref={layoutRef} />}
+            {isLayoutVisible && (
+              <div className="absolute z-30 top-full right-0 mt-2">
+                <LayoutDown ref={layoutRef} />
+              </div>
+            )}
           </div>
 
           <div
             onClick={handleRelevanceClick}
             ref={relevanceToggleRef}
-            className="flex mr-2 relevance"
+            className="relative flex mr-2 relevance"
           >
             <span
               className={`btn relative cursor-pointer py-1 pl-2 pr-3 flex items-center border hover:border-blue-500 hover:text-blue-500 rounded-sm font-medium text-[14px]  
-          ${
-            isRelevanceActive
-              ? "border-blue-500 text-blue-500"
-              : "border-gray-300"
-          }`}
+              ${
+                isRelevanceActive
+                  ? "border-blue-500 text-blue-500"
+                  : "border-gray-300"
+              }`}
             >
               <ArrowDownNarrowWide size={16} className="mr-1 mt-[2px]" />
               <span className="my-auto">Relevance</span>
               <ChevronDown size={17} className="ml-2 mt-[2px]" />
             </span>
-          </div>
-
-          <div className="absolute z-30 top-[735px] right-[10px] sm:top-[200px] sm:right-[50px] lg:top-[158px] lg:right-[10px]">
-            {isRelevanceVisible && <RelevanceDown ref={relevanceRef} onApply={handleSortApply} />}
+            {isRelevanceVisible && (
+              <div className="absolute z-30 top-full right-0 mt-2">
+                <RelevanceDown ref={relevanceRef} onApply={handleSortApply} />
+              </div>
+            )}
           </div>
         </div>
       </div>

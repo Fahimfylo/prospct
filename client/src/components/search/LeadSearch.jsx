@@ -4,11 +4,13 @@ import SaveLeads from "./SaveLeads";
 import { useState } from "react";
 import Exports from "./Exports";
 import LeadProfile from "./LeadProfile";
+import { ChevronLeft, ChevronRight } from "lucide-react";
 
 export default function LeadsSearch({ filterName }) {
   const [hoveredText, setHoveredText] = useState("");
   const [hoveredPosition, setHoveredPosition] = useState({});
   const [dataItem, setDataItem] = useState(null);
+  const [mobileFilterOpen, setMobileFilterOpen] = useState(false);
 
   const handleMouseEnter = (e) => {
     const textElement = e.currentTarget;
@@ -51,11 +53,37 @@ export default function LeadsSearch({ filterName }) {
   };
 
   return (
-    <div className="flex-1 overflow-hidden">
+    <div className="flex-1 overflow-hidden relative">
+      {/* Mobile: filter drawer + toggle */}
+      <div className="sm:hidden">
+        {mobileFilterOpen && (
+          <div
+            className="fixed inset-0 bg-black/50 z-30"
+            onClick={() => setMobileFilterOpen(false)}
+          />
+        )}
+        <div
+          className={`fixed top-12 left-0 h-[calc(100vh-48px)] w-1/2 z-40 transform transition-transform duration-300 ease-in-out bg-white ${
+            mobileFilterOpen ? "translate-x-0" : "-translate-x-full"
+          }`}
+        >
+          <LeadSearchFilter filterName={filterName} />
+        </div>
+        <button
+          className="fixed top-1/2 left-0 z-50 -translate-y-1/2 bg-white border border-gray-300 rounded-r-md p-1.5 shadow-md hover:bg-gray-50 transition-colors"
+          onClick={() => setMobileFilterOpen(!mobileFilterOpen)}
+          aria-label={mobileFilterOpen ? "Close filters" : "Open filters"}
+        >
+          {mobileFilterOpen ? <ChevronLeft size={18} /> : <ChevronRight size={18} />}
+        </button>
+      </div>
+
       <div
         className="block overflow-hidden sm:flex bg-gray-50 h-full"
       >
-        <LeadSearchFilter filterName={filterName} />
+        <div className="hidden sm:block">
+          <LeadSearchFilter filterName={filterName} />
+        </div>
         <LeadRightSec
           handleMouseEnter={handleMouseEnter}
           handleMouseLeave={handleMouseLeave}

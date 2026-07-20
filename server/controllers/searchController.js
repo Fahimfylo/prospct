@@ -569,15 +569,15 @@ const searchController = {
 
               should: [
 
-                { wildcard: { "company_city.keyword": { value: `*${query}*`, case_insensitive: true } } },
+                { wildcard: { "company_city": { value: `*${query}*`, case_insensitive: true } } },
 
-                { wildcard: { "company_state.keyword": { value: `*${query}*`, case_insensitive: true } } },
+                { wildcard: { "company_state": { value: `*${query}*`, case_insensitive: true } } },
 
-                { wildcard: { "company_country.keyword": { value: `*${query}*`, case_insensitive: true } } },
+                { wildcard: { "company_country": { value: `*${query}*`, case_insensitive: true } } },
 
-                { wildcard: { "company_postal_code.keyword": { value: `${isZipLike ? "*" : ""}${query}*`, case_insensitive: true } } },
+                { wildcard: { "company_postal_code": { value: `${isZipLike ? "*" : ""}${query}*`, case_insensitive: true } } },
 
-                { wildcard: { "postal_code.keyword": { value: `${isZipLike ? "*" : ""}${query}*`, case_insensitive: true } } },
+                { wildcard: { "postal_code": { value: `${isZipLike ? "*" : ""}${query}*`, case_insensitive: true } } },
 
               ],
 
@@ -589,13 +589,13 @@ const searchController = {
 
           aggs: {
 
-            cities: { terms: { field: "company_city.keyword", size: 10, min_doc_count: 1 } },
+            cities: { terms: { field: "company_city", size: 10, min_doc_count: 1 } },
 
-            states: { terms: { field: "company_state.keyword", size: 10, min_doc_count: 1 } },
+            states: { terms: { field: "company_state", size: 10, min_doc_count: 1 } },
 
-            countries: { terms: { field: "company_country.keyword", size: 10, min_doc_count: 1 } },
+            countries: { terms: { field: "company_country", size: 10, min_doc_count: 1 } },
 
-            postal_codes: { terms: { field: "company_postal_code.keyword", size: 10, min_doc_count: 1 } },
+            postal_codes: { terms: { field: "company_postal_code", size: 10, min_doc_count: 1 } },
 
           }
 
@@ -1217,7 +1217,7 @@ const searchController = {
             body: {
               query: baseQuery,
               aggs: {
-                unique_companies: { cardinality: { field: "company_domain", precision_threshold: 100000 } }
+                unique_companies: { cardinality: { field: "company_domain", precision_threshold: 30000 } }
               }
             }
           });
