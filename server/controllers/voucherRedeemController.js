@@ -1,3 +1,4 @@
+const crypto = require("crypto");
 const Voucher = require("../models/Voucher");
 const SpecialDeal = require("../models/SpecialDeal");
 const User = require("../models/User");
@@ -8,6 +9,7 @@ const VoucherRedemptionLog = require("../models/VoucherRedemptionLog");
 const ActivePackage = require("../models/ActivePackage");
 const bcrypt = require("bcryptjs");
 const jwt = require("jsonwebtoken");
+const logger = require("../utils/logger");
 
 async function matchDeal(payload) {
   const planCodes = payload?.plan?.codes || payload?.plan_codes;
@@ -177,16 +179,18 @@ const voucherRedeemController = {
 
       const result = await validateVoucher(identifier);
       if (!result.valid) {
+        logger.warn({ msg: "[REDEEM] Voucher validation failed", identifier, reason: result.message });
         return res.status(400).json({ success: false, message: result.message });
       }
 
+      logger.info({ msg: "[REDEEM] Voucher validated successfully", identifier, deal: result.deal?.code });
       return res.status(200).json({
         success: true,
         message: "Voucher is valid.",
         deal: result.deal,
       });
     } catch (error) {
-      console.error("Error validating voucher:", error);
+      logger.error({ msg: "[REDEEM] Error validating voucher", identifier: req.params.code || req.params.token, error: error.message });
       return res.status(500).json({ success: false, message: "Error validating voucher." });
     }
   },
@@ -206,6 +210,7 @@ const voucherRedeemController = {
 
       const result = await validateVoucher(identifier);
       if (!result.valid) {
+        logger.warn({ msg: "[REDEEM] Redemption failed - invalid voucher", identifier, userId, reason: result.message });
         await VoucherRedemptionLog.create({
           voucherCode: identifier,
           userId,
@@ -222,6 +227,7 @@ const voucherRedeemController = {
 
       const user = await User.findById(userId);
       if (!user) {
+        logger.warn({ msg: "[REDEEM] User not found", userId, identifier });
         return res.status(404).json({ success: false, message: "User not found." });
       }
 
@@ -279,6 +285,8 @@ const voucherRedeemController = {
         userAgent: req.headers["user-agent"] || "",
       });
 
+      logger.info({ msg: "[REDEEM] Voucher redeemed successfully", identifier, userId, voucherCode: voucher.voucherCode, dealCode: deal.code });
+
       return res.status(200).json({
         success: true,
         message: "Voucher redeemed successfully! Credits have been added to your account.",
@@ -290,7 +298,7 @@ const voucherRedeemController = {
         },
       });
     } catch (error) {
-      console.error("Error redeeming voucher:", error);
+      logger.error({ msg: "[REDEEM] Error redeeming voucher", identifier: req.body.code || req.body.token, userId: req.user?.id, error: error.message, stack: error.stack });
       return res.status(500).json({ success: false, message: "Error redeeming voucher." });
     }
   },
@@ -299,6 +307,8 @@ const voucherRedeemController = {
     try {
       const { email, firstName, lastName, password, company, voucherCode, token } = req.body;
       const identifier = token || voucherCode;
+
+      logger.info({ msg: "[REDEEM] Register-and-redeem attempt", email, hasIdentifier: !!identifier });
 
       if (!email || !firstName || !lastName || !password || !identifier) {
         return res.status(400).json({
@@ -468,7 +478,7 @@ const voucherRedeemController = {
         },
       });
     } catch (error) {
-      console.error("Error in register and redeem:", error);
+      logger.error({ msg: "[REDEEM] Error in register and redeem", error: error.message, stack: error.stack });
       return res.status(500).json({ success: false, message: "Error creating account and redeeming voucher." });
     }
   },
@@ -504,8 +514,62 @@ const voucherRedeemController = {
         })),
       });
     } catch (error) {
-      console.error("Error fetching pending vouchers:", error);
+      logger.error({ msg: "[REDEEM] Error fetching pending vouchers", error: error.message });
       return res.status(500).json({ success: false, message: "Error fetching pending vouchers." });
+    }
+  },
+
+  syncVoucher: async (req, res) => {
+    try {
+      const { voucherCode, buyerEmail, buyerName, invoiceNumber, planCodes, amount, perRedeemCredits, expiresAt } = req.body;
+
+      if (!voucherCode || !invoiceNumber) {
+        return res.status(400).json({ success: false, message: "voucherCode and invoiceNumber are required." });
+      }
+
+      const existing = await Voucher.findOne({
+        $or: [{ voucherCode }, { invoiceNumber }],
+      });
+      if (existing) {
+        return res.status(200).json({
+          success: true,
+          message: "Voucher already exists (idempotent)",
+          code: existing.voucherCode,
+          token: existing.redeemToken,
+        });
+      }
+
+      const redeemToken = crypto.randomUUID ? crypto.randomUUID() : require("uuid").v4();
+
+      const voucher = await Voucher.create({
+        voucherCode,
+        redeemToken,
+        invoiceNumber,
+        buyerEmail: buyerEmail || "",
+        quantity: planCodes || 1,
+        perRedeemCredits: {
+          emailCredits: perRedeemCredits?.emailCredits || 0,
+          phoneCredits: perRedeemCredits?.phoneCredits || 0,
+          verificationCredits: perRedeemCredits?.verificationCredits || 0,
+          exportCredits: perRedeemCredits?.exportCredits || 0,
+          emailSeats: perRedeemCredits?.emailSeats || 0,
+        },
+        expiresAt: expiresAt || null,
+        payload: { buyer: { email: buyerEmail, name: buyerName }, plan: { codes: planCodes }, pricing: { amount } },
+      });
+
+      console.log(`[SYNC-VOUCHER] Synced fallback voucher ${voucherCode} for ${buyerEmail || "unknown"}`);
+
+      return res.status(201).json({
+        success: true,
+        message: "Voucher synced successfully",
+        code: voucher.voucherCode,
+        token: voucher.redeemToken,
+        redeem_url: `${process.env.FRONTEND_URL || "https://app.prospct.io"}/redeem?token=${voucher.redeemToken}`,
+      });
+    } catch (error) {
+      console.error("[SYNC-VOUCHER] Error syncing voucher:", error);
+      return res.status(500).json({ success: false, message: "Error syncing voucher." });
     }
   },
 };
