@@ -18,7 +18,9 @@ export default function RedeemPage() {
   const [searchParams] = useSearchParams();
   const { setIsLoggedIn, setUser, refreshUser } = useStore();
 
+  const token = searchParams.get("token") || "";
   const code = searchParams.get("code") || "";
+  const identifier = token || code;
 
   const [loading, setLoading] = useState(true);
   const [deal, setDeal] = useState(null);
@@ -33,7 +35,7 @@ export default function RedeemPage() {
   const [registering, setRegistering] = useState(false);
 
   useEffect(() => {
-    if (!code) {
+    if (!identifier) {
       setError("No voucher code provided. Please use the link from your purchase confirmation.");
       setLoading(false);
       return;
@@ -41,7 +43,10 @@ export default function RedeemPage() {
 
     const validate = async () => {
       try {
-        const res = await axios.get(`${BASE_URL}/api/vouchers/validate/${encodeURIComponent(code)}`);
+        const url = token
+          ? `${BASE_URL}/api/vouchers/validate/token/${encodeURIComponent(token)}`
+          : `${BASE_URL}/api/vouchers/validate/${encodeURIComponent(code)}`;
+        const res = await axios.get(url);
         if (res.data.success) {
           setDeal(res.data.deal);
         } else {
@@ -55,7 +60,7 @@ export default function RedeemPage() {
     };
 
     validate();
-  }, [code]);
+  }, [identifier, token, code]);
 
   useEffect(() => {
     setIsLoggedInState(!!localStorage.getItem("userAccessToken"));
@@ -64,9 +69,10 @@ export default function RedeemPage() {
   const handleRedeem = async () => {
     setRedeeming(true);
     try {
+      const body = token ? { token } : { code };
       const res = await axios.post(
         `${BASE_URL}/api/vouchers/redeem`,
-        { code },
+        body,
         { headers: getAuthHeaders() }
       );
       if (res.data.success) {
@@ -103,7 +109,8 @@ export default function RedeemPage() {
         firstName: formData.firstName,
         lastName: formData.lastName,
         password: formData.password,
-        voucherCode: code,
+        token: token || undefined,
+        voucherCode: code || undefined,
       });
 
       if (res.data.success) {
@@ -140,7 +147,7 @@ export default function RedeemPage() {
       </div>
       <h2 className="text-2xl font-bold text-white mb-2">Voucher Redeemed!</h2>
       <p className="text-slate-400 text-sm mb-8">
-        Your credits have been added to your account.
+        Your credits have been added to your account. They will refresh automatically each month.
       </p>
       {deal && (
         <div className="bg-slate-900/50 rounded-xl p-6 mb-6 border border-slate-700">
@@ -183,6 +190,9 @@ export default function RedeemPage() {
           </div>
         ))}
       </div>
+      <p className="text-xs text-slate-500 mt-3">
+        Credits refresh automatically each month.
+      </p>
     </div>
   );
 
@@ -285,7 +295,10 @@ export default function RedeemPage() {
         <span className="text-slate-500 text-sm">Already have an account? </span>
         <button
           type="button"
-          onClick={() => navigate("/login", { state: { from: `/redeem?code=${code}` } })}
+          onClick={() => {
+            const returnUrl = token ? `/redeem?token=${token}` : `/redeem?code=${code}`;
+            navigate("/login", { state: { from: returnUrl } });
+          }}
           className="text-blue-400 hover:text-blue-300 text-sm font-medium inline-flex items-center gap-1"
         >
           <LogIn size={14} />
@@ -335,7 +348,7 @@ export default function RedeemPage() {
                 </div>
                 <h2 className="text-2xl font-bold text-white mb-1">You've Got a Gift!</h2>
                 <p className="text-slate-400 text-sm">
-                  Redeem your voucher code and get free credits.
+                  Redeem your voucher code and get free credits that refresh monthly.
                 </p>
               </div>
 

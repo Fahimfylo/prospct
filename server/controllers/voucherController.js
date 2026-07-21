@@ -2,26 +2,20 @@ const crypto = require('crypto');
 const Voucher = require('../models/Voucher');
 const SpecialDeal = require('../models/SpecialDeal');
 
-// Utility to generate a random voucher code, e.g., PROSPCT-AB12CD34
 function generateVoucherCode(prefix) {
   const p = prefix || 'PROSPCT';
   return `${p}-${crypto.randomBytes(4).toString('hex').toUpperCase()}`;
 }
 
-/**
- * Finds a matching SpecialDeal by plan codes, with optional price cross-check.
- */
 async function matchDeal(payload) {
   const planCodes = payload?.plan?.codes || payload?.plan_codes;
   const price = payload?.pricing?.amount || payload?.pricing?.priceUSD;
 
   if (!planCodes) return null;
 
-  // Match by codes first (each deal tier has a unique codes value)
   const deal = await SpecialDeal.findOne({ codes: planCodes, isActive: true }).lean();
   if (deal) return deal;
 
-  // Fallback: match by price if codes didn't match
   if (price) {
     return SpecialDeal.findOne({ priceUSD: price, isActive: true }).lean();
   }
@@ -29,13 +23,7 @@ async function matchDeal(payload) {
   return null;
 }
 
-/**
- * Handles voucher generation requests.
- * Expects payload as defined in redeem-request.md.
- * Idempotent: if a voucher already exists for the provided invoice number (or client request id), returns the existing voucher.
- */
 async function generateVoucher(req, res) {
-  // Optional API key validation (X-Api-Key header)
   const requiredApiKey = process.env.VOUCHER_API_KEY;
   if (requiredApiKey) {
     const providedKey = req.headers['x-api-key'];
@@ -43,70 +31,92 @@ async function generateVoucher(req, res) {
       return res.status(401).json({ message: 'Invalid API key' });
     }
   }
+
   try {
     const payload = req.body;
-    console.log("[VOUCHER] Incoming request:", JSON.stringify({ method: req.method, url: req.url, headers: req.headers, body: payload }, null, 2));
     const invoiceNumber = payload?.payment?.invoice_number || payload?.invoice_number;
     if (!invoiceNumber) {
       return res.status(400).json({ message: 'invoice_number is required' });
     }
 
-    let voucher = await Voucher.findOne({ invoiceNumber });
-    if (voucher) {
-      const deal = voucher.payload ? await matchDeal(voucher.payload).catch(() => null) : null;
+    const buyerEmail = payload?.buyer?.email || '';
+    const planCodes = payload?.plan?.codes || payload?.plan_codes || 1;
+
+    let existingVouchers = await Voucher.find({ invoiceNumber }).lean();
+    if (existingVouchers.length > 0) {
+      const deal = existingVouchers[0].payload ? await matchDeal(existingVouchers[0].payload).catch(() => null) : null;
       return res.status(200).json({
         success: true,
-        code: voucher.voucherCode,
-        deal_code: deal?.code || null,
-        voucher: {
-          code: voucher.voucherCode,
+        vouchers: existingVouchers.map((v) => ({
+          code: v.voucherCode,
+          token: v.redeemToken,
           deal_code: deal?.code || null,
-          plan_codes: payload?.plan?.codes || payload?.plan_codes || 1,
-          redeem_url: `${process.env.FRONTEND_URL || 'https://app.prospct.io'}/redeem?code=${voucher.voucherCode}`,
-          expires_at: voucher.expiresAt,
-        },
+          plan_codes: planCodes,
+          redeem_url: `${process.env.FRONTEND_URL || 'https://app.prospct.io'}/redeem?token=${v.redeemToken}`,
+          expires_at: v.expiresAt,
+        })),
         order_id: invoiceNumber,
-        message: 'Voucher generated successfully (idempotent)',
+        message: 'Voucher(s) already exist (idempotent)',
       });
     }
 
-    // Match payload against available special deals
     const deal = await matchDeal(payload);
     const prefix = deal?.code || 'PROSPCT';
-    const planCodes = payload?.plan?.codes || payload?.plan_codes || deal?.codes || 1;
+    const quantity = planCodes;
 
-    // Generate unique voucher code (deal prefix for traceability)
-    let voucherCode;
-    for (let attempts = 0; attempts < 5; attempts++) {
-      voucherCode = generateVoucherCode(prefix);
+    const perRedeemCredits = {
+      emailCredits: deal ? Math.floor((deal.emailCredits || 0) / quantity) : 0,
+      phoneCredits: deal ? Math.floor((deal.phoneCredits || 0) / quantity) : 0,
+      verificationCredits: deal ? Math.floor((deal.verificationCredits || 0) / quantity) : 0,
+      exportCredits: deal ? Math.floor((deal.exportCredits || 0) / quantity) : 0,
+      emailSeats: deal ? Math.floor((deal.emailSeats || 0) / quantity) : 0,
+    };
+
+    const vouchers = [];
+    for (let i = 0; i < quantity; i++) {
+      let voucherCode;
+      for (let attempts = 0; attempts < 10; attempts++) {
+        const candidate = generateVoucherCode(prefix);
+        // eslint-disable-next-line no-await-in-loop
+        const existing = await Voucher.findOne({ voucherCode: candidate });
+        if (!existing) {
+          voucherCode = candidate;
+          break;
+        }
+      }
+      if (!voucherCode) {
+        return res.status(500).json({ message: 'Failed to generate unique voucher code' });
+      }
+
+      const redeemToken = crypto.randomUUID();
+
       // eslint-disable-next-line no-await-in-loop
-      const existing = await Voucher.findOne({ voucherCode });
-      if (!existing) break;
+      const voucher = await Voucher.create({
+        voucherCode,
+        redeemToken,
+        invoiceNumber,
+        payload,
+        buyerEmail,
+        quantity: 1,
+        perRedeemCredits,
+        expiresAt: deal?.expiresAt || null,
+      });
+      vouchers.push(voucher);
     }
-    if (!voucherCode) {
-      return res.status(500).json({ message: 'Failed to generate unique voucher code' });
-    }
-
-    voucher = await Voucher.create({
-      voucherCode,
-      invoiceNumber,
-      payload,
-      expiresAt: deal?.expiresAt || null,
-    });
 
     return res.status(200).json({
       success: true,
-      code: voucher.voucherCode,
-      deal_code: deal?.code || null,
-      voucher: {
-        code: voucher.voucherCode,
+      vouchers: vouchers.map((v) => ({
+        code: v.voucherCode,
+        token: v.redeemToken,
         deal_code: deal?.code || null,
         plan_codes: planCodes,
-        redeem_url: `${process.env.FRONTEND_URL || 'https://app.prospct.io'}/redeem?code=${voucher.voucherCode}`,
-        expires_at: voucher.expiresAt,
-      },
+        redeem_url: `${process.env.FRONTEND_URL || 'https://app.prospct.io'}/redeem?token=${v.redeemToken}`,
+        expires_at: v.expiresAt,
+      })),
       order_id: invoiceNumber,
-      message: deal ? `Voucher generated for deal ${deal.code}` : 'Voucher generated successfully',
+      quantity,
+      message: deal ? `${quantity} voucher(s) generated for deal ${deal.code}` : `${quantity} voucher(s) generated successfully`,
     });
   } catch (err) {
     console.error('Error generating voucher:', err);
@@ -114,9 +124,6 @@ async function generateVoucher(req, res) {
   }
 }
 
-/**
- * Lists all voucher generation requests (admin-only).
- */
 async function listVouchers(req, res) {
   try {
     const { page = 1, limit = 20 } = req.query;

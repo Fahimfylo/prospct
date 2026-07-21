@@ -1,6 +1,6 @@
 import { useEffect, useState } from "react";
 import { useNavigate, useSearchParams } from "react-router-dom";
-import { CheckCircle, XCircle, Loader2, Copy, ExternalLink, ArrowLeft } from "lucide-react";
+import { CheckCircle, XCircle, Loader2, ArrowLeft, Gift } from "lucide-react";
 import { submitVoucherRequest, setVoucherApiUrl, setVoucherApiKey } from "../../lib/voucherApi";
 
 const STORAGE_KEY = "voucher_payload";
@@ -8,9 +8,8 @@ const STORAGE_KEY = "voucher_payload";
 export default function VoucherThankYouPage() {
   const navigate = useNavigate();
   const [searchParams] = useSearchParams();
-  const [voucher, setVoucher] = useState(null);
+  const [vouchers, setVouchers] = useState(null);
   const [error, setError] = useState(null);
-  const [copied, setCopied] = useState(false);
 
   useEffect(() => {
     const apiUrl = searchParams.get("apiUrl");
@@ -44,7 +43,7 @@ export default function VoucherThankYouPage() {
 
     submitVoucherRequest(payload)
       .then((res) => {
-        setVoucher(res.voucher);
+        setVouchers(res.vouchers || (res.voucher ? [res.voucher] : []));
         sessionStorage.removeItem(STORAGE_KEY);
       })
       .catch((err) => {
@@ -52,13 +51,7 @@ export default function VoucherThankYouPage() {
       });
   }, []);
 
-  const handleCopy = () => {
-    if (voucher?.code) {
-      navigator.clipboard.writeText(voucher.code);
-      setCopied(true);
-      setTimeout(() => setCopied(false), 2000);
-    }
-  };
+  const count = vouchers?.length || 0;
 
   return (
     <div className="min-h-screen bg-slate-900 flex flex-col">
@@ -74,11 +67,11 @@ export default function VoucherThankYouPage() {
 
       <div className="flex-1 flex items-center justify-center p-4">
         <div className="bg-slate-800 rounded-2xl shadow-xl p-8 max-w-lg w-full border border-slate-700">
-          {!voucher && !error ? (
+          {!vouchers && !error ? (
             <div className="text-center py-8">
               <Loader2 size={40} className="animate-spin text-blue-400 mx-auto mb-4" />
               <h2 className="text-xl font-semibold text-white mb-2">Processing Your Voucher...</h2>
-              <p className="text-slate-400 text-sm">Please wait while we generate your voucher code.</p>
+              <p className="text-slate-400 text-sm">Please wait while we generate your voucher code(s).</p>
             </div>
           ) : error ? (
             <div className="text-center py-8">
@@ -101,41 +94,32 @@ export default function VoucherThankYouPage() {
               </div>
               <h2 className="text-2xl font-bold text-white mb-2">Thank You!</h2>
               <p className="text-slate-400 text-sm mb-8">
-                Your special deal voucher has been generated successfully.
+                {count === 1
+                  ? "Your special deal voucher has been generated successfully."
+                  : `Your special deal package (${count} codes) has been processed successfully.`}
               </p>
 
               <div className="bg-slate-900/50 rounded-xl p-6 mb-6 border border-slate-700">
-                <p className="text-xs text-slate-500 uppercase tracking-wider mb-2">Your Voucher Code</p>
-                <div className="flex items-center justify-center gap-3">
-                  <code className="text-2xl font-mono font-bold text-green-400 tracking-wider">
-                    {voucher.code}
-                  </code>
-                  <button
-                    onClick={handleCopy}
-                    className="p-2 hover:bg-slate-700 rounded-lg transition-colors text-slate-400 hover:text-white"
-                    title="Copy code"
-                  >
-                    <Copy size={18} />
-                  </button>
+                <div className="flex items-center justify-center gap-2 text-green-400 mb-3">
+                  <Gift size={20} />
+                  <span className="text-lg font-semibold">
+                    {count === 1 ? "1 Voucher Code" : `${count} Voucher Codes`}
+                  </span>
                 </div>
-                {copied && <p className="text-xs text-green-400 mt-1">Copied!</p>}
+                <p className="text-slate-400 text-sm">
+                  {count === 1
+                    ? "Your voucher code is ready. Go to your dashboard to redeem it and start using Prospct!"
+                    : "Your voucher codes are ready. Go to your dashboard to redeem them one by one and start using Prospct!"}
+                </p>
               </div>
 
               <div className="flex flex-col gap-3">
-                <a
-                  href={voucher.redeem_url}
-                  target="_blank"
-                  rel="noopener noreferrer"
-                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition font-medium"
-                >
-                  Redeem Now
-                  <ExternalLink size={16} />
-                </a>
                 <button
                   onClick={() => navigate("/dashboard")}
-                  className="text-slate-400 hover:text-white text-sm transition-colors"
+                  className="inline-flex items-center justify-center gap-2 px-6 py-3 bg-blue-500 text-white rounded-xl hover:bg-blue-600 transition font-medium"
                 >
-                  Go to Dashboard
+                  <Gift size={16} />
+                  Go to Dashboard to Redeem
                 </button>
               </div>
             </div>

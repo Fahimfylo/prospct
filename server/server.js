@@ -47,6 +47,7 @@ const companyRoutes = require("./routes/companyRoutes");
 const redemptionRoutes = require("./routes/redemptionRoutes");
 const voucherRoutes = require("./routes/voucherRoutes");
 const voucherRedeemRoutes = require("./routes/voucherRedeemRoutes");
+const { startAutoRenewal } = require("./jobs/renewPackages");
 
 const app = express();
 const PORT = 4000;
@@ -187,6 +188,7 @@ app.use("/uploads", express.static(path.join(__dirname, "uploads")));
 
 /* -------------------- Start Server -------------------- */
 server.listen(PORT, () => {
+  startAutoRenewal();
 });
 
 /* -------------------- Global Error Handler (Zero-Crash) -------------------- */

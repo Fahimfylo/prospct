@@ -1,4 +1,4 @@
-import { Plus, ClipboardList, ChevronRight, Trash2 } from "lucide-react";
+import { Plus, ClipboardList, ChevronRight, Trash2, Gift } from "lucide-react";
 import MainLayout from "../../components/layout/MainLayout";
 import useStore from "../../store/store";
 import { Link, useNavigate } from "react-router-dom";
@@ -38,6 +38,7 @@ const Dashboard = () => {
   // Team state
   const [teams, setTeams] = useState([]);
   const [isTeamModalOpen, setIsTeamModalOpen] = useState(false);
+  const [pendingVouchers, setPendingVouchers] = useState([]);
 
   const emailCredits = user?.credits?.emailCredits || { current: 0, max: 0 };
   const phoneCredits = user?.credits?.phoneCredits || { current: 0, max: 0 };
@@ -78,6 +79,19 @@ const Dashboard = () => {
     } catch (err) {
       // console.error("Failed to fetch lists:", err);
       throw err; // Re-throw to handle in consolidated error handler
+    }
+  };
+
+  const fetchPendingVouchers = async () => {
+    try {
+      const token =
+        localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
+      if (!token) return;
+      const headers = { Authorization: `Bearer ${token}` };
+      const res = await axios.get(`${API_CONFIG.API_ENDPOINT}/api/vouchers/my-pending`, { headers });
+      setPendingVouchers(res.data?.vouchers || []);
+    } catch {
+      // Silently fail — this is non-critical UI enhancement
     }
   };
 
@@ -209,6 +223,7 @@ const Dashboard = () => {
           fetchRecentAndSavedSearches(),
           fetchTeams(),
           fetchLists(),
+          fetchPendingVouchers(),
         ]);
       } catch (err) {
         // console.error("Failed to load dashboard data:", err);
@@ -377,6 +392,15 @@ const Dashboard = () => {
                   >
                     See plans
                   </Link>
+                  {pendingVouchers.length > 0 && (
+                    <Link
+                      to={`/redeem?token=${pendingVouchers[0].redeemToken}`}
+                      className="flex items-center justify-center gap-1 w-full mt-2 h-8 text-sm text-center text-white transition duration-300 ease-in-out bg-green-500 border border-transparent rounded-sm hover:bg-green-400"
+                    >
+                      <Gift size={14} />
+                      Redeem Code{pendingVouchers.length > 1 ? `s (${pendingVouchers.length})` : ""}
+                    </Link>
+                  )}
                 </div>
               </div>
 

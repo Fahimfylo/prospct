@@ -37,17 +37,33 @@ export interface VoucherPayload {
   metadata: Record<string, unknown>;
 }
 
+export interface VoucherItem {
+  code: string;
+  token?: string;
+  deal_code: string | null;
+  plan_codes: number;
+  redeem_url: string;
+  expires_at: string | null;
+}
+
 export interface VoucherResponse {
   success: boolean;
-  voucher: {
-    code: string;
-    deal_code: string | null;
-    plan_codes: number;
-    redeem_url: string;
-    expires_at: string | null;
-  };
+  vouchers?: VoucherItem[];
+  voucher?: VoucherItem;
+  quantity?: number;
   order_id: string;
   message: string;
+}
+
+function normalizeVoucherItem(raw: Record<string, unknown>): VoucherItem {
+  return {
+    code: String(raw.code || raw.voucherCode || ""),
+    token: (raw.token as string) || undefined,
+    deal_code: (raw.deal_code as string | null) ?? null,
+    plan_codes: Number(raw.plan_codes) || 1,
+    redeem_url: String(raw.redeem_url || `${window.location.origin}/redeem?token=${raw.token || raw.code}`),
+    expires_at: (raw.expires_at as string | null) ?? null,
+  };
 }
 
 function normalizeResponse(data: Record<string, unknown>): VoucherResponse {
@@ -66,34 +82,30 @@ function normalizeResponse(data: Record<string, unknown>): VoucherResponse {
     };
   }
 
-  const voucher = data.voucher;
-
-  if (voucher && typeof voucher === "object") {
-    const v = voucher as Record<string, unknown>;
+  const rawVouchers = data.vouchers;
+  if (Array.isArray(rawVouchers) && rawVouchers.length > 0) {
     return {
       success: data.success === true,
-      voucher: {
-        code: String(v.code || v.voucherCode || data.code || ""),
-        deal_code: (v.deal_code as string | null) ?? null,
-        plan_codes: Number(v.plan_codes) || Number(data.plan_codes) || 1,
-        redeem_url: String(v.redeem_url || data.redeem_url || `${window.location.origin}/redeem?code=${v.code || data.code}`),
-        expires_at: (v.expires_at as string | null) ?? null,
-      },
+      vouchers: rawVouchers.map((v: unknown) => normalizeVoucherItem(v as Record<string, unknown>)),
+      quantity: Number(data.quantity) || rawVouchers.length,
       order_id: String(data.order_id || ""),
-      message: String(data.message || "Voucher generated"),
+      message: String(data.message || "Voucher(s) generated"),
     };
   }
 
-  const rootCode = String(data.code || data.voucherCode || "");
+  const rawVoucher = data.voucher;
+  let voucherItem: VoucherItem;
+
+  if (rawVoucher && typeof rawVoucher === "object") {
+    voucherItem = normalizeVoucherItem(rawVoucher as Record<string, unknown>);
+  } else {
+    voucherItem = normalizeVoucherItem(data);
+  }
+
   return {
-    success: true,
-    voucher: {
-      code: rootCode,
-      deal_code: (data.deal_code as string | null) ?? null,
-      plan_codes: Number(data.plan_codes) || 1,
-      redeem_url: String(data.redeem_url || `${window.location.origin}/redeem?code=${rootCode}`),
-      expires_at: (data.expires_at as string | null) ?? null,
-    },
+    success: data.success === true,
+    voucher: voucherItem,
+    quantity: 1,
     order_id: String(data.order_id || ""),
     message: String(data.message || "Voucher generated"),
   };

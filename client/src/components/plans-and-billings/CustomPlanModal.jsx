@@ -116,8 +116,8 @@ export default function CustomPlanModal({ isOpen, onClose }) {
 
   return (
     <div className="fixed inset-0 z-50 flex items-center justify-center bg-black/50 backdrop-blur-sm">
-      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto m-4">
-        <div className="sticky top-0 bg-white border-b px-6 py-4 flex items-center justify-between">
+      <div className="bg-white rounded-xl shadow-2xl w-full max-w-2xl max-h-[90vh] overflow-y-auto mx-2 sm:m-4">
+        <div className="sticky top-0 bg-white border-b px-4 sm:px-6 py-4 flex items-center justify-between">
           <h2 className="text-xl font-bold text-gray-800">Custom Plan Request</h2>
           <button
             onClick={onClose}
@@ -127,13 +127,13 @@ export default function CustomPlanModal({ isOpen, onClose }) {
           </button>
         </div>
 
-        <form onSubmit={handleSubmit} className="p-6 space-y-6">
+        <form onSubmit={handleSubmit} className="p-4 sm:p-6 space-y-4 sm:space-y-6">
           {/* Contact Information */}
           <div className="space-y-4">
             <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">
               Contact Information
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-600 mb-1">
                   Name *
@@ -193,7 +193,7 @@ export default function CustomPlanModal({ isOpen, onClose }) {
             <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">
               Features Required
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-600 mb-1">
                   Email Credits
@@ -271,7 +271,7 @@ export default function CustomPlanModal({ isOpen, onClose }) {
             <h3 className="text-sm font-semibold text-gray-700 uppercase tracking-wider">
               Pricing Expectations
             </h3>
-            <div className="grid grid-cols-1 md:grid-cols-2 gap-4">
+            <div className="grid grid-cols-1 md:grid-cols-2 gap-3 sm:gap-4">
               <div>
                 <label className="block text-sm font-medium text-gray-600 mb-1">
                   Monthly Budget ($)
@@ -339,7 +339,7 @@ export default function CustomPlanModal({ isOpen, onClose }) {
           </div>
 
           {/* Submit Button */}
-          <div className="flex justify-end gap-3 pt-4 border-t">
+          <div className="flex flex-col-reverse sm:flex-row justify-end gap-3 pt-4 border-t">
             <button
               type="button"
               onClick={onClose}

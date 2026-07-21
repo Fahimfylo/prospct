@@ -159,9 +159,6 @@ function HeaderProfile({ setProfileVisible }) {
             </p>
           </div>
         </div>
-
-        <div className="mb-4 text-xs">Monthly credits reset in a month.</div>
-
         <button
           className="w-full py-1 text-sm text-white bg-blue-500 rounded-sm hover:bg-blue-600"
           onClick={() => navigate("/plans-and-billings")}

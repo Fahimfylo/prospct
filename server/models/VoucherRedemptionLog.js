@@ -7,7 +7,7 @@ const voucherRedemptionLogSchema = new mongoose.Schema(
     userId: { type: mongoose.Schema.Types.ObjectId, ref: "User", default: null },
     email: { type: String, default: "" },
     status: { type: String, enum: ["success", "failed"], required: true },
-    source: { type: String, enum: ["redeem", "register-and-redeem", "validate"], default: "redeem" },
+    source: { type: String, enum: ["redeem", "register-and-redeem", "validate", "auto-renewal"], default: "redeem" },
     credits: {
       emailCredits: { type: Number, default: 0 },
       phoneCredits: { type: Number, default: 0 },
