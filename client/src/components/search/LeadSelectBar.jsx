@@ -14,7 +14,7 @@ const FREE_USER_LIMIT = 100;
 function LeadSelectBar({ data, counts, totalLoading }) {
   const BASE_URL = API_CONFIG.API_ENDPOINT;
   const user = useStore((state) => state.user);
-  const isFreeUser = !user || !user?.planType || user?.planType === "free" || user?.plan?.name === "Free";
+  const isFreeUser = !user || user?.plan?.name === "Free" || user?.plan?.type === "free";
   const {
     checkedItems,
     toggleAllCheckedItems,

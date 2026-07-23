@@ -53,7 +53,7 @@ const extractDomain = (input) => {
 
 function CompanySidebar() {
   const user = useStore((state) => state.user);
-  const isFreeUser = !user || !user?.planType || user?.planType === "free" || user?.plan?.name === "Free";
+  const isFreeUser = !user || user?.plan?.name === "Free" || user?.plan?.type === "free";
 
   const {
     companyFilter,

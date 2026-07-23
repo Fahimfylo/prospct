@@ -96,7 +96,7 @@ function CompanyContainer() {
   } = useStore();
 
   const user = useStore((state) => state.user);
-  const isFreeUser = !user || !user?.planType || user?.planType === "free" || user?.plan?.name === "Free";
+  const isFreeUser = !user || user?.plan?.name === "Free" || user?.plan?.type === "free";
 
   const page = cursorHistory.length + 1;
   const perPage = filters?.limit || 25;

@@ -139,8 +139,6 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
     let hasMore = true;
     let batchNum = 0;
 
-    console.log(`[${requestId}] ▶️ Starting export: totalDocs=${totalDocs}, batchSize=${BATCH_SIZE}, columns=${selectedColumns?.length || "all"}`);
-
     while (hasMore && !clientGone) {
       const batch = await contacts_v5.find(query).sort({ _id: 1 }).lean().skip(skip).limit(BATCH_SIZE);
       batchNum++;
@@ -150,7 +148,6 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
         break;
       }
 
-      console.log(`[${requestId}] 📦 Batch #${batchNum}: fetching ${batch.length} docs (skip=${skip})`);
       let batchWriteCount = 0;
 
       for (const doc of batch) {
@@ -173,14 +170,11 @@ const exportContactsToCsv = async ({ ids, exportOption, selectedColumns }, res) 
         batchWriteCount++;
       }
 
-      console.log(`[${requestId}] ✅ Batch #${batchNum} written: ${batchWriteCount} rows (total: ${rowCount}/${totalDocs})`);
       skip += batch.length;
     }
 
     if (clientGone) {
       console.warn(`[${requestId}] ⚡ Export aborted early — client disconnected at row ${rowCount}/${totalDocs}`);
-    } else {
-      console.log(`[${requestId}] ✅ Export complete: ${rowCount} rows exported`);
     }
 
   } catch (error) {

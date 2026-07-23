@@ -490,10 +490,6 @@ const userController = {
         .populate("subscription")
         .select("-password -__v");
 
-      logger.info(
-        `User ${userId} updated successfully at ${new Date().toISOString()}`,
-      );
-
       res.status(200).json({
         success: true,
         message: "User updated successfully",
