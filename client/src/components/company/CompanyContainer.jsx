@@ -844,9 +844,17 @@ function CompanyContainer() {
           onClick={() => {
             if (!selectAllMode && checkedItems.length === 0) {
               toast.warn("Please select at least one item to save.");
-            } else {
-              setSaveCompaniesVisible(true);
+              return;
             }
+
+            const exportBalance = user?.credits?.exportCredits?.current || 0;
+            const count = selectAllMode ? (companyCounts?.total || 0) : checkedItems.length;
+            if (count > exportBalance) {
+              toast.error("Insufficient credits.");
+              return;
+            }
+
+            setSaveCompaniesVisible(true);
           }}
         >
           <span>
@@ -865,9 +873,17 @@ function CompanyContainer() {
           onClick={() => {
             if (!selectAllMode && checkedItems.length === 0) {
               toast.warn("Please select at least one item to export.");
-            } else {
-              setExportCompaniesVisible(true);
+              return;
             }
+
+            const exportBalance = user?.credits?.exportCredits?.current || 0;
+            const count = selectAllMode ? (companyCounts?.total || 0) : checkedItems.length;
+            if (count > exportBalance) {
+              toast.error("Insufficient credits.");
+              return;
+            }
+
+            setExportCompaniesVisible(true);
           }}
         >
           <span>
@@ -893,6 +909,11 @@ function CompanyContainer() {
               if (Array.isArray(res.data)) savedItems = res.data;
               else if (Array.isArray(res.data?.data)) savedItems = res.data.data;
               if (savedItems.length > 0) {
+                const exportBalance = user?.credits?.exportCredits?.current || 0;
+                if (savedItems.length > exportBalance) {
+                  toast.error("Insufficient credits.");
+                  return;
+                }
                 toggleAllCheckedItems(savedItems.map((item) =>
                   item.companyData || { _id: item.companyId, _source: {} }
                 ));

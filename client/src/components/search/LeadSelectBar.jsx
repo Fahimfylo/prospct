@@ -306,9 +306,50 @@ function LeadSelectBar({ data, counts, totalLoading }) {
           onClick={() => {
             if (!selectAllMode && checkedItems.length === 0) {
               toast.warn("Please select at least one item to save.");
-            } else {
-              setSaveLeadsVisible(true);
+              return;
             }
+
+            const creds = user?.credits || {};
+            const emailBalance = creds.emailCredits?.current || 0;
+            const phoneBalance = creds.phoneCredits?.current || 0;
+            const exportBalance = creds.exportCredits?.current || 0;
+
+            if (selectAllMode) {
+              const total = data?.counts?.[viewType] || 0;
+              if (total > exportBalance) {
+                toast.error("Insufficient credits.");
+                return;
+              }
+            } else {
+              const quantity = checkedItems.length;
+              if (quantity > exportBalance) {
+                toast.error("Insufficient credits.");
+                return;
+              }
+
+              const validItems = (data?.results || []).filter(item =>
+                item && item._id && typeof item._id === "string" && item._id.length > 0
+              );
+              const leadsWithEmail = validItems.filter(item => {
+                const src = item._source || item || {};
+                return !!(src.person_email || src.email);
+              }).length;
+              const leadsWithPhone = validItems.filter(item => {
+                const src = item._source || item || {};
+                return !!(src.person_phone || src.phone);
+              }).length;
+
+              if (leadsWithEmail > emailBalance) {
+                toast.error("Insufficient credits.");
+                return;
+              }
+              if (leadsWithPhone > phoneBalance) {
+                toast.error("Insufficient credits.");
+                return;
+              }
+            }
+
+            setSaveLeadsVisible(true);
           }}
         >
           <span>
@@ -325,9 +366,49 @@ function LeadSelectBar({ data, counts, totalLoading }) {
           onClick={() => {
             if (!selectAllMode && checkedItems.length === 0) {
               toast.warn("Please select at least one item to export.");
-            } else {
-              setExportLeadsVisible(true);
+              return;
             }
+
+            const creds = user?.credits || {};
+            const exportBalance = creds.exportCredits?.current || 0;
+            const emailBalance = creds.emailCredits?.current || 0;
+            const phoneBalance = creds.phoneCredits?.current || 0;
+
+            if (selectAllMode) {
+              const total = data?.counts?.[viewType] || 0;
+              if (total > exportBalance) {
+                toast.error("Insufficient export credits.");
+                return;
+              }
+            } else {
+              const quantity = checkedItems.length;
+              if (quantity > exportBalance) {
+                toast.error("Insufficient export credits.");
+                return;
+              }
+              const validItems = (data?.results || []).filter(item =>
+                item && item._id && typeof item._id === "string" && item._id.length > 0
+              );
+              const leadsWithEmail = validItems.filter(item => {
+                const src = item._source || item || {};
+                return !!(src.person_email || src.email);
+              }).length;
+              const leadsWithPhone = validItems.filter(item => {
+                const src = item._source || item || {};
+                return !!(src.person_phone || src.phone);
+              }).length;
+
+              if (leadsWithEmail > emailBalance) {
+                toast.error("Insufficient email credits.");
+                return;
+              }
+              if (leadsWithPhone > phoneBalance) {
+                toast.error("Insufficient phone credits.");
+                return;
+              }
+            }
+
+            setExportLeadsVisible(true);
           }}
         >
           <span>
@@ -351,6 +432,11 @@ function LeadSelectBar({ data, counts, totalLoading }) {
               if (Array.isArray(res.data)) savedItems = res.data;
               else if (Array.isArray(res.data?.data)) savedItems = res.data.data;
               if (savedItems.length > 0) {
+                const exportBalance = user?.credits?.exportCredits?.current || 0;
+                if (savedItems.length > exportBalance) {
+                  toast.error("Insufficient export credits.");
+                  return;
+                }
                 toggleAllCheckedItems(savedItems.map((item) => ({ _id: item.contactId })));
                 setExportLeadsVisible(true);
               } else {
