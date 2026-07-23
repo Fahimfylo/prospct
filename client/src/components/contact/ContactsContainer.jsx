@@ -1,5 +1,5 @@
 import { Mail } from "lucide-react";
-import { useEffect, useMemo, useState } from "react";
+import { useEffect, useMemo, useRef, useState } from "react";
 import { useNavigate } from "react-router-dom";
 import axios from "axios";
 import Cookies from "js-cookie";
@@ -40,6 +40,7 @@ function ContactsContainer() {
   } = useStore();
   const page = filters?.currentPage || 1;
   const perPage = filters?.limit || 25;
+  const tableRef = useRef(null);
 
   const { isLoggedIn } = useStore();
 
@@ -225,6 +226,22 @@ function ContactsContainer() {
     page * perPage,
   );
 
+  // Scroll to top of table when page changes
+  useEffect(() => {
+    tableRef.current?.scrollTo({ top: 0, behavior: "instant" });
+  }, [page]);
+
+  const prevPageRef = useRef(page);
+  useEffect(() => {
+    if (prevPageRef.current !== page) {
+      console.log("[PAGINATION] currentPage changed:", prevPageRef.current, "→", page);
+      console.log("[PAGINATION] filteredContacts.length:", filteredContacts.length);
+      console.log("[PAGINATION] paginatedContacts.length:", paginatedContacts.length);
+      console.log("[PAGINATION] paginationData:", paginationData);
+      prevPageRef.current = page;
+    }
+  });
+
   // Ensure pagination resets when filter criteria change
   useEffect(() => {
     setFilters("currentPage", 1);
@@ -306,7 +323,7 @@ function ContactsContainer() {
           formattedContacts={formattedContacts}
           totalCount={totalItems}
         />
-        <div className="flex-1 overflow-x-auto overflow-y-auto min-h-0 no-y-scrollbar relative">
+        <div ref={tableRef} className="flex-1 overflow-x-auto overflow-y-auto min-h-0 no-y-scrollbar relative">
         <table className="w-full text-left text-gray-800" style={{ borderCollapse: "separate", borderSpacing: "0" }}>
           <thead
             className="text-xs bg-white sticky top-0 z-30"
@@ -358,7 +375,7 @@ function ContactsContainer() {
                 (item) => item._id === contact._id,
               );
               return (
-                <tr key={contact._id} className="text-sm hover:bg-gray-50 transition-colors border-b border-gray-200 h-14">
+                <tr key={contact.savedContactId || contact._id} className="text-sm hover:bg-gray-50 transition-colors border-b border-gray-200 h-14">
                   <td className="text-center py-4 pl-[5px] pr-3 border-b border-gray-200 h-14">
                     <input
                       type="checkbox"

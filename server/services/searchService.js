@@ -601,9 +601,18 @@ async function executeSearchCount({ userId, filters = {}, excludedFilters = {} }
     esClient.count({ index: 'contacts_search', query: savedQuery }),
   ]);
 
+  const [distinctItemIds, distinctContactIds] = await Promise.all([
+    SavedItem.distinct('contactId', { userId }),
+    SavedContacts.distinct('contactId', { userId }),
+  ]);
+  const uniqueSavedCount = new Set([
+    ...distinctItemIds.map(id => String(id)),
+    ...distinctContactIds.map(id => String(id)),
+  ]).size;
+
   const total = totalRes.count;
-  const saved = savedRes.count;
-  return { total, saved, new: Math.max(0, total - saved) };
+  const esSaved = savedRes.count;
+  return { total, saved: uniqueSavedCount, new: Math.max(0, total - esSaved) };
 }
 
 // ── Execute Company Search (ES aggregation-based) ───────────────────────────

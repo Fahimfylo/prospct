@@ -2,6 +2,7 @@
 import { useEffect, useMemo, useState } from "react";
 import { EllipsisVertical, Trash2, ChevronsUpDown, FolderUp, Plus, Search } from "lucide-react";
 import { useNavigate } from "react-router-dom";
+import { ImSpinner9 } from "react-icons/im";
 import { toast } from "react-toastify";
 import ListsPagination from "./ListsPagination";
 import EditColumns from "../contact/EditColumns";
@@ -160,7 +161,7 @@ function ListsContainer({
     <div className="w-full min-w-0 px-3 md:px-4 py-4 h-full flex flex-col">
       {isLoading ? (
         <div className="flex items-center justify-center h-full">
-          <div className="text-gray-500">Loading...</div>
+          <ImSpinner9 className="animate-spin text-gray-400" size={28} />
         </div>
       ) : (
         <>

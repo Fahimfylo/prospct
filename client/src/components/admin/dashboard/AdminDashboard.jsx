@@ -10,13 +10,30 @@ import {
   Award,
   Crown,
   Wrench,
-  AlertCircle
+  AlertCircle,
+  UserX,
+  Clock,
+  PieChart,
+  CreditCard,
 } from "lucide-react";
 import {
   getTotalUsers,
   getTotalCompletedTransactions,
   getPlanData,
+  getKpiSummary,
+  getRevenueOverTime,
+  getUserSignupsOverTime,
+  getTransactionBreakdown,
+  getSubscriptionBreakdown,
+  getBillingCycleDistribution,
+  getUserPlanDistribution,
+  getPaymentGatewayRevenue,
 } from "./apiService.js";
+import RevenueChart from "./charts/RevenueChart";
+import UserGrowthChart from "./charts/UserGrowthChart";
+import PieChartCard from "./charts/PieChartCard";
+import BarChartCard from "./charts/BarChartCard";
+import ChartCard from "./charts/ChartCard";
 
 export default function AdminDashboard() {
   const navigate = useNavigate();
@@ -25,6 +42,14 @@ export default function AdminDashboard() {
     totalTransactions: null,
     totalAmount: null,
     plans: null,
+    kpi: null,
+    revenueOverTime: [],
+    userSignups: [],
+    transactionBreakdown: null,
+    subscriptionBreakdown: null,
+    billingCycle: null,
+    userPlanDistribution: null,
+    paymentGatewayRevenue: [],
   });
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState("");
@@ -32,10 +57,30 @@ export default function AdminDashboard() {
   useEffect(() => {
     const fetchData = async () => {
       try {
-        const [usersData, transactionsData, planData] = await Promise.all([
+        const [
+          usersData,
+          transactionsData,
+          planData,
+          kpi,
+          revenueOverTime,
+          userSignups,
+          transactionBreakdown,
+          subscriptionBreakdown,
+          billingCycle,
+          userPlanDistribution,
+          paymentGatewayRevenue,
+        ] = await Promise.all([
           getTotalUsers(),
           getTotalCompletedTransactions(),
           getPlanData(),
+          getKpiSummary(),
+          getRevenueOverTime(),
+          getUserSignupsOverTime(),
+          getTransactionBreakdown(),
+          getSubscriptionBreakdown(),
+          getBillingCycleDistribution(),
+          getUserPlanDistribution(),
+          getPaymentGatewayRevenue(),
         ]);
 
         setData({
@@ -43,6 +88,14 @@ export default function AdminDashboard() {
           totalTransactions: transactionsData.totalCount,
           totalAmount: transactionsData.totalAmount,
           plans: planData,
+          kpi,
+          revenueOverTime,
+          userSignups,
+          transactionBreakdown,
+          subscriptionBreakdown,
+          billingCycle,
+          userPlanDistribution,
+          paymentGatewayRevenue,
         });
       } catch (err) {
         setError(err.message);
@@ -77,30 +130,83 @@ export default function AdminDashboard() {
           </div>
         )}
 
-        {/* Main KPI Grid */}
-        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 gap-6 lg:gap-8 mb-12">
+        {/* KPI Cards Grid */}
+        <div className="grid grid-cols-1 sm:grid-cols-2 lg:grid-cols-3 xl:grid-cols-6 gap-4 lg:gap-5 mb-10">
           <KPICard
             title="Total Users"
-            value={data.totalUsers}
+            value={data.kpi?.totalUsers ?? data.totalUsers}
             icon={Users}
-            percentage="+12.5%"
-            loading={loading}
-          />
-          <KPICard
-            title="Sales Volume"
-            value={data.totalTransactions}
-            icon={TrendingUp}
-            percentage="+8.2%"
+            percentage={data.kpi?.totalUsersPct}
             loading={loading}
           />
           <KPICard
             title="Total Revenue"
-            value={data.totalAmount}
+            value={data.kpi?.totalRevenue ?? data.totalAmount}
             isCurrency
             icon={DollarSign}
-            percentage="+14.1%"
+            percentage={data.kpi?.totalRevenuePct}
             loading={loading}
           />
+          <KPICard
+            title="Sales Volume"
+            value={data.kpi?.totalTransactions ?? data.totalTransactions}
+            icon={TrendingUp}
+            percentage={data.kpi?.totalTransactionsPct}
+            loading={loading}
+          />
+          <KPICard
+            title="Active Subs"
+            value={data.kpi?.activeSubscriptions}
+            icon={CreditCard}
+            percentage={null}
+            loading={loading}
+          />
+          <KPICard
+            title="Blocked Users"
+            value={data.kpi?.blockedUsers}
+            icon={UserX}
+            percentage={null}
+            loading={loading}
+          />
+          <KPICard
+            title="Pending Requests"
+            value={data.kpi?.pendingRedemptions}
+            icon={Clock}
+            percentage={null}
+            loading={loading}
+          />
+        </div>
+
+        {/* Charts Section */}
+        <div className="space-y-6 mb-12">
+          {/* Row 1: Revenue + User Signups */}
+          <div className="grid grid-cols-1 lg:grid-cols-2 gap-6">
+            <RevenueChart data={data.revenueOverTime} loading={loading} />
+            <UserGrowthChart data={data.userSignups} loading={loading} />
+          </div>
+
+          {/* Row 2: Pie Charts */}
+          <div className="grid grid-cols-1 md:grid-cols-3 gap-6">
+            <ChartCard title="Revenue by Plan" subtitle="Per plan type" icon={PieChart} iconColor="text-violet-600 dark:text-violet-400" iconBg="bg-violet-50 dark:bg-violet-900/30">
+              <PieChartCard data={data.userPlanDistribution} loading={loading} emptyMessage="No plan data" />
+            </ChartCard>
+            <ChartCard title="Transaction Status" subtitle="Current breakdown" icon={Layers} iconColor="text-amber-600 dark:text-amber-400" iconBg="bg-amber-50 dark:bg-amber-900/30">
+              <PieChartCard data={data.transactionBreakdown} loading={loading} emptyMessage="No transactions" />
+            </ChartCard>
+            <ChartCard title="Subscription Status" subtitle="Current breakdown" icon={CreditCard} iconColor="text-rose-600 dark:text-rose-400" iconBg="bg-rose-50 dark:bg-rose-900/30">
+              <PieChartCard data={data.subscriptionBreakdown} loading={loading} emptyMessage="No subscriptions" />
+            </ChartCard>
+          </div>
+
+          {/* Row 3: Bar Charts */}
+          <div className="grid grid-cols-1 md:grid-cols-2 gap-6">
+            <ChartCard title="Billing Cycle" subtitle="Subscription billing distribution" icon={Layers} iconColor="text-sky-600 dark:text-sky-400" iconBg="bg-sky-50 dark:bg-sky-900/30">
+              <BarChartCard data={data.billingCycle} loading={loading} emptyMessage="No billing data" />
+            </ChartCard>
+            <ChartCard title="Payment Gateway Revenue" subtitle="Revenue by gateway" icon={DollarSign} iconColor="text-emerald-600 dark:text-emerald-400" iconBg="bg-emerald-50 dark:bg-emerald-900/30">
+              <BarChartCard data={data.paymentGatewayRevenue} loading={loading} emptyMessage="No gateway data" labelKey="gateway" valueKey="revenue" valuePrefix="$" colorIndex={2} />
+            </ChartCard>
+          </div>
         </div>
 
         {/* Subscriptions Section */}
@@ -130,39 +236,39 @@ export default function AdminDashboard() {
 
 // --- Specialized Styled Components ---
 
-const KPICard = ({ title, value, icon: Icon, isCurrency, percentage, loading }) => (
-  <div className="relative overflow-hidden bg-[#0581C8] p-7 rounded-2xl shadow-lg hover:scale-[1.02] transition-transform duration-300">
-
-    <div className="absolute -right-4 -top-4 w-24 h-24 bg-white/10 rounded-full blur-2xl" />
-
-    <div className="relative z-10 flex justify-between items-start">
-      <div className="p-3 bg-white/20 backdrop-blur-md rounded-[1rem] border border-white/30 shadow-inner">
-        <Icon className="text-white" size={28} />
-      </div>
-
-      <span className="text-[10px] font-black uppercase tracking-widest bg-black/20 backdrop-blur-md text-white px-3 py-1.5 rounded-full border border-white/10">
-        {percentage}
-      </span>
-    </div>
-
-    <div className="mt-6 relative z-10">
-      <p className="text-blue-50 text-sm font-medium opacity-80 uppercase tracking-widest">
-        {title}
-      </p>
-
-      <h2 className="text-4xl font-black text-white mt-2">
-        {loading ? (
-          <div className="h-10 w-32 bg-white/20 animate-pulse rounded-lg" />
-        ) : (
-          `${isCurrency ? '$' : ''}${value?.toLocaleString() ?? '0'}`
+const KPICard = ({ title, value, icon: Icon, isCurrency, percentage, loading }) => {
+  const prefix = percentage && parseFloat(percentage) >= 0 ? "+" : "";
+  return (
+    <div className="relative overflow-hidden bg-[#0581C8] p-6 rounded-2xl shadow-lg hover:scale-[1.02] transition-transform duration-300">
+      <div className="absolute -right-4 -top-4 w-24 h-24 bg-white/10 rounded-full blur-2xl" />
+      <div className="relative z-10 flex justify-between items-start">
+        <div className="p-2.5 bg-white/20 backdrop-blur-md rounded-[1rem] border border-white/30 shadow-inner">
+          <Icon className="text-white" size={22} />
+        </div>
+        {percentage != null && (
+          <span className="text-[10px] font-black uppercase tracking-widest bg-black/20 backdrop-blur-md text-white px-3 py-1.5 rounded-full border border-white/10">
+            {prefix}{percentage}%
+          </span>
         )}
-      </h2>
+      </div>
+      <div className="mt-5 relative z-10">
+        <p className="text-blue-50 text-sm font-medium opacity-80 uppercase tracking-widest">
+          {title}
+        </p>
+        <h2 className="text-3xl font-black text-white mt-1.5">
+          {loading ? (
+            <div className="h-9 w-28 bg-white/20 animate-pulse rounded-lg" />
+          ) : (
+            `${isCurrency ? '$' : ''}${(value ?? 0)?.toLocaleString() ?? '0'}`
+          )}
+        </h2>
+      </div>
     </div>
-  </div>
-);
+  );
+};
 
 const SubMetric = ({ label, value, icon: Icon, color, bg, onClick }) => (
-  <div 
+  <div
     className="group bg-white dark:bg-slate-950 border border-slate-200 dark:border-slate-800 p-6 rounded-2xl transition-all hover:border-indigo-300 dark:hover:border-indigo-500 hover:shadow-2xl hover:shadow-indigo-500/10 dark:hover:shadow-none cursor-pointer"
     onClick={onClick}
   >
@@ -177,11 +283,4 @@ const SubMetric = ({ label, value, icon: Icon, color, bg, onClick }) => (
       <span className="text-[10px] text-slate-400 font-medium">units</span>
     </div>
   </div>
-);
-
-// Lucide doesn't have ShieldCheck by default in some versions, using a fallback
-const ShieldCheck = ({ size, className }) => (
-  <svg width={size} height={size} viewBox="0 0 24 24" fill="none" stroke="currentColor" strokeWidth="2" strokeLinecap="round" strokeLinejoin="round" className={className}>
-    <path d="M12 22s8-4 8-10V5l-8-3-8 3v7c0 6 8 10 8 10z" /><path d="m9 12 2 2 4-4" />
-  </svg>
 );

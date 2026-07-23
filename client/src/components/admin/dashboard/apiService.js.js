@@ -105,3 +105,22 @@ export const getPlanData = async () => {
     throw new Error("Error fetching plan data: " + error.message);
   }
 };
+
+const fetchWithAuth = async (url) => {
+  const token = getAuthToken();
+  if (!token) throw new Error("No token found, please log in.");
+  const response = await axios.get(`${BASE_URL}${url}`, {
+    headers: { Authorization: `Bearer ${token}` },
+  });
+  return response.data;
+};
+
+export const getKpiSummary = () => fetchWithAuth("/api/data/dashboard/kpi-summary");
+export const getRevenueOverTime = (months = 12) => fetchWithAuth(`/api/data/dashboard/revenue-over-time?months=${months}`);
+export const getUserSignupsOverTime = (months = 12) => fetchWithAuth(`/api/data/dashboard/user-signups?months=${months}`);
+export const getTransactionBreakdown = () => fetchWithAuth("/api/data/dashboard/transaction-breakdown");
+export const getSubscriptionBreakdown = () => fetchWithAuth("/api/data/dashboard/subscription-breakdown");
+export const getBillingCycleDistribution = () => fetchWithAuth("/api/data/dashboard/billing-cycle");
+export const getUserPlanDistribution = () => fetchWithAuth("/api/data/dashboard/user-plan-distribution");
+export const getPaymentGatewayRevenue = () => fetchWithAuth("/api/data/dashboard/payment-gateway-revenue");
+export const getTransactionTypes = () => fetchWithAuth("/api/data/dashboard/transaction-types");

@@ -13,6 +13,8 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
   // Page-based: current page comes from filters.currentPage
   const currentPage = usePageMode ? (filters.currentPage || 1) : (cursorHistory.length + 1);
 
+  console.log("[PAGINATION RENDER] usePageMode:", usePageMode, "| filters.currentPage:", filters.currentPage, "| currentPage:", currentPage, "| nextCursor:", nextCursor);
+
   const isTotalKnown = usePageMode
     ? (data?.total != null)
     : (counts?.[viewType] != null && !totalLoading);
@@ -47,6 +49,7 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
   };
 
   const handleNextPage = () => {
+    console.log("[PAGINATION CLICK] handleNextPage | usePageMode:", usePageMode, "| currentPage:", currentPage, "| nextCursor:", nextCursor, "| filters.currentPage:", filters.currentPage);
     if (usePageMode) {
       setFilters("currentPage", currentPage + 1);
       return;
@@ -60,6 +63,7 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
   };
 
   const handlePrevPage = () => {
+    console.log("[PAGINATION CLICK] handlePrevPage | usePageMode:", usePageMode, "| currentPage:", currentPage);
     if (usePageMode) {
       if (currentPage <= 1) return;
       setFilters("currentPage", currentPage - 1);
@@ -70,6 +74,7 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
   };
 
   const goToTargetPage = (page) => {
+    console.log("[PAGINATION CLICK] goToTargetPage(" + page + ") | usePageMode:", usePageMode, "| currentPage:", currentPage, "| nextCursor:", nextCursor, "| filters.currentPage:", filters.currentPage, "| cursorHistory.length:", cursorHistory.length);
     if (page < 1) return;
     if (page > 1 && page > maxPageForAlert) {
       showAlert();
@@ -77,6 +82,7 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
     }
 
     if (usePageMode) {
+      console.log("[PAGINATION CLICK] Calling setFilters('currentPage',", page, ")");
       setFilters("currentPage", page);
       return;
     }
@@ -101,6 +107,7 @@ export default function Pagination({ data, counts, totalLoading, viewType: viewT
   };
 
   const handleItemsPerPageChange = (e) => {
+    console.log("[PAGINATION CLICK] handleItemsPerPageChange | value:", e.target.value, "| usePageMode:", usePageMode);
     if (isFreePlan) return;
     setFilters("limit", Number(e.target.value));
     if (usePageMode) {
