@@ -149,7 +149,7 @@ export default function UsageChart({
                 {Math.max(0, emailCredits.max - emailCredits.current)}
                 <span className="text-gray-400 font-semibold text-[12px]">
                   {" "}
-                  / {emailCredits.current}
+                  / {emailCredits.max}
                 </span>
               </span>
             </div>
@@ -164,7 +164,7 @@ export default function UsageChart({
                 {Math.max(0, phoneCredits.max - phoneCredits.current)}
                 <span className="text-gray-400 font-semibold text-[12px]">
                   {" "}
-                  / {phoneCredits.current}
+                  / {phoneCredits.max}
                 </span>
               </span>
             </div>
@@ -178,7 +178,7 @@ export default function UsageChart({
               {Math.max(0, exportCredits.max - exportCredits.current)}
               <span className="text-gray-400 font-bold text-[12px]">
                 {" "}
-                / {exportCredits.current}
+                / {exportCredits.max}
               </span>
             </span>
           </div>
@@ -195,7 +195,7 @@ export default function UsageChart({
                 )}
                 <span className="text-gray-400 font-semibold text-[12px]">
                   {" "}
-                  / {verificationCredits.current}
+                  / {verificationCredits.max}
                 </span>
               </span>
             </div>

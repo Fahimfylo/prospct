@@ -346,7 +346,7 @@ const Dashboard = () => {
                       {Math.max(0, emailCredits.max - emailCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
-                        / {emailCredits.current}
+                        / {emailCredits.max}
                       </span>
                     </span>
                   </div>
@@ -356,7 +356,7 @@ const Dashboard = () => {
                       {Math.max(0, phoneCredits.max - phoneCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
-                        / {phoneCredits.current}
+                        / {phoneCredits.max}
                       </span>
                     </span>
                   </div>
@@ -366,7 +366,7 @@ const Dashboard = () => {
                       {Math.max(0, exportCredits.max - exportCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
-                        / {exportCredits.current}
+                        / {exportCredits.max}
                       </span>
                     </span>
                   </div>
@@ -376,7 +376,7 @@ const Dashboard = () => {
                       {Math.max(0, verificationCredits.max - verificationCredits.current)}
                       <span className="text-xs font-semibold text-gray-400">
                         {" "}
-                        / {verificationCredits.current}
+                        / {verificationCredits.max}
                       </span>
                     </span>
                   </div>
