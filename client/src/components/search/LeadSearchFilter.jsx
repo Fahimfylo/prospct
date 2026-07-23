@@ -17,6 +17,8 @@ const LOCKED_FILTER_FEATURES = {
   emailType: "emailTypeFilter",
   foundedYear: "foundedYearFilter",
   organizationName: "organizationNameFilter",
+  zip: "zipFilter",
+  industry: "industryFilter",
 };
 
 const LeadSearchFilter = ({ filterName }) => {

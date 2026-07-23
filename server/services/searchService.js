@@ -446,7 +446,7 @@ function esBuildFilterClause(key, values, exclude = false) {
 }
 
 function buildESQuery(filters, viewType, savedContactIds, listContactIds, excludedFilters = {}) {
-  const clauses = { filter: [], must_not: [], should: [], minimum_should_match: 1 };
+  const clauses = { filter: [], must_not: [] };
 
   const hasCityFilter = Array.isArray(filters.city) && filters.city.length > 0;
   const hasZipFilter = Array.isArray(filters.zip) && filters.zip.length > 0;
@@ -458,8 +458,9 @@ function buildESQuery(filters, viewType, savedContactIds, listContactIds, exclud
       if (clause.filter) clauses.filter.push(...clause.filter);
       if (clause.must_not) clauses.must_not.push(...clause.must_not);
       if (clause.should) {
-        clauses.should.push(...clause.should);
-        if (clause.minimum_should_match) clauses.minimum_should_match = 1;
+        clauses.filter.push({
+          bool: { should: clause.should, minimum_should_match: clause.minimum_should_match || 1 },
+        });
       }
     }
   });
@@ -509,10 +510,6 @@ function buildESQuery(filters, viewType, savedContactIds, listContactIds, exclud
   const bool = {};
   if (clauses.filter.length) bool.filter = clauses.filter;
   if (clauses.must_not.length) bool.must_not = clauses.must_not;
-  if (clauses.should.length) {
-    bool.should = clauses.should;
-    bool.minimum_should_match = clauses.minimum_should_match;
-  }
 
   return Object.keys(bool).length ? { bool } : { match_all: {} };
 }

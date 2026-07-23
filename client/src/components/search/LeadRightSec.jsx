@@ -20,51 +20,6 @@ import { useDebounce } from "../../hooks/useDebounce";
 
 const BASE_URL = API_CONFIG.API_ENDPOINT;
 
-const sanitizeForFeatureGates = (filters, excludedFilters) => {
-  const storeState = useStore.getState();
-  const currentUser = storeState.user;
-  const limits = (currentUser?.limits && Object.values(currentUser.limits).some(Boolean))
-    ? currentUser.limits
-    : currentUser?.plan?.features?.limits || {};
-
-  const featureGatedKeys = {
-    revenueRange: "revenueFilter",
-    revenueThousands: "revenueFilter",
-    technologies: "technologyFilter",
-    keywords: "keywordsFilter",
-    seniority: "seniorityFilter",
-    personName: "personNameFilter",
-    employeeRange: "employeeRangeFilter",
-    emailStatus: "emailStatusFilter",
-    emailType: "emailTypeFilter",
-    foundedYear: "foundedYearFilter",
-    organizationName: "organizationNameFilter",
-    country: "countryFilter",
-    zip: "zipFilter",
-    industry: "industryFilter",
-  };
-
-  const sanitizedFilters = { ...filters };
-  const sanitizedExcluded = { ...excludedFilters };
-  Object.keys(featureGatedKeys).forEach((key) => {
-    const feature = featureGatedKeys[key];
-    if (!limits[feature]) {
-      if (Array.isArray(sanitizedFilters[key])) {
-        sanitizedFilters[key] = [];
-      } else if (sanitizedFilters[key] && typeof sanitizedFilters[key] === "object") {
-        sanitizedFilters[key] = {};
-      }
-      if (Array.isArray(sanitizedExcluded[key])) {
-        sanitizedExcluded[key] = [];
-      } else if (sanitizedExcluded[key] && typeof sanitizedExcluded[key] === "object") {
-        sanitizedExcluded[key] = {};
-      }
-    }
-  });
-
-  return { sanitizedFilters, sanitizedExcluded };
-};
-
 const LeadRightSec = ({
   handleMouseEnter,
   handleMouseLeave,
@@ -160,9 +115,8 @@ const LeadRightSec = ({
       }
 
       const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-      const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(debouncedFilters, debouncedExcluded);
       const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
-      const body = JSON.stringify({ filters: sanitizedFilters, excludedFilters: sanitizedExcluded });
+      const body = JSON.stringify({ filters: debouncedFilters, excludedFilters: debouncedExcluded });
 
       try {
         // 1. Fetch batch first — show table as soon as results arrive
@@ -255,7 +209,6 @@ const LeadRightSec = ({
       setIsLoadingMore(true);
 
       const token = localStorage.getItem("userAccessToken") || Cookies.get("userAccessToken");
-      const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(debouncedFilters, debouncedExcluded);
       const headers = { "Content-Type": "application/json", Authorization: `Bearer ${token}` };
 
       try {
@@ -263,8 +216,8 @@ const LeadRightSec = ({
           method: "POST",
           headers,
           body: JSON.stringify({
-            filters: sanitizedFilters,
-            excludedFilters: sanitizedExcluded,
+            filters: debouncedFilters,
+            excludedFilters: debouncedExcluded,
             cursor: nextBatchCursor,
           }),
         });
@@ -622,11 +575,10 @@ const LeadRightSec = ({
 
       // 3. Re-fetch only the count from server (no full page reload)
       try {
-        const { sanitizedFilters, sanitizedExcluded } = sanitizeForFeatureGates(debouncedFilters, debouncedExcluded);
         const countRes = await fetch(`${BASE_URL}/api/search/count`, {
           method: "POST",
           headers: { "Content-Type": "application/json", Authorization: `Bearer ${token}` },
-          body: JSON.stringify({ filters: sanitizedFilters, excludedFilters: sanitizedExcluded }),
+          body: JSON.stringify({ filters: debouncedFilters, excludedFilters: debouncedExcluded }),
         });
         if (countRes.ok) {
           const countData = await countRes.json();
