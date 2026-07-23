@@ -7,9 +7,27 @@ import filterList from "./filterList";
 import { useFeatureAccess } from "../../hooks/useFeatureAccess";
 import { showToastIfPopupDisabled, notifySearchSaved } from "../../utils/notificationHelper";
 
+const LOCKED_FILTER_FEATURES = {
+  keywords: "keywordsFilter",
+  seniority: "seniorityFilter",
+  personName: "personNameFilter",
+  employeeRange: "employeeRangeFilter",
+  revenueRange: "revenueFilter",
+  emailStatus: "emailStatusFilter",
+  emailType: "emailTypeFilter",
+  foundedYear: "foundedYearFilter",
+  organizationName: "organizationNameFilter",
+};
+
 const LeadSearchFilter = ({ filterName }) => {
   const { lists } = useFetchLists();
   const { hasFeature } = useFeatureAccess();
+  const lockedFilters = new Set(
+    Object.entries(LOCKED_FILTER_FEATURES)
+      .filter(([, feature]) => !hasFeature(feature))
+      .map(([optionType]) => optionType)
+  );
+
   const {
     filters,
     excludedFilters,
@@ -74,12 +92,7 @@ const LeadSearchFilter = ({ filterName }) => {
             </div>
           </div>
           <div className="mb-5 font-medium filter-options">
-            {filterList(lists)
-              .filter((f) => {
-                if (f.optionType === "revenueRange") return hasFeature("revenueFilter");
-                return true;
-              })
-              .map(
+            {filterList(lists).map(
               ({
                 label,
                 optionsList,
@@ -116,6 +129,7 @@ const LeadSearchFilter = ({ filterName }) => {
                   label={label}
                   optionType={optionType}
                   hasYearFilter={hasYearFilter}
+                  isLocked={lockedFilters.has(optionType)}
                   hasSubFilter={hasSubFilter}
                   subFilterType={subFilterType}
                   subFilterLabel={subFilterLabel}

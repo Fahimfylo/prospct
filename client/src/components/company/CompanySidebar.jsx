@@ -22,6 +22,10 @@ const FILTER_OPTIONS = [
   { label: "Keywords", value: "keywords", icon: <Tag size={17} /> },
 ];
 
+const FREE_TIER_TOAST = "You are on a free tier, upgrade your plan to use these filters";
+
+const LOCKED_COMPANY_FILTERS = new Set(["country", "zip", "employees", "industry", "keywords"]);
+
 const LIST_SORT_OPTIONS = [
   { label: "Most Common", value: "mostCommon" },
   { label: "Name (a-z)", value: "nameAsc" },
@@ -48,6 +52,9 @@ const extractDomain = (input) => {
 };
 
 function CompanySidebar() {
+  const user = useStore((state) => state.user);
+  const isFreeUser = !user || !user?.planType || user?.planType === "free" || user?.plan?.name === "Free";
+
   const {
     companyFilter,
     companySearchQuery,
@@ -148,6 +155,10 @@ function CompanySidebar() {
   };
 
   const handleHeaderClick = (val) => {
+    if (isFreeUser && LOCKED_COMPANY_FILTERS.has(val)) {
+      toast.warn(FREE_TIER_TOAST);
+      return;
+    }
     setActiveFilter(activeFilter === val ? null : val);
     setFilterValue("");
     setCompanySuggestions([]);
@@ -760,6 +771,10 @@ function CompanySidebar() {
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") {
                                     e.preventDefault();
+                                    if (isFreeUser && LOCKED_COMPANY_FILTERS.has("country")) {
+                                      toast.warn(FREE_TIER_TOAST);
+                                      return;
+                                    }
                                     if (filterValue.trim()) {
                                       // Check if it's a short form abbreviation
                                       const q = filterValue.trim().toLowerCase();
@@ -798,6 +813,10 @@ function CompanySidebar() {
                                             key={index}
                                             className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
                                             onClick={() => {
+                                              if (isFreeUser && LOCKED_COMPANY_FILTERS.has("country")) {
+                                                toast.warn(FREE_TIER_TOAST);
+                                                return;
+                                              }
                                               addCompanyActiveFilter("country", itemName);
                                               setFilterValue("");
                                               setShowCountrySuggestions(false);
@@ -832,6 +851,10 @@ function CompanySidebar() {
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") {
                                     e.preventDefault();
+                                    if (isFreeUser && LOCKED_COMPANY_FILTERS.has("zip")) {
+                                      toast.warn(FREE_TIER_TOAST);
+                                      return;
+                                    }
                                     if (filterValue.trim()) {
                                       addCompanyActiveFilter("zip", filterValue.trim());
                                       setFilterValue("");
@@ -857,6 +880,10 @@ function CompanySidebar() {
                                           key={index}
                                           className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
                                           onClick={() => {
+                                            if (isFreeUser && LOCKED_COMPANY_FILTERS.has("zip")) {
+                                              toast.warn(FREE_TIER_TOAST);
+                                              return;
+                                            }
                                             addCompanyActiveFilter("zip", item);
                                             setFilterValue("");
                                             setShowZipSuggestions(false);
@@ -914,6 +941,10 @@ function CompanySidebar() {
                                           type="checkbox"
                                           checked={isSelected}
                                           onChange={() => {
+                                            if (isFreeUser && LOCKED_COMPANY_FILTERS.has(filter.value)) {
+                                              toast.warn(FREE_TIER_TOAST);
+                                              return;
+                                            }
                                             addCompanyActiveFilter(filter.value, option);
                                             setActiveFilter(null);
                                           }}
@@ -937,6 +968,10 @@ function CompanySidebar() {
                                 onKeyDown={(e) => {
                                   if (e.key === "Enter") {
                                     e.preventDefault();
+                                    if (isFreeUser && LOCKED_COMPANY_FILTERS.has("keywords")) {
+                                      toast.warn(FREE_TIER_TOAST);
+                                      return;
+                                    }
                                     applySearchFilter(filter.value, filterValue);
                                     setShowKeywordsSuggestions(false);
                                     setActiveFilter(null);
@@ -958,6 +993,10 @@ function CompanySidebar() {
                                           key={index}
                                           className="px-3 py-2 text-sm cursor-pointer hover:bg-blue-50 text-gray-700"
                                           onClick={() => {
+                                            if (isFreeUser && LOCKED_COMPANY_FILTERS.has("keywords")) {
+                                              toast.warn(FREE_TIER_TOAST);
+                                              return;
+                                            }
                                             setFilterValue(item);
                                             applySearchFilter("keywords", item);
                                             setShowKeywordsSuggestions(false);

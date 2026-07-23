@@ -48,11 +48,14 @@ const applyPlanToUser = async (userId, plan, planType) => {
     const updatedUser = await User.findByIdAndUpdate(
       userId,
       {
-        plan: plan._id,
-        planType: planType,
-        credits: credits,
-        limits,
-        updatedAt: new Date()
+        $set: {
+          plan: plan._id,
+          planType: planType,
+          credits: credits,
+          limits: limits,
+          updatedAt: new Date()
+        },
+        $unset: { redeemedDeal: 1 }
       },
       { new: true, runValidators: false }
     );

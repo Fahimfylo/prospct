@@ -5,7 +5,6 @@ const { loadSettingsToCache } = require("./utils/systemSettings");
 const express = require("express");
 const cors = require("cors");
 const helmet = require("helmet");
-const morgan = require("morgan");
 const rateLimit = require("express-rate-limit");
 const path = require("path");
 const { initSocket } = require("./utils/socket");
@@ -146,9 +145,6 @@ const corsOptions = {
 
 app.use(cors(corsOptions));
 app.options("*", cors(corsOptions));
-
-/* -------------------- Request Logging (morgan) -------------------- */
-app.use(morgan(":method :url :status :res[content-length] - :response-time ms"));
 
 /* -------------------- Routes -------------------- */
 app.use("/api/auth", authRoutes);

@@ -31,6 +31,17 @@ const sanitizeForFeatureGates = (filters, excludedFilters) => {
     revenueRange: "revenueFilter",
     revenueThousands: "revenueFilter",
     technologies: "technologyFilter",
+    keywords: "keywordsFilter",
+    seniority: "seniorityFilter",
+    personName: "personNameFilter",
+    employeeRange: "employeeRangeFilter",
+    emailStatus: "emailStatusFilter",
+    emailType: "emailTypeFilter",
+    foundedYear: "foundedYearFilter",
+    organizationName: "organizationNameFilter",
+    country: "countryFilter",
+    zip: "zipFilter",
+    industry: "industryFilter",
   };
 
   const sanitizedFilters = { ...filters };
@@ -40,9 +51,13 @@ const sanitizeForFeatureGates = (filters, excludedFilters) => {
     if (!limits[feature]) {
       if (Array.isArray(sanitizedFilters[key])) {
         sanitizedFilters[key] = [];
+      } else if (sanitizedFilters[key] && typeof sanitizedFilters[key] === "object") {
+        sanitizedFilters[key] = {};
       }
       if (Array.isArray(sanitizedExcluded[key])) {
         sanitizedExcluded[key] = [];
+      } else if (sanitizedExcluded[key] && typeof sanitizedExcluded[key] === "object") {
+        sanitizedExcluded[key] = {};
       }
     }
   });

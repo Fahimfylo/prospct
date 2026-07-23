@@ -232,7 +232,9 @@ const voucherRedeemController = {
       }
 
       const credits = voucher.perRedeemCredits || {};
-      const dealName = deal.description || deal.code || "";
+      const dealName = deal.codes
+        ? `${deal.codes} Code${deal.codes > 1 ? 's' : ''} package`
+        : (deal.code || deal.description || "");
 
       await grantCreditsToUser(user, { ...credits, _dealName: dealName });
       await logCreditLedger(userId, credits, `voucher-${voucher.voucherCode}`);
@@ -397,7 +399,9 @@ const voucherRedeemController = {
       await savedUser.save();
 
       const credits = voucher.perRedeemCredits || {};
-      const dealName = deal.description || deal.code || "";
+      const dealName = deal.codes
+        ? `${deal.codes} Code${deal.codes > 1 ? 's' : ''} package`
+        : (deal.code || deal.description || "");
 
       await grantCreditsToUser(savedUser, { ...credits, _dealName: dealName });
       await logCreditLedger(savedUser._id, credits, `voucher-${voucher.voucherCode}`);

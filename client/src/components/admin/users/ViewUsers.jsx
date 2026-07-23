@@ -255,7 +255,7 @@ export default function ViewUsers() {
                         </td>
                         <td className="px-6 py-4">
                           <span className="text-sm font-medium text-sky-700 dark:text-sky-400 bg-sky-50 dark:bg-sky-900/30 px-2 py-0.5 rounded">
-                            {user.plan?.name || "Free Tier"}
+                            {user.plan?.name || user.redeemedDeal || "Free Tier"}
                           </span>
                         </td>
                         <td className="px-6 py-4 text-sm text-gray-600 dark:text-gray-400">

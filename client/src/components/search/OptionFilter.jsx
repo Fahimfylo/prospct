@@ -1,3 +1,4 @@
+import { toast } from "react-toastify";
 import { sanitizeDomainForDisplay } from "../../utils/logoHelper";
 import { ChevronDown, ChevronUp, CircleOff, X, Plus } from "lucide-react";
 
@@ -41,6 +42,8 @@ const extractDomain = (input) => {
 
 
 
+const FREE_TIER_TOAST = "You are on a free tier, upgrade your plan to use these filters";
+
 const OptionFilter = ({
 
   includedOptions,
@@ -78,6 +81,8 @@ const OptionFilter = ({
   optionType,
 
   hasYearFilter = false,
+
+  isLocked = false,
 
 }) => {
 
@@ -164,6 +169,10 @@ const OptionFilter = ({
 
 
   const handleItemSelect = (item) => {
+    if (isLocked) {
+      toast.warn(FREE_TIER_TOAST);
+      return;
+    }
     onHandleCheckboxChange(optionType, item);
     onToggleVisibility(optionType);
 
@@ -172,7 +181,10 @@ const OptionFilter = ({
 
 
   const handleExcludeItemSelect = (item) => {
-
+    if (isLocked) {
+      toast.warn(FREE_TIER_TOAST);
+      return;
+    }
     onSelectExcludeOptions(optionType, item);
 
   };
@@ -180,7 +192,10 @@ const OptionFilter = ({
 
 
   const handleRemoveExcludeItem = (item) => {
-
+    if (isLocked) {
+      toast.warn(FREE_TIER_TOAST);
+      return;
+    }
     onSelectExcludeOptions(optionType, item);
 
   };
@@ -194,7 +209,10 @@ const OptionFilter = ({
 
 
   const handleClick = () => {
-
+    if (isLocked) {
+      toast.warn(FREE_TIER_TOAST);
+      return;
+    }
     setIsActive(!isActive);
 
     onToggleVisibility(optionType);
@@ -384,6 +402,10 @@ const OptionFilter = ({
 
 
   const handleSuggestionClick = (value) => {
+    if (isLocked) {
+      toast.warn(FREE_TIER_TOAST);
+      return;
+    }
 
     const actualValue = typeof value === 'string' ? value : value.name;
 
@@ -753,7 +775,13 @@ const OptionFilter = ({
 
                     onChange={(e) => onSearchInputChange(e)}
 
-                    onKeyDown={(e) => onSearchInputKeyPress(e, optionType)}
+                    onKeyDown={(e) => {
+                      if (isLocked) {
+                        toast.warn(FREE_TIER_TOAST);
+                        return;
+                      }
+                      onSearchInputKeyPress(e, optionType);
+                    }}
 
                   />
 
@@ -761,7 +789,13 @@ const OptionFilter = ({
 
                     <button
 
-                      onClick={onSearchTrigger}
+                      onClick={() => {
+                        if (isLocked) {
+                          toast.warn(FREE_TIER_TOAST);
+                          return;
+                        }
+                        onSearchTrigger();
+                      }}
 
                       disabled={isDataLoading}
 
@@ -1044,6 +1078,8 @@ OptionFilter.propTypes = {
   optionType: PropTypes.string.isRequired,
 
   hasYearFilter: PropTypes.bool,
+
+  isLocked: PropTypes.bool,
 
 };
 

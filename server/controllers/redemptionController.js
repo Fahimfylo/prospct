@@ -136,7 +136,9 @@ const redemptionController = {
         creditIncrements["credits.exportCredits.max"] = dealExport || maxCredits;
       }
 
-      const dealName = deal.description || deal.code || "";
+      const dealName = deal.codes
+        ? `${deal.codes} Code${deal.codes > 1 ? 's' : ''} package`
+        : (deal.code || deal.description || "");
       await User.findByIdAndUpdate(redemption.userId, {
         $inc: creditIncrements,
         $set: {

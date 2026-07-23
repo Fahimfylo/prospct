@@ -52,6 +52,7 @@ export default function UpdateUser() {
       exportCredits: { current: "0", max: "0" },
     },
     selectedPlan: "",
+    redeemedDeal: "",
     isBlocked: false,
     role: "user",
     password: "",
@@ -104,6 +105,7 @@ export default function UpdateUser() {
                 exportCredits: { current: "0", max: "0" },
               },
           selectedPlan: userData.plan?.name || "",
+          redeemedDeal: userData.redeemedDeal || "",
           isBlocked: userData.isBlocked || false,
           role: userData.role || "user",
           password: "",
@@ -316,6 +318,11 @@ export default function UpdateUser() {
                   ))}
                   <option value="custom">Custom Allocation</option>
                 </select>
+                {formData.redeemedDeal && !formData.selectedPlan && (
+                  <p className="text-xs text-amber-600 dark:text-amber-400 mt-1.5">
+                    Current deal: {formData.redeemedDeal}
+                  </p>
+                )}
               </InputWrapper>
 
               <InputWrapper label="Account Role">

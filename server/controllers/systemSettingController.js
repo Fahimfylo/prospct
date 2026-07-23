@@ -98,7 +98,6 @@ exports.getPublicSettings = async (req, res) => {
 
     return res.json(publicFields);
   } catch (err) {
-    console.error("[getPublicSettings] Error:", err);
     res.status(500).json({ message: "Failed to fetch public settings" });
   }
 };

@@ -225,7 +225,9 @@ const specialDealController = {
 
       const grantedCredits = maxCredits > 0 ? maxCredits : 0;
 
-      const dealName = deal.description || deal.code || "";
+      const dealName = deal.codes
+        ? `${deal.codes} Code${deal.codes > 1 ? 's' : ''} package`
+        : (deal.code || deal.description || "");
       await User.findByIdAndUpdate(userId, {
         $inc: creditIncrements,
         $set: {

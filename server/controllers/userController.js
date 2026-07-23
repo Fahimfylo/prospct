@@ -406,7 +406,7 @@ const userController = {
               });
             }
             await User.findByIdAndUpdate(userId, {
-              $unset: { plan: 1, planType: 1, subscription: 1 },
+              $unset: { plan: 1, planType: 1, subscription: 1, redeemedDeal: 1 },
             });
             await expireUserSubscriptions(userId);
           }
