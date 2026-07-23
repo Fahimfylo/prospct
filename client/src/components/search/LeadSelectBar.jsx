@@ -8,8 +8,8 @@ import axios from "axios";
 import { toast } from "react-toastify";
 import API_CONFIG from "../../utils/apiConstant";
 
-const FREE_USER_PAGES = 3;
-const FREE_USER_LIMIT = 75;
+const FREE_USER_PAGES = 4;
+const FREE_USER_LIMIT = 100;
 
 function LeadSelectBar({ data, counts, totalLoading }) {
   const BASE_URL = API_CONFIG.API_ENDPOINT;
@@ -47,87 +47,68 @@ function LeadSelectBar({ data, counts, totalLoading }) {
   };
 
   const [numberPeopleValue, setPeopleNumberValue] = useState(0);
-  const [numberPagesValue, setPagesNumberValue] = useState(0);
+  const [numberOfPeopleValue, setNumberOfPeopleValue] = useState(0);
 
   const handlePeopleChange = (e) => {
     setPeopleNumberValue(e.target.value);
   };
 
-  const handlePagesChange = (e) => {
-    setPagesNumberValue(e.target.value);
+  const handleNumberOfPeopleChange = (e) => {
+    setNumberOfPeopleValue(e.target.value);
   };
 
   const handleApplySelection = () => {
+    const flatCount = Number(numberOfPeopleValue);
     const peopleCount = Number(numberPeopleValue);
-    const pagesCount = Number(numberPagesValue);
-
 
     if (!data?.results?.length) return;
 
-    const pageSize = Number(filters.limit) || data.results.length;
-
-    let selectCount = 0;
-    if (peopleCount > 0) {
-      selectCount = peopleCount;
-    } else if (pagesCount > 0) {
-      selectCount = pagesCount * pageSize;
-    } else {
-      toast.info("Enter a number of people or pages to select");
-      return;
-    }
-
-
-    // Filter only valid items with _id
     const validResults = data.results.filter((item) =>
       item && item._id && typeof item._id === "string" && item._id.length > 0
     );
 
-
-    // Group results by company (organization_name)
-    const groupedByCompany = validResults.reduce((acc, item) => {
-      const companyName = item._source?.organization_name || "Unknown Company";
-      if (!acc[companyName]) {
-        acc[companyName] = [];
+    // Flat selection (Select Number of people)
+    if (flatCount > 0) {
+      const itemsToSelect = validResults.slice(0, flatCount);
+      if (itemsToSelect.length === 0) {
+        toast.info("No items available to select");
+        return;
       }
-      acc[companyName].push(item);
-      return acc;
-    }, {});
-
-
-    // Select up to selectCount employees per company
-    const itemsToSelect = [];
-    const companiesWithLessData = [];
-    Object.values(groupedByCompany).forEach((companyItems) => {
-      const itemsToTake = companyItems.slice(0, selectCount);
-      itemsToSelect.push(...itemsToTake);
-      if (companyItems.length < selectCount) {
-        companiesWithLessData.push(companyItems[0]._source?.organization_name || "Unknown Company");
-      }
-    });
-
-
-    if (itemsToSelect.length === 0) {
-      toast.info("No items available to select");
+      toggleAllCheckedItems(itemsToSelect);
+      setSelectedEmployeeCount(itemsToSelect.length);
+      toast.success(`Selected ${itemsToSelect.length} people`);
+      setIsSelectVisible(false);
       return;
     }
 
-    toggleAllCheckedItems(itemsToSelect);
-    const companyCount = Object.keys(groupedByCompany).length;
+    // Per-company selection (Select people)
+    if (peopleCount > 0) {
+      const groupedByCompany = validResults.reduce((acc, item) => {
+        const companyName = item._source?.organization_name || "Unknown Company";
+        if (!acc[companyName]) { acc[companyName] = []; }
+        acc[companyName].push(item);
+        return acc;
+      }, {});
 
-    // Set selected employee count for display in table
-    setSelectedEmployeeCount(selectCount);
+      const itemsToSelect = [];
+      Object.values(groupedByCompany).forEach((companyItems) => {
+        const itemsToTake = companyItems.slice(0, peopleCount);
+        itemsToSelect.push(...itemsToTake);
+      });
 
-    // Show warning if some companies have fewer employees than selected
-    if (companiesWithLessData.length > 0) {
-      toast.warning(
-        `Selected ${itemsToSelect.length} employees from ${companyCount} companies. ` +
-        `${companiesWithLessData.length} company/companies have less than ${selectCount} employees on this page.`
-      );
-    } else {
-      toast.success(`Selected ${itemsToSelect.length} employees from ${companyCount} companies (${selectCount} per company).`);
+      if (itemsToSelect.length === 0) {
+        toast.info("No items available to select");
+        return;
+      }
+
+      toggleAllCheckedItems(itemsToSelect);
+      setSelectedEmployeeCount(peopleCount);
+      toast.success(`Selected ${peopleCount} per company`);
+      setIsSelectVisible(false);
+      return;
     }
 
-    setIsSelectVisible(false);
+    toast.info("Enter a number of people to select");
   };
 
   const handleSelectAllCheckBox = () => {
@@ -165,6 +146,8 @@ function LeadSelectBar({ data, counts, totalLoading }) {
   const handleClearAllCheckBox = () => {
     clearCheckedItems();
     setSelectedEmployeeCount(null);
+    setPeopleNumberValue(0);
+    setNumberOfPeopleValue(0);
     setIsSelectVisible(false);
   };
 
@@ -301,15 +284,17 @@ function LeadSelectBar({ data, counts, totalLoading }) {
               dropdownRef={dropdownRef}
               isAdvanceVisible={isAdvanceVisible}
               handleAdvanceClick={handleAdvanceClick}
-              numberPeopleValue={numberPeopleValue}
+               numberPeopleValue={numberPeopleValue}
               handlePeopleChange={handlePeopleChange}
               onSelectAllCheckBox={handleSelectAllCheckBox}
               onApplySelection={handleApplySelection}
               onClearCheckedItems={handleClearAllCheckBox}
-              totalCount={data?.counts?.[viewType] || 0}
+               totalCount={data?.counts?.[viewType] || 0}
               onPageCount={data?.results?.length || 0}
               onSelectAllPeople={handleSelectAllPeople}
               isFreeUser={isFreeUser}
+              numberOfPeopleValue={numberOfPeopleValue}
+              handleNumberOfPeopleChange={handleNumberOfPeopleChange}
             />
           </div>
         )}

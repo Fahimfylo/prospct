@@ -1,6 +1,6 @@
 import { ChevronDown, Lock } from "lucide-react";
 
-const FREE_USER_LIMIT = 75;
+const FREE_USER_LIMIT = 100;
 
 export default function SelectOptions({
   dropdownRef,
@@ -17,6 +17,8 @@ export default function SelectOptions({
   onSelectAllPeople,
   isFreeUser,
   entityLabel = "people",
+  numberOfPeopleValue,
+  handleNumberOfPeopleChange,
 }) {
   const displayCount = isFreeUser
     ? Math.min(totalCount, FREE_USER_LIMIT)
@@ -34,47 +36,71 @@ export default function SelectOptions({
       >
         Select this page ({onPageCount})
       </div>
-      <div
-        onClick={onSelectAllPeople}
-        className="flex items-center justify-between px-4 py-2 transition-colors delay-75 border-b cursor-pointer hover:bg-blue-500 hover:text-white"
-      >
-        <span>
-          <span>Select all {entityLabel}</span>
-          <span>({displayCount.toLocaleString()})</span>
-        </span>
-      </div>
+      {!isFreeUser && (
+        <div
+          onClick={onSelectAllPeople}
+          className="flex items-center justify-between px-4 py-2 transition-colors delay-75 border-b cursor-pointer hover:bg-blue-500 hover:text-white"
+        >
+          <span>
+            <span>Select all {entityLabel}</span>
+            <span>({displayCount.toLocaleString()})</span>
+          </span>
+        </div>
+      )}
       {!hideAdvanceOptions && (
-        <>
+        <div className={isFreeUser ? "relative group" : ""}>
+          {isFreeUser && (
+            <div className="absolute bottom-full right-0 mb-2 px-3 py-1.5 text-xs font-medium text-yellow-900 bg-yellow-200 border border-yellow-300 rounded-md shadow-lg opacity-0 group-hover:opacity-100 transition-opacity whitespace-nowrap pointer-events-none z-50">
+              Upgrade your plan to use these Advance Options
+            </div>
+          )}
           <div
             onClick={handleAdvanceClick}
-            className="flex items-center justify-between px-4 pt-2 pb-3 text-blue-500 cursor-pointer"
+            className={`flex items-center justify-between px-4 pt-2 pb-3 ${isFreeUser ? "text-gray-500 cursor-not-allowed" : "text-blue-500 cursor-pointer"}`}
           >
-            <span>Advance options</span>
+            <span className="flex items-center gap-2">
+              {isFreeUser && <Lock size={14} />}
+              Advance options
+            </span>
             <ChevronDown size={18} />
           </div>
           {isAdvanceVisible && (
             <div className="px-4 py-2">
               <div className="flex items-center justify-between my-1">
-                <span>Select number of people</span>
+                <span className={isFreeUser ? "text-gray-500" : ""}>Select people</span>
                 <input
                   type="number"
                   value={numberPeopleValue}
                   onChange={handlePeopleChange}
-                  className="px-2 py-1 border border-gray-300 rounded-sm w-20 focus:outline-none focus:border-blue-500"
+                  className={`px-2 py-1 border rounded-sm w-20 focus:outline-none ${isFreeUser ? "bg-gray-200 border-gray-300 text-gray-500 cursor-not-allowed" : "border-gray-300 focus:border-blue-500"}`}
                   min="0"
                   step="1"
+                  disabled={isFreeUser}
+                />
+              </div>
+              <div className="flex items-center justify-between my-1">
+                <span className={isFreeUser ? "text-gray-500" : ""}>Select Number of people</span>
+                <input
+                  type="number"
+                  value={numberOfPeopleValue}
+                  onChange={handleNumberOfPeopleChange}
+                  className={`px-2 py-1 border rounded-sm w-20 focus:outline-none ${isFreeUser ? "bg-gray-200 border-gray-300 text-gray-500 cursor-not-allowed" : "border-gray-300 focus:border-blue-500"}`}
+                  min="0"
+                  step="1"
+                  disabled={isFreeUser}
                 />
               </div>
               <button
                 type="button"
-                className="w-full px-2 py-1 mt-1 mb-2 text-white bg-blue-500 rounded-sm"
+                className={`w-full px-2 py-1 mt-2 mb-2 text-white rounded-sm ${isFreeUser ? "bg-gray-400 cursor-not-allowed" : "bg-blue-500"}`}
                 onClick={onApplySelection}
+                disabled={isFreeUser}
               >
                 Apply selection
               </button>
             </div>
           )}
-        </>
+        </div>
       )}
       <div
         className="px-4 py-2 transition-colors delay-75 border-t-2 rounded-b-sm cursor-pointer hover:bg-blue-500 hover:text-white"
